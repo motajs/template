@@ -127,6 +127,7 @@ export class ClientCore extends CoreState implements IClientCore {
             '@default/expandMapRenderer',
             this.expandMapRenderer
         );
+        this.vueApp.provide('@default/maps', this.maps);
 
         this.mainTextboxManager = new TextboxManager(this.materials);
 
