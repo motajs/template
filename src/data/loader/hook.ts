@@ -1,11 +1,27 @@
 import { logger } from '@motajs/common';
+import { LoadDataType } from '@motajs/loader';
+import { IMapRawData } from '@user/data-common';
 import {
     ICoreStateCoreConfig,
     IMotaDataLoader,
-    IMotaDataLoaderHooks
+    IMotaDataLoaderHooks,
+    PrefixedJSONCProcessor
 } from '@user/data-state';
 
-export class DefaultDataLoaderHook implements IMotaDataLoaderHooks {
+export interface IDefaultDataLoaderHook extends IMotaDataLoaderHooks {
+    /**
+     * 获取所有已加载的地图原始数据
+     */
+    getLoadedMaps(): readonly IMapRawData[];
+}
+
+export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
+    private readonly loadedMaps: IMapRawData[] = [];
+
+    getLoadedMaps(): readonly IMapRawData[] {
+        return this.loadedMaps;
+    }
+
     onCoreConfigLoaded(loader: IMotaDataLoader): Promise<void> {
         const coreConfig = loader.getConfig<ICoreStateCoreConfig>('core');
         if (!coreConfig) {
@@ -24,5 +40,31 @@ export class DefaultDataLoaderHook implements IMotaDataLoaderHooks {
         loader.addExtraConfig('tile-default', defaults.tileDefault);
 
         return Promise.resolve();
+    }
+
+    async onExtraConfigLoaded(loader: IMotaDataLoader): Promise<void> {
+        const coreConfig = loader.getConfig<ICoreStateCoreConfig>('core');
+        const mapList = loader.getConfig<string[]>('map-list');
+        if (!coreConfig || !mapList) return;
+
+        const processor = new PrefixedJSONCProcessor<IMapRawData>(
+            '// --- SYSTEM PREFIX END --- //'
+        );
+        const tasks: Promise<IMapRawData>[] = [];
+        for (const floorId of mapList) {
+            const task = loader.addCustomContent<
+                IMapRawData,
+                LoadDataType.Text
+            >({
+                identifier: `map:${floorId}`,
+                url: `content/${coreConfig.content.mapsDir}/${floorId}.jsonc`,
+                dataType: LoadDataType.Text,
+                processor
+            });
+            tasks.push(task);
+        }
+        const maps = await Promise.all(tasks);
+        this.loadedMaps.length = 0;
+        this.loadedMaps.push(...maps);
     }
 }

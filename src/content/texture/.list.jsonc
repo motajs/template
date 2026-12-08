@@ -347,7 +347,17 @@
             },
             "cellWidth": 32,
             "cellHeight": 32
-        }
+        },
+        { "type": "image", "source": "bear.png" },
+        { "type": "image", "source": "bg.jpg" },
+        { "type": "image", "source": "brave.png" },
+        { "type": "image", "source": "cloud.png" },
+        { "type": "image", "source": "dragon.png" },
+        { "type": "image", "source": "fog.png" },
+        { "type": "image", "source": "hero.png" },
+        { "type": "image", "source": "sun.png" },
+        { "type": "image", "source": "winskin.png" },
+        { "type": "image", "source": "icons.png" }
     ]
 }
 

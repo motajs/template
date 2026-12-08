@@ -3,14 +3,19 @@ import {
     Dir8FaceHandler,
     FaceDirection,
     FaceGroup,
-    IFacedTileLocator
+    IEnemyAttr,
+    IEnemyRawData,
+    IFacedTileLocator,
+    IHeroAttr,
+    IItemRawData,
+    ITileRawData
 } from '@user/data-common';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { ICombatWeakHandler, initializeEnemy } from './enemy';
 import { initializeReplay } from './replay';
 import { logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
-import { DefaultDataLoaderHook } from './loader';
+import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks } from './hook';
 
@@ -19,6 +24,9 @@ export class MainDataPlugin implements IDataMainPlugin {
     readonly dataDeps: string[] = [];
 
     weak!: ICombatWeakHandler;
+
+    private readonly loaderHook: IDefaultDataLoaderHook =
+        new DefaultDataLoaderHook();
 
     constructor(readonly heroFace: FaceGroup) {}
 
@@ -43,7 +51,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.hero.location.mover.useTopImplementation(heroMoveTopImpl);
 
         // 加载
-        state.loader.addHook(new DefaultDataLoaderHook());
+        state.loader.addHook(this.loaderHook);
 
         // 其他复杂初始化
         const enemyReturns = initializeEnemy(state);
@@ -69,6 +77,34 @@ export class MainDataPlugin implements IDataMainPlugin {
             logger.error(79, 'Data');
             return;
         }
+
+        // 注册图块、怪物与道具原始数据
+        const tiles = state.loader.getConfig<ITileRawData[]>('tile') ?? [];
+        for (const tile of tiles) {
+            state.tileStore.addTile(tile);
+        }
+        const enemies =
+            state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
+        for (const enemy of enemies) {
+            state.enemyStore.addEnemy(enemy);
+        }
+        const items =
+            state.loader.getConfig<IItemRawData<IHeroAttr>[]>('item') ?? [];
+        for (const item of items) {
+            state.itemStore.addItem(item);
+        }
+
+        // 注册并初始化所有楼层地图
+        const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
+        state.maps.setMapList(mapList);
+        for (const map of this.loaderHook.getLoadedMaps()) {
+            state.mapStore.addMap(map);
+            state.maps.fromRaw(map);
+        }
+        if (coreConfig.floorAreas.length > 0) {
+            state.maps.setArea(new Set([coreConfig.floorAreas]));
+        }
+
         const dir = state.faceManager.get(this.heroFace);
         if (!dir) {
             logger.error(80);
@@ -81,5 +117,7 @@ export class MainDataPlugin implements IDataMainPlugin {
             direction: FaceDirection.Down
         };
         state.hero.createLocation(location, dir);
+        const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
+        state.hero.location.setFloor(initFloor);
     }
 }
