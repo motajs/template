@@ -120,6 +120,8 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     readonly speed: number;
     /** 当前是否正在播放，当调用 `play` 后，调用 `stop` 前，此值会是 `true` */
     readonly playing: boolean;
+    /** 播放沙盒使用的录像数组 */
+    readonly route: IReplayArray;
 
     /**
      * 获取被动录像参数。如果下一步是被动录像，那么获取其参数，如果不是，返回 `null`。
@@ -345,6 +347,11 @@ export interface IReplaySystemHooks extends IHookBase {
      * @param sandbox 创建的录像沙盒
      */
     onCreateSandbox?(sandbox: IReplaySandbox): void;
+
+    /**
+     * 当释放当前正在使用的录像沙盒时触发
+     */
+    onReleaseSandbox?(): void;
 
     /**
      * 当录像系统记录新指令时触发

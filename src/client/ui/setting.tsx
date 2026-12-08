@@ -8,13 +8,15 @@ import {
     ListPage,
     Scroll,
     TextContent,
+    TextContentTyper,
     useKey
 } from '@user/client-base';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
 import { DefaultProps } from '@motajs/render-vue';
 
-/** 界面左侧与顶部的内边距 */
+/** 界面左侧的内边距 */
 const LEFT_PAD = 16;
+/** 页面顶部的内边距 */
 const TOP_PAD = 16;
 /** 左侧分组列表的宽度 */
 const GROUP_WIDTH = 180;
@@ -50,14 +52,7 @@ const CONTENT_SCROLL_LOC: ElementLocator = [
     LIST_HEIGHT
 ];
 /** 关闭按钮的定位，放在界面左下角，文本由 ListPage 内置渲染 */
-const CLOSE_LOC: ElementLocator = [
-    LEFT_PAD,
-    MAIN_HEIGHT - LEFT_PAD,
-    void 0,
-    void 0,
-    0,
-    1
-];
+const CLOSE_LOC: ElementLocator = [LEFT_PAD, MAIN_HEIGHT - LEFT_PAD];
 /** 设置行右侧固定控件区的定位，与控件自身的 180×24 区域一致 */
 const CONTROL_AREA_LOC: ElementLocator = [
     ROW_WIDTH - LEFT_PAD - 180,
@@ -106,7 +101,11 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
         const nameLoc: ElementLocator = [LEFT_PAD, 0];
         const descriptionLoc: ElementLocator = [LEFT_PAD, DESCRIPTION_TOP];
         const previewLoc: ElementLocator = [LEFT_PAD, PREVIEW_TOP];
-        const Control = item.getSettingComponent();
+        const control = item.getSettingComponent({
+            setting: item,
+            controller: props.controller
+        });
+        const typer = new TextContentTyper({ font: CONTENT_FONT });
         return (
             <container loc={rowLoc}>
                 <text
@@ -120,8 +119,8 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
                     text={item.description}
                     loc={descriptionLoc}
                     width={ROW_TEXT_WIDTH}
+                    typer={typer}
                     autoHeight
-                    font={CONTENT_FONT}
                     noevent
                 />
                 <text
@@ -133,7 +132,11 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
                 />
                 {/* 行内右侧的固定控件区，控件只通过设置项与控制器交互 */}
                 <container loc={CONTROL_AREA_LOC}>
-                    <Control setting={item} controller={props.controller} />
+                    <control.component
+                        {...control.props}
+                        setting={item}
+                        controller={props.controller}
+                    />
                 </container>
             </container>
         );

@@ -1,26 +1,22 @@
-import { ElementLocator, Font } from '@motajs/render';
-import { computed, defineComponent, reactive, ref } from 'vue';
-import { Background } from '../../../packages-user/client-base/src/components/background';
+import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
+import { computed, defineComponent, ref, shallowReactive } from 'vue';
 import {
     TextContent,
     TextContentProps,
     Selection,
     Page,
     PageExpose,
-    TextAlign,
     IGameUIPropsBase,
-    useKey
+    useKey,
+    Background
 } from '@user/client-base';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { sleep } from '@motajs/common';
+import { xywh } from '@motajs/render-vue';
 
 export interface ConfirmBoxProps extends IGameUIPropsBase, TextContentProps {
     /** 确认框的提示文本内容 */
-    text: string;
-    /** 确认框对话框的宽度 */
-    width: number;
-    /** 确认框对话框的位置 */
-    loc: ElementLocator;
+    text?: string;
     /** 确认/取消按钮的字体样式 */
     selFont?: Font;
     /** 确认/取消按钮的文本颜色 */
@@ -51,8 +47,6 @@ export type ConfirmBoxEmits = {
 const confirmBoxProps = {
     props: [
         'text',
-        'width',
-        'loc',
         'selFont',
         'selFill',
         'pad',
@@ -81,9 +75,6 @@ const confirmBoxProps = {
  *
  * <ConfirmBox
  *   text="是否要返回标题界面"
- *   width={240}
- *   // 确认框会自动计算宽度和高度，因此不需要手动指定，即使手动指定也无效
- *   loc={[240, 240, void 0, void 0, 0.5, 0.5]}
  *   // 使用 winskin 图片作为背景
  *   winskin="winskin.png"
  *   // 使用颜色作为背景和边框，如果设置了 winskin，那么此参数无效
@@ -105,51 +96,67 @@ export const ConfirmBox = defineComponent<
     ConfirmBoxEmits,
     keyof ConfirmBoxEmits
 >((props, { emit, attrs }) => {
+    /** 当前高度，通过 TextContent autoHeight 计算 */
     const height = ref(200);
-    const selected = ref(props.defaultYes ? true : false);
+    /** 当前选中的是确认还是取消 */
+    const selected = ref(!!props.defaultYes);
+    /** 确认按钮的尺寸 */
     const yesSize = ref<[number, number]>([0, 0]);
+    /** 取消按钮的尺寸 */
     const noSize = ref<[number, number]>([0, 0]);
 
+    const [x, y, width] = xywh(props);
+
+    /** 确认框的位置 */
     const loc = computed<ElementLocator>(() => {
-        const [x = 0, y = 0, , , ax = 0, ay = 0] = props.loc;
-        return [x, y, props.width, height.value, ax, ay];
+        return [x.value, y.value, width.value, height.value];
     });
+    /** 确认字符串 */
     const yesText = computed(() => props.yesText ?? '确认');
+    /** 取消字符串 */
     const noText = computed(() => props.noText ?? '取消');
+    /** 内边距 */
     const pad = computed(() => props.pad ?? 24);
+    /** 确认的位置 */
     const yesLoc = computed<ElementLocator>(() => {
         const y = height.value - pad.value;
-        return [props.width / 3, y, void 0, void 0, 0.5, 1];
+        return [width.value / 3, y];
     });
+    /** 取消的位置 */
     const noLoc = computed<ElementLocator>(() => {
         const y = height.value - pad.value;
-        return [(props.width / 3) * 2, y, void 0, void 0, 0.5, 1];
+        return [(width.value / 3) * 2, y];
     });
+    /** 文字的位置 */
     const contentLoc = computed<ElementLocator>(() => {
-        const width = props.width - pad.value * 2;
-        return [props.width / 2, pad.value, width, 0, 0.5, 0];
+        const w = width.value - pad.value * 2;
+        return [width.value / 2, pad.value, w, 0];
     });
+    /** 选择光标的位置 */
     const selectLoc = computed<ElementLocator>(() => {
         if (selected.value) {
             const [x = 0, y = 0] = yesLoc.value;
             const [width, height] = yesSize.value;
-            return [x, y + 4, width + 8, height + 8, 0.5, 1];
+            return [x, y + 4, width + 8, height + 8];
         } else {
             const [x = 0, y = 0] = noLoc.value;
             const [width, height] = noSize.value;
-            return [x, y + 4, width + 8, height + 8, 0.5, 1];
+            return [x, y + 4, width + 8, height + 8];
         }
     });
 
+    /** 更新 TextContent 高度 */
     const onUpdateHeight = (textHeight: number) => {
         height.value = textHeight + pad.value * 4;
     };
 
-    const setYes = (_: unknown, width: number, height: number) => {
+    /** 更新确认按钮的尺寸 */
+    const updateYesSize = (width: number, height: number) => {
         yesSize.value = [width, height];
     };
 
-    const setNo = (_: unknown, width: number, height: number) => {
+    /** 更新取消按钮的尺寸 */
+    const updateNoSize = (width: number, height: number) => {
         noSize.value = [width, height];
     };
 
@@ -164,7 +171,7 @@ export const ConfirmBox = defineComponent<
     return () => (
         <container loc={loc.value}>
             <Background
-                loc={[0, 0, props.width, height.value]}
+                loc={[0, 0, width.value, height.value]}
                 winskin={props.winskin}
                 color={props.color ?? '#333'}
                 border={props.border}
@@ -173,15 +180,15 @@ export const ConfirmBox = defineComponent<
             <TextContent
                 {...attrs}
                 loc={contentLoc.value}
+                anc={[0.5, 0]}
                 text={props.text}
-                width={props.width - pad.value * 2}
                 zIndex={5}
-                textAlign={TextAlign.Center}
                 autoHeight
                 onUpdateHeight={onUpdateHeight}
             />
             <Selection
                 loc={selectLoc.value}
+                anc={[0.5, 1]}
                 winskin={props.winskin}
                 border={props.border}
                 noevent
@@ -189,6 +196,7 @@ export const ConfirmBox = defineComponent<
             />
             <text
                 loc={yesLoc.value}
+                anc={[0.5, 1]}
                 text={yesText.value}
                 fillStyle={props.selFill}
                 font={props.selFont}
@@ -196,10 +204,11 @@ export const ConfirmBox = defineComponent<
                 zIndex={15}
                 onClick={() => emit('yes')}
                 onEnter={() => (selected.value = true)}
-                onResize={setYes}
+                onUpdateSize={updateYesSize}
             />
             <text
                 loc={noLoc.value}
+                anc={[0.5, 1]}
                 text={noText.value}
                 fillStyle={props.selFill}
                 font={props.selFont}
@@ -207,7 +216,7 @@ export const ConfirmBox = defineComponent<
                 zIndex={15}
                 onClick={() => emit('no')}
                 onEnter={() => (selected.value = false)}
-                onResize={setNo}
+                onUpdateSize={updateNoSize}
             />
         </container>
     );
@@ -222,10 +231,6 @@ export type ChoiceItem<T extends ChoiceKey = ChoiceKey> = [
 export interface ChoicesProps extends IGameUIPropsBase, TextContentProps {
     /** 选项数组 */
     choices: ChoiceItem[];
-    /** 选择框对话框的位置 */
-    loc: ElementLocator;
-    /** 选择框对话框的宽度 */
-    width: number;
     /** 选择框的最大高度，超过时将分页显示 */
     maxHeight?: number;
     /** 选择框的提示文本内容 */
@@ -263,8 +268,6 @@ export type ChoicesEmits = {
 const choicesProps = {
     props: [
         'choices',
-        'loc',
-        'width',
         'maxHeight',
         'text',
         'title',
@@ -296,8 +299,6 @@ const choicesProps = {
  *   // 选项数组，每一项是一个二元素数组，第一项表示这个选项的 id，在选中时会以此作为参数传递给事件
  *   // 第二项表示这一项的内容，即展示给玩家看的内容
  *   choices={[[0, '选项1'], [100, '选项2']]}
- *   // 选项框会自动计算宽度和高度，因此不需要手动指定，即使手动指定也无效
- *   loc={[240, 240, void 0, void 0, 0.5, 0.5]}
  *   text="请选择一项"
  *   title="选项"
  *   // 使用 winskin 图片作为背景
@@ -327,22 +328,42 @@ export const Choices = defineComponent<
     ChoicesEmits,
     keyof ChoicesEmits
 >((props, { emit, attrs }) => {
+    /** 标题高度 */
     const titleHeight = ref(0);
+    /** 正文高度 */
     const contentHeight = ref(0);
+    /** 当前选中项 */
     const selected = ref(props.selected ?? 0);
+    /** 分页组件 */
     const pageCom = ref<PageExpose>();
-    const choiceSize = reactive<[number, number][]>([]);
+    /** 选择框尺寸 */
+    const choiceSize = shallowReactive<[number, number][]>([]);
 
+    const [x, y, width] = xywh(props);
+
+    /** 标题字体 */
+    const titleFont = computed(
+        () => props.titleFont ?? Font.defaults({ size: 18 })
+    );
+    /** 选择项的字体 */
     const selFont = computed(() => props.selFont ?? new Font());
+    /** 面板的最大高度 */
     const maxHeight = computed(() => props.maxHeight ?? 360);
+    /** 对话框内容的内边距 */
     const pad = computed(() => props.pad ?? 28);
+    /** 选择项的行间距 */
     const choiceInterval = computed(() => props.interval ?? 16);
+    /** 是否有正文 */
     const hasText = computed(() => !!props.text);
+    /** 是否有标题 */
     const hasTitle = computed(() => !!props.title);
-    const contentWidth = computed(() => props.width - pad.value * 2);
+    /** 正文的宽度 */
+    const contentWidth = computed(() => width.value - pad.value * 2);
+    /** 单个选择项的高度 */
     const choiceHeight = computed(
         () => selFont.value.size + 8 + choiceInterval.value
     );
+    /** 正文内容的顶部纵坐标 */
     const contentY = computed(() => {
         if (hasTitle.value) {
             return pad.value * 2 + titleHeight.value;
@@ -350,6 +371,7 @@ export const Choices = defineComponent<
             return pad.value;
         }
     });
+    /** 选择项内容的顶部纵坐标 */
     const choicesY = computed(() => {
         const padding = pad.value;
         const text = hasText.value;
@@ -368,6 +390,7 @@ export const Choices = defineComponent<
         }
         return y;
     });
+    /** 选择项的最大高度 */
     const choicesMaxHeight = computed(
         () =>
             maxHeight.value -
@@ -376,12 +399,15 @@ export const Choices = defineComponent<
             selFont.value.size -
             8
     );
+    /** 每页的选择项数量 */
     const choiceCountPerPage = computed(() =>
         Math.max(Math.floor(choicesMaxHeight.value / choiceHeight.value), 1)
     );
+    /** 页码数 */
     const pages = computed(() =>
         Math.ceil(props.choices.length / choiceCountPerPage.value)
     );
+    /** 当前页选择项的整体高度 */
     const choicesHeight = computed(() => {
         const padBottom = pages.value > 1 ? pad.value + selFont.value.size : 0;
         if (props.choices.length > choiceCountPerPage.value) {
@@ -390,6 +416,7 @@ export const Choices = defineComponent<
             return props.choices.length * choiceHeight.value + padBottom;
         }
     });
+    /** 容器的高度 */
     const boxHeight = computed(() => {
         if (props.choices.length > choiceCountPerPage.value) {
             return (
@@ -407,73 +434,68 @@ export const Choices = defineComponent<
             );
         }
     });
+    /** 容器的定位 */
     const boxLoc = computed<ElementLocator>(() => {
-        const [x = 0, y = 0, , , ax = 0, ay = 0] = props.loc;
-        return [x, y, props.width, boxHeight.value, ax, ay];
+        return [x.value, y.value, width.value, boxHeight.value];
     });
+    /** 标题的定位 */
     const titleLoc = computed<ElementLocator>(() => {
-        return [props.width / 2, pad.value, void 0, void 0, 0.5, 0];
+        return [width.value / 2, pad.value];
     });
+    /** 正文的定位 */
     const contentLoc = computed<ElementLocator>(() => {
-        return [
-            props.width / 2,
-            contentY.value,
-            contentWidth.value,
-            void 0,
-            0.5,
-            0
-        ];
+        return [width.value / 2, contentY.value, contentWidth.value, 0];
     });
+    /** 选择项容器的定位 */
     const choiceLoc = computed<ElementLocator>(() => {
         return [
-            props.width / 2,
+            width.value / 2,
             choicesY.value,
             contentWidth.value,
-            choicesHeight.value,
-            0.5,
-            0
+            choicesHeight.value
         ];
     });
+    /** 当前选中项的定位 */
     const selectionLoc = computed<ElementLocator>(() => {
-        const [width = 200, height = 200] = choiceSize[selected.value] ?? [];
+        const [w = 200, h = 200] = choiceSize[selected.value] ?? [];
         return [
-            props.width / 2 - pad.value,
+            width.value / 2 - pad.value,
             (selected.value + 0.5) * choiceHeight.value,
-            width + 8,
-            height + 8,
-            0.5,
-            0.5
+            w + 8,
+            h + 8
         ];
     });
 
+    /** 获取当前页的内容 */
     const getPageContent = (page: number) => {
         const count = choiceCountPerPage.value;
         return props.choices.slice(page * count, (page + 1) * count);
     };
 
+    /** 获取指定索引的选择项坐标 */
     const getChoiceLoc = (index: number): ElementLocator => {
         return [
-            props.width / 2 - pad.value,
-            choiceHeight.value * (index + 0.5),
-            void 0,
-            void 0,
-            0.5,
-            0.5
+            width.value / 2 - pad.value,
+            choiceHeight.value * (index + 0.5)
         ];
     };
 
+    /** 更新正文的高度 */
     const updateContentHeight = (height: number) => {
         contentHeight.value = height;
     };
 
-    const updateTitleHeight = (_0: unknown, _1: unknown, height: number) => {
+    /** 更新标题的高度 */
+    const updateTitleHeight = (_width: number, height: number) => {
         titleHeight.value = height;
     };
 
+    /** 更新选择项的尺寸 */
     const updateChoiceSize = (index: number, width: number, height: number) => {
         choiceSize[index] = [width, height];
     };
 
+    /** 切换页码时将选中项回到第一个 */
     const onPageChange = () => {
         selected.value = 0;
     };
@@ -512,7 +534,7 @@ export const Choices = defineComponent<
     });
 
     return () => (
-        <container loc={boxLoc.value}>
+        <container loc={boxLoc.value} nocache>
             <Background
                 loc={[0, 0, props.width, boxHeight.value]}
                 winskin={props.winskin}
@@ -522,17 +544,19 @@ export const Choices = defineComponent<
             <text
                 hidden={!hasTitle.value}
                 loc={titleLoc.value}
+                anc={[0.5, 0]}
                 text={props.title}
-                font={props.titleFont ?? new Font(void 0, 18)}
+                font={titleFont.value}
                 fillStyle={props.titleFill ?? 'gold'}
                 zIndex={5}
-                onResize={updateTitleHeight}
+                onUpdateSize={updateTitleHeight}
             />
             <TextContent
                 {...attrs}
                 hidden={!hasText.value}
                 text={props.text}
                 loc={contentLoc.value}
+                anc={[0.5, 0]}
                 width={contentWidth.value}
                 zIndex={5}
                 autoHeight
@@ -541,6 +565,7 @@ export const Choices = defineComponent<
             <Page
                 ref={pageCom}
                 loc={choiceLoc.value}
+                anc={[0.5, 0]}
                 pages={pages.value}
                 font={props.selFont}
                 hideIfSingle
@@ -549,6 +574,7 @@ export const Choices = defineComponent<
                 {(page: number) => [
                     <Selection
                         loc={selectionLoc.value}
+                        anc={[0.5, 0.5]}
                         winskin={props.winskin}
                         color={props.color}
                         border={props.border}
@@ -558,12 +584,13 @@ export const Choices = defineComponent<
                             <text
                                 text={v[1]}
                                 loc={getChoiceLoc(i)}
+                                anc={[0.5, 0.5]}
                                 font={props.selFont}
                                 cursor="pointer"
                                 zIndex={5}
                                 fillStyle={props.selFill}
                                 onClick={() => emit('choose', v[0])}
-                                onResize={(_, width, height) =>
+                                onUpdateSize={(width, height) =>
                                     updateChoiceSize(i, width, height)
                                 }
                                 onEnter={() => (selected.value = i)}
@@ -584,10 +611,10 @@ export const Choices = defineComponent<
  *   props.controller,
  *   // 确认内容
  *   '确认要 xxx 吗？',
- *   // 确认框的位置，宽度由下一个参数指定，高度参数由组件内部计算得出，指定无效
- *   [240, 240, void 0, void 0, 0.5, 0.5],
- *   // 宽度设为 240
- *   240,
+ *   // 确认框的位置，高度参数由组件内部计算得出，指定无效
+ *   [240, 240, 240, 0],
+ *   // 确认框的锚点
+ *   [0.5, 0.5],
  *   // 可以给选择框传入其他的 props，例如指定字体，此项可选
  *   { font: new Font('Verdana', 20) }
  * );
@@ -597,14 +624,14 @@ export const Choices = defineComponent<
  * @param controller UI 控制器
  * @param text 确认文本内容
  * @param loc 确认框的位置
- * @param width 确认框的宽度
+ * @param anc 确认框的锚点
  * @param props 额外的 props，参考 {@link ConfirmBoxProps}
  */
 export function getConfirm(
     controller: IUIController<IGameUIPropsBase>,
     text: string,
     loc: ElementLocator,
-    width: number,
+    anc: ElementAnchor,
     props?: Partial<ConfirmBoxProps>
 ) {
     return new Promise<boolean>(res => {
@@ -613,8 +640,8 @@ export function getConfirm(
             {
                 ...(props ?? {}),
                 loc,
+                anc,
                 text,
-                width,
                 onYes: () => {
                     controller.close(instance);
                     res(true);
@@ -637,10 +664,10 @@ export function getConfirm(
  *   props.controller,
  *   // 选项内容，参考 Choices 的注释
  *   [[0, '选项1'], [1, '选项2'], [2, '选项3']],
- *   // 选择框的位置，宽度由下一个参数指定，高度参数由组件内部计算得出，指定无效
- *   [240, 240, void 0, void 0, 0.5, 0.5],
- *   // 宽度设为 240
- *   240,
+ *   // 选择框的位置，高度参数由组件内部计算得出，指定无效
+ *   [240, 240, 240, 0],
+ *   // 选择框的锚点
+ *   [0.5, 0.5],
  *   // 可以给选择框传入其他的 props，例如指定标题，此项可选
  *   { title: '选项标题' }
  * );
@@ -650,14 +677,14 @@ export function getConfirm(
  * @param controller UI 控制器
  * @param choices 选择框的选项
  * @param loc 选择框的位置
- * @param width 选择框的宽度
+ * @param anc 选择框的锚点
  * @param props 额外的 props，参考 {@link ChoicesProps}
  */
 export function getChoice<T extends ChoiceKey = ChoiceKey>(
     controller: IUIController<IGameUIPropsBase>,
     choices: ChoiceItem<T>[],
     loc: ElementLocator,
-    width: number,
+    anc: ElementAnchor,
     props?: Partial<ChoicesProps>
 ): Promise<T> {
     return new Promise<T>(res => {
@@ -667,7 +694,7 @@ export function getChoice<T extends ChoiceKey = ChoiceKey>(
                 ...(props ?? {}),
                 choices,
                 loc,
-                width,
+                anc,
                 onChoose: key => {
                     controller.close(instance);
                     res(key as T);
@@ -687,6 +714,8 @@ function getChoiceRoute(defaults: number) {
     }
 }
 
+// TODO: 录像需要接入新的录像系统
+
 /**
  * 弹出一个确认框，然后将确认结果返回，与 getConfirm 不同的是内置录像支持，如果这个选择框需要进录像，
  * 需要使用此方法。例如给玩家弹出一个确认框，并获取玩家是否确认：
@@ -696,10 +725,10 @@ function getChoiceRoute(defaults: number) {
  *   props.controller,
  *   // 确认内容
  *   '确认要 xxx 吗？',
- *   // 确认框的位置，宽度由下一个参数指定，高度参数由组件内部计算得出，指定无效
- *   [240, 240, void 0, void 0, 0.5, 0.5],
- *   // 宽度设为 240
- *   240,
+ *   // 确认框的位置，高度参数由组件内部计算得出，指定无效
+ *   [240, 240, 240, 0],
+ *   // 确认框的锚点
+ *   [0.5, 0.5],
  *   // 可以给选择框传入其他的 props，例如指定字体，此项可选
  *   { font: new Font('Verdana', 20) }
  * );
@@ -709,14 +738,14 @@ function getChoiceRoute(defaults: number) {
  * @param controller UI 控制器
  * @param text 确认文本内容
  * @param loc 确认框的位置
- * @param width 确认框的宽度
+ * @param anc 确认框的锚点
  * @param props 额外的 props，参考 {@link ConfirmBoxProps}
  */
 export async function routedConfirm(
     controller: IUIController<IGameUIPropsBase>,
     text: string,
     loc: ElementLocator,
-    width: number,
+    anc: ElementAnchor,
     props?: Partial<ConfirmBoxProps>
 ) {
     if (core.isReplaying()) {
@@ -729,14 +758,14 @@ export async function routedConfirm(
             ...(props ?? {}),
             text,
             loc,
-            width,
+            anc,
             defaultYes: confirm
         });
         await sleep(core.control.__replay_getTimeout());
         controller.close(instance);
         return confirm;
     } else {
-        const confirm = await getConfirm(controller, text, loc, width, props);
+        const confirm = await getConfirm(controller, text, loc, anc, props);
         core.status.route.push(`choices:${confirm ? 0 : 1}`);
         return confirm;
     }
@@ -751,10 +780,10 @@ export async function routedConfirm(
  *   props.controller,
  *   // 选项内容，参考 Choices 的注释
  *   [[0, '选项1'], [1, '选项2'], [2, '选项3']],
- *   // 选择框的位置，宽度由下一个参数指定，高度参数由组件内部计算得出，指定无效
- *   [240, 240, void 0, void 0, 0.5, 0.5],
- *   // 宽度设为 240
- *   240,
+ *   // 选择框的位置，高度参数由组件内部计算得出，指定无效
+ *   [240, 240, 240, 0],
+ *   // 选择框的锚点
+ *   [0.5, 0.5],
  *   // 可以给选择框传入其他的 props，例如指定标题，此项可选
  *   { title: '选项标题' }
  * );
@@ -764,14 +793,14 @@ export async function routedConfirm(
  * @param controller UI 控制器
  * @param choices 选择框的选项
  * @param loc 选择框的位置
- * @param width 选择框的宽度
+ * @param anc 选择框的宽度
  * @param props 额外的 props，参考 {@link ChoicesProps}
  */
 export async function routedChoices<T extends ChoiceKey>(
     controller: IUIController<IGameUIPropsBase>,
     choices: ChoiceItem<T>[],
     loc: ElementLocator,
-    width: number,
+    anc: ElementAnchor,
     props?: Partial<ChoicesProps>
 ): Promise<T> {
     if (core.isReplaying()) {
@@ -784,14 +813,14 @@ export async function routedChoices<T extends ChoiceKey>(
             ...(props ?? {}),
             choices,
             loc,
-            width,
+            anc,
             selected
         });
         await sleep(core.control.__replay_getTimeout());
         controller.close(instance);
         return choices[selected][0];
     } else {
-        const choice = await getChoice(controller, choices, loc, width, props);
+        const choice = await getChoice(controller, choices, loc, anc, props);
         const index = choices.findIndex(v => v[0] === choice);
         core.status.route.push(`choices:${index}`);
         return choice;

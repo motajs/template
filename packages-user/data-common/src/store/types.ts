@@ -262,11 +262,44 @@ export interface IChangeFloorData {
     readonly relatedPos?: ChangeFloorPos;
 }
 
+export interface IMapImageData {
+    /** 图片名称 */
+    readonly name: string;
+    /** 绘制图层名称 */
+    readonly canvas: string;
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+}
+
 export interface IMapRawData {
     /** 楼层 id */
     readonly floorId: string;
+    /** 楼层名称 */
+    readonly title: string;
+    /** 状态栏显示的短名称 */
+    readonly name: string;
     /** 地图宽度 */
     readonly width: number;
+    /** 是否允许传送至此楼层 */
+    readonly canFlyTo: boolean;
+    /** 是否允许从本楼层传送出去 */
+    readonly canFlyFrom: boolean;
+    /** 是否允许使用快捷商店 */
+    readonly canUseQuickShop: boolean;
+    /** 是否禁止在浏览地图中查看本楼层 */
+    readonly cannotViewMap: boolean;
+    /** 默认地面图块 id */
+    readonly defaultGround: string;
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
+    /** 本层背景音乐 */
+    readonly bgm?: string;
+    /** 楼层贴图列表 */
+    readonly images?: readonly IMapImageData[];
+    /** 楼层天气配置 */
+    readonly weather?: readonly [string, number];
     /** 地图数组 */
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */

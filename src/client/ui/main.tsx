@@ -1,13 +1,5 @@
-import { Font, MotaOffscreenCanvas2D, CustomRenderItem } from '@motajs/render';
-// import { WeatherController } from '../weather';
 import { defineComponent, ref } from 'vue';
-import {
-    IGameUIPropsBase,
-    MapText,
-    Textbox,
-    TextboxProps,
-    Tip
-} from '@user/client-base';
+import { IGameUIPropsBase, MapText, Tip } from '@user/client-base';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
 import {
     ENABLE_RIGHT_STATUS_BAR,
@@ -20,8 +12,7 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
-import { isNil } from 'lodash-es';
-import { DefaultProps, onExcitedFunc } from '@motajs/render-vue';
+import { DefaultProps } from '@motajs/render-vue';
 
 interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
 
@@ -30,70 +21,14 @@ const mainSceneProps = {
 } satisfies SetupComponentOptions<MainSceneProps>;
 
 const MainScene = defineComponent<MainSceneProps>(props => {
+    /** 主地图渲染器 */
     const mainMapRenderer = props.state.mainMapRenderer;
-
-    //#region 基本定义
-
-    const mainTextboxProps: TextboxProps = {
-        text: '',
-        hidden: true,
-        loc: [0, MAP_HEIGHT - 150, MAP_WIDTH, 150],
-        zIndex: 30,
-        fillStyle: '#fff',
-        titleFill: 'gold',
-        font: new Font('normal'),
-        titleFont: new Font('normal', 20, 'px', 700),
-        winskin: 'winskin.png',
-        interval: 30,
-        lineHeight: 4,
-        width: MAP_WIDTH
-    };
+    /** 游戏状态对象 */
+    const state = props.state;
 
     const hideStatus = ref(
         props.state.flags.getFieldValueDefaults('hideStatusBar', false)
     );
-    // TODO: flags 更新未接（当前无监听系统）
-    // const weather = new WeatherController();
-    // weather.extern('main');
-
-    //#region sprite 渲染
-
-    let lastLength = 0;
-    onExcitedFunc(() => {
-        const len = core.status.stepPostfix?.length ?? 0;
-        if (len !== lastLength) {
-            mapMiscSprite.value?.update();
-            lastLength = len;
-        }
-    });
-
-    const mapMiscSprite = ref<CustomRenderItem>();
-
-    const renderMapMisc = (canvas: MotaOffscreenCanvas2D) => {
-        const step = core.status.stepPostfix;
-        if (!step) return;
-        const ctx = canvas.ctx;
-        ctx.fillStyle = '#fff';
-        step.forEach(({ x, y, direction }) => {
-            ctx.fillRect(x * 32 + 12, y * 32 + 12, 8, 8);
-            if (!isNil(direction)) {
-                switch (direction) {
-                    case 'down':
-                        ctx.fillRect(x * 32 + 12, y * 32 + 20, 8, 12);
-                        break;
-                    case 'left':
-                        ctx.fillRect(x * 32, y * 32 + 12, 12, 8);
-                        break;
-                    case 'right':
-                        ctx.fillRect(x * 32 + 20, y * 32 + 12, 12, 8);
-                        break;
-                    case 'up':
-                        ctx.fillRect(x * 32 + 12, y * 32, 8, 12);
-                        break;
-                }
-            }
-        });
-    };
 
     return () => (
         <container
@@ -120,27 +55,21 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             >
                 <map-render
                     renderer={mainMapRenderer}
-                    // @ts-expect-error 需要重构
-                    layerState={state.maps}
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    zIndex={0}
                 >
                     <MapText />
                 </map-render>
-                <Textbox id="main-textbox" {...mainTextboxProps}></Textbox>
+                <container loc={[0, 0, MAIN_WIDTH, MAP_HEIGHT]} zIndex={10}>
+                    {state.mainTextboxManager.ui.render()}
+                </container>
                 {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}
                 <Tip
                     id="main-tip"
-                    zIndex={80}
+                    zIndex={20}
                     loc={[8, 8, 200, 32]}
                     pad={[12, 6]}
                     corner={16}
-                />
-                <custom
-                    noevent
-                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                    ref={mapMiscSprite}
-                    zIndex={170}
-                    render={renderMapMisc}
                 />
             </container>
             <g-line

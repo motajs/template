@@ -21,6 +21,7 @@ import { MainSceneUI } from './main';
 import { adjustCover } from '@user/client-base';
 import { cosh, CurveMode, linear } from '@motajs/animate';
 import { sleep } from '@motajs/common';
+import { ICoreStateCoreConfig } from '@user/data-state';
 
 /** 标题图 */
 export const TITLE_BACKGROUND_IMAGE = 'bg.jpg';
@@ -74,6 +75,8 @@ const gameTitleProps = {
 export const GameTitle = defineComponent<GameTitleProps>(props => {
     const materials = props.state.materials;
     const bg = materials.getImageByAlias(TITLE_BACKGROUND_IMAGE);
+    const coreConfig =
+        props.state.loader.getConfig<ICoreStateCoreConfig>('core');
 
     //#region 计算背景图
     const [width, height] = adjustCover(
@@ -304,12 +307,12 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
 
     //#region 鼠标操作
 
-    soundOpened.value = mainSetting.getValue('audio.bgmEnabled', true);
-    if (soundOpened.value) {
-        soundColor.set('#ddd');
-    } else {
-        soundColor.set('#d22');
-    }
+    // soundOpened.value = mainSetting.getValue('audio.bgmEnabled', true);
+    // if (soundOpened.value) {
+    //     soundColor.set('#ddd');
+    // } else {
+    //     soundColor.set('#d22');
+    // }
 
     const enterMain = (index: number) => {
         buttons.forEach((v, i) => {
@@ -335,7 +338,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
 
     const toggleSound = () => {
         soundOpened.value = !soundOpened.value;
-        mainSetting.setValue('audio.bgmEnabled', soundOpened.value);
+        // mainSetting.setValue('audio.bgmEnabled', soundOpened.value);
         if (soundOpened.value) {
             soundColor.set('#ddd');
         } else {
@@ -365,7 +368,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                 zIndex={0}
             />
             <text
-                text={core.firstData.title}
+                text={coreConfig?.title ?? ''}
                 loc={[TITLE_X, TITLE_Y]}
                 anc={[0.5, 0.5]}
                 fillStyle={TITLE_FILL}
@@ -405,7 +408,8 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                             <text
                                 text={v.name}
                                 font={buttonFont}
-                                loc={[x, y, void 0, void 0, 0.5, 0.5]}
+                                loc={[x, y]}
+                                anc={[0.5, 0.5]}
                                 cursor="pointer"
                                 filter={buttonFilter}
                                 fillStyle={v.colorTrans.ref.value}
@@ -428,7 +432,8 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                             <text
                                 text={v.name}
                                 font={buttonFont}
-                                loc={[x, y, void 0, void 0, 0.5, 0.5]}
+                                loc={[x, y]}
+                                anc={[0.5, 0.5]}
                                 cursor="pointer"
                                 filter={buttonFilter}
                                 fillStyle={v.colorTrans.ref.value}
@@ -441,7 +446,8 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
             </container>
             <container
                 zIndex={15}
-                loc={[MAIN_WIDTH - 20, MAIN_HEIGHT - 20, 120, 40, 1, 1]}
+                loc={[MAIN_WIDTH - 20, MAIN_HEIGHT - 20, 120, 40]}
+                anc={[1, 1]}
             >
                 <g-rectr
                     loc={[0, 0, 120, 40]}

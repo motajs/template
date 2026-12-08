@@ -669,6 +669,8 @@ export interface IGameMap
     readonly eventLayer: IMapLayer | null;
     /** 当前楼层的楼层 id */
     readonly floorId: string;
+    /** 楼层的名称 */
+    readonly title: string;
 
     /**
      * 添加图层，使用楼层预设的宽高

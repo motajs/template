@@ -12,10 +12,9 @@ import {
     IGameUIPropsBase,
     useKey
 } from '@user/client-base';
+import { xywh } from '@motajs/render-vue';
 
 export interface InputBoxProps extends IGameUIPropsBase, TextContentProps {
-    /** 输入框对话框的位置 */
-    loc: ElementLocator;
     /** 传递给内部 Input 组件的配置参数，用于自定义输入行为 */
     input?: InputProps;
     /** 窗口皮肤图片ID，用于对话框背景绘制 */
@@ -86,9 +85,8 @@ const inputBoxProps = {
  *
  * <ConfirmBox
  *   text="请输入文本："
- *   width={240}
- *   // 输入框会自动计算宽度和高度，因此不需要手动指定，即使手动指定也无效
- *   loc={[240, 240, void 0, void 0, 0.5, 0.5]}
+ *   // 输入框会自动计算高度，因此不需要手动指定，即使手动指定也无效
+ *   loc={[240, 240, 240, 0]}
  *   // 使用 winskin 图片作为背景
  *   winskin="winskin.png"
  *   // 使用颜色作为背景和边框，如果设置了 winskin，那么此参数无效
@@ -121,6 +119,8 @@ export const InputBox = defineComponent<
     const noSize = ref<[number, number]>([0, 0]);
     const height = ref(200);
 
+    const [x, y, width] = xywh(props);
+
     const yesText = computed(() => props.yesText ?? '确认');
     const noText = computed(() => props.noText ?? '取消');
     const text = computed(() => props.text ?? '请输入内容：');
@@ -129,31 +129,30 @@ export const InputBox = defineComponent<
     const inputLoc = computed<ElementLocator>(() => [
         padding.value,
         padding.value * 2 + contentHeight.value,
-        props.width - padding.value * 2,
+        width.value - padding.value * 2,
         inputHeight.value
     ]);
     const yesLoc = computed<ElementLocator>(() => {
         const y = height.value - padding.value;
-        return [props.width / 3, y, void 0, void 0, 0.5, 1];
+        return [width.value / 3, y];
     });
     const noLoc = computed<ElementLocator>(() => {
         const y = height.value - padding.value;
-        return [(props.width / 3) * 2, y, void 0, void 0, 0.5, 1];
+        return [(width.value / 3) * 2, y];
     });
     const selectionLoc = computed<ElementLocator>(() => {
         if (selected.value) {
             const [x = 0, y = 0] = yesLoc.value;
             const [width, height] = yesSize.value;
-            return [x, y + 4, width + 8, height + 8, 0.5, 1];
+            return [x, y + 4, width + 8, height + 8];
         } else {
             const [x = 0, y = 0] = noLoc.value;
             const [width, height] = noSize.value;
-            return [x, y + 4, width + 8, height + 8, 0.5, 1];
+            return [x, y + 4, width + 8, height + 8];
         }
     });
     const boxLoc = computed<ElementLocator>(() => {
-        const [x = 0, y = 0, , , ax = 0, ay = 0] = props.loc;
-        return [x, y, props.width, height.value, ax, ay];
+        return [x.value, y.value, width.value, height.value];
     });
 
     const updateHeight = (h: number) => {
@@ -173,11 +172,11 @@ export const InputBox = defineComponent<
         emit('input', value);
     };
 
-    const setYes = (_: unknown, width: number, height: number) => {
+    const updateYesSize = (width: number, height: number) => {
         yesSize.value = [width, height];
     };
 
-    const setNo = (_: unknown, width: number, height: number) => {
+    const updateNoSize = (width: number, height: number) => {
         noSize.value = [width, height];
     };
 
@@ -213,7 +212,7 @@ export const InputBox = defineComponent<
                 {...attrs}
                 loc={[padding.value, padding.value]}
                 text={text.value}
-                width={props.width - padding.value * 2}
+                width={width.value - padding.value * 2}
                 zIndex={5}
                 onUpdateHeight={updateHeight}
                 autoHeight
@@ -229,6 +228,7 @@ export const InputBox = defineComponent<
             />
             <Selection
                 loc={selectionLoc.value}
+                anc={[0.5, 1]}
                 winskin={props.winskin}
                 border={props.border}
                 noevent
@@ -236,6 +236,7 @@ export const InputBox = defineComponent<
             />
             <text
                 loc={yesLoc.value}
+                anc={[0.5, 1]}
                 text={yesText.value}
                 fillStyle={props.selFill}
                 font={props.selFont}
@@ -243,10 +244,11 @@ export const InputBox = defineComponent<
                 zIndex={15}
                 onClick={confirm}
                 onEnter={() => (selected.value = true)}
-                onResize={setYes}
+                onUpdateSize={updateYesSize}
             />
             <text
                 loc={noLoc.value}
+                anc={[0.5, 1]}
                 text={noText.value}
                 fillStyle={props.selFill}
                 font={props.selFont}
@@ -254,7 +256,7 @@ export const InputBox = defineComponent<
                 zIndex={15}
                 onClick={cancel}
                 onEnter={() => (selected.value = false)}
-                onResize={setNo}
+                onUpdateSize={updateNoSize}
             />
         </container>
     );

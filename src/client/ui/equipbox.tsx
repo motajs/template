@@ -3,7 +3,13 @@ import { computed, defineComponent, ref } from 'vue';
 import { isNil } from 'lodash-es';
 import { Font } from '@motajs/render';
 import { ElementLocator, IActionEvent } from '@motajs/render';
-import { Icon, Scroll, TextContent, useKey } from '@user/client-base';
+import {
+    Icon,
+    Scroll,
+    TextContent,
+    TextContentTyper,
+    useKey
+} from '@user/client-base';
 import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
@@ -130,6 +136,9 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
     const dragging = ref(false);
     /** 指针当前悬停的装备槽索引，-1 表示未悬停在任何槽 */
     const hoverSlot = ref(-1);
+
+    /** 打字机对象 */
+    const typer = new TextContentTyper({ font: labelFont, fillStyle: '#ddd' });
 
     /**
      * 获取装备可装备至的同类型第一个槽位索引，找不到时返回 -1
@@ -415,7 +424,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                 <text
                     text={
                         equip
-                            ? `装备孔：${equip.item.equip.slots.join(' / ')}`
+                            ? `装备孔：${equip.item.equip!.slots.join(' / ')}`
                             : ''
                     }
                     loc={[RIGHT_LEFT + 8, DESC_TOP + 36]}
@@ -429,8 +438,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                         text={equip ? equip.item.text : ''}
                         width={RIGHT_WIDTH - 16}
                         loc={[8, 4, RIGHT_WIDTH - 16, DESC_HEIGHT - 60]}
-                        font={labelFont}
-                        fillStyle="#dddddd"
+                        typer={typer}
                     />
                 </Scroll>
 

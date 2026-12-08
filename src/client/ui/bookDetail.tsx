@@ -1,5 +1,12 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, ref, shallowRef, watch } from 'vue';
+import {
+    computed,
+    defineComponent,
+    markRaw,
+    ref,
+    shallowRef,
+    watch
+} from 'vue';
 import { ElementLocator, Font } from '@motajs/render';
 import { cumsum, ITileLocator } from '@motajs/common';
 import {
@@ -7,6 +14,7 @@ import {
     IGameUIPropsBase,
     Scroll,
     TextContent,
+    TextContentTyper,
     useKey
 } from '@user/client-base';
 import {
@@ -19,6 +27,7 @@ import {
 import { IReadonlyEnemy, ISpecial } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { formatNumber } from '@/client/misc';
 import { DefaultProps } from '@motajs/render-vue';
 import { EnemyOne } from './enemyOne';
 
@@ -278,7 +287,7 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
     watch(current, value => getCriticals(value), { immediate: true });
 
     /** 将数值按大数规则格式化为展示字符串 */
-    const format = (value: number) => core.formatBigNumber(value);
+    const format = (value: number) => formatNumber(value);
 
     /** 在基础属性与计算后属性之间切换 */
     const toggleMode = () => {
@@ -317,13 +326,19 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
                 {specialRows.value.map(row => {
                     const textLoc: ElementLocator = [0, row.textTop];
                     const text = `[c=${row.special.getNameColor()}]${row.special.getSpecialName()}[/c]: ${row.special.getDescription()}`;
+                    const typer = markRaw(
+                        new TextContentTyper({
+                            font: specialFont,
+                            fillStyle: '#ddd',
+                            interval: 0
+                        })
+                    );
                     return [
                         <TextContent
                             text={text}
                             width={SPECIAL_WIDTH}
                             loc={textLoc}
-                            font={specialFont}
-                            fillStyle="#dddddd"
+                            typer={typer}
                             autoHeight
                             onUpdateHeight={(height: number) =>
                                 updateTextHeight(row.special.code, height)

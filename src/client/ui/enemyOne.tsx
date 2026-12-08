@@ -7,7 +7,8 @@ import {
     Icon,
     ITextureManager,
     TextAlign,
-    TextContent
+    TextContent,
+    TextContentTyper
 } from '@user/client-base';
 import {
     IDamageSystem,
@@ -18,6 +19,7 @@ import { IReadonlyEnemy } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { DefaultProps } from '@motajs/render-vue';
+import { formatNumber } from '@/client/misc';
 
 /** 怪物主信息组件的 props */
 export interface IEnemyOneProps extends DefaultProps {
@@ -80,7 +82,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
 
     /** 将数值按大数规则格式化为展示字符串 */
     const format = (value: number) => {
-        return core.formatBigNumber(value);
+        return formatNumber(value);
     };
 
     watch(
@@ -107,6 +109,12 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
             return props.enemy;
         }
     };
+
+    /** 特殊属性名称的打字机 */
+    const typer = new TextContentTyper({
+        textAlign: TextAlign.Center,
+        font: statFont
+    });
 
     /** 当前的怪物属性 */
     const enemy = computed(() =>
@@ -264,6 +272,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 loc={props.loc}
                 width={props.width}
                 height={props.height}
+                nocache
             >
                 <g-rectr
                     loc={[1, 1, width.value - 2, height.value - 2]}
@@ -294,11 +303,9 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     text={specials.value}
                     width={ENEMY_SPECIAL_MAX_WIDTH}
                     height={ENEMY_SPECIAL_HEIGHT}
-                    textAlign={TextAlign.Center}
+                    typer={typer}
                     loc={[ICON_CENTER, height.value / 2 + ENEMY_SPECIAL_TOP]}
                     anc={[0.5, 0]}
-                    font={statFont}
-                    fillStyle="#ffd27f"
                     noevent
                 />
                 <container

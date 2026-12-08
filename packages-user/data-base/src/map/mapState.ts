@@ -66,6 +66,7 @@ export class MapState implements IMapState {
         // 设置楼层图块数据
         const height = length / raw.width;
         const state = this.createMap(raw.floorId, raw.width, height);
+        (state as GameMap).title = raw.title;
         for (const [zIndex, map] of entries) {
             const z = Number(zIndex);
             const alias = raw.layerAlias[z];

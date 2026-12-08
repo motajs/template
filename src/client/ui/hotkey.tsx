@@ -38,11 +38,7 @@ const COMMAND_SCROLL_LOC: ElementLocator = [
 /** 关闭按钮的定位，放在界面左下角，文本由 ListPage 内置渲染 */
 const CLOSE_LOC: ElementLocator = [
     LEFT_PAD,
-    MAIN_HEIGHT - LEFT_PAD,
-    void 0,
-    void 0,
-    0,
-    1
+    MAIN_HEIGHT - LEFT_PAD - GROUP_ROW_HEIGHT
 ];
 /** 单个按键框的宽度 */
 const KEY_BOX_WIDTH = 180;

@@ -11,14 +11,13 @@ import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import {
     computed,
     defineComponent,
-    markRaw,
     onMounted,
     onUnmounted,
     ref,
     shallowRef,
     watch
 } from 'vue';
-import { ListSelector } from '@user/client-base';
+import { ListSelector, MapText } from '@user/client-base';
 import { clamp, mean } from 'lodash-es';
 import { StatisticsDataOneFloor } from './statistics';
 import { Tip, TipExpose, IGameUIPropsBase, useKey } from '@user/client-base';
@@ -34,6 +33,34 @@ import {
     STATUS_BAR_HEIGHT,
     STATUS_BAR_WIDTH
 } from '@/client';
+import { formatNumber } from '@/client/misc';
+import { BookUI } from './book';
+
+/** 顶部与底部渐变操作栏高度 */
+const BAR_HEIGHT = 64;
+/** 右侧信息栏分割线纵坐标 */
+const RIGHT_DIVIDER_Y = 292;
+/** 右侧信息栏底部按钮区域高度 */
+const RIGHT_REST_HEIGHT = STATUS_BAR_HEIGHT - RIGHT_DIVIDER_Y;
+/** 右侧信息栏按钮纵向间距 */
+const RIGHT_COL = RIGHT_REST_HEIGHT / 4;
+/** 右侧怪物手册按钮位置 */
+const RIGHT_LOC_1: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 1 + RIGHT_DIVIDER_Y
+];
+/** 右侧传送按钮位置 */
+const RIGHT_LOC_2: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 2 + RIGHT_DIVIDER_Y
+];
+/** 右侧重置视角按钮位置 */
+const RIGHT_LOC_3: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 3 + RIGHT_DIVIDER_Y
+];
+/** 右侧提示字体 */
+const rightFont = new Font(Font.defaultFamily, 15);
 
 export interface ViewMapProps extends IGameUIPropsBase, BaseProps {
     loc: ElementLocator;
@@ -45,42 +72,23 @@ const viewMapProps = {
 } satisfies SetupComponentOptions<ViewMapProps>;
 
 export const ViewMap = defineComponent<ViewMapProps>(props => {
-    const nowFloorId = core.status.floorId;
+    const renderer = props.state.expandMapRenderer;
 
-    // const layerGroupExtends: ILayerGroupRenderExtends[] = [
-    //     new FloorDamageExtends(),
-    //     new FloorItemDetail(),
-    //     new LayerGroupAnimate()
-    // ];
-
-    const restHeight = STATUS_BAR_HEIGHT - 292;
-    const col = restHeight / 4;
-    const loc1: ElementLocator = [HALF_STATUS_WIDTH, col * 1 + 292];
-    const loc2: ElementLocator = [HALF_STATUS_WIDTH, col * 2 + 292];
-    const loc3: ElementLocator = [HALF_STATUS_WIDTH, col * 3 + 292];
-
-    const rightFont = new Font(Font.defaultFamily, 15);
-
-    const viewableFloor = markRaw(
-        core.floorIds.filter(v => {
-            return (
-                !core.floors[v].cannotViewMap &&
-                !core.status?.hero?.flags?.__removed__?.includes(v)
-            );
-        })
+    const viewableFloor = shallowRef<[string, string][]>(
+        [...props.state.maps.iterateActiveMaps()].map(v => [v[0], v[1].title])
     );
 
-    // const group = ref<LayerGroup>();
     const tip = ref<TipExpose>();
     const statistics = shallowRef<StatisticsDataOneFloor>();
 
-    const now = ref(0);
-    if (props.floorId) {
-        const index = viewableFloor.indexOf(props.floorId);
-        if (index !== -1) now.value = index;
-    }
+    const initialFloor =
+        props.floorId ??
+        props.state.hero.location.floorId ??
+        viewableFloor.value[0]?.[0] ??
+        '';
+    const now = ref<string>(initialFloor);
 
-    const floorId = computed(() => viewableFloor[now.value]);
+    const floorId = computed(() => now.value);
 
     //#region 按键实现
 
@@ -91,7 +99,6 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     key.implement('@ui/view-map-prev-10', () => changeFloor(-10));
     key.implement('@ui/view-map-book', () => openBook());
     key.implement('@ui/view-map-fly', () => fly());
-    // .realize('@viewMap_reset', () => resetCamera())
     key.implement('@common/confirm', () => close());
     key.implement('@common/exit', () => props.controller.close(props.instance));
 
@@ -102,32 +109,38 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     };
 
     const format = (num?: number) => {
-        return core.formatBigNumber(num ?? 0, 6);
+        return formatNumber(num ?? 0, 6);
     };
 
     const changeTo = (index: number) => {
-        const res = clamp(index, 0, viewableFloor.length - 1);
-        now.value = res;
+        const list = viewableFloor.value;
+        if (list.length === 0) return;
+        const res = clamp(index, 0, list.length - 1);
+        now.value = list[res][0];
     };
 
     const changeFloor = (delta: number) => {
-        changeTo(now.value + delta);
+        const list = viewableFloor.value;
+        const currentIndex = list.findIndex(([id]) => id === now.value);
+        const base = currentIndex === -1 ? 0 : currentIndex;
+        changeTo(base + delta);
     };
 
-    const openBook = () => core.openBook(true);
+    const openBook = () => {
+        props.controller.open(BookUI, {});
+    };
 
     const fly = () => {
-        if (!core.hasItem('fly')) return;
-        const id = viewableFloor[now.value];
-        const success = core.flyTo(id);
-        if (success) close();
-        else tip.value?.drawTip(`无法飞往${core.floors[id].title}`);
+        if (props.state.hero.items.itemCount('fly') <= 0) return;
+        const id = now.value;
+        // TODO: 传送功能尚未接入新系统
+        const map = props.state.maps.getMap(id);
+        tip.value?.drawTip(`无法飞往${map ? map.title : id}`);
     };
 
-    // const resetCamera = () => {
-    //     group.value?.camera.reset();
-    //     group.value?.update();
-    // };
+    const resetCamera = () => {
+        renderer.transform.reset();
+    };
 
     //#region 渐变渲染
 
@@ -164,7 +177,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     const renderBottom = (canvas: MotaOffscreenCanvas2D) => {
         const ctx = canvas.ctx;
         ctx.fillStyle = getBottomGradient(ctx);
-        ctx.fillRect(0, 0, MAP_HEIGHT, 64);
+        ctx.fillRect(0, 0, MAP_WIDTH, BAR_HEIGHT);
     };
 
     const enterTop = () => (topAlpha.value = 0.9);
@@ -174,33 +187,26 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     //#region 地图渲染
 
-    // const renderLayer = (floorId: FloorIds) => {
-    //     const binder = group.value?.getExtends(
-    //         'floor-binder'
-    //     ) as LayerGroupFloorBinder;
-    //     binder.bindFloor(floorId);
-    //     group.value?.camera.reset();
-    //     core.status.floorId = floorId;
-    //     core.status.thisMap = core.status.maps[floorId];
-    //     statistics.value = calculateStatisticsOne(floorId);
-    // };
+    const renderLayer = (id: string) => {
+        const map = props.state.maps.getMap(id);
+        renderer.setGameMap(map);
+        renderer.transform.reset();
+        // TODO: 统计模块尚未重构，暂时无法计算单层统计数据
+    };
 
-    // const moveCamera = (dx: number, dy: number) => {
-    //     const camera = group.value?.camera;
-    //     if (!camera) return;
-    //     camera.translate(dx / camera.scaleX, dy / camera.scaleX);
-    //     group.value?.update();
-    // };
+    const moveCamera = (dx: number, dy: number) => {
+        renderer.transform.translate(
+            dx / renderer.transform.scaleX,
+            dy / renderer.transform.scaleX
+        );
+    };
 
-    // const scaleCamera = (scale: number, x: number, y: number) => {
-    //     const camera = group.value?.camera;
-    //     if (!camera) return;
-    //     const [cx, cy] = camera.untransformed(x, y);
-    //     camera.translate(cx, cy);
-    //     camera.scale(scale);
-    //     camera.translate(-cx, -cy);
-    //     group.value?.update();
-    // };
+    const scaleCamera = (scale: number, x: number, y: number) => {
+        const [cx, cy] = renderer.transform.untransformed(x, y);
+        renderer.transform.translate(cx, cy);
+        renderer.transform.scale(scale);
+        renderer.transform.translate(-cx, -cy);
+    };
 
     //#region 事件监听
 
@@ -209,7 +215,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         if (ev.offsetX < col * 2) {
             changeFloor(1);
         } else {
-            // resetCamera();
+            resetCamera();
         }
     };
 
@@ -272,7 +278,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             const dx = ev.offsetX - lastMoveX;
             const dy = ev.offsetY - lastMoveY;
             movement += Math.hypot(dx, dy);
-            // moveCamera(dx, dy);
+            moveCamera(dx, dy);
         }
         moved = true;
         lastMoveX = ev.offsetX;
@@ -301,7 +307,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     return;
                 }
                 if (!isFinite(scale) || scale === 0) return;
-                // scaleCamera(scale, cx, cy);
+                scaleCamera(scale, cx, cy);
             }
         } else {
             if (mouseDown) {
@@ -320,8 +326,8 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     const wheelMap = (ev: IWheelEvent) => {
         if (ev.altKey) {
-            // const scale = ev.wheelY < 0 ? 1.1 : 0.9;
-            // scaleCamera(scale, ev.offsetX, ev.offsetY);
+            const scale = ev.wheelY < 0 ? 1.1 : 0.9;
+            scaleCamera(scale, ev.offsetX, ev.offsetY);
         } else if (ev.ctrlKey) {
             changeFloor(-Math.sign(ev.wheelY) * 10);
         } else {
@@ -341,16 +347,16 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     };
 
     onMounted(() => {
-        // renderLayer(floorId.value);
+        renderLayer(floorId.value);
     });
 
     onUnmounted(() => {
-        core.status.floorId = nowFloorId;
-        core.status.thisMap = core.status.maps[nowFloorId];
+        renderer.setGameMap(null);
+        renderer.transform.reset();
     });
 
     watch(floorId, value => {
-        // renderLayer(value);
+        renderLayer(value);
     });
 
     //#region 组件树
@@ -369,13 +375,11 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             />
             <ListSelector
                 loc={[0, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
-                list={viewableFloor}
+                list={viewableFloor.value}
                 v-model:now={now.value}
-                onClose={close}
             />
-            {/* <layer-group
-                ref={group}
-                ex={layerGroupExtends}
+            <map-render
+                renderer={renderer}
                 loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
                 onDown={downMap}
                 onMove={moveMap}
@@ -384,12 +388,8 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 onWheel={wheelMap}
                 onClick={clickMap}
             >
-                <layer layer="bg" zIndex={10}></layer>
-                <layer layer="bg2" zIndex={20}></layer>
-                <layer layer="event" zIndex={30}></layer>
-                <layer layer="fg" zIndex={40}></layer>
-                <layer layer="fg2" zIndex={50}></layer>
-            </layer-group> */}
+                <MapText />
+            </map-render>
             <Tip
                 ref={tip}
                 zIndex={40}
@@ -516,24 +516,24 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 <g-line line={[12, 292, 168, 292]} lineWidth={1} />
                 <text
                     text="「 怪物手册 」"
-                    loc={loc1}
+                    loc={RIGHT_LOC_1}
                     anc={[0.5, 0.5]}
                     cursor="pointer"
                     onClick={openBook}
                 />
                 <text
                     text="「 传送至此 」"
-                    loc={loc2}
+                    loc={RIGHT_LOC_2}
                     anc={[0.5, 0.5]}
                     cursor="pointer"
                     onClick={fly}
                 />
                 <text
                     text="「 重置视角 」"
-                    loc={loc3}
+                    loc={RIGHT_LOC_3}
                     anc={[0.5, 0.5]}
                     cursor="pointer"
-                    // onClick={resetCamera}
+                    onClick={resetCamera}
                 />
             </container>
         </container>
@@ -545,11 +545,10 @@ export const ViewMapUI = new GameUI('view-map', ViewMap);
 export function openViewMap(
     controller: IUIController<IGameUIPropsBase>,
     loc: ElementLocator,
-    props?: ViewMapProps
+    props?: Partial<ViewMapProps>
 ) {
     controller.open(ViewMapUI, {
         ...props,
-        loc,
-        floorId: core.status.floorId
+        loc
     });
 }

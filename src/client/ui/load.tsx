@@ -49,17 +49,13 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         MAIN_WIDTH / 2,
         LOAD_TASK_CENTER_HEIGHT,
         LOAD_TASK_RADIUS * 2 + LOAD_TASK_LINE_WIDTH * 2,
-        LOAD_TASK_RADIUS * 2 + LOAD_TASK_LINE_WIDTH * 2,
-        0.5,
-        0.5
+        LOAD_TASK_RADIUS * 2 + LOAD_TASK_LINE_WIDTH * 2
     ];
     const byteLoc: ElementLocator = [
         MAIN_WIDTH / 2,
         LOAD_BYTE_HEIGHT,
         LOAD_BYTE_LENGTH + LOAD_BYTE_LINE_WIDTH,
-        LOAD_BYTE_LINE_WIDTH * 2 + byteFont.size,
-        0.5,
-        0.5
+        LOAD_BYTE_LINE_WIDTH * 2 + byteFont.size
     ];
 
     const loadEnd = async () => {
@@ -146,12 +142,14 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         <container loc={FULL_LOC} alpha={alpha.ref.value}>
             <custom
                 loc={taskLoc}
+                anc={[0.5, 0.5]}
                 render={renderTaskList}
                 bindings={[taskProgress.ref]}
                 nocache
             />
             <custom
                 loc={byteLoc}
+                anc={[0.5, 0.5]}
                 render={renderByteList}
                 bindings={[byteProgress.ref]}
                 nocache

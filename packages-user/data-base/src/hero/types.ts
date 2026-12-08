@@ -609,8 +609,31 @@ export interface IHeroItemState<THero> {
     count: number;
 }
 
+export interface IHeroItemsHooks extends IHookBase {
+    /**
+     * 当勇士拥有的道具数量变化时触发，仅针对 `Consumable` 和 `Constant` 道具，装备相关的钩子在装备系统中
+     * @param item 道具的图块数字
+     * @param currCount 当前的道具数量
+     * @param beforeCount 变化之前的道具数量
+     */
+    onItemCountChange?(
+        item: number,
+        currCount: number,
+        prevCount: number
+    ): void;
+
+    /**
+     * 当使用指定道具时触发，仅针对 `Consumable` 和 `Constant` 道具，`Pick` 道具不会触发此钩子
+     * @param item 道具的图块数字
+     */
+    onUseItem?(item: number): void;
+}
+
 export interface IHeroItems<THero>
-    extends ISaveableContent<IHeroItemsSave<THero>>, IDataCommonExtended {
+    extends
+        ISaveableContent<IHeroItemsSave<THero>>,
+        IDataCommonExtended,
+        IHookable<IHeroItemsHooks> {
     /** 勇士装备实例存储 */
     readonly equipment: IHeroEquipsStore<THero>;
 
@@ -635,9 +658,10 @@ export interface IHeroItems<THero>
     /**
      * 使用道具，仅对 Constant 与 Consumable 类型生效。Consumable 类型使用后数量减一。
      * @param item 道具图块数字或字符串 id
+     * @param noRoute 是否不计入录像，默认为 `false`，即计入录像，这对于被动触发使用道具的场景很有用
      * @returns 道具是否使用成功
      */
-    useItem(item: number | string): boolean;
+    useItem(item: number | string, noRoute?: boolean): boolean;
 
     /**
      * 获取指定道具的持有数量

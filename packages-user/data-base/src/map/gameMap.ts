@@ -42,6 +42,7 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
 
     active: boolean = false;
     eventLayer: IMapLayer | null = null;
+    title: string = '';
 
     /** 楼层自身脏标记 */
     private selfDirty: boolean = false;

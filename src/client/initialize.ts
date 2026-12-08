@@ -2,7 +2,8 @@ import { logger } from '@motajs/common';
 import {
     IClientCore,
     IClientCoreConfig,
-    IClientPluginDefine
+    IClientPluginDefine,
+    RenderLoaderHooks
 } from '@user/client-modules';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { ExcitationVariator } from '@motajs/animate';
@@ -14,13 +15,18 @@ import {
     DEBUG_DIVIDER,
     DIVIDER_DEBUG_DIVIDER
 } from './constant';
+import { ClientLoaderHook, IClientLoaderHook } from './loader';
 
 export class MainClientPlugin implements IClientPluginDefine {
     id: string = 'main-client-plugin';
     clientDeps: readonly string[] = [];
     dataDeps: readonly string[] = [];
 
+    private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
+
     awake(state: IClientCore): void {
+        state.loader.addHook(new RenderLoaderHooks());
+        state.loader.addHook(this.loaderHook);
         // 渲染调试配置
         const divider = state.excitationDivider;
         if (DEBUG_VARIATOR) {
@@ -50,6 +56,8 @@ export class MainClientPlugin implements IClientPluginDefine {
             logger.error(79, 'Client');
             return;
         }
+
+        await this.loaderHook.registerAll(state);
 
         // 存档初始化
         state.save.init(`@game/${core.name}`);

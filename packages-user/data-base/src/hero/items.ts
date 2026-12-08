@@ -10,19 +10,35 @@ import { HeroEquipsStore } from './equipStore';
 import {
     IHeroItems,
     IHeroItemSave,
+    IHeroItemsHooks,
     IHeroItemsSave,
     IHeroItemState
 } from './types';
-import { logger } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger
+} from '@motajs/common';
 
-export class HeroItems<THero> implements IHeroItems<THero> {
+export class HeroItems<THero>
+    extends Hookable<IHeroItemsHooks>
+    implements IHeroItems<THero>
+{
     /** 当前勇士拥有的所有道具 */
     private readonly items: Map<number, IHeroItemState<THero>> = new Map();
 
     readonly equipment: HeroEquipsStore<THero>;
 
     constructor(readonly state: IDataCommon) {
+        super();
         this.equipment = new HeroEquipsStore<THero>(state);
+    }
+
+    protected createController(
+        hook: Partial<IHeroItemsHooks>
+    ): IHookController<IHeroItemsHooks> {
+        return new HookController(this, hook);
     }
 
     /**
@@ -61,7 +77,7 @@ export class HeroItems<THero> implements IHeroItems<THero> {
 
         if (raw.category === ItemCategory.Pick) {
             for (let i = 0; i < count; i++) {
-                raw.effect.useEffect?.(raw, this.state);
+                raw.effect?.useEffect?.(raw, this.state);
             }
             return;
         }
@@ -75,18 +91,23 @@ export class HeroItems<THero> implements IHeroItems<THero> {
 
         const existing = this.items.get(num);
         if (existing) {
+            const before = existing.count;
             existing.count += count;
             if (existing.count <= 0) {
                 this.items.delete(num);
             }
+            this.forEachHook(hook =>
+                hook.onItemCountChange?.(num, before, existing.count)
+            );
         } else if (count > 0) {
             const consumable = raw.category === ItemCategory.Consumable;
             this.items.set(num, { id, num, raw, count, consumable });
+            this.forEachHook(hook => hook.onItemCountChange?.(num, count, 0));
         }
     }
 
     @shouldReplay('Using item should be replayed.')
-    useItem(item: number | string): boolean {
+    useItem(item: number | string, noRoute: boolean = false): boolean {
         const state = this.internalGetItemState(item);
         if (!state) return false;
 
@@ -98,20 +119,32 @@ export class HeroItems<THero> implements IHeroItems<THero> {
             return false;
         }
 
-        const can = raw.effect.canUse?.(raw, this.state) ?? true;
+        if (state.count <= 0) {
+            this.items.delete(raw.num);
+            return false;
+        }
+
+        const can = raw.effect?.canUse?.(raw, this.state) ?? true;
         if (!can) return false;
 
-        const replay = this.state.replaySystem;
-        replay.array.add(ReplayCode.UseItem, [raw.num]);
+        if (!noRoute) {
+            const replay = this.state.replaySystem;
+            replay.array.add(ReplayCode.UseItem, [raw.num]);
+        }
 
-        raw.effect.useEffect?.(raw, this.state);
+        raw.effect?.useEffect?.(raw, this.state);
 
         if (state.consumable) {
             state.count--;
             if (state.count <= 0) {
                 this.items.delete(raw.num);
             }
+            this.forEachHook(hook =>
+                hook.onItemCountChange?.(raw.num, state.count, state.count + 1)
+            );
         }
+
+        this.forEachHook(hook => hook.onUseItem?.(raw.num));
 
         return true;
     }

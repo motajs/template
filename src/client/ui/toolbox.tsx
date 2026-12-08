@@ -1,16 +1,20 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, nextTick, onUnmounted, ref } from 'vue';
+import { computed, defineComponent, nextTick, ref } from 'vue';
 import { ElementLocator, Font } from '@motajs/render';
 import {
     Icon,
     IGameUIPropsBase,
     Scroll,
     TextContent,
+    TextContentTyper,
+    Tip,
+    TipExpose,
     useKey
 } from '@user/client-base';
 import { IHeroItemState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { formatNumber } from '@/client/misc';
 import { EquipBoxUI } from './equipbox';
 
 interface IHeroAttrItem {
@@ -69,10 +73,11 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
     const mode = ref<'permanent' | 'consumable'>('consumable');
     /** 当前列中选中的行号 */
     const index = ref(0);
-    /** 使用失败提示是否正在显示 */
-    const failTip = ref(false);
-    /** 使用失败提示的清除定时器 */
-    let failTimer: ReturnType<typeof setTimeout> | null = null;
+    /** 提示组件 */
+    const tipRef = ref<TipExpose>();
+
+    /** 描述文本的打字机 */
+    const typer = new TextContentTyper({ font: descFont, fillStyle: '#ddd' });
 
     /**
      * 枚举背包内该消耗类型的道具，过滤掉在道具栏隐藏的道具，
@@ -105,22 +110,13 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
         return list[index.value] ?? null;
     });
 
-    /** 显示使用失败提示，并在约 2 秒后自动清除 */
-    const showFailure = () => {
-        failTip.value = true;
-        if (failTimer) clearTimeout(failTimer);
-        failTimer = setTimeout(() => {
-            failTip.value = false;
-        }, 2000);
-    };
-
     /** 使用当前选中的道具 */
     const useSelected = () => {
         const item = selectedItem.value;
         if (!item) return;
-        const canUse = item.raw.effect.canUse?.(item.raw, props.state) ?? true;
+        const canUse = item.raw.effect?.canUse?.(item.raw, props.state) ?? true;
         if (!canUse) {
-            showFailure();
+            tipRef.value?.drawTip('当前无法使用道具！', item.num);
             return;
         }
         const hold = props.controller.keep();
@@ -184,10 +180,6 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
     /** 关闭当前道具栏界面 */
     const exit = () => props.controller.close(props.instance);
 
-    onUnmounted(() => {
-        if (failTimer) clearTimeout(failTimer);
-    });
-
     const key = useKey(props.state.hotkey.system)!;
     key.implement('@common/select-left', () => switchColumn('permanent'))
         .implement('@common/select-right', () => switchColumn('consumable'))
@@ -201,6 +193,12 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
         const current = selectedItem.value;
         return (
             <container loc={FULL_LOC}>
+                <Tip
+                    ref={tipRef}
+                    loc={[8, 8, 200, 32]}
+                    corner={16}
+                    zIndex={50}
+                />
                 {/* 右上角跳到装备栏 */}
                 <text
                     text="装备栏 →"
@@ -267,7 +265,7 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                                 noevent
                             />,
                             <text
-                                text={core.formatBigNumber(item.count)}
+                                text={formatNumber(item.count)}
                                 loc={[COLUMN_WIDTH - 8, y + ROW_HEIGHT / 2]}
                                 anc={[1, 0.5]}
                                 font={itemFont}
@@ -320,7 +318,7 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                                 noevent
                             />,
                             <text
-                                text={core.formatBigNumber(item.count)}
+                                text={formatNumber(item.count)}
                                 loc={[COLUMN_WIDTH - 8, y + ROW_HEIGHT / 2]}
                                 anc={[1, 0.5]}
                                 font={itemFont}
@@ -367,14 +365,6 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                     fillStyle="#dddddd"
                     hidden={!current}
                 />
-                <text
-                    text="当前无法使用该道具！"
-                    loc={[INFO_LEFT + 8, 74]}
-                    anc={[0, 0]}
-                    font={descFont}
-                    fillStyle="lightcoral"
-                    hidden={!failTip.value}
-                />
                 {/* 道具说明 */}
                 {/* 未选择道具时的说明占位 */}
                 <text
@@ -393,8 +383,7 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                         text={current ? current.raw.text : ''}
                         width={COLUMN_WIDTH - 16}
                         loc={[8, 4, COLUMN_WIDTH - 16, DESC_HEIGHT - 8]}
-                        font={descFont}
-                        fillStyle="#dddddd"
+                        typer={typer}
                     />
                 </Scroll>
                 {/* 右下角退出按钮 */}

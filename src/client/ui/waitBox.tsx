@@ -11,13 +11,15 @@ import {
     TextContentProps,
     IGameUIPropsBase
 } from '@user/client-base';
+import { xywh } from '@motajs/render-vue';
 
 export interface WaitBoxProps<T>
     extends Partial<BackgroundProps>, Partial<TextContentProps> {
-    loc: ElementLocator;
-    width: number;
+    /** 需要等待的 `Promise` */
     promise?: Promise<T>;
+    /** 显示在等待框上的文本 */
     text?: string;
+    /** 内边距 */
     pad?: number;
 }
 
@@ -35,7 +37,7 @@ export interface WaitBoxExpose<T> {
 }
 
 const waitBoxProps = {
-    props: ['promise', 'loc', 'winskin', 'color', 'border', 'width'],
+    props: ['promise', 'text', 'pad', 'winskin', 'color', 'border', 'width'],
     emits: ['resolve']
 } satisfies SetupComponentOptions<
     WaitBoxProps<unknown>,
@@ -53,10 +55,8 @@ const waitBoxProps = {
  * <WaitBox
  *   // 传入要等待的 Promise
  *   promise={promise}
- *   // 等待框的位置，宽度由 width 参数指定，高度由内部计算得来，不需要手动指定，即使手动指定也无效
- *   loc={[240, 240, void 0, void 0, 0.5, 0.5]}
- *   // 等待框的宽度
- *   width={240}
+ *   // 等待框的位置，高度由内部计算得来，不需要手动指定，即使手动指定也无效
+ *   loc={[240, 240, 240, 0]}
  *   // 完全继承 Background 的参数，因此可以直接指定背景样式
  *   winskin="winskin2.png"
  *   // 完全继承 TextContent 的参数，因此可以直接指定字体
@@ -77,20 +77,21 @@ export const WaitBox = defineComponent<
     ) => {
         const contentHeight = ref(200);
 
+        const [x, y, width] = xywh(props);
+
         const text = computed(() => props.text ?? '请等待 ...');
         const pad = computed(() => props.pad ?? 24);
         const containerLoc = computed<ElementLocator>(() => {
-            const [x = 0, y = 0, , , ax = 0, ay = 0] = props.loc;
-            return [x, y, props.width, contentHeight.value, ax, ay];
+            return [x.value, y.value, width.value, contentHeight.value];
         });
         const backLoc = computed<ElementLocator>(() => {
-            return [1, 1, props.width - 2, contentHeight.value - 2];
+            return [0, 0, width.value, contentHeight.value];
         });
         const contentLoc = computed<ElementLocator>(() => {
             return [
                 pad.value,
                 pad.value,
-                props.width - pad.value * 2,
+                width.value - pad.value * 2,
                 contentHeight.value - pad.value * 2
             ];
         });
@@ -132,7 +133,6 @@ export const WaitBox = defineComponent<
                     autoHeight
                     text={text.value}
                     loc={contentLoc.value}
-                    width={props.width - pad.value * 2}
                     zIndex={5}
                     onUpdateHeight={onContentHeight}
                 />

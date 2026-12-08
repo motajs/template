@@ -20,7 +20,7 @@ import { EnemyOne } from './enemyOne';
 
 export interface BookProps extends IGameUIPropsBase, DefaultProps {
     /** 指定怪物手册使用的怪物上下文，如果不指定，那么会使用 `state.enemyContext` 作为上下文 */
-    context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr>;
+    context?: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr>;
 }
 
 /** 怪物手册组件的 props 声明 */
