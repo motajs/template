@@ -23,6 +23,8 @@ import {
     logger
 } from '@motajs/common';
 
+// TODO: equip 就应该是必选参数，不应该改成可选参数
+
 type Modifiers<THero> = Map<SelectKey<THero, number>, IHeroModifier<number>>;
 
 export class EquipmentState<THero>
@@ -52,6 +54,8 @@ export class EquipmentState<THero>
         this.item = item;
 
         const equip = item.equip;
+        if (!equip) return;
+
         for (const [key, value] of Object.entries(equip.value)) {
             this.value.set(key as SelectKey<THero, number>, value as number);
         }
@@ -158,7 +162,7 @@ export class EquipmentState<THero>
      * @returns 差异化的装备状态存档
      */
     private saveDiff(): IEquipmentStateSave<THero> {
-        const { value, percentage } = this.item.equip;
+        const { value, percentage } = this.item.equip!;
         const valueDiff = new Map<SelectKey<THero, number>, number>();
         for (const [name, equipValue] of this.value) {
             const base = value[name];
@@ -215,12 +219,12 @@ export class EquipmentState<THero>
 
         // 基准为装备原始定义，再叠加存档中的差异条目
         for (const [name, value] of Object.entries<number>(
-            this.item.equip.value
+            this.item.equip!.value
         )) {
             this.value.set(name as SelectKey<THero, number>, value);
         }
         for (const [name, value] of Object.entries<number>(
-            this.item.equip.percentage
+            this.item.equip!.percentage
         )) {
             this.per.set(name as SelectKey<THero, number>, value);
         }

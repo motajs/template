@@ -1,5 +1,12 @@
 import { DefaultProps, lwh, transitionedColor } from '@motajs/render-vue';
-import { computed, defineComponent, onUnmounted, ref, watch } from 'vue';
+import {
+    computed,
+    defineComponent,
+    markRaw,
+    onUnmounted,
+    ref,
+    watch
+} from 'vue';
 import { TextContent, TextContentProps } from './textbox';
 import {
     Container,
@@ -13,6 +20,7 @@ import {
 } from '@motajs/render';
 import { linear } from '@motajs/animate';
 import { SetupComponentOptions } from '@motajs/system';
+import { TextContentTyper } from './textboxTyper';
 
 export interface InputProps extends DefaultProps, Partial<TextContentProps> {
     /** 输入框的提示内容 */
@@ -29,6 +37,10 @@ export interface InputProps extends DefaultProps, Partial<TextContentProps> {
     borderWidth?: number;
     /** 内边距 */
     pad?: number;
+    /** 文字的显示字体 */
+    font?: Font;
+    /** 文字的填充样式 */
+    fillStyle?: string;
 }
 
 export type InputEmits = {
@@ -106,6 +118,16 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
         const rectLoc = computed<ElementLocator>(() => {
             const b = props.borderWidth ?? 1;
             return [b, b, width.value - b * 2, height.value - b * 2];
+        });
+        const font = computed(() => props.font ?? Font.defaults());
+        const fillStyle = computed(() => props.fillStyle ?? 'white');
+
+        const typer = markRaw(new TextContentTyper({}));
+        watch(font, value => {
+            typer.setConfig({ font: value });
+        });
+        watch(fillStyle, value => {
+            typer.setConfig({ fillStyle: value });
         });
 
         const borderColor = transitionedColor(
@@ -200,12 +222,11 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             const [a, b, , c, d, , e, f] = trans.mat;
             const str = `matrix(${a},${b},${c},${d},${e},${f})`;
 
-            const font = props.font ?? Font.defaults();
             ele.style.transform = str;
             ele.style.width = `${inputWidth}px`;
             ele.style.height = `${inputHeight}px`;
-            ele.style.font = font.string();
-            ele.style.color = String(props.fillStyle ?? 'white');
+            ele.style.font = font.value.string();
+            ele.style.color = fillStyle.value;
             ele.style.backgroundColor = '#111';
             ele.style.zIndex = '100';
             ele.value = value.value;
@@ -267,7 +288,7 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
                     loc={textLoc.value}
                     width={width.value - padding.value * 2}
                     text={showText.value}
-                    fillStyle="white"
+                    typer={typer}
                     alpha={value.value.length === 0 ? 0.6 : 1}
                     zIndex={10}
                 />

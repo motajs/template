@@ -116,7 +116,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     /**
      * 创建音效播放器
      */
-    createSoundPlayer<T extends string>(): ISoundPlayer<T> {
+    createSoundPlayer(): ISoundPlayer {
         return new SoundPlayer(this);
     }
 

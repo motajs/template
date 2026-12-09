@@ -33,7 +33,9 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const state = this.store.get(uid);
         if (!state) return EquipStatus.CannotEquip;
         const raw = state.item;
-        const slots = raw.equip.slots;
+        const slots = raw.equip?.slots;
+
+        if (!slots) return EquipStatus.CannotEquip;
 
         // 如果装备压根不支持这个槽位
         if (!slots.includes(slot)) {

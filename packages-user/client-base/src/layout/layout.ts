@@ -44,7 +44,7 @@ export function adjustGrid(
         const iy = (intervalY + itemHeight) * y;
         for (let x = 0; x < cols; x++) {
             const ix = (intervalX + itemWidth) * x;
-            locs.push([ix, iy, itemWidth, itemHeight, 0, 0]);
+            locs.push([ix, iy, itemWidth, itemHeight]);
         }
     }
 
@@ -87,7 +87,7 @@ export function adjustGrid2(
         const iy = (intervalY + itemHeight) * y;
         for (let x = 0; x < xCount; x++) {
             const ix = (intervalX + itemWidth) * x;
-            locs.push([ix, iy, itemWidth, itemHeight, 0, 0]);
+            locs.push([ix, iy, itemWidth, itemHeight]);
         }
     }
 

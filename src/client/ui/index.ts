@@ -7,7 +7,7 @@ export * from './equipbox';
 export * from './hotkey';
 export * from './load';
 export * from './main';
-export * from './menu';
+// export * from './menu';
 export * from './save';
 export * from './scene';
 export * from './setting';

@@ -1,7 +1,7 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
 import { computed, defineComponent, onMounted, ref } from 'vue';
 import { Font } from '@motajs/render';
-import { Scroll, TextContent, Icon } from '@user/client-base';
+import { Scroll, TextContent, Icon, TextContentTyper } from '@user/client-base';
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { IGameUIPropsBase } from '@user/client-base';
@@ -109,6 +109,13 @@ export const Shop = defineComponent<IShopProps>(props => {
     const buyCounts = new Map<number, number>();
     /** 按道具图块数字分别记忆的售出数量 */
     const sellCounts = new Map<number, number>();
+
+    /** 打字机对象 */
+    const typer = new TextContentTyper({
+        materials: props.state.materials,
+        font: textFont,
+        fillStyle: '#ddd'
+    });
 
     /** 商店道具列表，按图块数字升序排列 */
     const entries = computed<IShopItemEntry[]>(() => {
@@ -314,8 +321,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         text={entry ? entry.text : ''}
                         width={INFO_WIDTH - 28}
                         loc={[14, 4, INFO_WIDTH - 28, DESC_HEIGHT - 8]}
-                        font={textFont}
-                        fillStyle="#dddddd"
+                        typer={typer}
                     />
                 </Scroll>
                 {/* 价格信息 */}

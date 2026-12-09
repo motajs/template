@@ -29,14 +29,14 @@ interface AudioCacheInfo {
     size: number;
 }
 
-export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
+export class BGMPlayer implements IBGMPlayer {
     /** bgm音频名称的前缀 */
     prefix: string = 'bgms.';
     /** 每个 bgm 的音量控制器 */
-    private readonly gain: Map<T, BGMInfo> = new Map();
+    private readonly gain: Map<string, BGMInfo> = new Map();
 
     /** 正在播放的 bgm */
-    playingBgm?: T;
+    playingBgm?: string;
     /** 是否正在播放 */
     playing: boolean = false;
 
@@ -136,7 +136,7 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
         this.prefix = prefix;
     }
 
-    private getId(name: T) {
+    private getId(name: string) {
         return `${this.prefix}${name}`;
     }
 
@@ -144,7 +144,7 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
      * 根据 bgm 名称获取其 AudioRoute 实例
      * @param id 音频名称
      */
-    get(id: T) {
+    get(id: string) {
         return this.ac.getRoute(this.getId(id));
     }
 
@@ -153,7 +153,7 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
      * @param id 要添加的 bgm 的名称
      * @param url 指定 bgm 的加载地址
      */
-    addBGMFromURL(id: T, url: string) {
+    addBGMFromURL(id: string, url: string) {
         const type = guessTypeByExt(id);
         if (!type) {
             logger.warn(50, id.split('.').slice(0, -1).join('.'));
@@ -186,7 +186,7 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
      * 移除一个 bgm
      * @param id 要移除的 bgm 的名称
      */
-    removeBgm(id: T) {
+    removeBgm(id: string) {
         this.ac.removeRoute(this.getId(id));
         const gain = this.gain.get(id);
         if (gain) {
@@ -195,7 +195,11 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
         this.gain.delete(id);
     }
 
-    private setTransition(id: T, route: IAudioRoute, gain: IAudioVolumeEffect) {
+    private setTransition(
+        id: string,
+        route: IAudioRoute,
+        gain: IAudioVolumeEffect
+    ) {
         const controller: IHookController<IAudioRouteHooks> = route.addHook({
             onStart: () => {
                 gain.output.gain.cancelScheduledValues(this.ac.ac.currentTime);
@@ -223,7 +227,7 @@ export class BGMPlayer<T extends string> implements IBGMPlayer<T> {
      * 播放一个 bgm
      * @param id 要播放的 bgm 名称
      */
-    play(id: T, when?: number) {
+    play(id: string, when?: number) {
         if (this.blocking) return;
         if (id !== this.playingBgm && this.playingBgm) {
             this.ac.pause(this.getId(this.playingBgm));
