@@ -26,9 +26,9 @@ export interface IClientBase extends ICoreState {
     /** 音频上下文 */
     readonly audioContext: IMotaAudioContext;
     /** 音效播放器 */
-    readonly soundPlayer: ISoundPlayer<SoundIds>;
+    readonly soundPlayer: ISoundPlayer;
     /** BGM 播放器 */
-    readonly bgmPlayer: IBGMPlayer<BgmIds>;
+    readonly bgmPlayer: IBGMPlayer;
     /** 素材管理器 */
     readonly materials: ITextureManager;
     /** 渲染画面的根元素 */

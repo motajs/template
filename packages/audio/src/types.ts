@@ -499,7 +499,7 @@ export interface IMotaAudioContext
     /**
      * 创建音效播放器
      */
-    createSoundPlayer<T extends string>(): ISoundPlayer<T>;
+    createSoundPlayer(): ISoundPlayer;
 
     /**
      * 创建一个音频播放路由
@@ -627,7 +627,7 @@ export interface IMotaAudioContext
 
 export type AudioLocationArray = [number, number, number];
 
-export interface ISoundPlayer<T extends string> {
+export interface ISoundPlayer {
     /** 音频上下文 */
     readonly ac: IMotaAudioContext;
     /** 当前是否启用此音效播放器 */
@@ -657,7 +657,7 @@ export interface ISoundPlayer<T extends string> {
      * @param id 音效名称
      * @param data 音效的Uint8Array数据
      */
-    add(id: T, data: Uint8Array | AudioBuffer): Promise<void>;
+    add(id: string, data: Uint8Array | AudioBuffer): Promise<void>;
 
     /**
      * 播放一个音效
@@ -666,7 +666,7 @@ export interface ISoundPlayer<T extends string> {
      * @param orientation 音频朝向，[0, 1, 0]表示朝向前方
      */
     play(
-        id: T,
+        id: string,
         position?: AudioLocationArray,
         orientation?: AudioLocationArray
     ): number;
@@ -687,11 +687,11 @@ export interface ISoundPlayer<T extends string> {
 
 //#region bgm 播放器
 
-export interface IBGMPlayer<T extends string> {
+export interface IBGMPlayer {
     /** 当前是否启用此播放器 */
     readonly enabled: boolean;
     /** 当前正在播放的音乐 */
-    readonly playingBGM?: T;
+    readonly playingBGM?: string;
     /** 当前是否有音乐正在播放 */
     readonly playing: boolean;
     /** 最大缓存容量，默认 256MB */
@@ -743,27 +743,27 @@ export interface IBGMPlayer<T extends string> {
      * 根据 bgm 名称获取其 AudioRoute 实例
      * @param id 音频名称
      */
-    get(id: T): IAudioRoute | null;
+    get(id: string): IAudioRoute | null;
 
     /**
      * 添加一个 bgm
      * @param id 要添加的 bgm 的名称
      * @param url 指定 bgm 的加载地址
      */
-    addBGMFromURL(id: T, url: string): void;
+    addBGMFromURL(id: string, url: string): void;
 
     /**
      * 移除一个 bgm
      * @param id 要移除的 bgm 的名称
      */
-    removeBgm(id: T): void;
+    removeBgm(id: string): void;
 
     /**
      * 播放一个 bgm
      * @param id 要播放的 bgm 名称
      * @param when 播放开始时刻，单位秒
      */
-    play(id: T, when?: number): void;
+    play(id: string, when?: number): void;
 
     /**
      * 继续当前的 bgm

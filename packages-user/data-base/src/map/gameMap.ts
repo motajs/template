@@ -134,6 +134,10 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         }
     }
 
+    setTitle(title: string): void {
+        this.title = title;
+    }
+
     dirty(): boolean {
         if (this.selfDirty) return true;
         for (const layer of this.layerList) {

@@ -90,8 +90,11 @@ const STATUS_ICON_ALIASES: ReadonlyArray<readonly [number, string]> = [
 const ICON_CELL_SIZE = 32;
 
 export class ClientLoaderHook implements IClientLoaderHook {
+    /** 已加载的位图图像 */
     private readonly bitmaps: Map<string, ImageBitmap> = new Map();
+    /** 已加载的音频二进制文件 */
     private readonly sounds: Map<string, Uint8Array> = new Map();
+    /** 所捕获的 bgm 列表 */
     private readonly bgms: Map<string, string> = new Map();
 
     async onExtraConfigLoaded(loader: IMotaDataLoader): Promise<void> {
@@ -156,6 +159,7 @@ export class ClientLoaderHook implements IClientLoaderHook {
             state.loader.getConfig<ITextureListFile>('texture-list');
         let imageIndex = 0;
 
+        // 图像文件
         if (textureFile) {
             for (const entry of textureFile.textures) {
                 const bitmap = this.bitmaps.get(entry.source);
@@ -204,6 +208,7 @@ export class ClientLoaderHook implements IClientLoaderHook {
             }
         }
 
+        // 图标文件
         const iconsBitmap = this.bitmaps.get('icons.png');
         if (iconsBitmap) {
             for (const [row, alias] of STATUS_ICON_ALIASES) {
@@ -233,13 +238,14 @@ export class ClientLoaderHook implements IClientLoaderHook {
 
         state.materials.buildAssets();
 
+        // 音乐与音频文件
         for (const [id, url] of this.bgms) {
-            state.bgmPlayer.addBGMFromURL(id as BgmIds, url);
+            state.bgmPlayer.addBGMFromURL(id, url);
         }
 
         const soundTasks: Promise<void>[] = [];
         for (const [id, data] of this.sounds) {
-            soundTasks.push(state.soundPlayer.add(id as SoundIds, data));
+            soundTasks.push(state.soundPlayer.add(id, data));
         }
         await Promise.all(soundTasks);
     }

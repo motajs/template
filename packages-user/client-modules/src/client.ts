@@ -49,8 +49,8 @@ export class ClientCore extends CoreState implements IClientCore {
     // Layer 4 渲染基础层
     readonly save: ISaveSystem;
     readonly audioContext: IMotaAudioContext;
-    readonly soundPlayer: ISoundPlayer<SoundIds>;
-    readonly bgmPlayer: IBGMPlayer<BgmIds>;
+    readonly soundPlayer: ISoundPlayer;
+    readonly bgmPlayer: IBGMPlayer;
     readonly rafExcitation: IExcitation<number>;
     readonly excitationDivider: IExcitationDivider<number>;
     readonly renderer: IRenderTreeRoot;

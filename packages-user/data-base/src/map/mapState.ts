@@ -40,7 +40,7 @@ export class MapState implements IMapState {
     fromRaw(raw: IMapRawData): IGameMap | null {
         let length = 0;
         const entries = Object.entries(raw.map);
-        for (const [_, map] of Object.entries(raw.map)) {
+        for (const map of Object.values(raw.map)) {
             if (length > 0 && map.length !== length) {
                 logger.error(
                     60,
@@ -66,7 +66,7 @@ export class MapState implements IMapState {
         // 设置楼层图块数据
         const height = length / raw.width;
         const state = this.createMap(raw.floorId, raw.width, height);
-        (state as GameMap).title = raw.title;
+        state.setTitle(raw.title);
         for (const [zIndex, map] of entries) {
             const z = Number(zIndex);
             const alias = raw.layerAlias[z];

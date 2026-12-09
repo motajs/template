@@ -728,6 +728,12 @@ export interface IGameMap
     setEventLayer(layer: IMapLayer | null): void;
 
     /**
+     * 设置地图名称
+     * @param title 地图名称
+     */
+    setTitle(title: string): void;
+
+    /**
      * 当前地图是否为脏，相对于参考基准，当任意图层或地图设置发生变化时为脏。
      * 地图相对于参考基准变化时一定为 `true`，但为 `true` 时地图不一定相对参考基准发生了变化。
      * 此标记仅针对静态图层和本地图的地图设置，动态图块的改动不会影响此值。

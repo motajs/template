@@ -16,6 +16,7 @@ export interface IDefaultDataLoaderHook extends IMotaDataLoaderHooks {
 }
 
 export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
+    /** 当前已加载完成的地图 */
     private readonly loadedMaps: IMapRawData[] = [];
 
     getLoadedMaps(): readonly IMapRawData[] {

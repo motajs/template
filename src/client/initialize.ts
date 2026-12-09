@@ -22,6 +22,7 @@ export class MainClientPlugin implements IClientPluginDefine {
     clientDeps: readonly string[] = [];
     dataDeps: readonly string[] = [];
 
+    /** 加载器钩子 */
     private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
 
     awake(state: IClientCore): void {

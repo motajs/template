@@ -25,6 +25,7 @@ export class MainDataPlugin implements IDataMainPlugin {
 
     weak!: ICombatWeakHandler;
 
+    /** 加载器钩子 */
     private readonly loaderHook: IDefaultDataLoaderHook =
         new DefaultDataLoaderHook();
 
