@@ -64,29 +64,6 @@ class Uint8LoadProcessor implements IUint8Processor {
     }
 }
 
-/** 图标切片索引与别名映射，对应旧版 icons.png 的纵向 32x32 切分 */
-const STATUS_ICON_ALIASES: ReadonlyArray<readonly [number, string]> = [
-    [1, 'icon-lv.png'],
-    [2, 'icon-hpmax.png'],
-    [3, 'icon-hp.png'],
-    [4, 'icon-atk.png'],
-    [5, 'icon-def.png'],
-    [6, 'icon-mdef.png'],
-    [7, 'icon-money.png'],
-    [8, 'icon-exp.png'],
-    [9, 'icon-up.png'],
-    [10, 'icon-book.png'],
-    [11, 'icon-fly.png'],
-    [12, 'icon-toolbox.png'],
-    [13, 'icon-keyboard.png'],
-    [14, 'icon-shop.png'],
-    [15, 'icon-save.png'],
-    [16, 'icon-load.png'],
-    [17, 'icon-settings.png'],
-    [24, 'icon-equipbox.png'],
-    [25, 'icon-mana.png']
-];
-
 const ICON_CELL_SIZE = 32;
 
 export class ClientLoaderHook implements IClientLoaderHook {
@@ -203,34 +180,6 @@ export class ClientLoaderHook implements IClientLoaderHook {
                     state.materials.addImage(bitmap, {
                         index: imageIndex++,
                         alias: entry.source
-                    });
-                }
-            }
-        }
-
-        // 图标文件
-        const iconsBitmap = this.bitmaps.get('icons.png');
-        if (iconsBitmap) {
-            for (const [row, alias] of STATUS_ICON_ALIASES) {
-                const canvas = document.createElement('canvas');
-                canvas.width = ICON_CELL_SIZE;
-                canvas.height = ICON_CELL_SIZE;
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.drawImage(
-                        iconsBitmap,
-                        0,
-                        row * ICON_CELL_SIZE,
-                        ICON_CELL_SIZE,
-                        ICON_CELL_SIZE,
-                        0,
-                        0,
-                        ICON_CELL_SIZE,
-                        ICON_CELL_SIZE
-                    );
-                    state.materials.addImage(canvas, {
-                        index: imageIndex++,
-                        alias
                     });
                 }
             }
