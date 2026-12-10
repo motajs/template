@@ -16,22 +16,13 @@
 
 ---
 
-## 2. `enemy.jsonc` 缺失内容（对照 `public/project/enemys.js`）
-
-`IEnemyRawData`（`packages-user/data-common/src/store/types.ts`）及 `src/content/enemy.jsonc` 暂时无法补全以下字段：
-
-1. `notBomb`：是否不可被炸弹/圣锤击杀。
-2. `bigImage`：大怪物贴图配置。
-
----
-
-## 3. 地图接口与额外字段
+## 2. 地图接口与额外字段
 
 - `IMapRawData`（`packages-user/data-common/src/store/types.ts`）与 `GameMap`（`packages-user/data-base/src/map/gameMap.ts`）已补充 `title` 等基础字段，但 `GameMap` / `IGameMap` 上尚未消费或暴露 `name`、`canFlyTo`、`canFlyFrom`、`canUseQuickShop`、`cannotViewMap`、`defaultGround`、`ratio`、`bgm`、`images`、`weather` 等楼层运行期属性。
 
 ---
 
-## 4. 渲染端资源列表类型定义缺口（`.list.jsonc`）
+## 3. 渲染端资源列表类型定义缺口（`.list.jsonc`）
 
 1. **`IClientTextureListConfig`（`packages-user/client-modules/src/common.ts`）无法表达现有纹理需求**：
    - 缺少 `Autotile` 类型的配置字段（`identifier: number` 与 `autotileType: AutotileType`），`TextureReadType` 与 `TextureUsage` 中也无对应枚举值。

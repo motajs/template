@@ -469,6 +469,16 @@ export function createSpecials(
         )
     );
 
+    // 27 - 不可轰炸
+    map.set(
+        27,
+        defineNonePropertySpecial(27, {
+            name: '不可轰炸',
+            desc: '无法被炸弹或圣锤等道具直接消灭。',
+            color: '#DDD'
+        })
+    );
+
     // 重要！！！下面这一行的注释不要删
     //#endregion
 
