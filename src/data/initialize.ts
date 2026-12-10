@@ -18,6 +18,16 @@ import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
 import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks } from './hook';
+import { isNil } from 'lodash-es';
+
+interface IFaceBindingEntry {
+    /** 朝向方向 */
+    readonly dir: FaceDirection;
+    /** 绑定的目标图块数字 */
+    readonly num: number;
+    /** 声明该绑定的来源图块数字 */
+    readonly source: number;
+}
 
 export class MainDataPlugin implements IDataMainPlugin {
     readonly id: string = 'main-data-plugin';
@@ -84,11 +94,14 @@ export class MainDataPlugin implements IDataMainPlugin {
         for (const tile of tiles) {
             state.tileStore.addTile(tile);
         }
+        this.registerRoleFaces(state, tiles);
+
         const enemies =
             state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
         for (const enemy of enemies) {
             state.enemyStore.addEnemy(enemy);
         }
+
         const items =
             state.loader.getConfig<IItemRawData<IHeroAttr>[]>('item') ?? [];
         for (const item of items) {
@@ -120,5 +133,93 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.hero.createLocation(location, dir);
         const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
         state.hero.location.setFloor(initFloor);
+    }
+
+    /**
+     * 注册朝向绑定信息
+     * @param state 数据端主对象
+     * @param tiles 需要初始化的图块列表
+     */
+    private registerRoleFaces(state: ICoreState, tiles: ITileRawData[]) {
+        const groups: IFaceBindingEntry[][] = [];
+        const numToGroup = new Map<number, number>();
+
+        // 扫描朝向信息，生成朝向图
+        for (const tile of tiles) {
+            if (!tile.faceIds || tile.faceIds.length === 0) continue;
+            let groupIndex = -1;
+            for (const [, num] of tile.faceIds) {
+                const existing = numToGroup.get(num);
+                if (isNil(existing) || groupIndex === existing) continue;
+                if (groupIndex === -1) {
+                    groupIndex = existing;
+                } else {
+                    for (const entry of groups[existing]) {
+                        numToGroup.set(entry.num, groupIndex);
+                    }
+                    groups[groupIndex].push(...groups[existing]);
+                    groups[existing] = [];
+                }
+            }
+            if (groupIndex === -1) {
+                groupIndex = groups.length;
+                groups.push([]);
+            }
+            for (const [dir, num] of tile.faceIds) {
+                groups[groupIndex].push({ dir, num, source: tile.num });
+                numToGroup.set(num, groupIndex);
+            }
+        }
+
+        // 绑定朝向图并进行冲突检查
+        for (const group of groups) {
+            if (group.length === 0) continue;
+            const dirToEntry = new Map<FaceDirection, IFaceBindingEntry>();
+            const numToEntry = new Map<number, IFaceBindingEntry>();
+            let conflict = false;
+
+            for (const entry of group) {
+                const prevByDir = dirToEntry.get(entry.dir);
+                if (prevByDir && prevByDir.num !== entry.num) {
+                    logger.warn(
+                        1002,
+                        prevByDir.source.toString(),
+                        prevByDir.num.toString(),
+                        entry.dir.toString(),
+                        entry.source.toString(),
+                        entry.num.toString()
+                    );
+                    conflict = true;
+                    break;
+                }
+                const prevByNum = numToEntry.get(entry.num);
+                if (prevByNum && prevByNum.dir !== entry.dir) {
+                    logger.warn(
+                        1002,
+                        prevByNum.source.toString(),
+                        prevByNum.num.toString(),
+                        prevByNum.dir.toString(),
+                        entry.source.toString(),
+                        entry.num.toString()
+                    );
+                    conflict = true;
+                    break;
+                }
+                dirToEntry.set(entry.dir, entry);
+                numToEntry.set(entry.num, entry);
+            }
+            if (conflict) continue;
+
+            const downEntry = dirToEntry.get(FaceDirection.Down);
+            const firstEntry = group[0];
+            const rootDir = downEntry ? FaceDirection.Down : firstEntry.dir;
+            const rootNum = downEntry ? downEntry.num : firstEntry.num;
+
+            state.roleFace.malloc(rootNum, rootDir);
+            for (const [dir, entry] of dirToEntry) {
+                if (entry.num === rootNum) continue;
+                state.roleFace.bind(entry.num, rootNum, dir);
+            }
+        }
     }
 }

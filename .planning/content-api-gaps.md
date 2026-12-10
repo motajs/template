@@ -22,7 +22,6 @@
 
 1. `notBomb`：是否不可被炸弹/圣锤击杀。
 2. `bigImage`：大怪物贴图配置。
-3. `faceIds`：多朝向怪物图块映射（如 `bearDown` / `bearLeft` / `bearRight` / `bearUp`）。
 
 ---
 
@@ -37,7 +36,6 @@
 1. **`IClientTextureListConfig`（`packages-user/client-modules/src/common.ts`）无法表达现有纹理需求**：
    - 缺少 `Autotile` 类型的配置字段（`identifier: number` 与 `autotileType: AutotileType`），`TextureReadType` 与 `TextureUsage` 中也无对应枚举值。
    - 缺少 `Tileset` 类型的配置字段（`identifier: IIndexedIdentifier`、`cellWidth`、`cellHeight`）。
-   - 缺少将单张大图（如 `icons.png`）按网格切分并批量注册为具名图片别名（如 `icon-hp.png`、`icon-book.png`）的配置结构。
    - 目前 `src/content/texture/.list.jsonc` 保留了原有的 `{ textures: [...] }` 结构并在 `src/client/loader.ts` 中兼容解析。
 2. **`animation/.list.jsonc` 与 `font/.list.jsonc` 缺少类型定义与运行时管理器**：
    - `packages-user/client-modules/src/common.ts` 中未定义动画列表与字体列表的配置接口。

@@ -1,4 +1,4 @@
-import { IFacedTileLocator } from '../common';
+import { FaceDirection, IFacedTileLocator } from '../common';
 import { IReadonlyGameEvent } from '../event';
 
 //#region tile
@@ -65,6 +65,8 @@ export interface ITileRawData {
      * 不要将不满足条件的素材设为 `true`，这会大幅拖慢地图渲染速度。
      */
     readonly translucence: boolean;
+    /** 当前图块的朝向绑定信息，如果其他图块的朝向绑定也包含此图块，那么会合并，若产生冲突则所有绑定均失效 */
+    readonly faceIds: [dir: FaceDirection, num: number][];
 }
 
 export interface ITileStore {
