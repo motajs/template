@@ -6,20 +6,36 @@ import {
     ref,
     computed,
     onMounted,
-    shallowReactive
+    shallowReactive,
+    markRaw
 } from 'vue';
 import {
     Page,
     PageExpose,
     Thumbnail,
-    TipStore,
     IGameUIPropsBase,
-    MAP_BLOCK_WIDTH,
+    IMapRenderer,
+    ISaveRead,
     useKey
 } from '@user/client-base';
-import { HALF_HEIGHT, HALF_WIDTH, MAP_WIDTH, POP_BOX_WIDTH } from '@/client';
+import {
+    IHeroStateSave,
+    IMapState,
+    IMapStoreSave,
+    MapState
+} from '@user/data-base';
+import { IHeroAttr } from '@user/data-common';
+import {
+    HALF_HEIGHT,
+    HALF_WIDTH,
+    MAP_BLOCK_WIDTH,
+    MAP_WIDTH,
+    POP_BOX_WIDTH
+} from '@/client';
+import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
 import { getConfirm } from './choices';
+import { isNil } from 'lodash-es';
 
 /** 存档缩略图尺寸 */
 export const SAVE_ITEM_SIZE = MAP_BLOCK_WIDTH * 10;
@@ -42,6 +58,15 @@ const enum SaveMode {
     Other
 }
 
+export interface ISavePreviewData {
+    /** 预览地图使用的临时楼层 id */
+    readonly previewFloorId: string;
+    /** 存档时刻的勇士基础属性 */
+    readonly hero: IHeroAttr;
+    /** 存档时间戳 */
+    readonly time: number;
+}
+
 export interface SaveProps extends IGameUIPropsBase, DefaultProps {
     loc: ElementLocator;
     mode: SaveMode;
@@ -52,7 +77,9 @@ export interface SaveItemProps extends DefaultProps {
     index: number;
     selected: boolean;
     inDelete: boolean;
-    data: SaveData | null;
+    data: ISavePreviewData | null;
+    maps: IMapState;
+    renderer: IMapRenderer;
 }
 
 export type SaveEmits = {
@@ -70,7 +97,7 @@ const saveProps = {
 } satisfies SetupComponentOptions<SaveProps, SaveEmits, keyof SaveEmits>;
 
 const saveBtnProps = {
-    props: ['loc', 'index', 'selected', 'inDelete', 'data']
+    props: ['loc', 'index', 'selected', 'inDelete', 'data', 'maps', 'renderer']
 } satisfies SetupComponentOptions<SaveItemProps>;
 
 export const SaveItem = defineComponent<SaveItemProps>(props => {
@@ -90,17 +117,15 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     });
     const statusText = computed(() => {
         if (!props.data) return '';
-        else {
-            const hero = props.data.data.hero;
-            const hp = core.formatBigNumber(hero.hp);
-            const atk = core.formatBigNumber(hero.atk);
-            const def = core.formatBigNumber(hero.def);
-            return `${hp}/${atk}/${def}`;
-        }
+        const hero = props.data.hero;
+        const hp = formatNumber(hero.hp);
+        const atk = formatNumber(hero.atk);
+        const def = formatNumber(hero.def);
+        return `${hp}/${atk}/${def}`;
     });
     const timeText = computed(() => {
-        if (!props.data) return '';
-        const date = new Date(props.data.data.time);
+        if (!props.data || props.data.time <= 0) return '';
+        const date = new Date(props.data.time);
         return date.toLocaleString();
     });
 
@@ -109,16 +134,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
         else return 'white';
     });
 
-    const floorId = computed(() => props.data?.data.floorId ?? 'empty');
-    const mapBlocks = computed(() => {
-        if (!props.data) return [];
-        else {
-            const currData = props.data.data;
-            const map = core.maps.loadMap(currData.maps, currData.floorId);
-            core.extractBlocksForUI(map, currData.hero.flags); // 这一步会向map写入blocks
-            return map.blocks;
-        }
-    });
+    const floorId = computed(() => props.data?.previewFloorId ?? '');
 
     return () => (
         <container loc={props.loc}>
@@ -142,10 +158,8 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
                 loc={imgLoc.value}
                 padStyle="gray"
                 floorId={floorId.value}
-                map={mapBlocks.value}
-                hero={props.data?.data.hero}
-                all
-                noHD
+                maps={props.maps}
+                renderer={props.renderer}
                 size={(w.value - 4) / MAP_WIDTH}
                 noevent
             />
@@ -178,7 +192,10 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         const inDelete = ref(false);
         const pageRef = ref<PageExpose>();
 
-        const saveData: Record<number, SaveData | null> = shallowReactive({});
+        const saveData: Record<number, ISavePreviewData | null> =
+            shallowReactive({});
+        const previewMaps = markRaw(new MapState(props.state));
+        const refCache = new Map<string, Map<number, Uint32Array>>();
 
         const width = computed(() => props.loc[2] ?? 200);
         const height = computed(() => props.loc[3] ?? 200);
@@ -196,18 +213,18 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         const contentLoc = computed<ElementLocator>(() => {
             const cx = width.value / 2;
             const cy = (height.value - SAVE_DOWN_PAD) / 2;
-            return [cx, cy, grid.value.width, grid.value.height, 0.5, 0.5];
+            return [cx, cy, grid.value.width, grid.value.height];
         });
 
         const deleteLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
-            return [pad, height.value - 13, void 0, void 0, 0, 1];
+            return [pad, height.value - 13];
         });
 
         const exitLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
             const right = width.value - pad;
-            return [right, height.value - 13, void 0, void 0, 1, 1];
+            return [right, height.value - 13];
         });
 
         //#region 数据信息
@@ -227,29 +244,75 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
             return page * (grid.value.count - 1) + posIndex - 1;
         };
 
+        /** 构建预览地图 */
+        const buildPreview = (
+            posIndex: number,
+            saveRead: ISaveRead | null
+        ): ISavePreviewData | null => {
+            if (!saveRead) return null;
+            const heroSave = saveRead.data.get(
+                '@system/hero'
+            ) as IHeroStateSave<IHeroAttr>;
+            const mapSave = saveRead.data.get('@system/maps') as IMapStoreSave;
+            if (!heroSave || !mapSave) return null;
+            const realFloorId = heroSave.location.floorId;
+            const previewFloorId = `__save_preview_${posIndex}`;
+            if (isNil(realFloorId)) return null;
+            const raw = props.state.mapStore.getMap(realFloorId);
+            if (!raw) return null;
+            const gameMap = previewMaps.fromRaw({
+                ...raw,
+                floorId: previewFloorId
+            });
+            if (!gameMap) return null;
+
+            // 地图需要设置参考地图才可以读取存档
+            const refMap = refCache.getOrInsertComputed(realFloorId, () => {
+                const map = new Map<number, Uint32Array>();
+                for (const [z, arr] of Object.entries(raw.map)) {
+                    map.set(Number(z), new Uint32Array(arr));
+                }
+                return map;
+            });
+            gameMap.compareWith(refMap);
+
+            const floorSave = mapSave?.floors.get(realFloorId);
+            if (floorSave) {
+                gameMap.loadState(floorSave, saveRead.compression);
+            }
+
+            return {
+                previewFloorId,
+                hero: heroSave.attribute.values,
+                time: 0
+            };
+        };
+
         const updateDataList = async (page: number) => {
-            const promises: Promise<SaveData | null>[] = [getSave(0)];
+            const promises: Promise<ISaveRead | null>[] = [
+                props.state.save.load(-1)
+            ];
             for (let i = 1; i < grid.value.count; i++) {
                 const index = getIndex(i, page);
-                promises.push(getSave(index + 1));
+                promises.push(props.state.save.load(index + 1));
             }
             const before = page;
             const data = await Promise.all(promises);
             if (now.value !== before) return;
+            props.state.replaySystem.disable();
             data.forEach((v, i) => {
-                if (v) {
-                    saveData[i] = v;
-                } else {
-                    saveData[i] = null;
-                }
+                saveData[i] = buildPreview(i, v);
             });
+            props.state.replaySystem.revert();
         };
 
-        onMounted(() => {
-            const startIndex = getPosIndex(core.saves.saveIndex);
+        onMounted(async () => {
+            const lastSlot = await props.state.save.getLastSlot();
+            const slotIndex = lastSlot > 0 ? lastSlot - 1 : 0;
+            const startIndex = getPosIndex(slotIndex);
             selected.value = startIndex - 1;
             pageRef.value?.changePage(
-                Math.floor(core.saves.saveIndex / (grid.value.count - 1))
+                Math.floor(slotIndex / (grid.value.count - 1))
             );
             updateDataList(now.value);
         });
@@ -270,8 +333,8 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                 const confirm = await getConfirm(
                     props.controller,
                     `确认要删除存档 ${index + 1}？`,
-                    [HALF_WIDTH, HALF_HEIGHT, void 0, void 0, 0.5, 0.5],
-                    POP_BOX_WIDTH,
+                    [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
+                    [0.5, 0.5],
                     { winskin: 'winskin.png' }
                 );
                 if (confirm) {
@@ -402,7 +465,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                     onPageChange={updateDataList}
                 >
                     {(page: number) => (
-                        <container loc={contentLoc.value}>
+                        <container loc={contentLoc.value} anc={[0.5, 0.5]}>
                             {grid.value.locs.map((v, i) => {
                                 const count = grid.value.count;
                                 const rawIndex = (count - 1) * page + i;
@@ -415,6 +478,8 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                                         selected={selected.value === i}
                                         inDelete={inDelete.value}
                                         data={saveData[i]}
+                                        maps={previewMaps}
+                                        renderer={props.state.expandMapRenderer}
                                         onClick={() => emitSave(index - 1)}
                                         onEnter={() => (selected.value = i)}
                                     />
@@ -426,6 +491,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                 <text
                     text="删除模式"
                     loc={deleteLoc.value}
+                    anc={[0, 1]}
                     font={font}
                     zIndex={10}
                     fillStyle={inDelete.value ? 'red' : 'white'}
@@ -435,6 +501,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                 <text
                     text="返回游戏"
                     loc={exitLoc.value}
+                    anc={[1, 1]}
                     font={font}
                     zIndex={10}
                     onClick={exit}
@@ -465,7 +532,7 @@ export type SaveValidationFunction = (
  * 使用示例：
  * ```ts
  * const index = await selectSave(props.controller, [0, 0, 416, 416]);
- * if (index === -1) {
+ * if (index === -2) {
  *   // 如果用户未选择存档，而是关闭了存档。
  * } else if (index === 0) {
  *   // 用户选择了自动存档。
@@ -509,16 +576,16 @@ export function selectSave(
                     controller.close(instance);
                     res(index);
                 } else {
-                    TipStore.get('main-tip')?.drawTip(validation.message);
+                    // TipStore.get('main-tip')?.drawTip(validation.message);
                 }
             },
             onDelete: (index: number, exist: boolean) => {
                 if (!validate) return;
                 const validation = validateDelete(index, exist);
                 if (validation.valid) {
-                    core.removeSave(index);
+                    // instance.props.state.save.deleteSave(index + 1);
                 } else {
-                    TipStore.get('main-tip')?.drawTip(validation.message);
+                    // TipStore.get('main-tip')?.drawTip(validation.message);
                 }
             },
             onExit: () => {
@@ -548,7 +615,7 @@ export async function saveSave(
         props
     );
     if (index === -2) return false;
-    core.doSL(index + 1, 'save');
+    // TODO: 需要 ICoreState 暴露统一存盘接口后接入 state.save.save(index + 1, ...)
     return true;
 }
 
@@ -568,11 +635,7 @@ export async function saveLoad(
         props
     );
     if (index === -2) return false;
-    if (index === -1) {
-        core.doSL('autoSave', 'load');
-    } else {
-        core.doSL(index + 1, 'load');
-    }
+    // TODO: 需要 ICoreState 暴露统一读档接口后接入 state.save.load(...)
     return true;
 }
 
