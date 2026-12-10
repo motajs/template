@@ -459,7 +459,7 @@ export function createSpecials(
                         const name = special.getSpecialName();
                         const color = special.getNameColor();
                         const desc = special.getDescription();
-                        const item = `  ${list.length + 1}. \\r[${color}]${name}\\r: ${desc}`;
+                        const item = `  ${list.length + 1}. [c=${color}]${name}[/c]: ${desc}`;
                         list.push(item);
                     }
                     return prefix + list.join('\n');
