@@ -8,6 +8,7 @@ import {
     FaceDirection,
     IDataCommonExtended,
     ILocationHelper,
+    IMapImageData,
     IMapRawData,
     IMoverController,
     IObjectMovable,
@@ -644,8 +645,16 @@ export interface IGameMapHooks extends IHookBase {
 export interface IGameMapSave {
     /** 楼层背景 */
     readonly background: number;
+    /** 楼层名称 */
+    readonly title: string;
+    /** 楼层贴图列表 */
+    readonly images: readonly IMapImageData[];
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
     /** 该地图每一个图层的存档信息，键表示纵深，值对应图层存档数据 */
     readonly layers: ReadonlyMap<number, IMapLayerSave>;
+    /** 可存档的地图附着数据 */
+    readonly attached: ReadonlyMap<string, unknown>;
 }
 
 export interface IGameMap
@@ -671,6 +680,10 @@ export interface IGameMap
     readonly floorId: string;
     /** 楼层的名称 */
     readonly title: string;
+    /** 楼层贴图列表 */
+    readonly images: readonly IMapImageData[];
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
 
     /**
      * 添加图层，使用楼层预设的宽高
@@ -734,6 +747,18 @@ export interface IGameMap
     setTitle(title: string): void;
 
     /**
+     * 设置楼层贴图列表
+     * @param images 楼层贴图列表
+     */
+    setImages(images: readonly IMapImageData[]): void;
+
+    /**
+     * 设置宝石与血瓶的显伤倍率
+     * @param ratio 显伤倍率
+     */
+    setRatio(ratio: number): void;
+
+    /**
      * 当前地图是否为脏，相对于参考基准，当任意图层或地图设置发生变化时为脏。
      * 地图相对于参考基准变化时一定为 `true`，但为 `true` 时地图不一定相对参考基准发生了变化。
      * 此标记仅针对静态图层和本地图的地图设置，动态图块的改动不会影响此值。
@@ -745,6 +770,35 @@ export interface IGameMap
      * @param dirty 地图是否为脏
      */
     markDirty(dirty: boolean): void;
+
+    /**
+     * 给当前地图对象添加附着数据，往往用于自定义绑定在地图上的数据，
+     * 不会进入存档，需要存档的使用 `setSaveableAttachedData`。
+     * @param key 附着数据的键
+     * @param data 添加到该地图的附着数据
+     */
+    setAttachedData(key: string, data: unknown): void;
+
+    /**
+     * 获取指定的地图附着数据
+     * @param key 附着数据的键
+     */
+    getAttachedData<T>(key: string): T | undefined;
+
+    /**
+     * 给当前地图对象添加可存档的附着数据，不需要存档的使用 `setAttachedData`
+     * @param key 附着数据的键
+     * @param data 添加到该地图的附着数据
+     */
+    setSaveableAttachedData(key: string, data: ISaveableContent<unknown>): void;
+
+    /**
+     * 获取指定的可存档地图附着数据
+     * @param key 附着数据的键
+     */
+    getSaveableAttachedData<T extends ISaveableContent<unknown>>(
+        key: string
+    ): T | undefined;
 }
 
 //#endregion

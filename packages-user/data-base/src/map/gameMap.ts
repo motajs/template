@@ -17,6 +17,8 @@ import {
 import {
     IDataCommon,
     ILocationIndexer,
+    IMapImageData,
+    ISaveableContent,
     ITileStore,
     MapLocIndexer,
     SaveCompression,
@@ -37,12 +39,22 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
     /** 图层钩子映射 */
     private layerHookMap: Map<IMapLayer, IMapLayerHookController> = new Map();
 
+    /** 不进存档的附着数据 */
+    private readonly attachedData: Map<string, unknown> = new Map();
+    /** 可存档的附着数据 */
+    private readonly saveableAttachedData: Map<
+        string,
+        ISaveableContent<unknown>
+    > = new Map();
+
     /** 坐标索引器 */
     readonly indexer: ILocationIndexer = new MapLocIndexer();
 
     active: boolean = false;
     eventLayer: IMapLayer | null = null;
     title: string = '';
+    images: readonly IMapImageData[] = [];
+    ratio: number = 1;
 
     /** 楼层自身脏标记 */
     private selfDirty: boolean = false;
@@ -117,6 +129,7 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         return this.backgroundTile;
     }
 
+    @shouldReplay('Setting game map active status should be replayed.')
     setActiveStatus(active: boolean): void {
         this.active = active;
     }
@@ -136,6 +149,36 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
 
     setTitle(title: string): void {
         this.title = title;
+    }
+
+    setImages(images: readonly IMapImageData[]): void {
+        this.images = images;
+    }
+
+    @shouldReplay('Setting game map ratio should be replayed.')
+    setRatio(ratio: number): void {
+        this.ratio = ratio;
+    }
+
+    setAttachedData(key: string, data: unknown): void {
+        this.attachedData.set(key, data);
+    }
+
+    getAttachedData<T>(key: string): T | undefined {
+        return this.attachedData.get(key) as T | undefined;
+    }
+
+    setSaveableAttachedData(
+        key: string,
+        data: ISaveableContent<unknown>
+    ): void {
+        this.saveableAttachedData.set(key, data);
+    }
+
+    getSaveableAttachedData<T extends ISaveableContent<unknown>>(
+        key: string
+    ): T | undefined {
+        return this.saveableAttachedData.get(key) as T | undefined;
     }
 
     dirty(): boolean {
@@ -182,18 +225,35 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
                 layers.set(layer.zIndex, save);
             }
         }
+        const attached = new Map<string, unknown>();
+        for (const [key, content] of this.saveableAttachedData) {
+            attached.set(key, content.saveState(compression));
+        }
         return {
             background: this.backgroundTile,
-            layers
+            title: this.title,
+            images: structuredClone(this.images),
+            ratio: this.ratio,
+            layers,
+            attached
         };
     }
 
     loadState(save: IGameMapSave, compression: SaveCompression): void {
         this.setBackground(save.background);
+        this.setTitle(save.title);
+        this.setImages(save.images);
+        this.setRatio(save.ratio);
         for (const layer of this.layerList) {
             const layerSave = save.layers.get(layer.zIndex);
             if (!layerSave) continue;
             layer.loadState(layerSave, compression);
+        }
+        if (save.attached) {
+            for (const [key, content] of this.saveableAttachedData) {
+                if (!save.attached.has(key)) continue;
+                content.loadState(save.attached.get(key), compression);
+            }
         }
         this.markDirty(false);
     }

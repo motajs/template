@@ -18,7 +18,8 @@
 
 ## 2. 地图接口与额外字段
 
-- `IMapRawData`（`packages-user/data-common/src/store/types.ts`）与 `GameMap`（`packages-user/data-base/src/map/gameMap.ts`）已补充 `title` 等基础字段，但 `GameMap` / `IGameMap` 上尚未消费或暴露 `name`、`canFlyTo`、`canFlyFrom`、`canUseQuickShop`、`cannotViewMap`、`defaultGround`、`ratio`、`bgm`、`images`、`weather` 等楼层运行期属性。
+- `images`、`ratio` 已作为 `IGameMap` 直属成员实现，`defaultGround` 统一由 `IGameMap.setBackground` 处理，其余非事件楼层属性（`canFlyTo`、`canFlyFrom`、`canUseQuickShop`、`cannotViewMap`、`cannotMoveDirectly`、`underGround`、`upFloor`、`downFloor`、`flyPoint`、`color`、`weather`、`bgm`）已通过 `IMapAttachedData` 挂载至 `IGameMap` 附着数据。
+- 遗留缺口：天气系统尚未重构完成，因此 `weather` 目前仅保留类型与附着数据字段，暂未接入运行期天气渲染。
 
 ---
 

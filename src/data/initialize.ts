@@ -18,6 +18,7 @@ import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
 import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks } from './hook';
+import { attachMapData } from './map';
 import { isNil } from 'lodash-es';
 
 interface IFaceBindingEntry {
@@ -113,7 +114,9 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.maps.setMapList(mapList);
         for (const map of this.loaderHook.getLoadedMaps()) {
             state.mapStore.addMap(map);
-            state.maps.fromRaw(map);
+            const gameMap = state.maps.fromRaw(map);
+            if (!gameMap) continue;
+            attachMapData(gameMap, map);
         }
         if (coreConfig.floorAreas.length > 0) {
             state.maps.setArea(new Set([coreConfig.floorAreas]));

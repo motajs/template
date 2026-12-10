@@ -1,3 +1,5 @@
+import { ITileLocator } from './types';
+
 /**
  * 创建一个等待指定时间长度的 `Promise`
  * @param time 等待时间
@@ -43,4 +45,23 @@ export function matchArray<T>(
     });
 
     return [match, unmatch];
+}
+
+/**
+ * 将位置二元组转换为 `ITileLocator`
+ * @param tuple 位置元组
+ */
+export function tupleToLocator(tuple: readonly [number, number]): ITileLocator {
+    return { x: tuple[0], y: tuple[1] };
+}
+
+/**
+ * 将位置二元组转换为 `ITileLocator`，允许传入 `null` 或 `undefined`
+ * @param tuple 位置元组
+ */
+export function tupleToLocatorNullable(
+    tuple?: readonly [number, number] | null
+): ITileLocator | null {
+    if (!tuple) return null;
+    return { x: tuple[0], y: tuple[1] };
 }

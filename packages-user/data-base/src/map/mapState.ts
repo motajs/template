@@ -13,6 +13,7 @@ import {
 } from './types';
 import { GameMap } from './gameMap';
 import { logger } from '@motajs/common';
+import { isNil } from 'lodash-es';
 
 export class MapState implements IMapState {
     /** 楼层 id 到状态对象的映射 */
@@ -67,6 +68,12 @@ export class MapState implements IMapState {
         const height = length / raw.width;
         const state = this.createMap(raw.floorId, raw.width, height);
         state.setTitle(raw.title);
+        const bg = this.state.tileStore.num(raw.defaultGround);
+        if (!isNil(bg)) {
+            state.setBackground(bg);
+        }
+        state.setImages(raw.images ?? []);
+        state.setRatio(raw.ratio);
         for (const [zIndex, map] of entries) {
             const z = Number(zIndex);
             const alias = raw.layerAlias[z];

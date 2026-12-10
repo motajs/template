@@ -280,8 +280,6 @@ export interface IMapRawData {
     readonly floorId: string;
     /** 楼层名称 */
     readonly title: string;
-    /** 状态栏显示的短名称 */
-    readonly name: string;
     /** 地图宽度 */
     readonly width: number;
     /** 是否允许传送至此楼层 */
@@ -292,6 +290,16 @@ export interface IMapRawData {
     readonly canUseQuickShop: boolean;
     /** 是否禁止在浏览地图中查看本楼层 */
     readonly cannotViewMap: boolean;
+    /** 是否禁止在此楼层瞬移 */
+    readonly cannotMoveDirectly?: boolean;
+    /** 是否为地下层 */
+    readonly underGround?: boolean;
+    /** 上楼点坐标 */
+    readonly upFloor?: readonly [number, number];
+    /** 下楼点坐标 */
+    readonly downFloor?: readonly [number, number];
+    /** 楼传落点坐标 */
+    readonly flyPoint?: readonly [number, number];
     /** 默认地面图块 id */
     readonly defaultGround: string;
     /** 宝石与血瓶的显伤倍率 */
@@ -300,6 +308,8 @@ export interface IMapRawData {
     readonly bgm?: string;
     /** 楼层贴图列表 */
     readonly images?: readonly IMapImageData[];
+    /** 楼层默认画面色调 RGBA */
+    readonly color?: string;
     /** 楼层天气配置 */
     readonly weather?: readonly [string, number];
     /** 地图数组 */
