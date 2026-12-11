@@ -78,6 +78,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.addSaveableContent('@system/maps', state.maps);
         state.addSaveableContent('@system/enemy', state.enemyManager);
         state.addSaveableContent('@system/replay', state.replaySystem);
+        state.addSaveableContent('@system/metadata', state.meta);
     }
 
     async initialize(): Promise<void> {}

@@ -69,6 +69,8 @@ export interface IDataPluginDefine extends IPluginBase {
 
 //#endregion
 
+//#region 数据端主对象
+
 export interface ICoreStateConfig {
     /**
      * 加载启动器，用于适配不同加载环境。
@@ -98,6 +100,8 @@ export interface ICoreState
     readonly loader: IMotaDataLoader;
     /** 加载管理器 */
     readonly loadManager: ILoadManager;
+    /** 主对象的元信息存储对象 */
+    readonly meta: ISaveableContent<ICoreStateSaveMetadata>;
 
     /**
      * 根据 id 获取已加装的插件
@@ -128,3 +132,14 @@ export interface ICoreStateExtended {
     /** 当前对象对应的数据层主对象（Layer 3 对象） */
     readonly state: ICoreState;
 }
+
+//#endregion
+
+//#region 存档元信息
+
+export interface ICoreStateSaveMetadata {
+    /** 当前的存档日期 */
+    readonly date: Date;
+}
+
+//#endregion

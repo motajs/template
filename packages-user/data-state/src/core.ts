@@ -56,10 +56,12 @@ import {
     IPluginDefine,
     IPluginBase,
     ISaveableExecutor,
-    PluginStatus
+    PluginStatus,
+    ICoreStateSaveMetadata
 } from './types';
 import { IPluginOrderResult, orderPlugins } from './plugin';
 import { IMotaDataLoader, MotaDataLoader } from './loader';
+import { CoreStateMetadata } from './meta';
 
 export class CoreState
     extends Hookable<IDataCommonHooks>
@@ -90,6 +92,7 @@ export class CoreState
     // Layer 3 用户层，也就是最顶层的内容，一般仅用于初始化以及仅供渲染端调用的顶层模块
     readonly loader: IMotaDataLoader;
     readonly loadManager: ILoadManager;
+    readonly meta: ISaveableContent<ICoreStateSaveMetadata>;
 
     /** 可存档对象映射 */
     private readonly saveables: Map<string, ISaveableContent<any>> = new Map();
@@ -133,6 +136,7 @@ export class CoreState
         // L3 定义
         this.loadManager = new LoadManager();
         this.loader = new MotaDataLoader(this.loadManager, config.loadStarter);
+        this.meta = new CoreStateMetadata();
 
         this.loader.addCoreConfig('core', config.coreURL);
 

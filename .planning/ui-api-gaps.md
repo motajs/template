@@ -9,8 +9,8 @@
 涉及文件：`src/client/ui/save.tsx`、`src/client/ui/toolbar.tsx`、`src/client/ui/menu.tsx`
 
 1. **存档预览的剩余细节**
-    - `save.tsx` 已采用临时 `MapState` + `fromRaw` + `compareWith` + `loadState` 的方式接入 `Thumbnail` 预览。
-    - 仍缺：存档时间戳（`ISaveRead` / 可存档数据目前未记录保存时间）、缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
+    - `save.tsx` 已采用临时 `MapState` + `fromRaw` + `compareWith` + `loadState` 的方式接入 `Thumbnail` 预览，并通过 `@system/meta` 读取保存时间。
+    - 仍缺：缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
 
 2. **缺少统一存读档与撤回/重做的状态映射接口**
     - `ISaveSystem.save(id, state)`、`undoAutosave(current)`、`redoAutosave(current)` 需要传入 `Map<string, ISaveableContent<unknown>>`。

@@ -25,6 +25,7 @@ import {
     MapState
 } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
+import { ICoreStateSaveMetadata } from '@user/data-state';
 import {
     HALF_HEIGHT,
     HALF_WIDTH,
@@ -254,7 +255,10 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                 '@system/hero'
             ) as IHeroStateSave<IHeroAttr>;
             const mapSave = saveRead.data.get('@system/maps') as IMapStoreSave;
-            if (!heroSave || !mapSave) return null;
+            const metaSave = saveRead.data.get(
+                '@system/metadata'
+            ) as ICoreStateSaveMetadata;
+            if (!heroSave || !mapSave || !metaSave) return null;
             const realFloorId = heroSave.location.floorId;
             const previewFloorId = `__save_preview_${posIndex}`;
             if (isNil(realFloorId)) return null;
@@ -284,7 +288,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
             return {
                 previewFloorId,
                 hero: heroSave.attribute.values,
-                time: 0
+                time: metaSave.date.getTime()
             };
         };
 
