@@ -15,7 +15,7 @@ interface ISaveRecord {
     /** 存档压缩级别 */
     readonly compression: SaveCompression;
     /** 存档内容 */
-    readonly data: Map<string, unknown>;
+    readonly data: ReadonlyMap<string, unknown>;
 }
 
 interface IGlobalRecord {
@@ -91,13 +91,10 @@ export class SaveSystem implements ISaveSystem {
     }
 
     undoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
     ): ISaveRead | null {
         if (this.undoStack.length === 0) return null;
-        const data = new Map<string, unknown>();
-        for (const [key, content] of current) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+        const data = current.saveState(this.autosaveLevel);
         this.redoStack.push({ compression: this.autosaveLevel, data });
         if (this.redoStack.length > this.stackSize) {
             this.redoStack.splice(0, this.redoStack.length - this.stackSize);
@@ -106,13 +103,10 @@ export class SaveSystem implements ISaveSystem {
     }
 
     redoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
     ): ISaveRead | null {
         if (this.redoStack.length === 0) return null;
-        const data = new Map<string, unknown>();
-        for (const [key, content] of current) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+        const data = current.saveState(this.autosaveLevel);
         this.undoStack.push({ compression: this.autosaveLevel, data });
         if (this.undoStack.length > this.stackSize) {
             this.undoStack.splice(0, this.undoStack.length - this.stackSize);
@@ -128,11 +122,8 @@ export class SaveSystem implements ISaveSystem {
         return this.redoStack.slice();
     }
 
-    autosave(state: Map<string, ISaveableContent<unknown>>): void {
-        const data = new Map<string, unknown>();
-        for (const [key, content] of state) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+    autosave(state: ISaveableContent<ReadonlyMap<string, unknown>>): void {
+        const data = state.saveState(this.autosaveLevel);
         this.undoStack.push({ compression: this.autosaveLevel, data });
         this.redoStack.length = 0;
         if (this.undoStack.length > this.stackSize) {
@@ -162,23 +153,23 @@ export class SaveSystem implements ISaveSystem {
 
     async save(
         id: number,
-        state: Map<string, ISaveableContent<unknown>>
+        state: ISaveableContent<ReadonlyMap<string, unknown>>
     ): Promise<void> {
-        const t0 = performance.now();
-        const data = new Map<string, unknown>();
-        for (const [key, content] of state) {
-            data.set(key, content.saveState(this.commonSaveLevel));
-        }
+        performance.mark('save-mark-start');
+        const data = state.saveState(this.commonSaveLevel);
         const table = this.db.table<ISaveRecord, number>('saves');
         await table.put({ id, compression: this.commonSaveLevel, data });
         await this.setGlobal('lastSlot', id);
-        const t1 = performance.now();
-        if (t1 - t0 > this.saveTimeTolerance) {
-            logger.warn(
-                114,
-                (t1 - t0).toFixed(0),
-                this.saveTimeTolerance.toString()
-            );
+        performance.mark('save-mark-end');
+        const dt = performance.measure('save-mark', {
+            start: 'save-mark-start',
+            end: 'save-mark-end'
+        }).duration;
+        performance.clearMarks('save-mark-start');
+        performance.clearMarks('save-mark-end');
+        performance.clearMeasures('save-mark');
+        if (dt > this.saveTimeTolerance) {
+            logger.warn(114, dt.toFixed(0), this.saveTimeTolerance.toString());
         }
     }
 

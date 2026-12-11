@@ -36,7 +36,7 @@ export interface ISaveRead {
     /** 该存档的压缩等级 */
     readonly compression: SaveCompression;
     /** 该存档的数据 */
-    readonly data: Map<string, unknown>;
+    readonly data: ReadonlyMap<string, unknown>;
 }
 
 export interface ISaveSystem {
@@ -60,7 +60,7 @@ export interface ISaveSystem {
      * @param current 当前游戏状态，需要加入 `redo` 栈
      */
     undoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
     ): ISaveRead | null;
 
     /**
@@ -68,7 +68,7 @@ export interface ISaveSystem {
      * @param current 当前游戏状态，需要加入 `undo` 栈
      */
     redoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
     ): ISaveRead | null;
 
     /**
@@ -85,7 +85,7 @@ export interface ISaveSystem {
      * 进行自动存档，加入撤回栈
      * @param state 状态对象
      */
-    autosave(state: Map<string, ISaveableContent<unknown>>): void;
+    autosave(state: ISaveableContent<ReadonlyMap<string, unknown>>): void;
 
     /**
      * 将 `undo` 栈顶的自动存档真正存入 `IndexedDB`
@@ -99,7 +99,7 @@ export interface ISaveSystem {
      */
     save(
         id: number,
-        state: Map<string, ISaveableContent<unknown>>
+        state: ISaveableContent<ReadonlyMap<string, unknown>>
     ): Promise<void>;
 
     /**

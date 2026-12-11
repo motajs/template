@@ -1,5 +1,5 @@
 import { ElementLocator, IWheelEvent, Font } from '@motajs/render';
-import { DefaultProps } from '@motajs/render-vue';
+import { DefaultProps, lwh, wh } from '@motajs/render-vue';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import {
     defineComponent,
@@ -13,6 +13,7 @@ import {
     Page,
     PageExpose,
     Thumbnail,
+    IClientBase,
     IGameUIPropsBase,
     IMapRenderer,
     ISaveRead,
@@ -68,13 +69,11 @@ export interface ISavePreviewData {
     readonly time: number;
 }
 
-export interface SaveProps extends IGameUIPropsBase, DefaultProps {
-    loc: ElementLocator;
+export interface ISaveProps extends IGameUIPropsBase, DefaultProps {
     mode: SaveMode;
 }
 
 export interface SaveItemProps extends DefaultProps {
-    loc: ElementLocator;
     index: number;
     selected: boolean;
     inDelete: boolean;
@@ -95,7 +94,7 @@ export type SaveEmits = {
 const saveProps = {
     props: ['loc', 'controller', 'instance', 'mode', 'state'],
     emits: ['delete', 'emit', 'exit']
-} satisfies SetupComponentOptions<SaveProps, SaveEmits, keyof SaveEmits>;
+} satisfies SetupComponentOptions<ISaveProps, SaveEmits, keyof SaveEmits>;
 
 const saveBtnProps = {
     props: ['loc', 'index', 'selected', 'inDelete', 'data', 'maps', 'renderer']
@@ -105,8 +104,8 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     const font = Font.defaults({ size: 16 });
     const statusFont = Font.defaults({ size: 12 });
 
-    const w = computed(() => props.loc[2] ?? 200);
-    const h = computed(() => props.loc[3] ?? 200);
+    const [loc, w, h] = lwh(props);
+
     const lineWidth = computed(() => (props.selected ? 4 : 2));
     const imgLoc = computed<ElementLocator>(() => {
         const size = w.value - 4;
@@ -114,7 +113,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     });
 
     const name = computed(() => {
-        return props.index === 0 ? '自动存档' : `存档${props.index}`;
+        return props.index === -1 ? '自动存档' : `存档${props.index + 1}`;
     });
     const statusText = computed(() => {
         if (!props.data) return '';
@@ -138,7 +137,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     const floorId = computed(() => props.data?.previewFloorId ?? '');
 
     return () => (
-        <container loc={props.loc}>
+        <container loc={loc.value}>
             <text
                 text={name.value}
                 font={font}
@@ -182,7 +181,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     );
 }, saveBtnProps);
 
-export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
+export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
     (props, { emit }) => {
         const font = Font.defaults({ size: 18 });
         const pageFont = Font.defaults({ size: 14 });
@@ -198,8 +197,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         const previewMaps = markRaw(new MapState(props.state));
         const refCache = new Map<string, Map<number, Uint32Array>>();
 
-        const width = computed(() => props.loc[2] ?? 200);
-        const height = computed(() => props.loc[3] ?? 200);
+        const [width, height] = wh(props);
 
         const grid = computed<IGridLayoutData>(() =>
             adjustGrid(
@@ -239,9 +237,10 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         /**
-         * 获取存档的总序号，从 0 开始，用于数据交互。
+         * 获取存档的总序号，自动存档为 -1，其余存档从 0 开始，用于数据交互。
          */
         const getIndex = (posIndex: number, page: number) => {
+            if (posIndex === 0) return -1;
             return page * (grid.value.count - 1) + posIndex - 1;
         };
 
@@ -293,12 +292,10 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         const updateDataList = async (page: number) => {
-            const promises: Promise<ISaveRead | null>[] = [
-                props.state.save.load(-1)
-            ];
-            for (let i = 1; i < grid.value.count; i++) {
+            const promises: Promise<ISaveRead | null>[] = [];
+            for (let i = 0; i < grid.value.count; i++) {
                 const index = getIndex(i, page);
-                promises.push(props.state.save.load(index + 1));
+                promises.push(props.state.save.load(index));
             }
             const before = page;
             const data = await Promise.all(promises);
@@ -312,12 +309,12 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
 
         onMounted(async () => {
             const lastSlot = await props.state.save.getLastSlot();
-            const slotIndex = lastSlot > 0 ? lastSlot - 1 : 0;
-            const startIndex = getPosIndex(slotIndex);
-            selected.value = startIndex - 1;
-            pageRef.value?.changePage(
-                Math.floor(slotIndex / (grid.value.count - 1))
-            );
+            selected.value = getPosIndex(lastSlot);
+            if (lastSlot >= 0) {
+                pageRef.value?.changePage(
+                    Math.floor(lastSlot / (grid.value.count - 1))
+                );
+            }
             updateDataList(now.value);
         });
 
@@ -343,16 +340,14 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                 );
                 if (confirm) {
                     emit('delete', index, exist(posIndex));
-                    deleteData(posIndex);
+                    if (index !== -1 && exist(posIndex)) {
+                        deleteData(posIndex);
+                    }
                 }
             } else {
                 emit('emit', index, exist(posIndex));
             }
-            if (index === -1) {
-                selected.value = 0;
-            } else {
-                selected.value = (index % (grid.value.count - 1)) + 1;
-            }
+            selected.value = posIndex;
         };
 
         const toggleDelete = () => {
@@ -368,13 +363,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
 
         const key = useKey(props.state.hotkey.system)!;
         key.implement('@common/confirm', () => {
-            if (selected.value === 0) {
-                emitSave(-1);
-            } else {
-                emitSave(
-                    (grid.value.count - 1) * now.value + selected.value - 1
-                );
-            }
+            emitSave(getIndex(selected.value, now.value));
         });
         key.implement('@common/exit', exit);
         key.implement('@ui/save', () => {
@@ -458,7 +447,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         return () => (
-            <container loc={props.loc}>
+            <container>
                 <Page
                     ref={pageRef}
                     loc={[0, 0, width.value, height.value - 10]}
@@ -471,9 +460,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                     {(page: number) => (
                         <container loc={contentLoc.value} anc={[0.5, 0.5]}>
                             {grid.value.locs.map((v, i) => {
-                                const count = grid.value.count;
-                                const rawIndex = (count - 1) * page + i;
-                                const index = i === 0 ? 0 : rawIndex;
+                                const index = getIndex(i, page);
                                 return (
                                     <SaveItem
                                         key={index}
@@ -484,7 +471,7 @@ export const Save = defineComponent<SaveProps, SaveEmits, keyof SaveEmits>(
                                         data={saveData[i]}
                                         maps={previewMaps}
                                         renderer={props.state.expandMapRenderer}
-                                        onClick={() => emitSave(index - 1)}
+                                        onClick={() => emitSave(index)}
                                         onEnter={() => (selected.value = i)}
                                     />
                                 );
@@ -529,9 +516,81 @@ export type SaveValidationFunction = (
     exist: boolean
 ) => SaveValidation;
 
+interface ISelectSaveResult {
+    /** 选中的存档索引 */
+    readonly index: number;
+    /** 当前客户端状态对象 */
+    readonly state: IClientBase;
+}
+
 /**
  * 打开存读档界面并让用户选择一个存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
- * 参数参考 {@link SaveProps}，事件不可自定义。
+ * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
+ * @param controller 在哪个控制器上打开
+ * @param loc 存读档界面的坐标
+ * @param mode 存档界面的模式，包括 `SaveMode.Save` 和 `SaveMode.Load` 两种模式
+ * @param validate 自定义验证函数，对于不符合验证规则的会提示无法选择
+ * @param props 传递给存读档界面的参数
+ * @returns 选择的存档索引
+ */
+function selectSaveInternal(
+    controller: IUIController<IGameUIPropsBase>,
+    loc: ElementLocator,
+    mode: SaveMode,
+    validate?: SaveValidationFunction,
+    props?: ISaveProps
+): Promise<ISelectSaveResult> {
+    const validateDelete = (index: number, exist: boolean): SaveValidation => {
+        if (index === -1) {
+            return { message: '不能删除自动存档！', valid: false };
+        } else {
+            return { message: '无法删除该存档！', valid: exist };
+        }
+    };
+
+    const { promise, resolve } = Promise.withResolvers<ISelectSaveResult>();
+
+    const instance = controller.open(SaveUI, {
+        loc,
+        ...props,
+        mode,
+        onEmit: (index: number, exist: boolean) => {
+            // TODO: 现在只能通过这种方式获取 state，能不能有其他更合理方式？
+            const pb = controller.createPropsBase(instance);
+            if (!validate) {
+                controller.close(instance);
+                resolve({ index, state: pb.state });
+                return;
+            }
+            const validation = validate(index, exist);
+            if (validation.valid) {
+                controller.close(instance);
+                resolve({ index, state: pb.state });
+            } else {
+                pb.state.emitTip(validation.message);
+            }
+        },
+        onDelete: (index: number, exist: boolean) => {
+            const pb = controller.createPropsBase(instance);
+            const validation = validateDelete(index, exist);
+            if (validation.valid) {
+                pb.state.save.deleteSave(index);
+            } else {
+                pb.state.emitTip(validation.message);
+            }
+        },
+        onExit: () => {
+            const pb = controller.createPropsBase(instance);
+            resolve({ index: -2, state: pb.state });
+        }
+    });
+
+    return promise;
+}
+
+/**
+ * 打开存读档界面并让用户选择一个存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
+ * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
  *
  * 使用示例：
  * ```ts
@@ -546,6 +605,8 @@ export type SaveValidationFunction = (
  * ```
  * @param controller 在哪个控制器上打开
  * @param loc 存读档界面的坐标
+ * @param mode 存档界面的模式，包括 `SaveMode.Save` 和 `SaveMode.Load` 两种模式
+ * @param validate 自定义验证函数，对于不符合验证规则的会提示无法选择
  * @param props 传递给存读档界面的参数
  * @returns 选择的存档索引
  */
@@ -554,55 +615,25 @@ export function selectSave(
     loc: ElementLocator,
     mode: SaveMode,
     validate?: SaveValidationFunction,
-    props?: SaveProps
+    props?: ISaveProps
 ) {
-    const validateDelete = (index: number, exist: boolean): SaveValidation => {
-        if (index === -1) {
-            return { message: '不能删除自动存档！', valid: false };
-        } else {
-            return { message: '无法删除该存档！', valid: exist };
-        }
-    };
-
-    return new Promise<number>(res => {
-        const instance = controller.open(SaveUI, {
-            loc,
-            ...props,
-            mode,
-            onEmit: (index: number, exist: boolean) => {
-                if (!validate) {
-                    controller.close(instance);
-                    res(index);
-                    return;
-                }
-                const validation = validate(index, exist);
-                if (validation.valid) {
-                    controller.close(instance);
-                    res(index);
-                } else {
-                    // TipStore.get('main-tip')?.drawTip(validation.message);
-                }
-            },
-            onDelete: (index: number, exist: boolean) => {
-                if (!validate) return;
-                const validation = validateDelete(index, exist);
-                if (validation.valid) {
-                    // instance.props.state.save.deleteSave(index + 1);
-                } else {
-                    // TipStore.get('main-tip')?.drawTip(validation.message);
-                }
-            },
-            onExit: () => {
-                res(-2);
-            }
-        });
-    });
+    return selectSaveInternal(controller, loc, mode, validate, props).then(
+        result => result.index
+    );
 }
 
+/**
+ * 打开存档界面并在指定位置存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
+ * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
+ * @param controller 在哪个控制器上打开
+ * @param loc 存读档界面的坐标
+ * @param props 传递给存读档界面的参数
+ * @returns 选择的存档索引
+ */
 export async function saveSave(
     controller: IUIController<IGameUIPropsBase>,
     loc: ElementLocator,
-    props?: SaveProps
+    props?: ISaveProps
 ) {
     const validate = (index: number): SaveValidation => {
         if (index === -1) {
@@ -611,7 +642,7 @@ export async function saveSave(
             return { message: '', valid: true };
         }
     };
-    const index = await selectSave(
+    const { index, state } = await selectSaveInternal(
         controller,
         loc,
         SaveMode.Save,
@@ -619,19 +650,27 @@ export async function saveSave(
         props
     );
     if (index === -2) return false;
-    // TODO: 需要 ICoreState 暴露统一存盘接口后接入 state.save.save(index + 1, ...)
+    await state.save.save(index, state);
     return true;
 }
 
+/**
+ * 打开读档界面并读取指定存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
+ * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
+ * @param controller 在哪个控制器上打开
+ * @param loc 存读档界面的坐标
+ * @param props 传递给存读档界面的参数
+ * @returns 选择的存档索引
+ */
 export async function saveLoad(
     controller: IUIController<IGameUIPropsBase>,
     loc: ElementLocator,
-    props?: SaveProps
+    props?: ISaveProps
 ) {
     const validate = (_: number, exist: boolean): SaveValidation => {
         return { message: '无效的存档！', valid: exist };
     };
-    const index = await selectSave(
+    const { index, state } = await selectSaveInternal(
         controller,
         loc,
         SaveMode.Load,
@@ -639,14 +678,24 @@ export async function saveLoad(
         props
     );
     if (index === -2) return false;
-    // TODO: 需要 ICoreState 暴露统一读档接口后接入 state.save.load(...)
+    const data = await state.save.load(index);
+    if (!data) return false;
+    state.loadState(data.data, data.compression);
     return true;
 }
 
-export async function saveWithExist(
+/**
+ * 打开存读档界面并让用户选择一个存档，同时要求存档必须存在。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
+ * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
+ * @param controller 在哪个控制器上打开
+ * @param loc 存读档界面的坐标
+ * @param props 传递给存读档界面的参数
+ * @returns 选择的存档索引
+ */
+export async function selectExistSave(
     controller: IUIController<IGameUIPropsBase>,
     loc: ElementLocator,
-    props?: SaveProps
+    props?: ISaveProps
 ) {
     const validate = (_: number, exist: boolean): SaveValidation => {
         return { message: '无效的存档！', valid: exist };

@@ -199,8 +199,22 @@ export const PlayingToolbar = defineComponent<
         //     );
         // });
     };
-    const undo = () => core.doSL('autoSave', 'load');
-    const redo = () => core.doSL('autoSave', 'reload');
+    const undo = () => {
+        const data = props.state.save.undoAutosave(props.state);
+        if (!data) {
+            props.state.emitTip('没有可撤回的自动存档！');
+            return;
+        }
+        props.state.loadState(data.data, data.compression);
+    };
+    const redo = () => {
+        const data = props.state.save.redoAutosave(props.state);
+        if (!data) {
+            props.state.emitTip('没有可重做的自动存档！');
+            return;
+        }
+        props.state.loadState(data.data, data.compression);
+    };
     const numpad = () => emit('numpad');
     const view = () => {
         openViewMap(props.state.mainUIController, FULL_LOC);

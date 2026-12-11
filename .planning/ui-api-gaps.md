@@ -12,12 +12,7 @@
     - `save.tsx` 已采用临时 `MapState` + `fromRaw` + `compareWith` + `loadState` 的方式接入 `Thumbnail` 预览，并通过 `@system/meta` 读取保存时间。
     - 仍缺：缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
 
-2. **缺少统一存读档与撤回/重做的状态映射接口**
-    - `ISaveSystem.save(id, state)`、`undoAutosave(current)`、`redoAutosave(current)` 需要传入 `Map<string, ISaveableContent<unknown>>`。
-    - `CoreState`（`packages-user/data-state/src/core.ts`）中的 `saveables` 为 `private`，`ICoreState` 未暴露获取全部可存档对象映射、执行完整存档保存或完整读档恢复的公共方法。
-    - 因此 `save.tsx` 中的 `saveSave`、`saveLoad` 以及 `toolbar.tsx` 中的 `undo`、`redo` 均无法直接接入。
-
-3. **缺少存档管理与批量操作接口**
+2. **缺少存档管理与批量操作接口**
     - `menu.tsx` 中的同步存档、清空所有存档（原 `clearLocalForage` / 逐条删除）及导出/导入存档数据，在 `ISaveSystem` 中尚无遍历所有已存槽位或清空数据库的接口。
 
 ---
