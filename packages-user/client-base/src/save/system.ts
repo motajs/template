@@ -1,13 +1,12 @@
 import Dexie, { Table } from 'dexie';
 import { logger } from '@motajs/common';
-import {
-    IGlobalTrasaction,
-    ISaveRead,
-    ISaveSystem,
-    ISaveSystemConfig
-} from './types';
+import { IGlobalTrasaction, ISaveSystem, ISaveSystemConfig } from './types';
 import { isNil } from 'lodash-es';
-import { SaveCompression, ISaveableContent } from '@user/data-common';
+import {
+    SaveCompression,
+    ISaveableContent,
+    ISaveRead
+} from '@user/data-common';
 
 interface ISaveRecord {
     /** 存档 id */
@@ -42,9 +41,9 @@ export class SaveSystem implements ISaveSystem {
     db!: Dexie;
 
     /** 当前的撤回栈 */
-    private readonly undoStack: ISaveRead[] = [];
+    private readonly undoStack: ISaveRead<ReadonlyMap<string, unknown>>[] = [];
     /** 当前的重做栈 */
-    private readonly redoStack: ISaveRead[] = [];
+    private readonly redoStack: ISaveRead<ReadonlyMap<string, unknown>>[] = [];
 
     /** 撤回栈与重做栈的最大长度 */
     private stackSize: number = 20;
@@ -92,7 +91,7 @@ export class SaveSystem implements ISaveSystem {
 
     undoAutosave(
         current: ISaveableContent<ReadonlyMap<string, unknown>>
-    ): ISaveRead | null {
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null {
         if (this.undoStack.length === 0) return null;
         const data = current.saveState(this.autosaveLevel);
         this.redoStack.push({ compression: this.autosaveLevel, data });
@@ -104,7 +103,7 @@ export class SaveSystem implements ISaveSystem {
 
     redoAutosave(
         current: ISaveableContent<ReadonlyMap<string, unknown>>
-    ): ISaveRead | null {
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null {
         if (this.redoStack.length === 0) return null;
         const data = current.saveState(this.autosaveLevel);
         this.undoStack.push({ compression: this.autosaveLevel, data });
@@ -114,11 +113,11 @@ export class SaveSystem implements ISaveSystem {
         return this.redoStack.pop()!;
     }
 
-    getUndoStack(): ISaveRead[] {
+    getUndoStack(): ISaveRead<ReadonlyMap<string, unknown>>[] {
         return this.undoStack.slice();
     }
 
-    getRedoStack(): ISaveRead[] {
+    getRedoStack(): ISaveRead<ReadonlyMap<string, unknown>>[] {
         return this.redoStack.slice();
     }
 
@@ -173,7 +172,9 @@ export class SaveSystem implements ISaveSystem {
         }
     }
 
-    async load(id: number): Promise<ISaveRead | null> {
+    async load(
+        id: number
+    ): Promise<ISaveRead<ReadonlyMap<string, unknown>> | null> {
         const table = this.db.table<ISaveRecord, number>('saves');
         const record = await table.get(id);
         if (!record) return null;
@@ -201,7 +202,10 @@ export class SaveSystem implements ISaveSystem {
     async *iterateSaves(
         offset: number = 0,
         batchSize: number = 50
-    ): AsyncGenerator<[id: number, save: ISaveRead], void> {
+    ): AsyncGenerator<
+        [id: number, save: ISaveRead<ReadonlyMap<string, unknown>>],
+        void
+    > {
         const table = this.db.table<ISaveRecord, number>('saves');
         const size = Math.max(1, batchSize);
         let batch = await table

@@ -1,5 +1,9 @@
 import { Dexie, Table } from 'dexie';
-import { SaveCompression, ISaveableContent } from '@user/data-common';
+import {
+    SaveCompression,
+    ISaveableContent,
+    ISaveRead
+} from '@user/data-common';
 
 export interface IGlobalTrasaction {
     /** 全局存储对应的表 */
@@ -32,13 +36,6 @@ export interface ISaveSystemConfig {
     autosaveStackSize: number;
 }
 
-export interface ISaveRead {
-    /** 该存档的压缩等级 */
-    readonly compression: SaveCompression;
-    /** 该存档的数据 */
-    readonly data: ReadonlyMap<string, unknown>;
-}
-
 export interface ISaveSystem {
     /** Dexie 数据库 */
     readonly db: Dexie;
@@ -61,7 +58,7 @@ export interface ISaveSystem {
      */
     undoAutosave(
         current: ISaveableContent<ReadonlyMap<string, unknown>>
-    ): ISaveRead | null;
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null;
 
     /**
      * 从 `redo` 栈读取自动存档，并将当前状态加入 `undo` 栈
@@ -69,17 +66,17 @@ export interface ISaveSystem {
      */
     redoAutosave(
         current: ISaveableContent<ReadonlyMap<string, unknown>>
-    ): ISaveRead | null;
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null;
 
     /**
      * 获取当前的撤回栈
      */
-    getUndoStack(): ISaveRead[];
+    getUndoStack(): ISaveRead<ReadonlyMap<string, unknown>>[];
 
     /**
      * 获取当前的重做栈
      */
-    getRedoStack(): ISaveRead[];
+    getRedoStack(): ISaveRead<ReadonlyMap<string, unknown>>[];
 
     /**
      * 进行自动存档，加入撤回栈
@@ -106,7 +103,7 @@ export interface ISaveSystem {
      * 根据 id 读取指定存档
      * @param id 存档 id
      */
-    load(id: number): Promise<ISaveRead | null>;
+    load(id: number): Promise<ISaveRead<ReadonlyMap<string, unknown>> | null>;
 
     /**
      * 删除指定存档
@@ -133,7 +130,10 @@ export interface ISaveSystem {
     iterateSaves(
         offset?: number,
         batchSize?: number
-    ): AsyncGenerator<[id: number, save: ISaveRead], void>;
+    ): AsyncGenerator<
+        [id: number, save: ISaveRead<ReadonlyMap<string, unknown>>],
+        void
+    >;
 
     /**
      * 获取最后一次存档的存档栏位

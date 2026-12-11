@@ -26,7 +26,9 @@ import {
     ReplaySystem,
     IDataCommonHooks,
     IEnemyStore,
-    EnemyStore
+    EnemyStore,
+    ICBOREncoder,
+    CBOREncoder
 } from '@user/data-common';
 import {
     EnemyManager,
@@ -76,6 +78,7 @@ export class CoreState
     readonly mapStore: IMapStore;
     readonly eventStore: IGameEventStore;
     readonly replaySystem: IReplaySystem;
+    readonly cbor: ICBOREncoder;
 
     // Layer 1 数据层，所有可存档内容都在这，一般用于数据存储
     readonly maps: IMapState;
@@ -120,6 +123,7 @@ export class CoreState
         this.eventStore = new GameEventStore();
         this.enemyStore = new EnemyStore(this.tileStore);
         this.replaySystem = new ReplaySystem();
+        this.cbor = new CBOREncoder();
 
         // L1 定义
         this.flags = new FlagSystem();

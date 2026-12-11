@@ -13,8 +13,8 @@
     - 仍缺：缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
 
 2. **缺少存档导出/导入与云端同步接口**
-    - `ISaveSystem` 已补充 `iterateSaves`、`deleteSave`、`deleteSaves` 与 `clearSaves`（遍历、删除与清空）。
-    - `menu.tsx` 中的云端同步存档及导出/导入存档序列化格式仍待确认。
+    - `ISaveSystem` 已补充 `iterateSaves`、`deleteSave`、`deleteSaves` 与 `clearSaves`；CBOR 编解码接口已移至 `@user/data-common` 的 `ICBOREncoder` / `CBOREncoder`（`packages-user/data-common/src/save/cbor.ts`，提供 `toCBOR` 与 `fromCBOR`）。
+    - `menu.tsx` 中的云端同步存档及本地文件下载/选择交互仍待接入。
 
 ---
 

@@ -9,6 +9,7 @@ import {
 import { IReplaySystem } from './replay';
 import { IEnemyView } from '@user/data-system';
 import { IHookable, IHookBase } from '@motajs/common';
+import { ICBOREncoder } from './save';
 
 export interface IEnemyAttr {
     /** 怪物名称 */
@@ -80,6 +81,8 @@ export interface IDataCommon extends IHookable<IDataCommonHooks> {
     readonly faceManager: IFaceManager;
     /** 录像系统 */
     readonly replaySystem: IReplaySystem;
+    /** 存档序列化与反序列化系统 */
+    readonly cbor: ICBOREncoder;
 
     /**
      * 通知渲染端进行一次提示渲染
