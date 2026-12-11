@@ -1,8 +1,19 @@
+import { IHookable, IHookBase } from '@motajs/common';
 import { ISaveableContent } from '@user/data-common';
 
 //#region 字段
 
-export interface IFlagCommonField<T> {
+export interface IFlagCommonFieldHooks<T> extends IHookBase {
+    /**
+     * 当 Flag 的值被设置时触发
+     * @param value 设置后的值
+     */
+    onSetValue?(value: T): void;
+}
+
+export interface IFlagCommonField<T> extends IHookable<
+    IFlagCommonFieldHooks<T>
+> {
     /** 此字段所处的 Flag 系统 */
     readonly system: IFlagSystem;
 
@@ -44,7 +55,28 @@ export interface IFlagSystemSave {
     readonly fields: Map<PropertyKey, any>;
 }
 
-export interface IFlagSystem extends ISaveableContent<IFlagSystemSave> {
+export interface IFlagSystemHooks extends IHookBase {
+    /**
+     * 当插入新的字段时触发
+     * @param key 字段的键名
+     * @param field 新插入的字段
+     */
+    onInsertField?(key: PropertyKey, field: IFlagCommonField<unknown>): void;
+
+    /**
+     * 当删除某个字段时触发
+     * @param field 被删除的字段键名
+     */
+    onDeleteField?(field: PropertyKey): void;
+
+    /**
+     * 当清空所有字段时触发，往往是在读档时触发的
+     */
+    onClearFields?(): void;
+}
+
+export interface IFlagSystem
+    extends ISaveableContent<IFlagSystemSave>, IHookable<IFlagSystemHooks> {
     /**
      * 判断一个字段是否被占用，类似于旧样板的 `core.hasFlag`
      * @param field 字段名称
@@ -78,7 +110,7 @@ export interface IFlagSystem extends ISaveableContent<IFlagSystemSave> {
      * @param field 字段名称
      * @param defaultValue 字段默认值函数
      */
-    getOrInsertComputed<K extends PropertyKey, T>(
+    getOrInsertComputed<T, K extends PropertyKey = PropertyKey>(
         field: K,
         defaultValue: (field: K) => T
     ): IFlagCommonField<T>;

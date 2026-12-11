@@ -1,0 +1,554 @@
+import {
+    ElementLocator,
+    IActionEvent,
+    IActionEventBase,
+    IWheelEvent,
+    MotaOffscreenCanvas2D,
+    Font
+} from '@motajs/render';
+import { BaseProps } from '@motajs/render-vue';
+import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
+import {
+    computed,
+    defineComponent,
+    onMounted,
+    onUnmounted,
+    ref,
+    shallowRef,
+    watch
+} from 'vue';
+import { ListSelector, MapText } from '@user/client-base';
+import { clamp, mean } from 'lodash-es';
+import { StatisticsDataOneFloor } from './statistics';
+import { Tip, TipExpose, IGameUIPropsBase, useKey } from '@user/client-base';
+import {
+    ENABLE_RIGHT_STATUS_BAR,
+    FULL_LOC,
+    HALF_MAP_WIDTH,
+    HALF_STATUS_WIDTH,
+    MAIN_HEIGHT,
+    MAP_HEIGHT,
+    MAP_WIDTH,
+    RIGHT_STATUS_POS,
+    STATUS_BAR_HEIGHT,
+    STATUS_BAR_WIDTH
+} from '@/client';
+import { formatNumber } from '@/client/misc';
+import { BookUI } from './book';
+
+/** 顶部与底部渐变操作栏高度 */
+const BAR_HEIGHT = 64;
+/** 右侧信息栏分割线纵坐标 */
+const RIGHT_DIVIDER_Y = 292;
+/** 右侧信息栏底部按钮区域高度 */
+const RIGHT_REST_HEIGHT = STATUS_BAR_HEIGHT - RIGHT_DIVIDER_Y;
+/** 右侧信息栏按钮纵向间距 */
+const RIGHT_COL = RIGHT_REST_HEIGHT / 4;
+/** 右侧怪物手册按钮位置 */
+const RIGHT_LOC_1: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 1 + RIGHT_DIVIDER_Y
+];
+/** 右侧传送按钮位置 */
+const RIGHT_LOC_2: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 2 + RIGHT_DIVIDER_Y
+];
+/** 右侧重置视角按钮位置 */
+const RIGHT_LOC_3: ElementLocator = [
+    HALF_STATUS_WIDTH,
+    RIGHT_COL * 3 + RIGHT_DIVIDER_Y
+];
+/** 右侧提示字体 */
+const rightFont = new Font(Font.defaultFamily, 15);
+
+export interface ViewMapProps extends IGameUIPropsBase, BaseProps {
+    loc: ElementLocator;
+    floorId?: FloorIds;
+}
+
+const viewMapProps = {
+    props: ['loc', 'floorId', 'controller', 'instance', 'state']
+} satisfies SetupComponentOptions<ViewMapProps>;
+
+export const ViewMap = defineComponent<ViewMapProps>(props => {
+    const renderer = props.state.expandMapRenderer;
+
+    const viewableFloor = shallowRef<[string, string][]>(
+        [...props.state.maps.iterateActiveMaps()].map(v => [v[0], v[1].title])
+    );
+
+    const tip = ref<TipExpose>();
+    const statistics = shallowRef<StatisticsDataOneFloor>();
+
+    const initialFloor =
+        props.floorId ??
+        props.state.hero.location.floorId ??
+        viewableFloor.value[0]?.[0] ??
+        '';
+    const now = ref<string>(initialFloor);
+
+    const floorId = computed(() => now.value);
+
+    //#region 按键实现
+
+    const key = useKey(props.state.hotkey.system)!;
+    key.implement('@ui/view-map-next', () => changeFloor(1));
+    key.implement('@ui/view-map-prev', () => changeFloor(-1));
+    key.implement('@ui/view-map-next-10', () => changeFloor(10));
+    key.implement('@ui/view-map-prev-10', () => changeFloor(-10));
+    key.implement('@ui/view-map-book', () => openBook());
+    key.implement('@ui/view-map-fly', () => fly());
+    key.implement('@common/confirm', () => close());
+    key.implement('@common/exit', () => props.controller.close(props.instance));
+
+    //#region 功能函数
+
+    const close = () => {
+        props.controller.close(props.instance);
+    };
+
+    const format = (num?: number) => {
+        return formatNumber(num ?? 0, 6);
+    };
+
+    const changeTo = (index: number) => {
+        const list = viewableFloor.value;
+        if (list.length === 0) return;
+        const res = clamp(index, 0, list.length - 1);
+        now.value = list[res][0];
+    };
+
+    const changeFloor = (delta: number) => {
+        const list = viewableFloor.value;
+        const currentIndex = list.findIndex(([id]) => id === now.value);
+        const base = currentIndex === -1 ? 0 : currentIndex;
+        changeTo(base + delta);
+    };
+
+    const openBook = () => {
+        props.controller.open(BookUI, {});
+    };
+
+    const fly = () => {
+        if (props.state.hero.items.itemCount('fly') <= 0) return;
+        const id = now.value;
+        // TODO: 传送功能尚未接入新系统
+        const map = props.state.maps.getMap(id);
+        tip.value?.drawTip(`无法飞往${map ? map.title : id}`);
+    };
+
+    const resetCamera = () => {
+        renderer.transform.reset();
+    };
+
+    //#region 渐变渲染
+
+    const topAlpha = ref(0.7);
+    const bottomAlpha = ref(0.7);
+
+    let topGradient: CanvasGradient | null = null;
+    let bottomGradient: CanvasGradient | null = null;
+
+    const getTopGradient = (ctx: CanvasRenderingContext2D) => {
+        if (topGradient) return topGradient;
+        topGradient = ctx.createLinearGradient(0, 0, 0, 64);
+        topGradient.addColorStop(0, 'rgba(0,0,0,1)');
+        topGradient.addColorStop(0.75, 'rgba(0,0,0,0.5)');
+        topGradient.addColorStop(1, 'rgba(0,0,0,0)');
+        return topGradient;
+    };
+
+    const getBottomGradient = (ctx: CanvasRenderingContext2D) => {
+        if (bottomGradient) return bottomGradient;
+        bottomGradient = ctx.createLinearGradient(0, 64, 0, 0);
+        bottomGradient.addColorStop(0, 'rgba(0,0,0,1)');
+        bottomGradient.addColorStop(0.75, 'rgba(0,0,0,0.5)');
+        bottomGradient.addColorStop(1, 'rgba(0,0,0,0)');
+        return bottomGradient;
+    };
+
+    const renderTop = (canvas: MotaOffscreenCanvas2D) => {
+        const ctx = canvas.ctx;
+        ctx.fillStyle = getTopGradient(ctx);
+        ctx.fillRect(0, 0, MAP_WIDTH, 64);
+    };
+
+    const renderBottom = (canvas: MotaOffscreenCanvas2D) => {
+        const ctx = canvas.ctx;
+        ctx.fillStyle = getBottomGradient(ctx);
+        ctx.fillRect(0, 0, MAP_WIDTH, BAR_HEIGHT);
+    };
+
+    const enterTop = () => (topAlpha.value = 0.9);
+    const enterBottom = () => (bottomAlpha.value = 0.9);
+    const leaveTop = () => (topAlpha.value = 0.7);
+    const leaveBottom = () => (bottomAlpha.value = 0.7);
+
+    //#region 地图渲染
+
+    const renderLayer = (id: string) => {
+        const map = props.state.maps.getMap(id);
+        renderer.setGameMap(map);
+        renderer.transform.reset();
+        // TODO: 统计模块尚未重构，暂时无法计算单层统计数据
+    };
+
+    const moveCamera = (dx: number, dy: number) => {
+        renderer.transform.translate(
+            dx / renderer.transform.scaleX,
+            dy / renderer.transform.scaleX
+        );
+    };
+
+    const scaleCamera = (scale: number, x: number, y: number) => {
+        const [cx, cy] = renderer.transform.untransformed(x, y);
+        renderer.transform.translate(cx, cy);
+        renderer.transform.scale(scale);
+        renderer.transform.translate(-cx, -cy);
+    };
+
+    //#region 事件监听
+
+    const clickTop = (ev: IActionEvent) => {
+        const col = MAP_WIDTH / 3;
+        if (ev.offsetX < col * 2) {
+            changeFloor(1);
+        } else {
+            resetCamera();
+        }
+    };
+
+    const clickBottom = (ev: IActionEvent) => {
+        const col = MAP_WIDTH / 3;
+        if (ev.offsetX < col) {
+            openBook();
+        } else if (ev.offsetX < col * 2) {
+            changeFloor(-1);
+        } else {
+            fly();
+        }
+    };
+
+    //#region 地图交互
+
+    let mouseDown = false;
+    let moved = false;
+    let scaled = false;
+    let lastMoveX = 0;
+    let lastMoveY = 0;
+    let lastDis = 0;
+    let movement = 0;
+
+    const touches = new Map<number, IActionEvent>();
+
+    const downMap = (ev: IActionEvent) => {
+        moved = false;
+        lastMoveX = ev.offsetX;
+        lastMoveY = ev.offsetY;
+        movement = 0;
+
+        if (ev.touch) {
+            touches.set(ev.identifier, ev);
+            if (touches.size >= 2) {
+                const [touch1, touch2] = touches.values();
+                lastDis = Math.hypot(
+                    touch1.offsetX - touch2.offsetX,
+                    touch1.offsetY - touch2.offsetY
+                );
+            }
+        } else {
+            mouseDown = true;
+        }
+    };
+
+    const upMap = (ev: IActionEvent) => {
+        if (ev.touch) {
+            touches.delete(ev.identifier);
+        } else {
+            mouseDown = false;
+        }
+        if (touches.size === 0) {
+            scaled = false;
+        }
+    };
+
+    const move = (ev: IActionEvent) => {
+        if (moved) {
+            const dx = ev.offsetX - lastMoveX;
+            const dy = ev.offsetY - lastMoveY;
+            movement += Math.hypot(dx, dy);
+            moveCamera(dx, dy);
+        }
+        moved = true;
+        lastMoveX = ev.offsetX;
+        lastMoveY = ev.offsetY;
+    };
+
+    const moveMap = (ev: IActionEvent) => {
+        if (ev.touch) {
+            if (touches.size === 0) return;
+            else if (touches.size === 1) {
+                // 移动
+                if (scaled) return;
+                move(ev);
+            } else {
+                // 缩放
+                const [touch1, touch2] = touches.values();
+                const cx = mean([touch1.offsetX, touch2.offsetX]);
+                const cy = mean([touch1.offsetY, touch2.offsetY]);
+                const dis = Math.hypot(
+                    touch1.offsetX - touch2.offsetX,
+                    touch1.offsetY - touch2.offsetY
+                );
+                const scale = dis / lastDis;
+                if (!scaled) {
+                    lastDis = dis;
+                    return;
+                }
+                if (!isFinite(scale) || scale === 0) return;
+                scaleCamera(scale, cx, cy);
+            }
+        } else {
+            if (mouseDown) {
+                move(ev);
+            }
+        }
+    };
+
+    const leaveMap = (ev: IActionEventBase) => {
+        if (ev.touch) {
+            touches.delete(ev.identifier);
+        } else {
+            mouseDown = false;
+        }
+    };
+
+    const wheelMap = (ev: IWheelEvent) => {
+        if (ev.altKey) {
+            const scale = ev.wheelY < 0 ? 1.1 : 0.9;
+            scaleCamera(scale, ev.offsetX, ev.offsetY);
+        } else if (ev.ctrlKey) {
+            changeFloor(-Math.sign(ev.wheelY) * 10);
+        } else {
+            changeFloor(-Math.sign(ev.wheelY));
+        }
+    };
+
+    const clickMap = (ev: IActionEvent) => {
+        if (movement > 5) return;
+        if (ev.touch) {
+            if (touches.size === 0) {
+                close();
+            }
+        } else {
+            close();
+        }
+    };
+
+    onMounted(() => {
+        renderLayer(floorId.value);
+    });
+
+    onUnmounted(() => {
+        renderer.setGameMap(null);
+        renderer.transform.reset();
+    });
+
+    watch(floorId, value => {
+        renderLayer(value);
+    });
+
+    //#region 组件树
+
+    return () => (
+        <container loc={props.loc} nocache>
+            <g-rect fillStyle="black" fill loc={FULL_LOC} />
+            <g-rect stroke zIndex={100} loc={FULL_LOC} noevent />
+            <g-line
+                line={[STATUS_BAR_WIDTH, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
+                lineWidth={1}
+            />
+            <g-line
+                line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAIN_HEIGHT]}
+                lineWidth={1}
+            />
+            <ListSelector
+                loc={[0, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
+                list={viewableFloor.value}
+                v-model:now={now.value}
+            />
+            <map-render
+                renderer={renderer}
+                loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
+                onDown={downMap}
+                onMove={moveMap}
+                onUp={upMap}
+                onLeave={leaveMap}
+                onWheel={wheelMap}
+                onClick={clickMap}
+            >
+                <MapText />
+            </map-render>
+            <Tip
+                ref={tip}
+                zIndex={40}
+                loc={[STATUS_BAR_WIDTH + 8, 8, 200, 32]}
+                pad={[12, 6]}
+                corner={16}
+            />
+            <custom
+                loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, 64]}
+                render={renderTop}
+                alpha={topAlpha.value}
+                zIndex={10}
+                cursor="pointer"
+                onEnter={enterTop}
+                onLeave={leaveTop}
+                onClick={clickTop}
+            />
+            <custom
+                loc={[STATUS_BAR_WIDTH, MAP_HEIGHT - 64, MAP_WIDTH, 64]}
+                render={renderBottom}
+                alpha={bottomAlpha.value}
+                zIndex={10}
+                cursor="pointer"
+                onEnter={enterBottom}
+                onLeave={leaveBottom}
+                onClick={clickBottom}
+            />
+            <text
+                text="上移地图"
+                loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, 24]}
+                anc={[0.5, 0.5]}
+                zIndex={20}
+                noevent
+            />
+            <text
+                text="下移地图"
+                loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
+                anc={[0.5, 0.5]}
+                zIndex={20}
+                noevent
+            />
+            <text
+                text="「 怪物手册 」"
+                loc={[32 + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
+                anc={[0, 0.5]}
+                zIndex={20}
+                noevent
+            />
+            <text
+                text="「 传送至此 」"
+                loc={[RIGHT_STATUS_POS - 32, MAP_HEIGHT - 24]}
+                anc={[1, 0.5]}
+                zIndex={20}
+                noevent
+            />
+            <text
+                text="「 重置视角 」"
+                loc={[RIGHT_STATUS_POS - 32, 24]}
+                anc={[1, 0.5]}
+                zIndex={20}
+                noevent
+            />
+            <container
+                loc={[RIGHT_STATUS_POS, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                hidden={!ENABLE_RIGHT_STATUS_BAR}
+            >
+                <text
+                    text="鼠标 / 单指拖动地图"
+                    font={rightFont}
+                    loc={[90, 24]}
+                    anc={[0.5, 0.5]}
+                    fillStyle="yellow"
+                />
+                <text
+                    text="Alt+滚轮 / 双指缩放地图"
+                    font={rightFont}
+                    loc={[90, 48]}
+                    anc={[0.5, 0.5]}
+                    fillStyle="yellow"
+                />
+                <text
+                    text="Ctrl+滚轮 / 滚轮切换地图"
+                    font={rightFont}
+                    loc={[90, 72]}
+                    anc={[0.5, 0.5]}
+                    fillStyle="yellow"
+                />
+                <g-line line={[12, 96, 168, 96]} lineWidth={1} />
+                <text
+                    text={`怪物数量：${statistics.value?.enemyCount}`}
+                    loc={[20, 120]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`血瓶数量：${statistics.value?.potionCount}`}
+                    loc={[20, 144]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`宝石数量：${statistics.value?.gemCount}`}
+                    loc={[20, 168]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`血瓶数值：${format(statistics.value?.potionValue)}`}
+                    loc={[20, 192]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`攻击数值：${format(statistics.value?.atkValue)}`}
+                    loc={[20, 216]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`防御数值：${format(statistics.value?.defValue)}`}
+                    loc={[20, 240]}
+                    anc={[0, 0.5]}
+                />
+                <text
+                    text={`智慧数值：${format(statistics.value?.mdefValue)}`}
+                    loc={[20, 264]}
+                    anc={[0, 0.5]}
+                />
+                <g-line line={[12, 292, 168, 292]} lineWidth={1} />
+                <text
+                    text="「 怪物手册 」"
+                    loc={RIGHT_LOC_1}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={openBook}
+                />
+                <text
+                    text="「 传送至此 」"
+                    loc={RIGHT_LOC_2}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={fly}
+                />
+                <text
+                    text="「 重置视角 」"
+                    loc={RIGHT_LOC_3}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={resetCamera}
+                />
+            </container>
+        </container>
+    );
+}, viewMapProps);
+
+export const ViewMapUI = new GameUI('view-map', ViewMap);
+
+export function openViewMap(
+    controller: IUIController<IGameUIPropsBase>,
+    loc: ElementLocator,
+    props?: Partial<ViewMapProps>
+) {
+    controller.open(ViewMapUI, {
+        ...props,
+        loc
+    });
+}

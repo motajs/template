@@ -1,5 +1,9 @@
 import { Dexie, Table } from 'dexie';
-import { SaveCompression, ISaveableContent } from '@user/data-common';
+import {
+    SaveCompression,
+    ISaveableContent,
+    ISaveRead
+} from '@user/data-common';
 
 export interface IGlobalTrasaction {
     /** 全局存储对应的表 */
@@ -32,13 +36,6 @@ export interface ISaveSystemConfig {
     autosaveStackSize: number;
 }
 
-export interface ISaveRead {
-    /** 该存档的压缩等级 */
-    readonly compression: SaveCompression;
-    /** 该存档的数据 */
-    readonly data: Map<string, unknown>;
-}
-
 export interface ISaveSystem {
     /** Dexie 数据库 */
     readonly db: Dexie;
@@ -60,32 +57,32 @@ export interface ISaveSystem {
      * @param current 当前游戏状态，需要加入 `redo` 栈
      */
     undoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
-    ): ISaveRead | null;
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null;
 
     /**
      * 从 `redo` 栈读取自动存档，并将当前状态加入 `undo` 栈
      * @param current 当前游戏状态，需要加入 `undo` 栈
      */
     redoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
-    ): ISaveRead | null;
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null;
 
     /**
      * 获取当前的撤回栈
      */
-    getUndoStack(): ISaveRead[];
+    getUndoStack(): ISaveRead<ReadonlyMap<string, unknown>>[];
 
     /**
      * 获取当前的重做栈
      */
-    getRedoStack(): ISaveRead[];
+    getRedoStack(): ISaveRead<ReadonlyMap<string, unknown>>[];
 
     /**
      * 进行自动存档，加入撤回栈
      * @param state 状态对象
      */
-    autosave(state: Map<string, ISaveableContent<unknown>>): void;
+    autosave(state: ISaveableContent<ReadonlyMap<string, unknown>>): void;
 
     /**
      * 将 `undo` 栈顶的自动存档真正存入 `IndexedDB`
@@ -99,20 +96,44 @@ export interface ISaveSystem {
      */
     save(
         id: number,
-        state: Map<string, ISaveableContent<unknown>>
+        state: ISaveableContent<ReadonlyMap<string, unknown>>
     ): Promise<void>;
 
     /**
      * 根据 id 读取指定存档
      * @param id 存档 id
      */
-    load(id: number): Promise<ISaveRead | null>;
+    load(id: number): Promise<ISaveRead<ReadonlyMap<string, unknown>> | null>;
 
     /**
      * 删除指定存档
      * @param id 存档 id
      */
     deleteSave(id: number): Promise<void>;
+
+    /**
+     * 批量删除指定的一批存档
+     * @param ids 要删除的存档 id 集合
+     */
+    deleteSaves(ids: Iterable<number>): Promise<void>;
+
+    /**
+     * 清空所有存档记录与自动存档撤回/重做栈，不影响全局存储数据
+     */
+    clearSaves(): Promise<void>;
+
+    /**
+     * 按存档 id 升序迭代所有已存在的存档记录
+     * @param offset 跳过的已有存档条数，默认为 0
+     * @param batchSize 每批读取的记录数，默认为 50
+     */
+    iterateSaves(
+        offset?: number,
+        batchSize?: number
+    ): AsyncGenerator<
+        [id: number, save: ISaveRead<ReadonlyMap<string, unknown>>],
+        void
+    >;
 
     /**
      * 获取最后一次存档的存档栏位

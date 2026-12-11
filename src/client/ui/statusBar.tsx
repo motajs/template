@@ -1,0 +1,617 @@
+import { GameUI, SetupComponentOptions } from '@motajs/system';
+import {
+    computed,
+    ComputedRef,
+    defineComponent,
+    markRaw,
+    onMounted,
+    onUnmounted,
+    ref,
+    shallowRef
+} from 'vue';
+import { IClientBaseExtended, TextContent } from '@user/client-base';
+import { Font, ITexture } from '@motajs/render';
+import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
+import { openViewMap } from './viewmap';
+import {
+    MAIN_HEIGHT,
+    MAIN_WIDTH,
+    STATUS_BAR_HEIGHT,
+    STATUS_BAR_WIDTH
+} from '../uiConstant';
+import { DefaultProps, wh } from '@motajs/render-vue';
+import {
+    IFlagCommonFieldHooks,
+    IFlagSystemHooks,
+    IGameMap,
+    IHeroAttributeHooks,
+    IHeroItemsHooks,
+    IHeroLocationHooks
+} from '@user/data-base';
+import {
+    IHeroAttr,
+    IReplaySandbox,
+    IReplaySystemHooks
+} from '@user/data-common';
+import { formatNumber } from '../misc';
+import { isNil } from 'lodash-es';
+
+/** 属性文字的横坐标 */
+const TEXT_X = 54;
+/** 图标的横坐标 */
+const STATUS_PAD = 8;
+/** 楼层名称的纵坐标 */
+const TITLE_Y = 18;
+/** 楼层名称的高度 */
+const TITLE_HEIGHT = 36;
+/** 状态属性的开始纵坐标 */
+const STATUS_Y = TITLE_HEIGHT + STATUS_PAD;
+/** 工具栏的纵坐标 */
+const TOOLBAR_Y = MAIN_HEIGHT - TOOLBAR_HEIGHT;
+/** 状态区域的高度 */
+const STATUS_HEIGHT =
+    STATUS_BAR_HEIGHT - TOOLBAR_HEIGHT - TITLE_HEIGHT - STATUS_PAD * 2;
+
+interface StatusInfo {
+    /** 图标 */
+    readonly icon: ITexture | null;
+    /** 属性值，经过格式化 */
+    readonly value: ComputedRef<string>;
+    /** 字体 */
+    readonly font: Font;
+    /** 文字颜色 */
+    readonly color: CanvasStyle;
+}
+
+interface KeyLikeItem {
+    /** 属性值，经过格式化 */
+    readonly value: ComputedRef<string>;
+    /** 字体 */
+    readonly font: Font;
+    /** 文字颜色 */
+    readonly color: CanvasStyle;
+}
+
+interface KeyLikeInfo {
+    /** 这一行包含的内容 */
+    readonly items: KeyLikeItem[];
+}
+
+interface StatusBarProps extends IClientBaseExtended, DefaultProps {}
+
+const statusBarProps = {
+    props: ['state']
+} satisfies SetupComponentOptions<StatusBarProps>;
+
+export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
+    //#region 参数定义
+
+    const [width] = wh(p);
+
+    const materials = p.state.materials;
+    const hero = p.state.hero.attribute;
+    const item = p.state.hero.items;
+
+    // 状态栏图标
+    const hpIcon = materials.getImageByAlias('icon-hp.png');
+    const atkIcon = materials.getImageByAlias('icon-atk.png');
+    const defIcon = materials.getImageByAlias('icon-def.png');
+    const mdefIcon = materials.getImageByAlias('icon-mdef.png');
+    const moneyIcon = materials.getImageByAlias('icon-money.png');
+    const expIcon = materials.getImageByAlias('icon-exp.png');
+    const manaIcon = materials.getImageByAlias('icon-mana.png');
+    const lvIcon = materials.getImageByAlias('icon-lv.png');
+
+    // 当前的状态值
+    const hp = ref(hero.getFinalAttribute('hp'));
+    const hpmax = ref(hero.getFinalAttribute('hpmax'));
+    const mana = ref(hero.getFinalAttribute('mana'));
+    const manamax = ref(hero.getFinalAttribute('manamax'));
+    const atk = ref(hero.getFinalAttribute('atk'));
+    const def = ref(hero.getFinalAttribute('def'));
+    const mdef = ref(hero.getFinalAttribute('mdef'));
+    const money = ref(hero.getFinalAttribute('money'));
+    const exp = ref(hero.getFinalAttribute('exp'));
+    const lv = ref(hero.getFinalAttribute('level'));
+
+    // 钥匙与道具
+    const yellowKey = ref(item.itemCount('yellowKey'));
+    const blueKey = ref(item.itemCount('blueKey'));
+    const redKey = ref(item.itemCount('redKey'));
+    const greenKey = ref(item.itemCount('greenKey'));
+    const pickaxe = ref(item.itemCount('pickaxe'));
+    const bomb = ref(item.itemCount('bomb'));
+    const centerFly = ref(item.itemCount('centerFly'));
+
+    // 异常状态
+    const poison = ref(false);
+    const weak = ref(false);
+    const curse = ref(false);
+
+    // 其他状态
+    const currMap = shallowRef<IGameMap | null>(p.state.hero.location.map);
+    const replaySandbox = shallowRef<IReplaySandbox>();
+
+    // 勇士状态更新使用下面这种形式的钩子写，需要显示新的属性直接在后面加 `case` 即可
+
+    /** 勇士状态监听钩子 */
+    const heroAttrHook: IHeroAttributeHooks<IHeroAttr> = {
+        onUpdateAttribute(name, value) {
+            switch (name) {
+                case 'hp':
+                    hp.value = value as number;
+                    break;
+                case 'hpmax':
+                    hpmax.value = value as number;
+                    break;
+                case 'mana':
+                    mana.value = value as number;
+                    break;
+                case 'manamax':
+                    manamax.value = value as number;
+                    break;
+                case 'atk':
+                    atk.value = value as number;
+                    break;
+                case 'def':
+                    def.value = value as number;
+                    break;
+                case 'mdef':
+                    mdef.value = value as number;
+                    break;
+                case 'money':
+                    money.value = value as number;
+                    break;
+                case 'exp':
+                    exp.value = value as number;
+                    break;
+            }
+        }
+    };
+
+    // 显示勇士道具使用下面的监听钩子进行实时更新，直接在后面加 `case` 即可
+
+    /** 勇士道具监听钩子 */
+    const heroItemsHook: IHeroItemsHooks = {
+        onItemCountChange(item, currCount) {
+            // 先转换成字符串 id 方便阅读
+            const store = p.state.tileStore;
+            const id = store.numberToId(item);
+            if (isNil(id)) return;
+
+            // 匹配道具 id，给对应的 ref 赋值
+            switch (id) {
+                case 'yellowKey':
+                    yellowKey.value = currCount;
+                    break;
+                case 'blueKey':
+                    blueKey.value = currCount;
+                    break;
+                case 'redKey':
+                    redKey.value = currCount;
+                    break;
+                case 'greenKey':
+                    greenKey.value = currCount;
+                    break;
+                case 'pickaxe':
+                    pickaxe.value = currCount;
+                    break;
+                case 'bomb':
+                    bomb.value = currCount;
+                    break;
+                case 'centerFly':
+                    centerFly.value = currCount;
+                    break;
+            }
+        }
+    };
+
+    // Flag 需要每个 Flag 写一个专门的监听钩子，如下面三个示例
+
+    /** 中毒属性监听钩子 */
+    const poisonHook: IFlagCommonFieldHooks<boolean> = {
+        onSetValue(value) {
+            poison.value = value;
+        }
+    };
+
+    /** 衰弱属性监听钩子 */
+    const weakHook: IFlagCommonFieldHooks<boolean> = {
+        onSetValue(value) {
+            weak.value = value;
+        }
+    };
+
+    /** 诅咒属性监听钩子 */
+    const curseHook: IFlagCommonFieldHooks<boolean> = {
+        onSetValue(value) {
+            curse.value = value;
+        }
+    };
+
+    /** Flag 系统本身的钩子，用来在创建对应的字段时自动添加钩子 */
+    const flagHook: IFlagSystemHooks = {
+        onInsertField(key, field) {
+            switch (key) {
+                case 'poison':
+                    field.addHook(poisonHook);
+                    break;
+                case 'weak':
+                    field.addHook(weakHook);
+                    break;
+                case 'curse':
+                    field.addHook(curseHook);
+                    break;
+            }
+        }
+    };
+
+    /** 勇士位置监听钩子，用来更新当前楼层 */
+    const locationHook: IHeroLocationHooks = {
+        onSetFloor(map) {
+            currMap.value = map;
+        }
+    };
+
+    /** 录像系统钩子 */
+    const replayHook: IReplaySystemHooks = {
+        onCreateSandbox(sandbox) {
+            replaySandbox.value = sandbox;
+        },
+        onReleaseSandbox() {
+            replaySandbox.value = void 0;
+        }
+    };
+
+    // 钩子要在 onMounted 里面挂载，在 onUnmounted 里面卸载，可以避免热重载导致钩子失效
+
+    onMounted(() => {
+        hero.addHook(heroAttrHook);
+        p.state.hero.items.addHook(heroItemsHook);
+        p.state.flags.addHook(flagHook);
+        p.state.hero.location.addHook(locationHook);
+        p.state.replaySystem.addHook(replayHook);
+    });
+
+    onUnmounted(() => {
+        hero.removeHook(heroAttrHook);
+        p.state.hero.items.removeHook(heroItemsHook);
+        p.state.flags.removeHook(flagHook);
+        p.state.flags.getField('poison')?.removeHook(poisonHook);
+        p.state.flags.getField('weak')?.removeHook(weakHook);
+        p.state.flags.getField('curse')?.removeHook(curseHook);
+        p.state.hero.location.removeHook(locationHook);
+        p.state.replaySystem.removeHook(replayHook);
+    });
+
+    /** 常规字体 */
+    const font1 = Font.defaults({ size: 18 });
+    /** 加粗字体 */
+    const font2 = Font.defaults({ size: 18, weight: 700 });
+
+    /** 楼层名 */
+    const floorName = computed(() => currMap.value?.title ?? '');
+
+    //#endregion
+
+    //#region 属性显示
+
+    /** 一般属性 */
+    const statusInfo: StatusInfo[] = [];
+    /** 钥匙属性 */
+    const keyLike: KeyLikeInfo[] = [];
+
+    // 根据全塔属性配置显示属性
+    // 如果你想修改状态栏显示，不建议修改这里的内容，而建议直接新增标签
+    // 这里的内容是为使用样板默认状态栏的人准备的，对于新增属性来说过于复杂，而且功能有限，对于新手来说也难以理解
+
+    const list = core.flags.statusBarItems;
+
+    /** 钥匙显示文字 */
+    const key = (num: number) => {
+        return num.toString().padStart(2, '0');
+    };
+
+    // 等级
+    if (list.includes('enableLv')) {
+        statusInfo.push({
+            icon: lvIcon,
+            value: computed(() => formatNumber(lv.value)),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 生命值
+    if (list.includes('enableHP')) {
+        if (list.includes('enableHPMax')) {
+            // 如果启用血限
+            statusInfo.push({
+                icon: hpIcon,
+                value: computed(() => {
+                    const hps = formatNumber(hp.value);
+                    const hpmaxs = formatNumber(hpmax.value);
+                    return `${hps} / ${hpmaxs}`;
+                }),
+                font: font1,
+                color: '#fff'
+            });
+        } else {
+            // 如果禁用血限
+            statusInfo.push({
+                icon: hpIcon,
+                value: computed(() => formatNumber(hp.value)),
+                font: font1,
+                color: '#fff'
+            });
+        }
+    }
+
+    // 魔力
+    if (list.includes('enableMana')) {
+        statusInfo.push({
+            icon: manaIcon,
+            value: computed(() => {
+                const manas = formatNumber(mana.value);
+                if (manamax.value > 0) {
+                    const manamaxs = formatNumber(manamax.value);
+                    // 如果启用魔力上限
+                    return `${manas} / ${manamaxs}`;
+                } else {
+                    // 如果禁用魔力上限
+                    return manas;
+                }
+            }),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 攻击力
+    if (list.includes('enableAtk')) {
+        statusInfo.push({
+            icon: atkIcon,
+            value: computed(() => formatNumber(atk.value)),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 防御力
+    if (list.includes('enableDef')) {
+        statusInfo.push({
+            icon: defIcon,
+            value: computed(() => formatNumber(def.value)),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 魔防（护盾）
+    if (list.includes('enableMdef')) {
+        statusInfo.push({
+            icon: mdefIcon,
+            value: computed(() => formatNumber(mdef.value)),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 金币
+    if (list.includes('enableMoney')) {
+        statusInfo.push({
+            icon: moneyIcon,
+            value: computed(() => formatNumber(money.value)),
+            font: font1,
+            color: '#fff'
+        });
+    }
+
+    // 经验值
+    if (list.includes('enableExp')) {
+        if (list.includes('enableLevelUp')) {
+            // 升级模式
+            statusInfo.push({
+                icon: expIcon,
+                // TODO: getNextLevelUpNeed
+                value: computed(() => formatNumber(0)),
+                font: font1,
+                color: '#fff'
+            });
+        } else {
+            // 非升级模式
+            statusInfo.push({
+                icon: expIcon,
+                value: computed(() => formatNumber(exp.value)),
+                font: font1,
+                color: '#fff'
+            });
+        }
+    }
+
+    // 钥匙
+    if (list.includes('enableKeys')) {
+        const keys: KeyLikeItem[] = [];
+        keyLike.push({ items: keys });
+        // 黄钥匙
+        keys.push({
+            value: computed(() => key(yellowKey.value)),
+            font: font2,
+            color: '#fca'
+        });
+        // 蓝钥匙
+        keys.push({
+            value: computed(() => key(blueKey.value)),
+            font: font2,
+            color: '#aad'
+        });
+        // 红钥匙
+        keys.push({
+            value: computed(() => key(redKey.value)),
+            font: font2,
+            color: '#f88'
+        });
+        // 绿钥匙
+        if (list.includes('enableGreenKey')) {
+            keys.push({
+                value: computed(() => key(greenKey.value)),
+                font: font2,
+                color: '#8f8'
+            });
+        }
+    }
+
+    // 破炸飞
+    if (list.includes('enablePZF')) {
+        const items: KeyLikeItem[] = [];
+        keyLike.push({ items });
+        items.push({
+            value: computed(() => `破 ${pickaxe.value}`),
+            font: font1,
+            color: '#bc6e27'
+        });
+        items.push({
+            value: computed(() => `炸 ${bomb.value}`),
+            font: font1,
+            color: '#fa14b9'
+        });
+        items.push({
+            value: computed(() => `飞 ${centerFly.value}`),
+            font: font1,
+            color: '#8db600'
+        });
+    }
+
+    // 毒衰咒
+    if (list.includes('enableDebuff')) {
+        const debuffs: KeyLikeItem[] = [];
+        keyLike.push({ items: debuffs });
+        debuffs.push({
+            value: computed(() => (poison.value ? '毒' : '')),
+            font: font1,
+            color: '#affca8'
+        });
+        debuffs.push({
+            value: computed(() => (weak.value ? '衰' : '')),
+            font: font1,
+            color: '#feccd0'
+        });
+        debuffs.push({
+            value: computed(() => (curse.value ? '咒' : '')),
+            font: font1,
+            color: '#c2f4e7'
+        });
+    }
+
+    //#endregion
+
+    //#region 布局控制
+
+    /** 每一行的高度 */
+    const rowHeight = computed(() => {
+        const length = statusInfo.length + keyLike.length;
+        return STATUS_HEIGHT / length;
+    });
+    /** 钥匙、破炸飞、毒衰咒开始显示的纵坐标 */
+    const keyStart = computed(() => {
+        const statusHeight = statusInfo.length * rowHeight.value;
+        return STATUS_Y + statusHeight;
+    });
+
+    //#endregion
+
+    /**
+     * 点击楼层名打开浏览地图
+     */
+    const viewMap = () => {
+        openViewMap(p.state.mainUIController, [0, 0, MAIN_WIDTH, MAIN_HEIGHT]);
+    };
+
+    return () => (
+        <container>
+            <text
+                text={floorName.value}
+                loc={[width.value, TITLE_Y]}
+                anc={[0.5, 0.5]}
+                font={font1}
+                cursor="pointer"
+                onClick={viewMap}
+            ></text>
+            <g-line
+                lineWidth={1}
+                strokeStyle="#888"
+                line={[0, TITLE_HEIGHT, STATUS_BAR_WIDTH, TITLE_HEIGHT]}
+            />
+            {statusInfo
+                .map((v, i) => {
+                    const h = rowHeight.value;
+                    const y = STATUS_Y + i * h;
+                    const cy = y + h / 2;
+                    const iconSize = Math.min(32, h * 0.8);
+                    const pad = (h - iconSize) / 2;
+                    return [
+                        <image
+                            loc={[STATUS_PAD, y + pad, iconSize, iconSize]}
+                            image={v.icon}
+                            noanti // 取消抗锯齿
+                        />,
+                        <text
+                            loc={[TEXT_X, cy]}
+                            anc={[0, 0.5]}
+                            text={v.value.value}
+                            fillStyle={v.color}
+                            font={v.font}
+                        />
+                    ];
+                })
+                .flat()}
+            {keyLike
+                .map(({ items }, i) => {
+                    const h = rowHeight.value;
+                    const y = keyStart.value + i * h;
+                    const cy = y + h / 2;
+                    const rw = STATUS_BAR_WIDTH / (items.length + 1);
+                    return items.map((v, i) => (
+                        <text
+                            loc={[rw * (i + 1), cy]}
+                            anc={[0.5, 0.5]}
+                            text={v.value.value}
+                            font={v.font}
+                            fillStyle={v.color}
+                        />
+                    ));
+                })
+                .flat()}
+            <g-line
+                lineWidth={1}
+                strokeStyle="#888"
+                line={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_Y]}
+            />
+            <MixedToolbar
+                loc={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_HEIGHT]}
+                state={p.state}
+                sandbox={replaySandbox.value}
+                replaySystem={markRaw(p.state.replaySystem)}
+            />
+        </container>
+    );
+}, statusBarProps);
+
+export const RightStatusBar = defineComponent<StatusBarProps>(p => {
+    void p;
+    const text = `这里是右侧状态栏，如果左侧状态栏不够用可以在 [c=gold]statusBar.tsx[/c] 中编写内容，如果不需要此状态栏，可以在 [c=gold]src/client/uiConstant.ts[/c] 中关闭此状态栏。`;
+
+    return () => (
+        <container>
+            <TextContent
+                loc={[8, 8]}
+                text={text}
+                width={STATUS_BAR_WIDTH - 16}
+                autoHeight
+            />
+        </container>
+    );
+}, statusBarProps);
+
+export const leftStatusBarUI = new GameUI('left-status-bar', LeftStatusBar);
+export const rightStatusBarUI = new GameUI('right-status-bar', RightStatusBar);

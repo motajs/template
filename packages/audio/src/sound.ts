@@ -3,14 +3,12 @@ import { IAudioVolumeEffect, IMotaAudioContext, ISoundPlayer } from './types';
 
 type LocationArray = [number, number, number];
 
-export class SoundPlayer<
-    T extends string = SoundIds
-> implements ISoundPlayer<T> {
+export class SoundPlayer implements ISoundPlayer {
     /** 每个音效的唯一标识符 */
     private num: number = 0;
 
     /** 每个音效的数据 */
-    readonly buffer: Map<T, AudioBuffer> = new Map();
+    readonly buffer: Map<string, AudioBuffer> = new Map();
     /** 所有正在播放的音乐 */
     readonly playing: Set<number> = new Set();
     /** 音量节点 */
@@ -52,7 +50,7 @@ export class SoundPlayer<
      * @param id 音效名称
      * @param data 音效的Uint8Array数据
      */
-    async add(id: T, data: Uint8Array | AudioBuffer) {
+    async add(id: string, data: Uint8Array | AudioBuffer) {
         if (data instanceof Uint8Array) {
             const buffer = await this.ac.decodeToAudioBuffer(data);
             if (!buffer) {
@@ -72,7 +70,7 @@ export class SoundPlayer<
      * @param orientation 音频朝向，[0, 1, 0]表示朝向前方
      */
     play(
-        id: T,
+        id: string,
         position: LocationArray = [0, 0, 0],
         orientation: LocationArray = [1, 0, 0]
     ) {

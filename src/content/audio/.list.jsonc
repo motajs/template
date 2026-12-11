@@ -1,0 +1,26 @@
+// Type: packages-user/client-modules/src/common.ts IClientAudioListConfig[]
+// --- SYSTEM PREFIX END --- //
+[
+    { "type": 0, "source": "bgm.opus" },
+    { "type": 1, "source": "attack.opus" },
+    { "type": 1, "source": "bomb.opus" },
+    { "type": 1, "source": "cancel.opus" },
+    { "type": 1, "source": "centerFly.opus" },
+    { "type": 1, "source": "confirm.opus" },
+    { "type": 1, "source": "cursor.opus" },
+    { "type": 1, "source": "door.opus" },
+    { "type": 1, "source": "equip.opus" },
+    { "type": 1, "source": "error.opus" },
+    { "type": 1, "source": "floor.opus" },
+    { "type": 1, "source": "gem.opus" },
+    { "type": 1, "source": "icePickaxe.opus" },
+    { "type": 1, "source": "item.opus" },
+    { "type": 1, "source": "jump.opus" },
+    { "type": 1, "source": "load.opus" },
+    { "type": 1, "source": "open_ui.opus" },
+    { "type": 1, "source": "pickaxe.opus" },
+    { "type": 1, "source": "recovery.opus" },
+    { "type": 1, "source": "save.opus" },
+    { "type": 1, "source": "shop.opus" },
+    { "type": 1, "source": "zone.opus" }
+]

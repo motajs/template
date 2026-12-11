@@ -8,6 +8,7 @@ import {
     FaceDirection,
     IDataCommonExtended,
     ILocationHelper,
+    IMapImageData,
     IMapRawData,
     IMoverController,
     IObjectMovable,
@@ -35,6 +36,8 @@ export interface IDynamicBlockSave extends IMapBlockSaveBase {
 }
 
 export interface IReadonlyEventView {
+    [Symbol.iterator](): Iterator<[priority: number, event: string]>;
+
     /**
      * 获取所有的事件
      * @returns 键表示优先级，值表示事件在 `IGameEventStore` 的索引
@@ -65,6 +68,11 @@ export interface ILayerEventView extends IReadonlyEventView {
      * @param priority 事件优先级
      */
     delete(priority: number): void;
+
+    /**
+     * 将点事件重置为参考基准
+     */
+    reset(): void;
 
     /**
      * 清空所有事件
@@ -126,6 +134,17 @@ export interface ITileBase extends IReadonlyTileBase {
      * 获取此图块所在位置的点事件
      */
     pointEvent(): ILayerEventView | null;
+
+    /**
+     * 复制某个图块的图块事件至当前图块
+     * @param origin 要从哪个图块复制
+     */
+    syncTileEvent(origin: IReadonlyTileBase): void;
+
+    /**
+     * 根据当前图块原始数据恢复默认事件并建立干净基准
+     */
+    restoreDefaultEvents(): void;
 }
 
 export interface IStaticTile
@@ -152,7 +171,7 @@ export interface IDynamicTile
         ISaveableContent<Readonly<IDynamicBlockSave>> {
     /** 该动态图块的移动器 */
     readonly mover: IObjectMover<IDynamicTile>;
-    /** 该动态图块所属的动态图层 */
+    /** 该动态图块所属的图层 */
     readonly layer: IMapLayer;
 
     /**
@@ -210,7 +229,7 @@ export interface IMapLayerHooks extends IHookBase {
      * @param width 地图宽度
      * @param height 地图高度
      */
-    onResize(width: number, height: number): void;
+    onResize?(width: number, height: number): void;
 
     /**
      * 当更新某个区域的图块时执行，对应于 `putMapData` 方法
@@ -219,7 +238,7 @@ export interface IMapLayerHooks extends IHookBase {
      * @param width 更新区域宽度
      * @param height 更新区域高度
      */
-    onUpdateArea(x: number, y: number, width: number, height: number): void;
+    onUpdateArea?(x: number, y: number, width: number, height: number): void;
 
     /**
      * 当更新某个点的图块时执行，如果设置的图块与原先一样，则不会触发此方法，对应于 `setBlock` 方法
@@ -227,14 +246,14 @@ export interface IMapLayerHooks extends IHookBase {
      * @param x 更新点横坐标
      * @param y 更新点纵坐标
      */
-    onUpdateBlock(block: number, x: number, y: number): void;
+    onUpdateBlock?(block: number, x: number, y: number): void;
 
     /**
      * 当开门时触发，返回一个 `Promise`，当相关动画执行完毕后兑现
      * @param x 门横坐标
      * @param y 门纵坐标
      */
-    onOpenDoor(x: number, y: number): Promise<void>;
+    onOpenDoor?(x: number, y: number): Promise<void>;
 
     /**
      * 当关门时触发，返回一个 `Promise`，当相关动画执行完毕后兑现
@@ -242,7 +261,7 @@ export interface IMapLayerHooks extends IHookBase {
      * @param x 门横坐标
      * @param y 门纵坐标
      */
-    onCloseDoor(num: number, x: number, y: number): Promise<void>;
+    onCloseDoor?(num: number, x: number, y: number): Promise<void>;
 
     /**
      * 当动态图块被创建时触发，包括从静态图块转换为动态图块
@@ -354,7 +373,7 @@ interface ILayerStatic {
     setStaticDirection(x: number, y: number, direction: FaceDirection): number;
 
     /**
-     * 迭代所有的图块
+     * 迭代所有的非空图块。非空定义为此格图块数字不为 0，因此哪怕有事件也会视为空图块
      */
     iterateBlocks(): Iterable<ILayerLocation>;
 }
@@ -419,14 +438,6 @@ interface ILayerDynamic {
     iterateDynamicTiles(): Iterable<IDynamicTile>;
 
     /**
-     * 设置动态图块的朝向
-     * @param tile 要设置朝向的动态图块
-     * @param direction 目标朝向
-     * @returns 更新朝向后该动态图块的图块数字
-     */
-    setDynamicDirection(tile: IDynamicTile, direction: FaceDirection): number;
-
-    /**
      * 更新动态图块位置，用于在图块发生移动时更新内部存储，一般不需要手动调用
      * @param tile 动态图块
      */
@@ -472,6 +483,9 @@ export interface IMapLayer
         ILayerStatic,
         ILayerDynamic,
         ISaveableContent<IMapLayerSave> {
+    /** 地图使用的坐标索引器 */
+    readonly indexer: ILocationHelper;
+
     /** 地图宽度 */
     readonly width: number;
     /** 地图高度 */
@@ -488,6 +502,9 @@ export interface IMapLayer
     readonly map: IGameMap;
     /** 该图层使用的朝向绑定器 */
     readonly faceBinder: IRoleFaceBinder;
+
+    /** 图层别名，可以用于从 `IGameMap` 获取图层实例 */
+    readonly alias: string;
 
     /**
      * 设置图层的参考基准，存档时会根据参考基准进行必要的压缩处理，仅可调用一次，多次调用无效
@@ -535,6 +552,24 @@ export interface IMapLayer
      * @param y 门纵坐标
      */
     closeDoor(num: number, x: number, y: number): Promise<void>;
+
+    /**
+     * 朝一个方向移动图块，是先转换成动态图块，再移动，再转换回静态图块的简写，无法进行高级配置
+     * @param x 图块原始横坐标
+     * @param y 图块原始纵坐标
+     * @param direction 图块的移动方向
+     * @param count 图块朝指定方向移动多少步
+     * @param time 每步的移动时长
+     * @param keepEvent 是否维持图块事件
+     */
+    moveBlock(
+        x: number,
+        y: number,
+        direction: FaceDirection,
+        count?: number,
+        time?: number,
+        keepEvent?: boolean
+    ): Promise<void>;
 
     /**
      * 获取指定点的点事件视图
@@ -610,8 +645,16 @@ export interface IGameMapHooks extends IHookBase {
 export interface IGameMapSave {
     /** 楼层背景 */
     readonly background: number;
+    /** 楼层名称 */
+    readonly title: string;
+    /** 楼层贴图列表 */
+    readonly images: readonly IMapImageData[];
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
     /** 该地图每一个图层的存档信息，键表示纵深，值对应图层存档数据 */
     readonly layers: ReadonlyMap<number, IMapLayerSave>;
+    /** 可存档的地图附着数据 */
+    readonly attached: ReadonlyMap<string, unknown>;
 }
 
 export interface IGameMap
@@ -635,11 +678,18 @@ export interface IGameMap
     readonly eventLayer: IMapLayer | null;
     /** 当前楼层的楼层 id */
     readonly floorId: string;
+    /** 楼层的名称 */
+    readonly title: string;
+    /** 楼层贴图列表 */
+    readonly images: readonly IMapImageData[];
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
 
     /**
      * 添加图层，使用楼层预设的宽高
+     * @param alias 图层别名，用于获取图层实例
      */
-    addLayer(): IMapLayer;
+    addLayer(alias: string): IMapLayer;
 
     /**
      * 移除指定图层
@@ -652,25 +702,6 @@ export interface IGameMap
      * @param layer 图层对象
      */
     hasLayer(layer: IMapLayer): boolean;
-
-    /**
-     * 设置图层别名
-     * @param layer 图层对象
-     * @param alias 图层别名
-     */
-    setLayerAlias(layer: IMapLayer, alias: string): void;
-
-    /**
-     * 根据图层别名获取图层对象
-     * @param alias 图层别名
-     */
-    getLayerByAlias(alias: string): IMapLayer | null;
-
-    /**
-     * 获取图层对象的别名
-     * @param layer 图层对象
-     */
-    getLayerAlias(layer: IMapLayer): string | undefined;
 
     /**
      * 设置地图的参考基准，存档时会根据参考基准进行必要的压缩，仅可调用一次，多次调用无效
@@ -710,6 +741,24 @@ export interface IGameMap
     setEventLayer(layer: IMapLayer | null): void;
 
     /**
+     * 设置地图名称
+     * @param title 地图名称
+     */
+    setTitle(title: string): void;
+
+    /**
+     * 设置楼层贴图列表
+     * @param images 楼层贴图列表
+     */
+    setImages(images: readonly IMapImageData[]): void;
+
+    /**
+     * 设置宝石与血瓶的显伤倍率
+     * @param ratio 显伤倍率
+     */
+    setRatio(ratio: number): void;
+
+    /**
      * 当前地图是否为脏，相对于参考基准，当任意图层或地图设置发生变化时为脏。
      * 地图相对于参考基准变化时一定为 `true`，但为 `true` 时地图不一定相对参考基准发生了变化。
      * 此标记仅针对静态图层和本地图的地图设置，动态图块的改动不会影响此值。
@@ -721,6 +770,35 @@ export interface IGameMap
      * @param dirty 地图是否为脏
      */
     markDirty(dirty: boolean): void;
+
+    /**
+     * 给当前地图对象添加附着数据，往往用于自定义绑定在地图上的数据，
+     * 不会进入存档，需要存档的使用 `setSaveableAttachedData`。
+     * @param key 附着数据的键
+     * @param data 添加到该地图的附着数据
+     */
+    setAttachedData(key: string, data: unknown): void;
+
+    /**
+     * 获取指定的地图附着数据
+     * @param key 附着数据的键
+     */
+    getAttachedData<T>(key: string): T | undefined;
+
+    /**
+     * 给当前地图对象添加可存档的附着数据，不需要存档的使用 `setAttachedData`
+     * @param key 附着数据的键
+     * @param data 添加到该地图的附着数据
+     */
+    setSaveableAttachedData(key: string, data: ISaveableContent<unknown>): void;
+
+    /**
+     * 获取指定的可存档地图附着数据
+     * @param key 附着数据的键
+     */
+    getSaveableAttachedData<T extends ISaveableContent<unknown>>(
+        key: string
+    ): T | undefined;
 }
 
 //#endregion
@@ -841,7 +919,7 @@ export interface IMapState
      * 那么会自动取消激活当前分区，然后激活新进入的分区。此函数一般不需要手动调用。
      * @param id 楼层 id
      */
-    notifyEnterFloor(id: string): void;
+    autoActivateFloor(id: string): void;
 }
 
 //#endregion
@@ -861,7 +939,7 @@ export interface IPassCheckHandler extends IDataCommonExtended {
 
 export interface IPassPredicate {
     /**
-     * 检查在指定楼层中，能否从某一个移动入某一格，若会产生撞击，则此项应返回 `false`
+     * 检查在指定楼层中，能否从某一个移动入某一格，若会产生撞击，则此项应返回 `true`，且 `shouldHit` 也返回 `true`
      * @param handler 通行性检查信息对象
      */
     canPass(handler: IPassCheckHandler): boolean;

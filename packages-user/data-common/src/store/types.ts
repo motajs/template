@@ -1,4 +1,4 @@
-import { IFacedTileLocator } from '../common';
+import { FaceDirection, IFacedTileLocator } from '../common';
 import { IReadonlyGameEvent } from '../event';
 
 //#region tile
@@ -60,6 +60,13 @@ export interface ITileRawData {
      * 当为 `true` 时，玩家会通过走上去触发图块的触发器。类似于旧样板的 `noPass`
      */
     readonly eventPass: boolean;
+    /**
+     * 图块是否包含半透明像素，对于只有完全不透明和完全透明像素的素材，此项为 `false`，否则应为 `true`。
+     * 不要将不满足条件的素材设为 `true`，这会大幅拖慢地图渲染速度。
+     */
+    readonly translucence: boolean;
+    /** 当前图块的朝向绑定信息，如果其他图块的朝向绑定也包含此图块，那么会合并，若产生冲突则所有绑定均失效 */
+    readonly faceIds: [dir: FaceDirection, num: number][];
 }
 
 export interface ITileStore {
@@ -110,6 +117,12 @@ export interface ITileStore {
      * @param token 图块数字或 id
      */
     id(token: number | string): string | undefined;
+
+    /**
+     * 传入图块数字或 id，返回图块数字和 id
+     * @param token 图块数字或 id
+     */
+    identity(token: number | string): [number, string] | [];
 }
 
 //#endregion
@@ -129,25 +142,27 @@ export const enum ItemCategory {
     Equipment
 }
 
-export interface IItemEffect<THero> {
+export interface IItemEffect<THero, State = unknown> {
     /**
      * 道具使用事件内容对于 `Pick` 类型，会在拾取时触发；
      * 对于 `Constant` 和 `Consumable` 类型，会在使用时触发。
      */
-    readonly useEvent: unknown;
+    readonly useEvent?: string;
 
     /**
      * 道具使用效果，使用道具时调用。对于 `Pick` 类型，会在拾取时触发；
      * 对于 `Constant` 和 `Consumable` 类型，会在使用时触发。
      * @param item 当前道具数据
+     * @param state 当前的数据端对象，即 `CoreState` 对象
      */
-    useEffect(item: IItemRawData<THero>): void;
+    useEffect?(item: IItemRawData<THero>, state: State): void;
 
     /**
      * 能否使用道具，仅对 `Constant` 和 `Consumable` 类型的道具生效
      * @param item 当前道具数据
+     * @param state 当前的数据端对象，即 `CoreState` 对象
      */
-    canUse(item: IItemRawData<THero>): boolean;
+    canUse?(item: IItemRawData<THero>, state: State): boolean;
 }
 
 export interface IItemEquipData<THero> {
@@ -156,9 +171,9 @@ export interface IItemEquipData<THero> {
     /** 动画 id */
     readonly animate: AnimationIds;
     /** 数值加成 */
-    readonly value: Map<SelectKey<THero, number>, number>;
+    readonly value: Record<SelectKey<THero, number>, number>;
     /** 百分比加成 */
-    readonly percentage: Map<SelectKey<THero, number>, number>;
+    readonly percentage: Record<SelectKey<THero, number>, number>;
     /** 穿上装备事件 */
     readonly loadEvent: unknown;
     /** 脱下装备事件 */
@@ -168,8 +183,6 @@ export interface IItemEquipData<THero> {
 export interface IItemRawData<THero> {
     /** 道具在地图上的图块数字 */
     readonly num: number;
-    /** 道具的字符串标识符 */
-    readonly id: string;
     /** 道具分类 */
     readonly category: ItemCategory;
     /** 道具显示名称 */
@@ -181,17 +194,17 @@ export interface IItemRawData<THero> {
     readonly hideInToolbox: boolean;
 
     /** 道具效果对象（非 Equipment 类型） */
-    readonly effect: IItemEffect<THero>;
+    readonly effect?: IItemEffect<THero>;
     /** 装备道具属性（Equipment 类型） */
-    readonly equip: IItemEquipData<THero>;
+    readonly equip?: IItemEquipData<THero>;
 }
 
 export interface IItemStore<THero> {
     /**
-     * 获取指定图块数字对应的道具原始数据
-     * @param num 道具图块数字
+     * 获取指定图块数字或图块 id 对应的道具原始数据
+     * @param token 道具图块数字或图块 id
      */
-    getData(num: number): IItemRawData<THero> | null;
+    getData(token: number | string): IItemRawData<THero> | null;
 
     /**
      * 获取指定图块数字对应的道具分类
@@ -251,11 +264,54 @@ export interface IChangeFloorData {
     readonly relatedPos?: ChangeFloorPos;
 }
 
+export interface IMapImageData {
+    /** 图片名称 */
+    readonly name: string;
+    /** 绘制图层名称 */
+    readonly canvas: string;
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+}
+
 export interface IMapRawData {
     /** 楼层 id */
     readonly floorId: string;
+    /** 楼层名称 */
+    readonly title: string;
     /** 地图宽度 */
     readonly width: number;
+    /** 是否允许传送至此楼层 */
+    readonly canFlyTo: boolean;
+    /** 是否允许从本楼层传送出去 */
+    readonly canFlyFrom: boolean;
+    /** 是否允许使用快捷商店 */
+    readonly canUseQuickShop: boolean;
+    /** 是否禁止在浏览地图中查看本楼层 */
+    readonly cannotViewMap: boolean;
+    /** 是否禁止在此楼层瞬移 */
+    readonly cannotMoveDirectly?: boolean;
+    /** 是否为地下层 */
+    readonly underGround?: boolean;
+    /** 上楼点坐标 */
+    readonly upFloor?: readonly [number, number];
+    /** 下楼点坐标 */
+    readonly downFloor?: readonly [number, number];
+    /** 楼传落点坐标 */
+    readonly flyPoint?: readonly [number, number];
+    /** 默认地面图块 id */
+    readonly defaultGround: string;
+    /** 宝石与血瓶的显伤倍率 */
+    readonly ratio: number;
+    /** 本层背景音乐 */
+    readonly bgm?: string;
+    /** 楼层贴图列表 */
+    readonly images?: readonly IMapImageData[];
+    /** 楼层默认画面色调 RGBA */
+    readonly color?: string;
+    /** 楼层天气配置 */
+    readonly weather?: readonly [string, number];
     /** 地图数组 */
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */
@@ -304,6 +360,33 @@ export interface IGameEventStore {
     >(
         id: string
     ): IReadonlyGameEvent<P, E, R> | null;
+}
+
+//#endregion
+
+//#region enemy
+
+export interface IEnemyRawData<T> {
+    /** 怪物的图块数字 */
+    readonly num: number;
+    /** 怪物数据定义 */
+    readonly attribute: Readonly<T>;
+    /** 怪物拥有的特殊属性，键表示特殊属性数字，值表示特殊属性数值 */
+    readonly special: Record<number, any>;
+}
+
+export interface IEnemyStore<T> {
+    /**
+     * 添加怪物原始数据定义
+     * @param enemy 怪物原始数据
+     */
+    addEnemy(enemy: IEnemyRawData<T>): void;
+
+    /**
+     * 根据图块数字或图块 id 获取怪物原始数据
+     * @param token 怪物的图块数字或图块 id
+     */
+    getEnemy(token: number | string): IEnemyRawData<T> | null;
 }
 
 //#endregion

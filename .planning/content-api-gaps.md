@@ -1,0 +1,36 @@
+# Content 与加载系统接口缺口记录
+
+本文档记录在对照 `public/project/` 检查 `src/content/` 数据并编写 `src/` 加载与装配逻辑过程中，发现的类型定义与接口设计缺口。
+
+---
+
+## 1. `core.jsonc` 缺失内容（对照 `public/project/data.js`）
+
+`ICoreStateCoreConfig`（`packages-user/data-state/src/common.ts`）与 `src/content/core.jsonc` 目前仅补充了 `init.hero.attribute.hpmax`，以下旧版配置尚未有对应接口：
+
+1. `main.levelChoose`：难度选择列表（难度名称、代号、颜色、前置动作）。
+2. `firstData.levelUp`：升级配置表（每级所需经验、称号、是否清空经验、升级动作）。
+3. `values`：全局数值表（如 `lavaDamage`、`poisonDamage`、`weakValue`、`redGem`、`blueGem`、`greenGem`、`redPotion`、`bluePotion`、`yellowPotion`、`greenPotion`、`breakArmor`、`counterAttack`、`purify`、`hatred`、`animateSpeed`、`floorChangeTime` 等）。
+4. `flags.statusBarItems`：状态栏显示项开关列表。
+5. `main.styles`：全局样式配置（`floorChangingStyle`、`statusBarColor`、`borderColor`、`selectColor`、`font`）。
+
+---
+
+## 2. 地图接口与额外字段
+
+- `images`、`ratio` 已作为 `IGameMap` 直属成员实现，`defaultGround` 统一由 `IGameMap.setBackground` 处理，其余非事件楼层属性（`canFlyTo`、`canFlyFrom`、`canUseQuickShop`、`cannotViewMap`、`cannotMoveDirectly`、`underGround`、`upFloor`、`downFloor`、`flyPoint`、`color`、`weather`、`bgm`）已通过 `IMapAttachedData` 挂载至 `IGameMap` 附着数据。
+- 遗留缺口：天气系统尚未重构完成，因此 `weather` 目前仅保留类型与附着数据字段，暂未接入运行期天气渲染。
+
+---
+
+## 3. 渲染端资源列表类型定义缺口（`.list.jsonc`）
+
+1. **`IClientTextureListConfig`（`packages-user/client-modules/src/common.ts`）无法表达现有纹理需求**：
+   - 缺少 `Autotile` 类型的配置字段（`identifier: number` 与 `autotileType: AutotileType`），`TextureReadType` 与 `TextureUsage` 中也无对应枚举值。
+   - 缺少 `Tileset` 类型的配置字段（`identifier: IIndexedIdentifier`、`cellWidth`、`cellHeight`）。
+   - 目前 `src/content/texture/.list.jsonc` 保留了原有的 `{ textures: [...] }` 结构并在 `src/client/loader.ts` 中兼容解析。
+2. **`animation/.list.jsonc` 与 `font/.list.jsonc` 缺少类型定义与运行时管理器**：
+   - `packages-user/client-modules/src/common.ts` 中未定义动画列表与字体列表的配置接口。
+   - `IClientBase` 上目前没有对应的动画资源管理器或字体加载注册入口，因此 `src/client/loader.ts` 暂未加载 `animation/` 与 `font/` 下的资源。
+3. **`tile.jsonc` 缺少 `translucence` 字段**：
+   - `ITileRawData`（`packages-user/data-common/src/store/types.ts`）声明了 `translucence: boolean`，但 `src/content/tile.jsonc` 与 `src/content/defaults/tile.jsonc` 中尚未包含该字段。

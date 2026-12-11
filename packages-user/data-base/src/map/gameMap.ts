@@ -17,18 +17,21 @@ import {
 import {
     IDataCommon,
     ILocationIndexer,
+    IMapImageData,
+    ISaveableContent,
     ITileStore,
     MapLocIndexer,
-    SaveCompression
+    SaveCompression,
+    shouldReplay
 } from '@user/data-common';
 import { MapLayer } from './mapLayer';
 
 export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
     readonly layerList: Set<IResizableMapLayer> = new Set();
-    /** 图层到图层别名映射 */
-    readonly layerAliasMap: WeakMap<IMapLayer, string> = new WeakMap();
+    readonly tileStore: ITileStore;
+
     /** 图层别名到图层的映射 */
-    readonly aliasLayerMap: Map<symbol, IMapLayer> = new Map();
+    readonly aliasLayerMap: Map<string, IMapLayer> = new Map();
 
     /** 背景图块 */
     private backgroundTile: number = 0;
@@ -36,47 +39,54 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
     /** 图层钩子映射 */
     private layerHookMap: Map<IMapLayer, IMapLayerHookController> = new Map();
 
+    /** 不进存档的附着数据 */
+    private readonly attachedData: Map<string, unknown> = new Map();
+    /** 可存档的附着数据 */
+    private readonly saveableAttachedData: Map<
+        string,
+        ISaveableContent<unknown>
+    > = new Map();
+
     /** 坐标索引器 */
     readonly indexer: ILocationIndexer = new MapLocIndexer();
 
     active: boolean = false;
     eventLayer: IMapLayer | null = null;
+    title: string = '';
+    images: readonly IMapImageData[] = [];
+    ratio: number = 1;
 
     /** 楼层自身脏标记 */
     private selfDirty: boolean = false;
 
     constructor(
         public readonly state: IDataCommon,
-        public readonly tileStore: ITileStore,
         public readonly floorId: string,
         public width: number,
         public height: number
     ) {
         super();
+        this.tileStore = state.tileStore;
         this.indexer.setWidth(width);
     }
 
-    addLayer(): IMapLayer {
-        const array = new Uint32Array(this.width * this.height);
-        const layer = new MapLayer(array, this.width, this.height, this);
+    @shouldReplay('Adding game map layer should be replayed.')
+    addLayer(alias: string): IMapLayer {
+        const layer = new MapLayer(this.width, this.height, this, alias);
         this.layerList.add(layer);
         this.forEachHook(hook => {
             hook.onUpdateLayer?.(this.layerList);
         });
         const controller = layer.addHook(new StateMapLayerHook(this, layer));
         this.layerHookMap.set(layer, controller);
-        controller.load();
+        this.aliasLayerMap.set(alias, layer);
         return layer;
     }
 
+    @shouldReplay('Removing game map layer should be replayed.')
     removeLayer(layer: IMapLayer): void {
         this.layerList.delete(layer as IResizableMapLayer);
-        const alias = this.layerAliasMap.get(layer);
-        if (alias) {
-            const symbol = Symbol.for(alias);
-            this.aliasLayerMap.delete(symbol);
-            this.layerAliasMap.delete(layer);
-        }
+        this.aliasLayerMap.delete(layer.alias);
         this.forEachHook(hook => {
             hook.onUpdateLayer?.(this.layerList);
         });
@@ -90,25 +100,7 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         return this.layerList.has(layer as IResizableMapLayer);
     }
 
-    setLayerAlias(layer: IMapLayer, alias: string): void {
-        const symbol = Symbol.for(alias);
-        if (this.aliasLayerMap.has(symbol)) {
-            logger.warn(84, alias);
-            return;
-        }
-        this.layerAliasMap.set(layer, alias);
-        this.aliasLayerMap.set(symbol, layer);
-    }
-
-    getLayerByAlias(alias: string): IMapLayer | null {
-        const symbol = Symbol.for(alias);
-        return this.aliasLayerMap.get(symbol) ?? null;
-    }
-
-    getLayerAlias(layer: IMapLayer): string | undefined {
-        return this.layerAliasMap.get(layer);
-    }
-
+    @shouldReplay('Resizing game map layer should be replayed.')
     resizeLayer(
         width: number,
         height: number,
@@ -137,10 +129,12 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         return this.backgroundTile;
     }
 
+    @shouldReplay('Setting game map active status should be replayed.')
     setActiveStatus(active: boolean): void {
         this.active = active;
     }
 
+    @shouldReplay("Setting game map's event layer should be replayed.")
     setEventLayer(layer: IMapLayer | null): void {
         if (!layer) {
             this.eventLayer = null;
@@ -151,6 +145,40 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
             }
             this.eventLayer = layer;
         }
+    }
+
+    setTitle(title: string): void {
+        this.title = title;
+    }
+
+    setImages(images: readonly IMapImageData[]): void {
+        this.images = images;
+    }
+
+    @shouldReplay('Setting game map ratio should be replayed.')
+    setRatio(ratio: number): void {
+        this.ratio = ratio;
+    }
+
+    setAttachedData(key: string, data: unknown): void {
+        this.attachedData.set(key, data);
+    }
+
+    getAttachedData<T>(key: string): T | undefined {
+        return this.attachedData.get(key) as T | undefined;
+    }
+
+    setSaveableAttachedData(
+        key: string,
+        data: ISaveableContent<unknown>
+    ): void {
+        this.saveableAttachedData.set(key, data);
+    }
+
+    getSaveableAttachedData<T extends ISaveableContent<unknown>>(
+        key: string
+    ): T | undefined {
+        return this.saveableAttachedData.get(key) as T | undefined;
     }
 
     dirty(): boolean {
@@ -193,21 +221,39 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         const layers = new Map<number, IMapLayerSave>();
         for (const layer of this.layerList) {
             const save = layer.saveState(compression);
-            if (this.isEmptyLayerSave(save)) continue;
-            layers.set(layer.zIndex, save);
+            if (!this.isEmptyLayerSave(save)) {
+                layers.set(layer.zIndex, save);
+            }
+        }
+        const attached = new Map<string, unknown>();
+        for (const [key, content] of this.saveableAttachedData) {
+            attached.set(key, content.saveState(compression));
         }
         return {
             background: this.backgroundTile,
-            layers
+            title: this.title,
+            images: structuredClone(this.images),
+            ratio: this.ratio,
+            layers,
+            attached
         };
     }
 
     loadState(save: IGameMapSave, compression: SaveCompression): void {
         this.setBackground(save.background);
+        this.setTitle(save.title);
+        this.setImages(save.images);
+        this.setRatio(save.ratio);
         for (const layer of this.layerList) {
             const layerSave = save.layers.get(layer.zIndex);
             if (!layerSave) continue;
             layer.loadState(layerSave, compression);
+        }
+        if (save.attached) {
+            for (const [key, content] of this.saveableAttachedData) {
+                if (!save.attached.has(key)) continue;
+                content.loadState(save.attached.get(key), compression);
+            }
         }
         this.markDirty(false);
     }

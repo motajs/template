@@ -1,14 +1,31 @@
-import { IFlagCommonField, IFlagSystem, IFlagSystemSave } from './types';
+import {
+    IFlagCommonField,
+    IFlagSystem,
+    IFlagSystemHooks,
+    IFlagSystemSave
+} from './types';
 import { FlagCommonField } from './field';
+import { shouldReplay } from '@user/data-common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 
-export class FlagSystem implements IFlagSystem {
+export class FlagSystem
+    extends Hookable<IFlagSystemHooks>
+    implements IFlagSystem
+{
     private readonly fieldMap: Map<PropertyKey, IFlagCommonField<any>> =
         new Map();
+
+    protected createController(
+        hook: Partial<IFlagSystemHooks>
+    ): IHookController<IFlagSystemHooks> {
+        return new HookController(this, hook);
+    }
 
     occupied(field: PropertyKey): boolean {
         return this.fieldMap.has(field);
     }
 
+    @shouldReplay('Flag field set should be replayed.')
     setField<T>(field: PropertyKey, value: T): IFlagCommonField<T> {
         return this.getOrInsert(field, value);
     }
@@ -18,24 +35,36 @@ export class FlagSystem implements IFlagSystem {
     }
 
     getOrInsert<T>(field: PropertyKey, defaultValue: T): IFlagCommonField<T> {
-        return this.fieldMap.getOrInsertComputed(
+        const exist = this.fieldMap.has(field);
+        const f = this.fieldMap.getOrInsertComputed(
             field,
             () => new FlagCommonField<T>(this, field, defaultValue)
         );
+        if (exist) {
+            this.forEachHook(hook => hook.onInsertField?.(field, f));
+        }
+        return f;
     }
 
     getOrInsertComputed<K extends PropertyKey, T>(
         field: K,
         defaultValue: (field: K) => T
     ): IFlagCommonField<T> {
-        return this.fieldMap.getOrInsertComputed(
+        const exist = this.fieldMap.has(field);
+        const f = this.fieldMap.getOrInsertComputed(
             field,
             () => new FlagCommonField<T>(this, field, defaultValue(field))
         );
+        if (exist) {
+            this.forEachHook(hook => hook.onInsertField?.(field, f));
+        }
+        return f;
     }
 
+    @shouldReplay('Flag field deleting should be replayed.')
     deleteField(field: PropertyKey): void {
         this.fieldMap.delete(field);
+        this.forEachHook(hook => hook.onDeleteField?.(field));
     }
 
     setFieldValue(field: PropertyKey, value: any): void {
@@ -63,26 +92,12 @@ export class FlagSystem implements IFlagSystem {
     }
 
     loadState(state: IFlagSystemSave): void {
-        // 按 key 复用现有字段原地写值，使外部持有的引用跨读档仍然有效
+        this.fieldMap.clear();
+        this.forEachHook(hook => hook.onClearFields?.());
         for (const [key, data] of state.fields) {
-            const existing = this.fieldMap.get(key);
-            if (existing) {
-                existing.fromStructured(data);
-            } else {
-                const field = new FlagCommonField<unknown>(
-                    this,
-                    key,
-                    undefined
-                );
-                field.fromStructured(data);
-                this.fieldMap.set(key, field);
-            }
-        }
-        // 以存档为准：存档中不存在的字段一律删除
-        for (const key of this.fieldMap.keys()) {
-            if (!state.fields.has(key)) {
-                this.fieldMap.delete(key);
-            }
+            const field = new FlagCommonField(this, key, void 0);
+            field.fromStructured(data);
+            this.fieldMap.set(key, field);
         }
     }
 }
