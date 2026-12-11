@@ -12,8 +12,9 @@
     - `save.tsx` 已采用临时 `MapState` + `fromRaw` + `compareWith` + `loadState` 的方式接入 `Thumbnail` 预览，并通过 `@system/meta` 读取保存时间。
     - 仍缺：缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
 
-2. **缺少存档管理与批量操作接口**
-    - `menu.tsx` 中的同步存档、清空所有存档（原 `clearLocalForage` / 逐条删除）及导出/导入存档数据，在 `ISaveSystem` 中尚无遍历所有已存槽位或清空数据库的接口。
+2. **缺少存档导出/导入与云端同步接口**
+    - `ISaveSystem` 已补充 `iterateSaves`、`deleteSave`、`deleteSaves` 与 `clearSaves`（遍历、删除与清空）。
+    - `menu.tsx` 中的云端同步存档及导出/导入存档序列化格式仍待确认。
 
 ---
 

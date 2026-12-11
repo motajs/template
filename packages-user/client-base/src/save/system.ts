@@ -176,13 +176,50 @@ export class SaveSystem implements ISaveSystem {
     async load(id: number): Promise<ISaveRead | null> {
         const table = this.db.table<ISaveRecord, number>('saves');
         const record = await table.get(id);
-        if (record === undefined) return null;
+        if (!record) return null;
         return { compression: record.compression, data: record.data };
     }
 
     async deleteSave(id: number): Promise<void> {
         const table = this.db.table<ISaveRecord, number>('saves');
         await table.delete(id);
+    }
+
+    async deleteSaves(ids: Iterable<number>): Promise<void> {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        await table.bulkDelete([...ids]);
+    }
+
+    async clearSaves(): Promise<void> {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        await table.clear();
+        this.undoStack.length = 0;
+        this.redoStack.length = 0;
+        await this.setGlobal('lastSlot', 0);
+    }
+
+    async *iterateSaves(
+        offset: number = 0,
+        batchSize: number = 50
+    ): AsyncGenerator<[id: number, save: ISaveRead], void> {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        const size = Math.max(1, batchSize);
+        let batch = await table
+            .orderBy('id')
+            .offset(Math.max(0, offset))
+            .limit(size)
+            .toArray();
+        while (batch.length > 0) {
+            for (const record of batch) {
+                yield [
+                    record.id,
+                    { compression: record.compression, data: record.data }
+                ];
+            }
+            if (batch.length < size) break;
+            const lastId = batch[batch.length - 1].id;
+            batch = await table.where('id').above(lastId).limit(size).toArray();
+        }
     }
 
     async getLastSlot(): Promise<number> {

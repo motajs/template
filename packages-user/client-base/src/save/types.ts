@@ -115,6 +115,27 @@ export interface ISaveSystem {
     deleteSave(id: number): Promise<void>;
 
     /**
+     * 批量删除指定的一批存档
+     * @param ids 要删除的存档 id 集合
+     */
+    deleteSaves(ids: Iterable<number>): Promise<void>;
+
+    /**
+     * 清空所有存档记录与自动存档撤回/重做栈，不影响全局存储数据
+     */
+    clearSaves(): Promise<void>;
+
+    /**
+     * 按存档 id 升序迭代所有已存在的存档记录
+     * @param offset 跳过的已有存档条数，默认为 0
+     * @param batchSize 每批读取的记录数，默认为 50
+     */
+    iterateSaves(
+        offset?: number,
+        batchSize?: number
+    ): AsyncGenerator<[id: number, save: ISaveRead], void>;
+
+    /**
      * 获取最后一次存档的存档栏位
      */
     getLastSlot(): Promise<number>;
