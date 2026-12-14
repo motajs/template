@@ -12,9 +12,9 @@
     - `save.tsx` 已采用临时 `MapState` + `fromRaw` + `compareWith` + `loadState` 的方式接入 `Thumbnail` 预览，并通过 `@system/meta` 读取保存时间。
     - 仍缺：缩略图上层的勇士位置绘制（新版 `Thumbnail` 不再内置 `hero` 绘制）。
 
-2. **缺少存档导出/导入与云端同步接口**
-    - `ISaveSystem` 已补充 `iterateSaves`、`deleteSave`、`deleteSaves` 与 `clearSaves`；CBOR 编解码接口已移至 `@user/data-common` 的 `ICBOREncoder` / `CBOREncoder`（`packages-user/data-common/src/save/cbor.ts`，提供 `toCBOR` 与 `fromCBOR`）。
-    - `menu.tsx` 中的云端同步存档及本地文件下载/选择交互仍待接入。
+2. **存档导出/导入与云端同步已完成**
+    - `ISaveSystem` 已补充 `iterateSaves`、`deleteSave`、`deleteSaves` 与 `clearSaves`；CBOR 编解码接口已挂载在 `IDataCommon.cbor`（`CBOREncoder`）。
+    - 本地文件导出/导入（[src/client/misc/func.ts](file:///d:/github/template/src/client/misc/func.ts)）、云端同步上传/加载（[src/client/misc/sync.ts](file:///d:/github/template/src/client/misc/sync.ts)）以及清空当前游戏存档均已在 `menu.tsx` 中接入完成。
 
 ---
 
@@ -28,10 +28,10 @@
     - 需明确：选择/确认框在 `ReplayCode` 中的指令码定义、参数格式，以及 `routedConfirm` / `routedChoices` 的函数签名是否需要新增 `state: IClientBase` 参数。
 
 2. **标题界面与菜单中的录像及开局入口缺失**
-    - `title.tsx` 中的 `core.chooseReplayFile()`、`core.startGame(hard)`。
-    - `toolbar.tsx`（`ReplayingToolbar`）中的 `core.rewindReplay()`。
-    - `menu.tsx` 中的从头回放录像、从存档开始回放、接续播放剩余录像、播放存档剩余录像、下载当前录像、返回标题（原 `core.restart()`）等。
-    - 上述流程在 `IClientBase` 与 `ICoreState` 上尚无对应公共入口，需明确归属于核心接口还是独立插件。
+    - 已在 `src/data/misc/reseter.ts` 实现 `CoreStateReseter` 并挂载到 `MainDataPlugin.reseter`，并在 `IReplaySystem` / `IReplaySystemSave` 中补充 `replayIndex`；`menu.tsx` 中的全部录像回放选项（从头回放、从存档开始回放、接续播放剩余录像、播放存档剩余录像、选择本地录像回放、下载当前录像）均已完成接入。
+    - 仍缺：
+        - `title.tsx` 中的开局流程（`core.startGame(hard)`）与录像回放接入（可复用 `importLocalReplay`）。
+        - `toolbar.tsx`（`ReplayingToolbar`）中的录像回退（原 `core.rewindReplay()`）。
 
 ---
 
@@ -54,8 +54,10 @@
     - 原 `core.flags.statusBarItems`（控制显示哪些状态栏属性）在新版 `ICoreStateFlagConfig` 与 `IFlagSystem` 中无对应字段。
     - 升级模式下的下一级所需经验（`getNextLevelUpNeed`）在 `IHeroAttribute` 中暂无对应接口。
 
-5. **设置系统实例与游戏信息/杂项入口缺失（`toolbar.tsx`、`title.tsx`、`menu.tsx`）**
-    - `IClientBase` 上未挂载 `ISettingSystem` 实例，导致 `toolbar.tsx` 无法打开 `SettingUI`、`title.tsx` 无法读写声音开关（原 `mainSetting`）、`menu.tsx` 无法打开系统设置。
+5. **设置项接入、平台判断实现与杂项入口缺失（`toolbar.tsx`、`title.tsx`、`menu.tsx`）**
+    - `IClientBase.mainSettings`（`ISettingSystem`）已挂载，`menu.tsx` 已接入 `SettingPageUI`；`title.tsx` 中声音开关设置项读写仍待对接具体的设置项 key。
+    - `IClientBase.isPC` 字段已添加到接口并在 `menu.tsx` 中接入，具体运行平台判断逻辑仍待实现。
     - `toolbar.tsx` 打开 `EquipBoxUI` 时需要传入的 `attributes`（`IHeroAttrItem[]`）列表未统一定义。
-    - `toolbar.tsx` 与 `menu.tsx` 中的快捷商店（原 `core.openQuickShop`）、虚拟键盘（原 `getVitualKeyOnce`）以及 `menu.tsx` 整体（主菜单、游戏信息面板等）的公共入口尚未在 `IClientBase` 或插件中暴露。
+    - `toolbar.tsx` 中的快捷商店（原 `core.openQuickShop`）尚未在 `IClientBase` 或插件中暴露。
+    - （虚拟键盘已在 `client-base` 重写为 `VirtualKeyboard` / `getVirtualKeyOnce`，`menu.tsx` 与 `toolbar.tsx` 均已接入；`menu.tsx` 中的操作帮助选项已移除。）
 

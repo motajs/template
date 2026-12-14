@@ -9,6 +9,8 @@ import {
 } from 'vue';
 import {
     DoubleArrow,
+    emitVirtualKey,
+    getVirtualKeyOnce,
     IClientBaseExtended,
     NumpadIcon,
     PauseIcon,
@@ -23,8 +25,17 @@ import { linear } from '@motajs/animate';
 import { Progress } from '@user/client-base';
 import { KeyCode, SetupComponentOptions } from '@motajs/system';
 import { saveSave, saveLoad } from './save';
-import { FULL_LOC, STATUS_BAR_WIDTH } from '../uiConstant';
+import {
+    FULL_LOC,
+    HALF_HEIGHT,
+    HALF_WIDTH,
+    MAIN_HEIGHT,
+    MAIN_WIDTH,
+    POP_BOX_WIDTH,
+    STATUS_BAR_WIDTH
+} from '../uiConstant';
 import { openViewMap } from './viewmap';
+import { openReplay, openSettings } from './menu';
 import { DefaultProps, transitioned } from '@motajs/render-vue';
 import {
     IReplaySandbox,
@@ -189,15 +200,14 @@ export const PlayingToolbar = defineComponent<
         });
     };
     const shop = () => core.openQuickShop(true);
-    const key = () => {
-        // getVitualKeyOnce().then(value => {
-        //     gameKey.emitKey(
-        //         value.key,
-        //         value.assist,
-        //         'up',
-        //         generateKeyboardEvent(value.key, value.assist)
-        //     );
-        // });
+    const key = async () => {
+        const result = await getVirtualKeyOnce(
+            props.state.mainUIController,
+            [12, HALF_HEIGHT, MAIN_WIDTH - 24, 140],
+            [0, 0.5]
+        );
+        if (!result) return;
+        emitVirtualKey(props.state.hotkey.system, result);
     };
     const undo = () => {
         const data = props.state.save.undoAutosave(props.state);
@@ -220,15 +230,20 @@ export const PlayingToolbar = defineComponent<
         openViewMap(props.state.mainUIController, FULL_LOC);
     };
     const replay = () => {
-        // const loc = CENTER_LOC.slice() as ElementLocator;
-        // loc[2] = POP_BOX_WIDTH;
-        // openReplay(props.state.mainUIController, loc);
+        openReplay(props.state.mainUIController, [
+            HALF_WIDTH,
+            HALF_HEIGHT,
+            POP_BOX_WIDTH,
+            0
+        ]);
     };
     const settings = () => {
-        // const loc = CENTER_LOC.slice() as ElementLocator;
-        // loc[2] = POP_BOX_WIDTH;
-        // loc[3] = MAIN_HEIGHT - 72;
-        // openSettings(props.state.mainUIController, loc);
+        openSettings(props.state.mainUIController, [
+            HALF_WIDTH,
+            HALF_HEIGHT,
+            POP_BOX_WIDTH,
+            MAIN_HEIGHT - 72
+        ]);
     };
 
     return () => (

@@ -13,6 +13,7 @@ import { IMapRenderer } from './map';
 import { IClientHotkey } from './hotkey';
 import { App } from 'vue';
 import { ITextboxManager } from './components';
+import { ISettingSystem } from './setting';
 
 export interface IGameUIPropsBase<
     T extends UIComponent = UIComponent
@@ -51,6 +52,11 @@ export interface IClientBase extends ICoreState {
     readonly vueApp: App<IRenderItem>;
     /** 主对话框管理器 */
     readonly mainTextboxManager: ITextboxManager;
+    /** 主设置对象 */
+    readonly mainSettings: ISettingSystem;
+
+    /** 是否是 PC 端 */
+    readonly isPC: boolean;
 }
 
 export interface IClientBaseExtended {

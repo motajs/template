@@ -19,6 +19,8 @@ import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks } from './hook';
 import { attachMapData } from './map';
+import { CoreStateReseter, ICoreStateReseter } from './misc';
+import { MAIN_DATA_PLUGIN_ID } from './constant';
 import { isNil } from 'lodash-es';
 
 interface IFaceBindingEntry {
@@ -31,10 +33,11 @@ interface IFaceBindingEntry {
 }
 
 export class MainDataPlugin implements IDataMainPlugin {
-    readonly id: string = 'main-data-plugin';
+    readonly id: string = MAIN_DATA_PLUGIN_ID;
     readonly dataDeps: string[] = [];
 
     weak!: ICombatWeakHandler;
+    reseter!: ICoreStateReseter;
 
     /** 加载器钩子 */
     private readonly loaderHook: IDefaultDataLoaderHook =
@@ -71,6 +74,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         initializeHooks(state);
 
         this.weak = enemyReturns.weak;
+        this.reseter = new CoreStateReseter(state);
 
         // 存档初始化
         state.addSaveableContent('@system/hero', state.hero);
@@ -137,6 +141,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.hero.createLocation(location, dir);
         const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
         state.hero.location.setFloor(initFloor);
+        this.reseter.captureInitial();
     }
 
     /**

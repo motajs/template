@@ -28,6 +28,15 @@ export class ReplaySystem
 
     /** 所有注册的指令 */
     private readonly commands: Map<number, IReplayCommand> = new Map();
+    /** 从回放中存档读取到的回放步索引 */
+    private savedReplayIndex: number | undefined = void 0;
+
+    get replayIndex(): number | undefined {
+        if (this.sandbox && !this.sandbox.ended) {
+            return this.sandbox.getReplayed();
+        }
+        return this.savedReplayIndex;
+    }
 
     constructor() {
         super();
@@ -84,6 +93,7 @@ export class ReplaySystem
     releaseSandbox(): void {
         this.sandbox?.stop();
         this.sandbox = null;
+        this.savedReplayIndex = void 0;
     }
 
     disable(): void {
@@ -95,6 +105,16 @@ export class ReplaySystem
     }
 
     saveState(): IReplaySystemSave {
+        if (this.sandbox && !this.sandbox.ended) {
+            const route = this.sandbox.route;
+            return {
+                length: route.length,
+                commandWidth: route.commandWidth,
+                commandArray: route.getCommandArray().slice(),
+                paramArray: route.getParamArray().slice(),
+                replayIndex: this.sandbox.getReplayed()
+            };
+        }
         return {
             length: this.array.length,
             commandWidth: this.array.commandWidth,
@@ -110,5 +130,6 @@ export class ReplaySystem
             state.paramArray,
             state.length
         );
+        this.savedReplayIndex = state.replayIndex;
     }
 }

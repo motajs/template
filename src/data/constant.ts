@@ -6,3 +6,5 @@ import { FaceGroup } from '@user/data-common';
 export const CORE_URL = 'content/core.jsonc';
 /** 勇士的默认朝向组，用于控制勇士的移动，不懂的话就不要动 */
 export const HERO_FACE = FaceGroup.Dir8;
+/** 数据端主插件的标识符 */
+export const MAIN_DATA_PLUGIN_ID = 'main-data-plugin';

@@ -1,5 +1,5 @@
 import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
-import { computed, defineComponent, ref, shallowReactive } from 'vue';
+import { computed, defineComponent, inject, ref, shallowReactive } from 'vue';
 import {
     TextContent,
     TextContentProps,
@@ -13,6 +13,7 @@ import {
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { sleep } from '@motajs/common';
 import { xywh } from '@motajs/render-vue';
+import { IClientCore } from '@user/client-modules';
 
 export interface ConfirmBoxProps extends IGameUIPropsBase, TextContentProps {
     /** 确认框的提示文本内容 */
@@ -228,7 +229,7 @@ export type ChoiceItem<T extends ChoiceKey = ChoiceKey> = [
     text: string
 ];
 
-export interface ChoicesProps extends IGameUIPropsBase, TextContentProps {
+export interface ChoicesProps extends TextContentProps {
     /** 选项数组 */
     choices: ChoiceItem[];
     /** 选择框的最大高度，超过时将分页显示 */
@@ -281,8 +282,7 @@ const choicesProps = {
         'pad',
         'interval',
         'selected',
-        'freshScope',
-        'state'
+        'freshScope'
     ],
     emits: ['choose']
 } satisfies SetupComponentOptions<
@@ -328,6 +328,8 @@ export const Choices = defineComponent<
     ChoicesEmits,
     keyof ChoicesEmits
 >((props, { emit, attrs }) => {
+    const state = inject<IClientCore | null>('@default/state', null);
+
     /** 标题高度 */
     const titleHeight = ref(0);
     /** 正文高度 */
@@ -500,38 +502,40 @@ export const Choices = defineComponent<
         selected.value = 0;
     };
 
-    const key = useKey(props.state.hotkey.system, props.freshScope)!;
-    key.implement('@common/select-up', () => {
-        if (selected.value === 0) {
-            if (pageCom.value?.now() !== 0) {
-                pageCom.value?.movePage(-1);
-                selected.value = choiceCountPerPage.value - 1;
+    if (state) {
+        const key = useKey(state.hotkey.system, props.freshScope)!;
+        key.implement('@common/select-up', () => {
+            if (selected.value === 0) {
+                if (pageCom.value?.now() !== 0) {
+                    pageCom.value?.movePage(-1);
+                    selected.value = choiceCountPerPage.value - 1;
+                }
+            } else {
+                selected.value--;
             }
-        } else {
-            selected.value--;
-        }
-    });
-    key.implement('@common/select-down', () => {
-        const page = pageCom.value?.now() ?? 0;
-        if (selected.value === choiceCountPerPage.value - 1) {
-            if (page < pages.value - 1) {
-                pageCom.value?.movePage(1);
-                selected.value = 0;
+        });
+        key.implement('@common/select-down', () => {
+            const page = pageCom.value?.now() ?? 0;
+            if (selected.value === choiceCountPerPage.value - 1) {
+                if (page < pages.value - 1) {
+                    pageCom.value?.movePage(1);
+                    selected.value = 0;
+                }
+            } else {
+                const index = page * choiceCountPerPage.value + selected.value;
+                if (index < props.choices.length - 1) {
+                    selected.value++;
+                }
             }
-        } else {
+        });
+        key.implement('@common/select-left', () => pageCom.value?.movePage(-1));
+        key.implement('@common/select-right', () => pageCom.value?.movePage(1));
+        key.implement('@common/confirm', () => {
+            const page = pageCom.value?.now() ?? 0;
             const index = page * choiceCountPerPage.value + selected.value;
-            if (index < props.choices.length - 1) {
-                selected.value++;
-            }
-        }
-    });
-    key.implement('@common/select-left', () => pageCom.value?.movePage(-1));
-    key.implement('@common/select-right', () => pageCom.value?.movePage(1));
-    key.implement('@common/confirm', () => {
-        const page = pageCom.value?.now() ?? 0;
-        const index = page * choiceCountPerPage.value + selected.value;
-        emit('choose', props.choices[index][0]);
-    });
+            emit('choose', props.choices[index][0]);
+        });
+    }
 
     return () => (
         <container loc={boxLoc.value} nocache>

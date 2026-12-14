@@ -409,6 +409,8 @@ export interface IReplaySystemSave {
      * 因此本存档不承诺能被新版本读回由旧格式写出的录像。
      */
     readonly paramArray: ArrayBuffer;
+    /** 存档时若正处于录像回放中，记录当前已播放到的录像步索引 */
+    readonly replayIndex?: number;
 }
 
 export interface IReplaySystem
@@ -419,6 +421,8 @@ export interface IReplaySystem
     readonly sandbox: IReplaySandbox | null;
     /** 当前的录像操作器，用于直接操作或读取录像数据 */
     readonly array: IReplayArray;
+    /** 当前录像回放到的步索引，仅在录像回放中或刚读入回放中存档时有值 */
+    readonly replayIndex: number | undefined;
 
     /**
      * 注册一个录像命令

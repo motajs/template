@@ -31,7 +31,9 @@ import {
     MapRenderItem,
     IMapRendererInitConfig,
     TextboxManager,
-    ITextboxManager
+    ITextboxManager,
+    ISettingSystem,
+    SettingSystem
 } from '@user/client-base';
 import { IMapRenderer, MapRenderer } from '@user/client-base';
 import {
@@ -62,6 +64,9 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly hotkey: IClientHotkey;
     readonly vueApp: App<IRenderItem>;
     readonly mainTextboxManager: ITextboxManager;
+    readonly mainSettings: ISettingSystem;
+
+    readonly isPC: boolean;
 
     // Layer 5 渲染顶层 - 目前没东西
 
@@ -122,14 +127,19 @@ export class ClientCore extends CoreState implements IClientCore {
         this.vueApp = createApp(config.createInitialComponent(this));
         this.vueApp.mount(this.renderer);
 
-        this.vueApp.provide('@defulat/materials', this.materials);
+        this.vueApp.provide('@default/materials', this.materials);
         this.vueApp.provide(
             '@default/expandMapRenderer',
             this.expandMapRenderer
         );
         this.vueApp.provide('@default/maps', this.maps);
+        this.vueApp.provide('@default/state', this);
 
         this.mainTextboxManager = new TextboxManager(this.materials);
+        this.mainSettings = new SettingSystem();
+
+        // TODO: 真实判断
+        this.isPC = true;
 
         this.loader.addCoreConfig('client', config.clientURL);
 

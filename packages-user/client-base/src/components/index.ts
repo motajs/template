@@ -14,4 +14,6 @@ export * from './textboxTyper';
 export * from './thumbnail';
 export * from './tip';
 export * from './types';
+export * from './virtualKeyboard';
+export * from './virtualKeyboardLayout';
 export * from './winskin';
