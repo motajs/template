@@ -145,7 +145,10 @@ export class MainDamageCalculator implements IDamageCalculator<
 
         // 仇恨，无法被魔防减伤
         if (enemy.hasSpecial(15)) {
-            damage += handler.state.flags.getFieldValueDefaults('hatred', 0);
+            damage += handler.state.flags.getFieldValueDefaults(
+                'currHatred',
+                0
+            );
         }
 
         // 自爆

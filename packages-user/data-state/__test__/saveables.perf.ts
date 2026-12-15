@@ -2,9 +2,9 @@
 import { afterAll, describe, it, vi } from 'vitest';
 import { WebLoadStarter } from '@motajs/loader';
 import {
-    type IEnemyAttr,
-    type IHeroAttr,
-    type IItemRawData,
+    IEnemyAttr,
+    IHeroAttr,
+    IItemRawData,
     ItemCategory,
     SaveCompression,
     TileType
@@ -16,7 +16,9 @@ import { CoreState } from '../src/core';
 function createCoreState(): CoreState {
     return new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
 }
 
@@ -138,6 +140,7 @@ function measureCase(
 /** 构造一个带合成属性的怪物模板对象 */
 function createEnemy(hp: number = 20): Enemy<IEnemyAttr> {
     return new Enemy<IEnemyAttr>('perf-enemy', 1, {
+        name: 'perf-enemy',
         hp,
         atk: 8,
         def: 5,
@@ -161,17 +164,38 @@ function createItemRaw(
 ): IItemRawData<IHeroAttr> {
     return {
         num,
-        id,
         category,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: {},
-            percentage: {},
+            value: {
+                level: 0,
+                hp: 0,
+                hpmax: 0,
+                atk: 0,
+                def: 0,
+                mdef: 0,
+                mana: 0,
+                manamax: 0,
+                money: 0,
+                exp: 0
+            },
+            percentage: {
+                level: 0,
+                hp: 0,
+                hpmax: 0,
+                atk: 0,
+                def: 0,
+                mdef: 0,
+                mana: 0,
+                manamax: 0,
+                money: 0,
+                exp: 0
+            },
             loadEvent: null,
             unloadEvent: null
         }
@@ -187,11 +211,13 @@ function createItemRaw(
 function registerItem(state: CoreState, item: IItemRawData<IHeroAttr>): void {
     state.tileStore.addTile({
         num: item.num,
-        id: item.id,
+        id: item.name,
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     state.itemStore.addItem(item);
 }

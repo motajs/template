@@ -74,7 +74,9 @@ function createTileData(
         events,
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     };
 }
 
@@ -106,7 +108,14 @@ function createFixture(blocks: number[] = [1, 2, 1, 2]): LayerFixture {
     const mapState = new MapState(state);
     const map = mapState.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: blocks },
         layerAlias: { 0: 'event' },
         events: { 0: {} }

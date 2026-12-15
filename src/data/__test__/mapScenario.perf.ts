@@ -2,38 +2,105 @@
 import { afterAll, describe, it, vi } from 'vitest';
 import { WebLoadStarter } from '@motajs/loader';
 import {
-    type IEnemyAttr,
-    type IHeroAttr,
-    type IMapRawData,
+    Dir4FaceHandler,
+    Dir8FaceHandler,
+    FaceDirection,
+    FaceGroup,
+    IEnemyAttr,
+    IHeroAttr,
+    IMapRawData,
     TileType
 } from '@user/data-common';
 import {
     Enemy,
-    type IEnemy,
-    type IReadonlyHeroAttribute,
-    type ISpecial
+    IEnemy,
+    IReadonlyHeroAttribute,
+    ISpecial
 } from '@user/data-base';
-import { type IDamageSystem, type IMapDamage } from '@user/data-system';
-import { CoreState } from '../src/core';
 import {
-    type ISpecial23Value,
-    type ISpecial13Value
-} from '../src/enemy/special';
-import floorDataset from './fixtures/floors.json';
+    DamageSystem,
+    IDamageSystem,
+    IMapDamage,
+    MapDamage
+} from '@user/data-system';
+import { CoreState } from '@user/data-state';
+import {
+    CommonAuraConverter,
+    GuardAuraConverter,
+    SpecialAuraConverter
+} from '../enemy/aura';
+import { MainDamageCalculator } from '../enemy/calculator';
+import { MainEnemyComparer } from '../enemy/comparer';
+import { MainEnemyFinalEffect } from '../enemy/final';
+import { MainMapDamageConverter, MainMapDamageReducer } from '../enemy/mapDamage';
+import {
+    ISpecial9Value,
+    ISpecial13Value,
+    ISpecial23Value,
+    createSpecials
+} from '../enemy/special';
+import floorDataset from '../../../packages-user/data-state/__test__/fixtures/floors.json';
 
-/** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
+/** 按新数据层装配创建一个独立的 CoreState 实例（保持勇士零修饰器） */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 1000,
+        hpmax: 1000,
+        atk: 10,
+        def: 5,
+        mdef: 3,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        dir4
+    );
+
+    state.enemyManager.attachEnemyComparer(new MainEnemyComparer());
+    for (const [code, cons] of createSpecials(state)) {
+        state.enemyManager.registerSpecial(code, cons);
+    }
+
+    const ctx = state.enemyContext;
+    const damageSystem = new DamageSystem(ctx);
+    const mapDamage = new MapDamage(ctx);
+    damageSystem.useCalculator(new MainDamageCalculator());
+    mapDamage.useReducer(new MainMapDamageReducer());
+    mapDamage.useConverter(new MainMapDamageConverter());
+    ctx.attachDamageSystem(damageSystem);
+    ctx.attachMapDamage(mapDamage);
+    ctx.bindHero(state.hero.getAttribute());
+    ctx.registerAuraConverter(new CommonAuraConverter());
+    ctx.registerAuraConverter(new GuardAuraConverter());
+    ctx.registerAuraConverter(new SpecialAuraConverter());
+    ctx.registerFinalEffect(new MainEnemyFinalEffect());
+
+    return state;
 }
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
     vi.stubGlobal('location', { origin: 'http://localhost' });
     // 夹击视图会读全局 core.flags.betweenAttackMax，数据端自身不带该全局对象，
-    // 故与 mapDamage.test.ts 同构地在夹具里补一个，否则 16 会直接抛 TypeError
+    // 故在夹具里补一个，否则夹击属性 14 会直接抛 TypeError
     vi.stubGlobal('core', { flags: { betweenAttackMax: false } });
     Map.prototype.getOrInsert ??= function <K, V>(
         this: Map<K, V>,
@@ -64,7 +131,7 @@ const WARMUP_RUNS = 3;
 const SAMPLE_RUNS = 20;
 /** 合并地图的规模档：取数据集前 1 / 5 / 13 张地图拼接 */
 const MAP_SCALES: readonly number[] = [1, 5, 13];
-/** 单张真实地图的边长，数据集实测 13 个条目全部为 13×13 */
+/** 单张真实地图的边长，数据集实测 13 个条目全部为 13x13 */
 const MAP_SIZE = 13;
 /** 数据集里代表怪物的图块编号 */
 const MONSTER_TILE_CODE = 4;
@@ -74,7 +141,7 @@ const PERF_SEED = 20260916;
 /** 勇士数值属性的键类型，用于固定属性的构造 */
 type HeroKey = SelectKey<IHeroAttr, number>;
 
-/** 勇士固定属性：攻击 10 高于全部模板防御（0–6），保证伤害有限且临界枚举非空 */
+/** 勇士固定属性：攻击 10 高于全部模板防御（0-6），保证伤害有限且临界枚举非空 */
 const HERO_ATTRIBUTE_VALUES: readonly [HeroKey, number][] = [
     ['hp', 1000],
     ['hpmax', 1000],
@@ -89,7 +156,7 @@ const HERO_ATTRIBUTE_VALUES: readonly [HeroKey, number][] = [
 
 /** 数据集条目中本文件需要的字段 */
 interface IFloorEntry {
-    /** 13×13 的真实图块矩阵 */
+    /** 13x13 的真实图块矩阵 */
     readonly map: number[][];
     /** 数据集记录的 [宽, 高]，矩阵已自洽，故不参与拼接 */
     readonly size: number[];
@@ -111,7 +178,7 @@ for (const [name, entry] of Object.entries(dataset.data)) {
     FLOOR_DATA[name] = { map: entry.map, size: entry.size };
 }
 
-/** 数据集声明顺序即稳定顺序，故「前 N 张」是确定性的选择 */
+/** 数据集声明顺序即稳定顺序，故前 N 张是确定性的选择 */
 const FLOOR_NAMES: readonly string[] = Object.keys(FLOOR_DATA);
 
 /** 数据集中出现过的全部非零图块编号，升序去重，与拼接地图数量无关 */
@@ -146,7 +213,7 @@ interface IMonsterPrefab {
 }
 
 /**
- * 12 个真实怪物模板：4 个带真实光环（25 的三种范围 + 26 支援），
+ * 12 个真实怪物模板：4 个带真实光环（23 的三种范围 + 24 支援），
  * 其余覆盖领域 / 阻击 / 激光 / 捕捉 / 夹击五种地图伤害视图与真实伤害分支
  */
 const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
@@ -155,8 +222,8 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 100,
         attrs: { hp: 120, atk: 12, def: 3, money: 5, exp: 7, point: 1 },
         specials: [
-            // haloRange 为 0 时 25 会落到 FullRange，即同楼层全体光环
-            createSpecial<ISpecial23Value>(25, {
+            // range 为 0 时 23 会落到 FullRange，即同楼层全体光环
+            createSpecial<ISpecial23Value>(23, {
                 range: 0,
                 square: false,
                 hpBuff: 0,
@@ -171,7 +238,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         attrs: { hp: 90, atk: 9, def: 2, money: 4, exp: 6, point: 1 },
         specials: [
             // 十字范围光环，让光环拓扑随怪物坐标变化而非全图连通
-            createSpecial<ISpecial23Value>(25, {
+            createSpecial<ISpecial23Value>(23, {
                 range: 3,
                 square: false,
                 hpBuff: 20,
@@ -186,14 +253,14 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         attrs: { hp: 150, atk: 15, def: 5, money: 8, exp: 12, point: 2 },
         specials: [
             // 九宫格范围光环，与十字范围共用同一转换器但走不同 range 实现
-            createSpecial<ISpecial23Value>(25, {
+            createSpecial<ISpecial23Value>(23, {
                 range: 2,
                 square: true,
                 hpBuff: 0,
                 atkBuff: 0,
                 defBuff: 25
             }),
-            createSpecial<number>(7, 100)
+            createSpecial<number>(5, 100)
         ]
     },
     {
@@ -201,8 +268,8 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 103,
         attrs: { hp: 200, atk: 18, def: 6, money: 12, exp: 20, point: 3 },
         specials: [
-            // 支援会让相邻怪物的 guard 集合带上来源坐标，从而驱动真实的支援递归
-            createSpecial<void>(26, undefined)
+            // 支援会让相邻怪物的 guard 集合带上来源怪物视图，从而驱动真实的支援递归
+            createSpecial<void>(24, undefined)
         ]
     },
     {
@@ -210,7 +277,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 104,
         attrs: { hp: 60, atk: 6, def: 1, money: 2, exp: 3, point: 1 },
         specials: [
-            createSpecial<ISpecial13Value>(15, {
+            createSpecial<ISpecial13Value>(13, {
                 zone: 5,
                 square: false,
                 range: 2
@@ -222,7 +289,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 105,
         attrs: { hp: 70, atk: 7, def: 2, money: 3, exp: 4, point: 1 },
         specials: [
-            createSpecial<ISpecial13Value>(15, {
+            createSpecial<ISpecial13Value>(13, {
                 zone: 8,
                 square: true,
                 range: 1
@@ -235,9 +302,9 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 106,
         attrs: { hp: 80, atk: 8, def: 2, money: 3, exp: 5, point: 1 },
         specials: [
-            createSpecial<number>(18, 3),
-            createSpecial<number>(22, 7),
-            createSpecial<number>(9, 2)
+            createSpecial<number>(16, 3),
+            createSpecial<number>(20, 7),
+            createSpecial<number>(7, 2)
         ]
     },
     {
@@ -245,8 +312,8 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 107,
         attrs: { hp: 55, atk: 5, def: 1, money: 2, exp: 3, point: 1 },
         specials: [
-            createSpecial<number>(24, 4),
-            createSpecial<void>(4, undefined)
+            createSpecial<number>(22, 4),
+            createSpecial<number>(4, 2)
         ]
     },
     {
@@ -254,7 +321,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 108,
         attrs: { hp: 65, atk: 6, def: 1, money: 3, exp: 4, point: 1 },
         specials: [
-            createSpecial<void>(27, undefined),
+            createSpecial<void>(25, undefined),
             createSpecial<void>(1, undefined)
         ]
     },
@@ -263,8 +330,8 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 109,
         attrs: { hp: 45, atk: 4, def: 0, money: 1, exp: 2, point: 1 },
         specials: [
-            createSpecial<void>(16, undefined),
-            createSpecial<number>(6, 2)
+            createSpecial<void>(14, undefined),
+            createSpecial<number>(4, 2)
         ]
     },
     {
@@ -272,8 +339,8 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         code: 110,
         attrs: { hp: 110, atk: 11, def: 3, money: 5, exp: 8, point: 1 },
         specials: [
-            createSpecial(11, { vampire: 10, add: true }),
-            createSpecial<number>(8, 50)
+            createSpecial<ISpecial9Value>(9, { vampire: 10, add: true }),
+            createSpecial<number>(6, 50)
         ]
     },
     {
@@ -282,7 +349,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         attrs: { hp: 140, atk: 13, def: 4, money: 6, exp: 9, point: 1 },
         specials: [
             createSpecial<void>(3, undefined),
-            createSpecial<void>(17, undefined)
+            createSpecial<void>(15, undefined)
         ]
     }
 ];
@@ -425,7 +492,7 @@ function createSpecial<T>(code: number, value: T): ISpecial<T> {
         },
         getSpecialName: () => `special-${code}`,
         getDescription: () => `special-${code}`,
-        fromLegacyEnemy: () => {},
+        getNameColor: () => '#fff',
         clone: () => createSpecial<T>(code, structuredClone(special.value)),
         deepEqualsTo: (other: ISpecial<T>) => other.code === code,
         saveState: () => structuredClone(special.value),
@@ -437,13 +504,14 @@ function createSpecial<T>(code: number, value: T): ISpecial<T> {
 }
 
 /**
- * 用真实 Enemy 模型构造模板怪，guard 由 IEnemyAttr 上下文推断为坐标集合，
+ * 用真实 Enemy 模型构造模板怪，guard 为支援怪物视图集合，
  * 缺失会让支援光环在施加时抛错
  * @param entry 模板定义
  */
 function createPrefab(entry: IMonsterPrefab): IEnemy<IEnemyAttr> {
     const attrs = entry.attrs;
     const enemy = new Enemy<IEnemyAttr>(entry.id, entry.code, {
+        name: entry.id,
         hp: attrs.hp,
         atk: attrs.atk,
         def: attrs.def,
@@ -471,7 +539,9 @@ function registerTiles(state: CoreState): void {
             events: {},
             type: TileType.Terrain,
             pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-            eventPass: true
+            eventPass: true,
+            translucence: false,
+            faceIds: []
         });
     }
 }
@@ -511,7 +581,14 @@ function injectMergedMap(
 ): void {
     const raw: IMapRawData = {
         floorId: 'perf-scenario-merged',
+        title: '',
         width,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
         map: { 0: toFlat(matrix) },
         layerAlias: { 0: 'bg' },
         events: { 0: {} }
@@ -613,7 +690,7 @@ function createScenarioFixture(mapCount: number): IScenarioFixture {
     const width = matrix[0].length;
     const height = matrix.length;
     const state = createCoreState();
-    // 必须在放置怪物之前覆盖 CoreState 默认的 13×13，否则合并坐标会算出越界索引
+    // 必须在放置怪物之前设置上下文尺寸，否则合并坐标会算出越界索引
     state.enemyContext.resize(width, height);
     registerTiles(state);
     registerPrefabs(state);
@@ -686,7 +763,7 @@ describe('真实大地图战斗场景性能', () => {
                 }
             });
 
-            // 同规模内怪物数是常量，故「中位总量 / 怪物数」即单怪平均耗时的中位数
+            // 同规模内怪物数是常量，故中位总量 / 怪物数即单怪平均耗时的中位数
             criticalRecords.push({
                 case: '全图怪物单次临界计算',
                 scale: label,

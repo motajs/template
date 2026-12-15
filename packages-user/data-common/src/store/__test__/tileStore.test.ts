@@ -16,7 +16,9 @@ function createTile(
         events,
         type: TileType.Terrain,
         pass: { onlyEvents: false, inPass: 0b1111, outPass: 0b1111 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     };
 }
 

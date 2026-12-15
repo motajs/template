@@ -1,9 +1,9 @@
 // 测试勇士吁E��系统存读档�E�同实例往返、压缩档与码E58/59
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
-    type IHeroAttr,
-    type IItemRawData,
+    IDataCommon,
+    IHeroAttr,
+    IItemRawData,
     Dir8FaceHandler,
     FaceDirection,
     ItemCategory,
@@ -22,8 +22,8 @@ import { HeroEquipment } from '../equipment';
 import { EquipmentState, HeroEquipsStore } from '../equipStore';
 import { HeroItems } from '../items';
 import { HeroFollowersController } from '../follower';
-import { type IGameMap, MapState } from '../../map';
-import { type IHeroState } from '../types';
+import { IGameMap, MapState } from '../../map';
+import { IHeroState } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -93,6 +93,7 @@ function createMap(floorId: string): IGameMap {
 function createBaseAttr(): IHeroAttr {
     return {
         name: 'hero',
+        level: 1,
         hp: 100,
         hpmax: 100,
         atk: 10,
@@ -115,17 +116,19 @@ function createEquipItem(
 ): IItemRawData<IHeroAttr> {
     return {
         num,
-        id,
         category: ItemCategory.Equipment,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots,
             animate: 'sword',
-            value: Object.fromEntries(value),
-            percentage: Object.fromEntries(percentage),
+            value: Object.fromEntries(value) as Record<HeroKey, number>,
+            percentage: Object.fromEntries(percentage) as Record<
+                HeroKey,
+                number
+            >,
             loadEvent: null,
             unloadEvent: null
         }
@@ -140,17 +143,16 @@ function createPlainItem(
 ): IItemRawData<IHeroAttr> {
     return {
         num,
-        id,
         category,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: new Map(),
-            percentage: new Map(),
+            value: {} as Record<HeroKey, number>,
+            percentage: {} as Record<HeroKey, number>,
             loadEvent: null,
             unloadEvent: null
         }
@@ -161,11 +163,13 @@ function createPlainItem(
 function registerItem(env: EquipEnv, item: IItemRawData<IHeroAttr>): void {
     env.tileStore.addTile({
         num: item.num,
-        id: item.id,
+        id: item.name,
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     env.itemStore.addItem(item);
 }
@@ -196,29 +200,34 @@ function createFollowerState(): IDataCommon {
         events: {},
         type: TileType.Npc,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     return state;
 }
 
 /** 极E��一个裁E�E完�E皁E��士状态对象 */
 function createHeroState(): IHeroState<IHeroAttr> {
-    return new HeroState<IHeroAttr>(
-        createState(),
-        new Dir8FaceHandler(),
-        new HeroAttribute<IHeroAttr>(createBaseAttr())
+    const hero = new HeroState<IHeroAttr>(createState());
+    hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        new Dir8FaceHandler()
     );
+    hero.createAttribute(createBaseAttr());
+    return hero;
 }
 
 /** 构造一个已注册装备定义并设置好装备槽的勇士状态对象（基础 atk 为 10） */
 function createEquipHero(): IHeroState<IHeroAttr> {
     const env = createEquipEnv();
     registerItem(env, createEquipItem(10, 'sword', [0], [['atk', 5]]));
-    const hero = new HeroState<IHeroAttr>(
-        env.state,
-        new Dir8FaceHandler(),
-        new HeroAttribute<IHeroAttr>(createBaseAttr())
+    const hero = new HeroState<IHeroAttr>(env.state);
+    hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        new Dir8FaceHandler()
     );
+    hero.createAttribute(createBaseAttr());
     hero.equip.setSlots(['weapon']);
     return hero;
 }
@@ -612,11 +621,12 @@ describe('HeroState container save and load coverage for sub systems', () => {
         for (const compression of SAVE_COMPRESSIONS) {
             const env = createEquipEnv();
             registerItem(env, createEquipItem(10, 'sword', [0], [['atk', 5]]));
-            const hero = new HeroState<IHeroAttr>(
-                env.state,
-                new Dir8FaceHandler(),
-                new HeroAttribute<IHeroAttr>(createBaseAttr())
+            const hero = new HeroState<IHeroAttr>(env.state);
+            hero.createLocation(
+                { x: 0, y: 0, direction: FaceDirection.Down },
+                new Dir8FaceHandler()
             );
+            hero.createAttribute(createBaseAttr());
             hero.equip.setSlots(['weapon']);
             const uid = hero.items.equipment.add(10);
             hero.equip.equip(uid, 0);

@@ -2,6 +2,7 @@
 import { logger } from '@motajs/common';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ReplaySystem } from '../system';
+import { ReplayCommandResult, ReplayCommandType } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -32,7 +33,10 @@ describe('ReplaySystem save and load round trips', () => {
     // 验证已注册指令与录像步在同实例上恢复到存档点
     it('restores the route and registered commands on the same instance', () => {
         const system = createSystem();
-        system.registerCommand(3, { execute: async () => true });
+        system.registerCommand(3, {
+            type: ReplayCommandType.Active,
+            execute: async () => ReplayCommandResult.Success
+        });
         system.record(3, 1, true, 'param');
 
         const snapshot = system.saveState();
@@ -68,7 +72,10 @@ describe('ReplaySystem save and load round trips', () => {
     // 验证读档整体替换缓冲区后，此前创建的活跃沙箱读流被标记过期并触发告警码 156（#06-17-3）
     it('expires an active sandbox read stream when a snapshot is loaded', () => {
         const system = createSystem();
-        system.registerCommand(1, { execute: async () => true });
+        system.registerCommand(1, {
+            type: ReplayCommandType.Active,
+            execute: async () => ReplayCommandResult.Success
+        });
         system.record(1, 7);
 
         const snapshot = system.saveState();

@@ -1,6 +1,6 @@
 // 测试 Enemy 数据模型：属性单元、特殊属性增删查、克隆与复制行为
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type IEnemy, type ISpecial } from '../types';
+import { IEnemy, ISpecial } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -76,7 +76,7 @@ function createSpecial(code: number, value: number): ISpecial<number> {
     return new modules.CommonSerializableSpecial<number>(code, value, {
         name: () => `special-${code}`,
         desc: () => `description-${code}`,
-        fromLegacyEnemy: () => value
+        color: '#ffffff'
     });
 }
 

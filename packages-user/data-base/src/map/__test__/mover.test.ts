@@ -63,7 +63,9 @@ function createTileData(num: number, id: string): ITileRawData {
         events: {},
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     };
 }
 
@@ -93,7 +95,14 @@ function createMoverFixture(registerDir8: boolean = true): MoverFixture {
     const mapState = new MapState(state);
     const map = mapState.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 3,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: [0, 0, 0, 0, 0, 0] },
         layerAlias: { 0: 'event' },
         events: { 0: {} }

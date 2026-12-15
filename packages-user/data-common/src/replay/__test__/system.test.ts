@@ -5,6 +5,8 @@ import { ReplaySystem } from '../system';
 import {
     IReplayCommand,
     IReplaySandbox,
+    ReplayCommandResult,
+    ReplayCommandType,
     ReplayCommandWidth,
     ReplayParamValue
 } from '../types';
@@ -19,8 +21,13 @@ afterAll(() => {
 });
 
 // 构造一个结果固定的录像命令
-function createCommand(result: boolean = true): IReplayCommand {
-    return { execute: async () => result };
+function createCommand(
+    result: ReplayCommandResult = ReplayCommandResult.Success
+): IReplayCommand {
+    return {
+        type: ReplayCommandType.Active,
+        execute: async () => result
+    };
 }
 
 // 构造一个记录 reset 入参的状态重置对象
@@ -59,8 +66,8 @@ describe('ReplaySystem registration and recording', () => {
     // 验证重复注册触发告警码 163 且保留原命令
     it('warns code 163 on a duplicate registration and keeps the original', () => {
         const system = new ReplaySystem();
-        const first = createCommand(true);
-        const second = createCommand(false);
+        const first = createCommand(ReplayCommandResult.Success);
+        const second = createCommand(ReplayCommandResult.Failed);
         system.registerCommand(1, first);
 
         const { info } = logger.catch(() => system.registerCommand(1, second));

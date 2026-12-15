@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { IReplayCommand, ReplayParamValue } from '@user/data-common';
+import {
+    IReplayCommand,
+    ReplayCommandResult,
+    ReplayCommandType,
+    ReplayParamValue
+} from '@user/data-common';
 import { ReplaySystem } from '../../data-common/src/replay/system';
 import {
     IReplayVerifierRuntime,
@@ -43,6 +48,7 @@ interface ITestFloorSnapshot {
 interface ITestExpectedSnapshot {
     readonly hero: {
         name: string;
+        level: number;
         hp: number;
         hpmax: number;
         atk: number;
@@ -76,6 +82,7 @@ function createSnapshot(): ITestExpectedSnapshot {
     return {
         hero: {
             name: '',
+            level: 1,
             hp: 1,
             hpmax: 0,
             atk: 0,
@@ -96,12 +103,15 @@ function createCommand(
     message: string = 'test command failure'
 ): IReplayCommand {
     return {
+        type: ReplayCommandType.Active,
         execute: async step => {
             calls.push(step.index);
             if (outcome === TestCommandOutcome.Throw) {
                 throw new Error(message);
             }
-            return outcome === TestCommandOutcome.Success;
+            return outcome === TestCommandOutcome.Success
+                ? ReplayCommandResult.Success
+                : ReplayCommandResult.Failed;
         }
     };
 }
@@ -126,7 +136,8 @@ function createHarness(options: ITestHarnessOptions): ITestHarness {
             const step = replay.array.get(cursor++);
             const command = replay.getCommand(step.command);
             if (!command) return false;
-            return command.execute(step);
+            const result = await command.execute(step);
+            return result === ReplayCommandResult.Success;
         },
         finish: async () => {
             sandbox.ended = true;

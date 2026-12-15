@@ -1,14 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { WebLoadStarter } from '@motajs/loader';
-import { SaveCompression } from '@user/data-common';
+import {
+    Dir4FaceHandler,
+    FaceDirection,
+    SaveCompression
+} from '@user/data-common';
 import { CoreState } from '../src/core';
 
 /** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 1,
+        hpmax: 0,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        new Dir4FaceHandler()
+    );
+    return state;
 }
 
 describe('Node CoreState factory', () => {

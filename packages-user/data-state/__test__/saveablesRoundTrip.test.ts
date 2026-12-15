@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import {
-    type IEnemyAttr,
-    type IHeroAttr,
-    type IItemRawData,
+    Dir4FaceHandler,
+    Dir8FaceHandler,
+    IEnemyAttr,
+    IHeroAttr,
+    IItemRawData,
     FaceDirection,
+    FaceGroup,
     ItemCategory,
     SaveCompression,
     TileType
@@ -14,10 +17,10 @@ import {
 import {
     Enemy,
     ValueModifier,
-    type IGameMap,
-    type IHeroStateSave,
-    type IMapLayer,
-    type IMapStoreSave
+    IGameMap,
+    IHeroStateSave,
+    IMapLayer,
+    IMapStoreSave
 } from '@user/data-base';
 import { CoreState } from '../src/core';
 
@@ -49,10 +52,41 @@ vi.hoisted(() => {
 
 /** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 1,
+        hpmax: 0,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        dir4
+    );
+    state.addSaveableContent('@system/hero', state.hero);
+    state.addSaveableContent('@system/flags', state.flags);
+    state.addSaveableContent('@system/maps', state.maps);
+    state.addSaveableContent('@system/enemy', state.enemyManager);
+    state.addSaveableContent('@system/replay', state.replaySystem);
+    return state;
 }
 
 /** CoreState 已注册的 5 个可存档 id */
@@ -74,6 +108,7 @@ const COMPRESSIONS = [
 /** 构造一个带合成属性的怪物模板对象 */
 function createEnemy(hp = 20): Enemy<IEnemyAttr> {
     return new Enemy<IEnemyAttr>('closure-enemy', 1, {
+        name: 'closure-enemy',
         hp,
         atk: 8,
         def: 5,
@@ -200,22 +235,24 @@ function registerIdentityEquipment(state: CoreState): void {
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
-    const value: [SelectKey<IHeroAttr, number>, number][] = [['atk', 5]];
     const item: IItemRawData<IHeroAttr> = {
         num: 9001,
-        id: 'identity-sword',
         category: ItemCategory.Equipment,
         name: 'identity-sword',
         text: 'identity-sword',
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: Object.fromEntries(value),
-            percentage: {},
+            value: {
+                atk: 5
+            } as Record<SelectKey<IHeroAttr, number>, number>,
+            percentage: {} as Record<SelectKey<IHeroAttr, number>, number>,
             loadEvent: null,
             unloadEvent: null
         }

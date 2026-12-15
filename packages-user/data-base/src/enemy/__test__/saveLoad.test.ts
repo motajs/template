@@ -1,7 +1,7 @@
 // 测试怪物数据模型存读档：Enemy/special/EnemyManager 同实例往返、压缩档与码 119/120
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SaveCompression, TileStore } from '@user/data-common';
-import { type IEnemy, type IEnemyManager, type ISpecial } from '../types';
+import { IEnemy, IEnemyManager, ISpecial } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -80,7 +80,7 @@ function createSpecial(code: number, value: number): ISpecial<number> {
     return new modules.CommonSerializableSpecial<number>(code, value, {
         name: () => `special-${code}`,
         desc: () => `description-${code}`,
-        fromLegacyEnemy: () => value
+        color: '#ffffff'
     });
 }
 
@@ -165,21 +165,19 @@ describe('Serializable special save and load round trips', () => {
     // 验证 NonePropertySpecial 的存读档不改变无属性语义
     it('round-trips a none-property special without changing its value', () => {
         const config = {
-            getSpecialName: () => 'none',
-            getDescription: () => 'none',
-            fromLegacyEnemy: () => {}
+            name: () => 'none',
+            desc: () => 'none',
+            color: '#ffffff'
         };
         const special = new modules.NonePropertySpecial(7, config);
 
-        for (const compression of SAVE_COMPRESSIONS) {
-            const saved = special.saveState(compression);
-            special.loadState(saved, compression);
+        special.saveState();
+        special.loadState();
 
-            expect(special.getValue()).toBeUndefined();
-            expect(
-                special.deepEqualsTo(new modules.NonePropertySpecial(7, config))
-            ).toBe(true);
-        }
+        expect(special.getValue()).toBeUndefined();
+        expect(
+            special.deepEqualsTo(new modules.NonePropertySpecial(7, config))
+        ).toBe(true);
     });
 });
 

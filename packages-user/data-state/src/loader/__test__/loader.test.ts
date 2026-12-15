@@ -10,7 +10,9 @@ import { MotaDataLoader } from '../loader';
 const PREFIX = '// --- SYSTEM PREFIX END --- //';
 
 /** 构造一个仅暴露 url 的最小加载任务桩 */
-function createTaskStub(url: string): ILoadTask<LoadDataType.Text, unknown> {
+function createTaskStub<T = unknown>(
+    url: string
+): ILoadTask<LoadDataType.Text, T> {
     return { url } as never;
 }
 
@@ -60,11 +62,23 @@ describe('PrefixedJSONCProcessor', () => {
         ).resolves.toEqual({ a: 1 });
     });
 
-    // 验证响应缺少前缀分隔串时告警码 66 并返回空对象
-    it('warns code 66 when the prefix split string is missing', () => {
+    // 验证响应不含前缀分隔串时直接按纯 JSON 解析
+    it('parses plain json directly when the prefix split string is absent', async () => {
+        const processor = new PrefixedJSONCProcessor<{ a: number }>(PREFIX);
+
+        await expect(
+            processor.process('{"a":2}', createTaskStub('plain.json'))
+        ).resolves.toEqual({ a: 2 });
+    });
+
+    // 验证响应包含多个前缀分隔串时告警码 66 并返回空对象
+    it('warns code 66 when multiple prefix split strings are present', () => {
         const processor = new PrefixedJSONCProcessor<unknown>(PREFIX);
         const result = logger.catch(() =>
-            processor.process('no prefix at all', createTaskStub('core.jsonc'))
+            processor.process(
+                `${PREFIX}{"a":1}${PREFIX}{"b":2}`,
+                createTaskStub('core.jsonc')
+            )
         );
 
         expect(result.info.map(info => info.code)).toContain(66);

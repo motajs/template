@@ -6,7 +6,8 @@ import {
     IHeroAttribute,
     IHeroEquipment,
     IHeroEquipmentSave,
-    IHeroEquipsStore
+    IHeroEquipsStore,
+    IHeroModifier
 } from './types';
 import { logger } from '@motajs/common';
 
@@ -295,8 +296,10 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const keys = new Set<SelectKey<THero, number>>();
 
         const modifiersA = stateA ? [...stateA.getModifiers()] : [];
+        const clonedA: [SelectKey<THero, number>, IHeroModifier<number>][] = [];
         for (const [name, modifier] of modifiersA) {
             const copy = modifier.clone();
+            clonedA.push([name, copy]);
             // @ts-expect-error 泛型无法推导
             clone.addModifier(name, copy);
         }
@@ -304,14 +307,16 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
             attrA[name] = clone.getFinalAttribute(name);
             keys.add(name);
         }
-        for (const [name, copy] of modifiersA) {
+        for (const [name, copy] of clonedA) {
             // @ts-expect-error 泛型无法推导
             clone.deleteModifier(name, copy);
         }
 
         const modifiersB = stateB ? [...stateB.getModifiers()] : [];
+        const clonedB: [SelectKey<THero, number>, IHeroModifier<number>][] = [];
         for (const [name, modifier] of modifiersB) {
             const copy = modifier.clone();
+            clonedB.push([name, copy]);
             // @ts-expect-error 泛型无法推导
             clone.addModifier(name, copy);
         }
@@ -319,7 +324,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
             attrB[name] = clone.getFinalAttribute(name);
             keys.add(name);
         }
-        for (const [name, copy] of modifiersB) {
+        for (const [name, copy] of clonedB) {
             // @ts-expect-error 泛型无法推导
             clone.deleteModifier(name, copy);
         }

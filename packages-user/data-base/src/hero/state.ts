@@ -34,12 +34,11 @@ export class HeroState<THero>
     location!: IHeroLocation;
     attribute!: IHeroAttribute<THero>;
     readonly items: IHeroItems<THero>;
-    readonly equip: IHeroEquipment<THero>;
+    equip!: IHeroEquipment<THero>;
 
     constructor(readonly state: IDataCommon) {
         super();
         this.items = new HeroItems(state, this);
-        this.equip = new HeroEquipment(this.items.equipment, this.attribute);
     }
 
     protected createController(
@@ -59,6 +58,7 @@ export class HeroState<THero>
     createAttribute(attribute: THero): void {
         if (this.attribute) return;
         this.attribute = new HeroAttribute(attribute);
+        this.equip = new HeroEquipment(this.items.equipment, this.attribute);
     }
 
     getLocation(): IFacedTileLocator {

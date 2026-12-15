@@ -1,30 +1,106 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Statement, StatementType } from '@motajs/anon-tokyo';
 import { WebLoadStarter } from '@motajs/loader';
 import {
+    Dir4FaceHandler,
+    Dir8FaceHandler,
+    EventTrigger,
+    FaceDirection,
+    FaceGroup,
+    GameEvent,
     IEnemyAttr,
-    IReplaySandbox,
     IHeroAttr,
     IItemRawData,
+    IReplaySandbox,
     ItemCategory,
-    ReplaySystem,
+    ReplayCode,
     ReplayCommandResult,
     ReplayCommandType,
+    ReplaySystem,
     SaveCompression,
-    ReplayCode,
     TileType
 } from '@user/data-common';
-import { IEnemy, IReadonlyHeroAttribute } from '@user/data-base';
+import {
+    IEnemy,
+    IGameMap,
+    IReadonlyHeroAttribute,
+    PercentageModifier,
+    ValueModifier
+} from '@user/data-base';
 import { IReadonlyEnemyHandler } from '@user/data-system';
-import { CoreState } from '../src/core';
-import { MainDamageCalculator } from '../src/enemy/calculator';
-import { createClosedLoopFixture } from './fixtures/closed-loop';
+import { CoreState } from '@user/data-state';
+import { MainDamageCalculator, initializeEnemy } from '../enemy';
+import { createEventRegistrations } from '../event';
+import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from '../hero';
+import { initializeHooks } from '../hook';
+import { initializeReplay } from '../replay';
 
-/** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
+/** 构造默认的勇士初始属性 */
+function createDefaultHeroAttr(): IHeroAttr {
+    return {
+        name: '',
+        level: 1,
+        hp: 1,
+        hpmax: 0,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    };
+}
+
+/** 按新数据层装配创建一个独立的 CoreState 实例 */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: createEventRegistrations()
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+
+    state.hero.createAttribute(createDefaultHeroAttr());
+    state.hero.registerModifier(
+        '@system/value',
+        () => new ValueModifier(0) as never
+    );
+    state.hero.registerModifier(
+        '@system/percentage',
+        () => new PercentageModifier(0) as never
+    );
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        dir4
+    );
+
+    const predicate = new DefaultPassPredicateImpl(state);
+    state.pathfinding.finder.usePassPredicate(predicate);
+    state.pathfinding.finder.useMapLayer(null);
+    state.pathfinding.useMover(state.hero.location.mover);
+    state.hero.location.mover.useTopImplementation(
+        new DefaultHeroMoveTopImpl(state)
+    );
+
+    initializeEnemy(state);
+    initializeReplay(state);
+    initializeHooks(state);
+
+    state.addSaveableContent('@system/hero', state.hero);
+    state.addSaveableContent('@system/flags', state.flags);
+    state.addSaveableContent('@system/maps', state.maps);
+    state.addSaveableContent('@system/enemy', state.enemyManager);
+    state.addSaveableContent('@system/replay', state.replaySystem);
+    state.addSaveableContent('@system/metadata', state.meta);
+
+    return state;
 }
 
 /** 供测试读取的稳定指令码顺序 */
@@ -63,8 +139,129 @@ vi.hoisted(() => {
     };
 });
 
+interface IClosedLoopFixture {
+    readonly state: CoreState;
+    readonly map: IGameMap;
+    readonly sandbox: IReplaySandbox;
+    readonly eventCompleted: () => boolean;
+}
+
+/** 创建事件触发与录像回放的闭环测试夹具 */
+function createClosedLoopFixture(): IClosedLoopFixture {
+    const state = createCoreState();
+    state.tileStore.addTile({
+        num: 1,
+        id: 'floor',
+        events: { 10: 'mutate-map' },
+        type: TileType.Terrain,
+        pass: { onlyEvents: false, outPass: 0b1111, inPass: 0b1111 },
+        eventPass: true,
+        translucence: false,
+        faceIds: []
+    });
+    state.tileStore.addTile({
+        num: 2,
+        id: 'changed-floor',
+        events: {},
+        type: TileType.Terrain,
+        pass: { onlyEvents: false, outPass: 0b1111, inPass: 0b1111 },
+        eventPass: true,
+        translucence: false,
+        faceIds: []
+    });
+
+    const rawEvent: Statement[] = [
+        {
+            type: StatementType.Call,
+            functionName: 'setBlock',
+            builtIn: true,
+            async: false,
+            parameters: { x: 1, y: 0, tile: 2 }
+        }
+    ];
+    const map = state.maps.fromRaw({
+        floorId: 'F1',
+        title: '',
+        width: 3,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
+        map: {
+            0: [7, 7, 7],
+            10: [8, 8, 8],
+            20: [1, 1, 1],
+            30: [9, 9, 9],
+            40: [10, 10, 10]
+        },
+        layerAlias: {
+            0: 'bg',
+            10: 'bg2',
+            20: 'event',
+            30: 'fg',
+            40: 'fg2'
+        },
+        events: {
+            0: {},
+            10: {},
+            20: {},
+            30: {},
+            40: {}
+        }
+    });
+    if (!map || !map.eventLayer) {
+        throw new Error('closed-loop fixture map was not created');
+    }
+    const eventLayer = map.eventLayer;
+    const event = new GameEvent(
+        state.eventSystem.executor.interpreter,
+        rawEvent
+    );
+    event.setTrigger(EventTrigger.OnEnter);
+    state.eventStore.addEvent('mutate-map', event);
+    state.maps.setMapActiveStatus('F1', true);
+
+    state.hero.location.setFloor(map);
+    state.hero.location.setPos(0, 0);
+    state.hero.location.mover.setFaceDir(FaceDirection.Right);
+
+    state.replaySystem.record(ReplayCode.Right);
+
+    const initialFlags = state.flags.saveState(SaveCompression.NoCompression);
+    const initialMaps = state.maps.saveState(SaveCompression.NoCompression);
+    const initialEnemy = state.enemyManager.saveState(
+        SaveCompression.NoCompression
+    );
+
+    const reset = () => {
+        state.hero.location.setFloor(map);
+        state.hero.location.setPos(0, 0);
+        state.hero.location.mover.setFaceDir(FaceDirection.Right);
+        state.flags.loadState(initialFlags, SaveCompression.NoCompression);
+        state.maps.loadState(initialMaps, SaveCompression.NoCompression);
+        state.enemyManager.loadState(
+            initialEnemy,
+            SaveCompression.NoCompression
+        );
+    };
+    const sandbox = state.replaySystem.createReplaySandbox({
+        route: state.replaySystem.array,
+        reseter: { reset }
+    });
+
+    return {
+        state,
+        map,
+        sandbox,
+        eventCompleted: () => eventLayer.getBlock(1, 0) === 2
+    };
+}
+
 function createEnemy(): IEnemy<IEnemyAttr> {
     let attrs: IEnemyAttr = {
+        name: 'closure-enemy',
         hp: 20,
         atk: 8,
         def: 5,
@@ -130,22 +327,22 @@ function equipAtkItem(state: CoreState): number {
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
-    const value: [SelectKey<IHeroAttr, number>, number][] = [['atk', 5]];
     const item: IItemRawData<IHeroAttr> = {
         num: 9001,
-        id: 'closure-sword',
         category: ItemCategory.Equipment,
         name: 'closure-sword',
         text: 'closure-sword',
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: Object.fromEntries(value),
-            percentage: {},
+            value: { atk: 5 } as Record<SelectKey<IHeroAttr, number>, number>,
+            percentage: {} as Record<SelectKey<IHeroAttr, number>, number>,
             loadEvent: null,
             unloadEvent: null
         }

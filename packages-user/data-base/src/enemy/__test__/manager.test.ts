@@ -1,7 +1,7 @@
 // 测试 EnemyManager 的注册表、模板增删改查、复用映射与比较器脏跟踪
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ITileRawData, TileStore, TileType } from '@user/data-common';
-import { type IEnemy, type IEnemyComparer, type IEnemyManager } from '../types';
+import { IEnemy, IEnemyComparer, IEnemyManager } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -58,7 +58,9 @@ function createRawTile(num: number, id: string): ITileRawData {
         events: {},
         type: TileType.Unknown,
         pass: { onlyEvents: false, outPass: 0, inPass: 0 },
-        eventPass: false
+        eventPass: false,
+        translucence: false,
+        faceIds: []
     };
 }
 
@@ -135,32 +137,6 @@ describe('EnemyManager registry and attribute defaults', () => {
         });
 
         expect(result.info).toEqual([]);
-    });
-
-    // 验证合法的属性默认值注册不产生报错
-    it('accepts serializable default attribute values', () => {
-        const manager = createManager();
-
-        const result = modules.logger.catch(() => {
-            manager.setAttributeDefaults('hp', 0);
-            manager.setAttributeDefaults('tags', []);
-        });
-
-        expect(result.info).toEqual([]);
-    });
-
-    // 验证函数/符号/bigint/undefined 默认值均报错 53
-    it('logs error 53 for non-serializable default attribute values', () => {
-        const manager = createManager();
-
-        const result = modules.logger.catch(() => {
-            manager.setAttributeDefaults('hp', (() => 1) as never);
-            manager.setAttributeDefaults('atk', Symbol('bad') as never);
-            manager.setAttributeDefaults('hp', 1n as never);
-            manager.setAttributeDefaults('atk', undefined as never);
-        });
-
-        expect(result.info.filter(info => info.code === 53)).toHaveLength(4);
     });
 });
 

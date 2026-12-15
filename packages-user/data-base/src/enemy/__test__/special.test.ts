@@ -1,7 +1,7 @@
 // 测试 special 数据模型：可序列化特殊属性的数值/名称/描述单元，以及无属性特殊属性
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type ICommonSpecialConfig } from '../special';
-import { type ISpecial } from '../types';
+import { ICommonSpecialConfig } from '../special';
+import { ISpecial } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -48,7 +48,7 @@ function makeCommonConfig(): ICommonSpecialConfig<number> {
     return {
         name: special => `连击${special.getValue()}`,
         desc: special => `怪物每回合攻击${special.getValue()}次。`,
-        fromLegacyEnemy: () => 0
+        color: '#ffffff'
     };
 }
 
@@ -59,7 +59,7 @@ function makeNoneConfig(): ICommonSpecialConfig<void> {
     return {
         name: () => '先攻',
         desc: () => '怪物首先攻击。',
-        fromLegacyEnemy: () => undefined
+        color: '#ffffff'
     };
 }
 
@@ -73,7 +73,7 @@ function createValueSpecial(code: number, value: number): ISpecial<number> {
         code,
         value,
         makeCommonConfig()
-    )(undefined as never);
+    )();
 }
 
 /**
@@ -81,10 +81,7 @@ function createValueSpecial(code: number, value: number): ISpecial<number> {
  * @param code 特殊属性代码
  */
 function createNoneSpecial(code: number): ISpecial<void> {
-    return modules.defineNonePropertySpecial(
-        code,
-        makeNoneConfig()
-    )(undefined as never);
+    return modules.defineNonePropertySpecial(code, makeNoneConfig())();
 }
 
 describe('CommonSerializableSpecial units', () => {
@@ -95,7 +92,7 @@ describe('CommonSerializableSpecial units', () => {
             4,
             makeCommonConfig()
         );
-        const special = creation(undefined as never);
+        const special = creation();
 
         expect(special.getValue()).toBe(4);
 
@@ -111,7 +108,7 @@ describe('CommonSerializableSpecial units', () => {
             4,
             makeCommonConfig()
         );
-        const special = creation(undefined as never);
+        const special = creation();
 
         expect(special.getSpecialName()).toBe('连击4');
 
@@ -127,7 +124,7 @@ describe('CommonSerializableSpecial units', () => {
             2,
             makeCommonConfig()
         );
-        const special = creation(undefined as never);
+        const special = creation();
 
         expect(special.getDescription()).toBe('怪物每回合攻击2次。');
 
@@ -141,7 +138,7 @@ describe('NonePropertySpecial units', () => {
     // 验证无属性特殊属性数值恒为 undefined 且 setValue 不产生效果
     it('keeps an undefined value regardless of setValue', () => {
         const creation = modules.defineNonePropertySpecial(1, makeNoneConfig());
-        const special = creation(undefined as never);
+        const special = creation();
 
         expect(special.getValue()).toBeUndefined();
 
@@ -153,7 +150,7 @@ describe('NonePropertySpecial units', () => {
     // 验证无属性特殊属性使用配置提供的固定名称与描述
     it('reports the fixed name and description from the config', () => {
         const creation = modules.defineNonePropertySpecial(1, makeNoneConfig());
-        const special = creation(undefined as never);
+        const special = creation();
 
         expect(special.getSpecialName()).toBe('先攻');
         expect(special.getDescription()).toBe('怪物首先攻击。');

@@ -42,7 +42,14 @@ beforeAll(async () => {
 function createRaw(): IMapRawData {
     return {
         floorId: 'F1',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: [1, 1, 1, 1] },
         layerAlias: { 0: 'event' },
         events: { 0: { 1: { 5: 'point-event' } } }

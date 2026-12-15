@@ -7,7 +7,14 @@ import { CoreState } from '../core';
 function createRaw(floorId: string, offset: number): IMapRawData {
     return {
         floorId,
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
         map: {
             0: [offset + 1, offset + 2],
             10: [offset + 3, offset + 4],
@@ -42,7 +49,9 @@ describe('MapState.fromRaw event-layer assembly', () => {
     it('selects the event alias layer without changing map assembly', () => {
         const state = new CoreState({
             loadStarter: new WebLoadStarter(),
-            coreURL: 'placeholder'
+            coreURL: 'placeholder',
+            dataPlugins: [],
+            events: []
         });
         const floors = ['F1', 'F2'];
         state.maps.fromRaw(createRaw('F1', 0));

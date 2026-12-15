@@ -1,8 +1,11 @@
 import { Statement, StatementType } from '@motajs/anon-tokyo';
 import { WebLoadStarter } from '@motajs/loader';
 import {
+    Dir4FaceHandler,
+    Dir8FaceHandler,
     EventTrigger,
     FaceDirection,
+    FaceGroup,
     GameEvent,
     IReplaySandbox,
     IReplaySystem,
@@ -22,6 +25,12 @@ import {
     IMapStoreSave
 } from '@user/data-base';
 import { CoreState } from '../../src/core.ts';
+import { createEventRegistrations } from '../../../../src/data/event';
+import {
+    DefaultHeroMoveTopImpl,
+    DefaultPassPredicateImpl
+} from '../../../../src/data/hero';
+import { initializeReplay } from '../../../../src/data/replay';
 
 export interface IClosedLoopLayerSnapshot {
     readonly zIndex: number;
@@ -64,15 +73,50 @@ export interface IClosedLoopFixture {
 export function createClosedLoopFixture(): IClosedLoopFixture {
     const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: createEventRegistrations()
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 1,
+        hpmax: 0,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Right },
+        dir4
+    );
+    state.hero.location.mover.useTopImplementation(
+        new DefaultHeroMoveTopImpl(state)
+    );
+    state.pathfinding.finder.usePassPredicate(
+        new DefaultPassPredicateImpl(state)
+    );
+    state.pathfinding.useMover(state.hero.location.mover);
+    initializeReplay(state);
     state.tileStore.addTile({
         num: 1,
         id: 'floor',
         events: { 10: 'mutate-map' },
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 0b1111, inPass: 0b1111 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     state.tileStore.addTile({
         num: 2,
@@ -80,7 +124,9 @@ export function createClosedLoopFixture(): IClosedLoopFixture {
         events: {},
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 0b1111, inPass: 0b1111 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
 
     const rawEvent: Statement[] = [
@@ -94,7 +140,14 @@ export function createClosedLoopFixture(): IClosedLoopFixture {
     ];
     const map = state.maps.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 3,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
         map: {
             0: [7, 7, 7],
             10: [8, 8, 8],
@@ -122,7 +175,14 @@ export function createClosedLoopFixture(): IClosedLoopFixture {
     }
     const secondMap = state.maps.fromRaw({
         floorId: 'F2',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
         map: {
             0: [11, 11, 11, 11],
             10: [12, 12, 12, 12],
@@ -184,6 +244,7 @@ export function createClosedLoopFixture(): IClosedLoopFixture {
     const expected: IClosedLoopExpectedSnapshot = {
         hero: {
             name: '',
+            level: 1,
             hp: 1,
             hpmax: 0,
             atk: 0,

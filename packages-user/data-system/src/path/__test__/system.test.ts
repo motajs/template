@@ -1,13 +1,12 @@
 // 测试寻路系统：最小损失搜索、自定义损失、仅取路径、控制器契约与回退策略
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { type ITileLocator } from '@motajs/common';
-import { FaceDirection } from '@user/data-common';
+import { IFaceHandler, ITileLocator } from '@motajs/common';
 import {
-    type IDataCommon,
-    type IFaceHandler,
-    type IObjectMovable,
-    type IObjectMover,
-    type ITileStore,
+    FaceDirection,
+    IDataCommon,
+    IObjectMovable,
+    IObjectMover,
+    ITileStore,
     ObjectMoveStep,
     ObjectMoveType
 } from '@user/data-common';
@@ -313,7 +312,9 @@ function createSystem(rows: number[], width: number): SystemFixture {
                 outPass: tile.outPass,
                 inPass: tile.inPass
             },
-            eventPass: tile.eventPass
+            eventPass: tile.eventPass,
+            translucence: false,
+            faceIds: []
         });
     }
     const faceManager = new modules.FaceManager();
@@ -330,7 +331,14 @@ function createSystem(rows: number[], width: number): SystemFixture {
     const maps = new modules.MapState(commonState);
     const map = maps.fromRaw({
         floorId: 'F1',
+        title: '',
         width,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: rows },
         layerAlias: { 0: 'event' },
         events: { 0: {} }

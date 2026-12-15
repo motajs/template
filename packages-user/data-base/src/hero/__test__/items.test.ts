@@ -1,9 +1,9 @@
 // 测试 HeroItems 构件：常量/消耗计数、装备路由、拾取效果、未知输入与 useItem 分类行为
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
-    type IHeroAttr,
-    type IItemRawData,
+    IDataCommon,
+    IHeroAttr,
+    IItemRawData,
     ItemCategory,
     ItemStore,
     SaveCompression,
@@ -82,17 +82,16 @@ function createItem(
     const canUse = vi.fn(() => allowed);
     const item: IItemRawData<IHeroAttr> = {
         num,
-        id,
         category,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect, canUse },
+        effect: { useEffect, canUse },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: new Map(),
-            percentage: new Map(),
+            value: {} as Record<SelectKey<IHeroAttr, number>, number>,
+            percentage: {} as Record<SelectKey<IHeroAttr, number>, number>,
             loadEvent: null,
             unloadEvent: null
         }
@@ -104,11 +103,13 @@ function createItem(
 function registerItem(env: TestEnv, item: IItemRawData<IHeroAttr>): void {
     env.tileStore.addTile({
         num: item.num,
-        id: item.id,
+        id: item.name,
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     env.itemStore.addItem(item);
 }
@@ -174,7 +175,9 @@ describe('HeroItems counting', () => {
             events: {},
             type: TileType.Item,
             pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-            eventPass: true
+            eventPass: true,
+            translucence: false,
+            faceIds: []
         });
 
         env.items.addItem(99);

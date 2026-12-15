@@ -1,9 +1,9 @@
 // 测试 HeroEquipsStore 构件：实例增删计数、按 uid/排序器排序与 EquipmentState 修饰器生成
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
-    type IHeroAttr,
-    type IItemRawData,
+    IDataCommon,
+    IHeroAttr,
+    IItemRawData,
     ItemCategory,
     ItemStore,
     SaveCompression,
@@ -13,9 +13,9 @@ import {
 import { HeroEquipsStore } from '../equipStore';
 import { PercentageModifier, ValueModifier } from '../modifier';
 import {
-    type IEquipmentSortHandler,
-    type IEquipmentSorter,
-    type IEquipmentStateSave
+    IEquipmentSortHandler,
+    IEquipmentSorter,
+    IEquipmentStateSave
 } from '../types';
 
 vi.hoisted(() => {
@@ -93,17 +93,19 @@ function createItem(
 ): IItemRawData<IHeroAttr> {
     return {
         num,
-        id,
         category: ItemCategory.Equipment,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots: [0],
             animate: 'sword',
-            value: Object.fromEntries(value),
-            percentage: Object.fromEntries(percentage),
+            value: Object.fromEntries(value) as Record<HeroKey, number>,
+            percentage: Object.fromEntries(percentage) as Record<
+                HeroKey,
+                number
+            >,
             loadEvent: null,
             unloadEvent: null
         }
@@ -114,11 +116,13 @@ function createItem(
 function registerItem(env: TestEnv, item: IItemRawData<IHeroAttr>): void {
     env.tileStore.addTile({
         num: item.num,
-        id: item.id,
+        id: item.name,
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     env.itemStore.addItem(item);
 }
@@ -141,7 +145,9 @@ describe('HeroEquipsStore instances', () => {
             events: {},
             type: TileType.Item,
             pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-            eventPass: true
+            eventPass: true,
+            translucence: false,
+            faceIds: []
         });
 
         expect(env.store.add(10)).toBe(0);

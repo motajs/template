@@ -40,6 +40,7 @@ export class SettingSystem implements ISettingSystem {
             items: []
         }));
         this.settings.set(item.id, item);
+        this.groupMap.set(item.id, group);
         this.groups.set(group, { name: obj.name, items: [...obj.items, item] });
     }
 

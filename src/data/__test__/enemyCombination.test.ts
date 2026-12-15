@@ -1,35 +1,72 @@
 // 测试顶层伤害组合：单特殊属性 / 单光环基线，以及多特殊属性与系统层光环效果组合
 import { describe, expect, it, vi } from 'vitest';
-import { FullRange, logger, type ITileLocator } from '@motajs/common';
+import { FullRange, ITileLocator } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
-import { type IEnemyAttr, type IHeroAttr } from '@user/data-common';
+import {
+    Dir4FaceHandler,
+    Dir8FaceHandler,
+    FaceDirection,
+    FaceGroup,
+    IEnemyAttr,
+    IHeroAttr
+} from '@user/data-common';
 import {
     Enemy,
-    type IEnemy,
-    type IHeroAttribute,
-    type IReadonlyHeroAttribute,
-    type ISpecial
+    IEnemy,
+    IHeroAttribute,
+    IReadonlyHeroAttribute,
+    ISpecial
 } from '@user/data-base';
 import {
     EnemyContext,
-    type IAuraView,
-    type IEnemyCommonQueryEffect,
-    type IEnemyFinalEffect,
-    type IEnemySpecialQueryEffect,
-    type IReadonlyEnemyHandler
+    IAuraView,
+    IEnemyCommonQueryEffect,
+    IEnemyFinalEffect,
+    IEnemySpecialQueryEffect,
+    IReadonlyEnemyHandler
 } from '@user/data-system';
-import { CoreState } from '../src/core';
-import { MainDamageCalculator } from '../src/enemy/calculator';
-import { CommonAuraConverter, GuardAuraConverter } from '../src/enemy/aura';
-import { MainEnemyFinalEffect } from '../src/enemy/final';
-import { type ISpecial23Value, type IVampireValue } from '../src/enemy/special';
+import { CoreState } from '@user/data-state';
+import { MainDamageCalculator } from '../enemy/calculator';
+import { CommonAuraConverter, GuardAuraConverter } from '../enemy/aura';
+import { MainEnemyFinalEffect } from '../enemy/final';
+import { ISpecial9Value, ISpecial23Value } from '../enemy/special';
+import { initializeEnemy } from '../enemy/initialize';
 
-/** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
+/** 按新数据层装配创建一个独立的 CoreState 实例 */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 100,
+        hpmax: 100,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        dir4
+    );
+    initializeEnemy(state);
+    state.enemyContext.resize(13, 13);
+    return state;
 }
 
 vi.hoisted(() => {
@@ -71,7 +108,7 @@ function createSpecial<T>(code: number, value: T): ISpecial<T> {
         },
         getSpecialName: () => `special-${code}`,
         getDescription: () => `special-${code}`,
-        fromLegacyEnemy: () => {},
+        getNameColor: () => '#fff',
         clone: () => createSpecial<T>(code, structuredClone(special.value)),
         deepEqualsTo: (other: ISpecial<T>) => other.code === code,
         saveState: () => structuredClone(special.value),
@@ -99,6 +136,7 @@ interface IEnemyOptions {
  */
 function createEnemy(options: IEnemyOptions = {}): IEnemy<IEnemyAttr> {
     const attrs: IEnemyAttr = {
+        name: options.id ?? 'combo-enemy',
         hp: 20,
         atk: 8,
         def: 5,
@@ -128,6 +166,7 @@ function createHero(
 ): IHeroAttribute<IHeroAttr> {
     const values: IHeroAttr = {
         name: 'hero',
+        level: 1,
         hp: 100,
         hpmax: 100,
         atk: 20,
@@ -196,14 +235,13 @@ function createPipelineSpecials(haloAtkBuff: number): ISpecial<any>[] {
         createSpecial<void>(1, undefined),
         createSpecial<void>(2, undefined),
         createSpecial<void>(3, undefined),
-        createSpecial<void>(4, undefined),
-        createSpecial<number>(6, 2),
-        createSpecial<number>(7, 100),
-        createSpecial<number>(8, 50),
-        createSpecial<IVampireValue>(11, { vampire: 10, add: true }),
-        createSpecial<void>(17, undefined),
-        createSpecial<number>(22, 7),
-        createSpecial<ISpecial23Value>(25, {
+        createSpecial<number>(4, 4),
+        createSpecial<number>(5, 100),
+        createSpecial<number>(6, 50),
+        createSpecial<ISpecial9Value>(9, { vampire: 10, add: true }),
+        createSpecial<void>(15, undefined),
+        createSpecial<number>(20, 7),
+        createSpecial<ISpecial23Value>(23, {
             range: 0,
             square: false,
             hpBuff: 0,
@@ -252,10 +290,10 @@ describe('enemy combination stage 1 - component baselines', () => {
         const context = createContext(state);
         const source = createEnemy({
             id: 'aura-source',
-            code: 25,
+            code: 23,
             attrs: { atk: 20 },
             specials: [
-                createSpecial<ISpecial23Value>(25, {
+                createSpecial<ISpecial23Value>(23, {
                     range: 0,
                     square: false,
                     hpBuff: 0,
@@ -283,14 +321,14 @@ describe('enemy combination stage 1 - component baselines', () => {
         );
     });
 
-    // 验证单个支援光环经真实上下文施加后只把来源坐标加入相邻怪物的支援集合
+    // 验证单个支援光环经真实上下文施加后只把来源怪物视图加入相邻怪物的支援集合
     it('applies a single guard aura through the real context', () => {
         const state = createCoreState();
         const context = createContext(state);
         const source = createEnemy({
             id: 'guard-source',
-            code: 26,
-            specials: [createSpecial<void>(26, undefined)]
+            code: 24,
+            specials: [createSpecial<void>(24, undefined)]
         });
         const target = createEnemy({ id: 'guard-target', code: 1 });
         context.setEnemyAt({ x: 1, y: 1 }, source);
@@ -302,7 +340,7 @@ describe('enemy combination stage 1 - component baselines', () => {
         const targetView = context.getEnemyByLocator({ x: 1, y: 2 })!;
         const guards = [...targetView.getComputedEnemy().getAttribute('guard')];
         expect(guards).toHaveLength(1);
-        expect(guards[0]).toMatchObject({ x: 1, y: 1 });
+        expect(guards[0]).toBe(sourceView);
         expect(sourceView.getComputedEnemy().getAttribute('guard').size).toBe(
             0
         );
@@ -390,9 +428,8 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
                 code: 1,
                 specials: [
                     createSpecial(3, undefined),
-                    createSpecial(4, undefined),
-                    createSpecial(5, undefined),
-                    createSpecial(22, 7)
+                    createSpecial<number>(4, 6),
+                    createSpecial<number>(20, 7)
                 ]
             })
         );
@@ -402,12 +439,12 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
                 code: 2,
                 specials: [
                     createSpecial(2, undefined),
-                    createSpecial<IVampireValue>(11, {
+                    createSpecial<ISpecial9Value>(9, {
                         vampire: 10,
                         add: true
                     }),
-                    createSpecial(7, 100),
-                    createSpecial(8, 50)
+                    createSpecial<number>(5, 100),
+                    createSpecial<number>(6, 50)
                 ]
             })
         );
@@ -432,24 +469,26 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
         ).toBe(Infinity);
     });
 
-    // 验证真实支援光环写入的支援坐标经计算器递归累加支援怪的回合与伤害
+    // 验证真实支援光环写入的支援视图经计算器递归累加支援怪的回合与伤害
     it('recurses into a guard enemy written by the real guard aura', () => {
         const state = createCoreState();
         const hero = createHero();
         const context = createContext(state, hero);
         const guardSource = createEnemy({
             id: 'guard-source',
-            code: 26,
-            specials: [createSpecial<void>(26, undefined)]
+            code: 24,
+            specials: [createSpecial<void>(24, undefined)]
         });
         const guardTarget = createEnemy({ id: 'guard-target', code: 1 });
         context.setEnemyAt({ x: 1, y: 0 }, guardSource);
         context.setEnemyAt({ x: 0, y: 0 }, guardTarget);
         context.buildup();
 
+        const sourceView = context.getEnemyByLocator({ x: 1, y: 0 })!;
         const targetView = context.getEnemyByLocator({ x: 0, y: 0 })!;
         const target = targetView.getComputedEnemy();
         expect(target.getAttribute('guard').size).toBe(1);
+        expect(target.getAttribute('guard').has(sourceView)).toBe(true);
 
         const info = new MainDamageCalculator().calculate(
             createContextHandler(context, target as IEnemy<IEnemyAttr>, hero, {
@@ -461,24 +500,43 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
         expect(info).toEqual({ damage: 12, turn: 4 });
     });
 
-    // 验证支援坐标处没有怪物时告警 137 并跳过该支援，不改变基础伤害
-    it('warns 137 when a guard locator has no enemy', () => {
+    // 验证支援怪本身不会再次触发支援递归，且勇士魔防仅在主目标结算一次
+    it('does not recurse guard chains and applies mdef only once', () => {
         const state = createCoreState();
-        const hero = createHero();
-        const enemy = createEnemy({
-            id: 'missing-guard',
-            code: 1,
-            attrs: { guard: new Set<ITileLocator>([{ x: 5, y: 5 }]) }
+        const hero = createHero({ atk: 20, def: 5, mdef: 2, hp: 100 });
+        const context = createContext(state, hero);
+        const target = createEnemy({ id: 'guard-chain-target', code: 1 });
+        const guardMid = createEnemy({
+            id: 'guard-chain-mid',
+            code: 24,
+            specials: [createSpecial<void>(24, undefined)]
         });
+        const guardOuter = createEnemy({
+            id: 'guard-chain-outer',
+            code: 25,
+            specials: [createSpecial<void>(24, undefined)]
+        });
+        context.setEnemyAt({ x: 0, y: 0 }, target);
+        context.setEnemyAt({ x: 1, y: 0 }, guardMid);
+        context.setEnemyAt({ x: 2, y: 0 }, guardOuter);
+        context.buildup();
 
-        const result = logger.catch(() =>
-            new MainDamageCalculator().calculate(
-                createHandler(state, enemy, hero)
+        const targetView = context.getEnemyByLocator({ x: 0, y: 0 })!;
+        const midView = context.getEnemyByLocator({ x: 1, y: 0 })!;
+        const outerView = context.getEnemyByLocator({ x: 2, y: 0 })!;
+        expect(targetView.getComputedEnemy().getAttribute('guard').has(midView)).toBe(true);
+        expect(midView.getComputedEnemy().getAttribute('guard').has(outerView)).toBe(true);
+
+        const info = new MainDamageCalculator().calculate(
+            createContextHandler(
+                context,
+                targetView.getComputedEnemy() as IEnemy<IEnemyAttr>,
+                hero,
+                { x: 0, y: 0 }
             )
         );
 
-        expect(result.ret).toEqual({ damage: 3, turn: 2 });
-        expect(result.info.map(item => item.code)).toContain(137);
+        expect(info).toEqual({ damage: 10, turn: 4 });
     });
 
     // 验证光环基础效果先于常规查询效果执行，查询阶段能看到光环加成后的属性
@@ -487,9 +545,9 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
         const context = createContext(state);
         const enemy = createEnemy({
             id: 'query-target',
-            code: 25,
+            code: 23,
             specials: [
-                createSpecial<ISpecial23Value>(25, {
+                createSpecial<ISpecial23Value>(23, {
                     range: 0,
                     square: false,
                     hpBuff: 0,
@@ -508,7 +566,7 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
                 handler.enemy.addAttribute('atk', 1);
             }
         };
-        context.registerCommonQueryEffect(25, effect);
+        context.registerCommonQueryEffect(23, effect);
 
         context.buildup();
 
@@ -644,25 +702,25 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
         });
         const guardSource = createEnemy({
             id: 'pipeline-guard',
-            code: 26,
-            specials: [createSpecial<void>(26, undefined)]
+            code: 24,
+            specials: [createSpecial<void>(24, undefined)]
         });
-        // 常规查询效果：25 光环持有者额外获得 5 点生命
-        context.registerCommonQueryEffect(25, {
+        // 常规查询效果：23 光环持有者额外获得 5 点生命
+        context.registerCommonQueryEffect(23, {
             priority: 5,
             apply: handler => handler.enemy.addAttribute('hp', 5)
         });
-        // 特殊查询效果：25 光环持有者获得惰性特殊属性 99，证明特殊查询阶段参与组合
+        // 特殊查询效果：23 光环持有者获得惰性特殊属性 99，证明特殊查询阶段参与组合
         context.registerSpecialQueryEffect({
             priority: 20,
             for: () => ({
-                shouldQuery: handler => handler.enemy.hasSpecial(25),
+                shouldQuery: handler => handler.enemy.hasSpecial(23),
                 add: () => [createSpecial<void>(99, undefined)],
                 delete: () => [],
                 modify: () => false
             })
         });
-        // 自定义最终效果：25 光环持有者额外获得 6 点攻击
+        // 自定义最终效果：额外获得 6 点攻击
         context.registerFinalEffect({
             priority: 5,
             apply: handler => handler.enemy.addAttribute('atk', 6)
@@ -674,8 +732,8 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
 
         const targetView = context.getEnemyByLocator({ x: 0, y: 0 })!;
         const computed = targetView.getComputedEnemy();
-        // 流水线后属性：光环 atk +floor(8*50%)=+4 → 12；常规查询 hp +5 → 25；
-        // 自定义 final atk +6 → 18；真实 final 坚固 def = max(5, 20-1) → 19；支援 guard = {1,0}
+        // 流水线后属性：光环 atk +floor(8*50%)=+4 -> 12；常规查询 hp +5 -> 25；
+        // 自定义 final atk +6 -> 18；真实 final 坚固 def = max(5, 20-1) -> 19；支援 guard 含支援怪视图
         expect(computed.getAttribute('atk')).toBe(18);
         expect(computed.getAttribute('def')).toBe(19);
         expect(computed.getAttribute('hp')).toBe(25);
@@ -683,14 +741,14 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
         expect(computed.hasSpecial(99)).toBe(true);
 
         // 伤害逐项推导（hero hp 100 / atk 20 / def 5 / mdef 0）：
-        // 吸血 11：10% * 100 = 10 伤害，add 使怪物 hp 25+10=35
-        // 魔攻 2：enemyPerDamage = atk 18；2连击 4 *2；多段 6 value 2 *2 → 72
+        // 吸血 9：10% * 100 = 10 伤害，add 使怪物 hp 25+10=35
+        // 魔攻 2：enemyPerDamage = atk 18；n连击 4 value 4 -> 72
         // 回合：ceil(35 / heroPerDamage 1) = 35
-        // 支援递归（相邻支援怪同样吃到光环 atk +4 与自定义 final atk +6 → atk 18 / def 5 / hp 20）：
-        //   turn ceil(20/15)=2、damage (2-1)*(18-5)=13 → turn 35+2=37、damage 10+13=23
-        // 先攻 1：damage += 72 → 95；破甲 7 100% * hero def 5 = 5 → 100
-        // 反击 8 50% * hero atk 20 = 10 → enemyPerDamage 82
-        // 回合伤害：(37-1)*82 = 2952 → damage 3052；固伤 22 +7 → 3059；仇恨 17 +0
+        // 支援递归（相邻支援怪同样吃到光环 atk +4 与自定义 final atk +6 -> atk 18 / def 5 / hp 20）：
+        //   turn ceil(20/15)=2、damage (2-1)*(18-5)=13 -> turn 35+2=37、damage 10+13=23
+        // 先攻 1：damage += 72 -> 95；破甲 5 100% * hero def 5 = 5 -> 100
+        // 反击 6 50% * hero atk 20 = 10 -> enemyPerDamage 82
+        // 回合伤害：(37-1)*82 = 2952 -> damage 3052；固伤 20 +7 -> 3059；仇恨 15 +0
         const info = new MainDamageCalculator().calculate(
             createContextHandler(
                 context,
@@ -714,14 +772,14 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
             code: 1,
             specials: createPipelineSpecials(50)
         });
-        context.registerCommonQueryEffect(25, {
+        context.registerCommonQueryEffect(23, {
             priority: 5,
             apply: handler => handler.enemy.addAttribute('hp', 5)
         });
         context.registerSpecialQueryEffect({
             priority: 20,
             for: () => ({
-                shouldQuery: handler => handler.enemy.hasSpecial(25),
+                shouldQuery: handler => handler.enemy.hasSpecial(23),
                 add: () => [createSpecial<void>(99, undefined)],
                 delete: () => [],
                 modify: () => false

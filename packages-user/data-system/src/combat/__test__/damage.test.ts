@@ -538,8 +538,8 @@ describe('DamageContext critical generation', () => {
         expect(results).toEqual([]);
     });
 
-    // 验证缺少勇士、缺少计算器或缺少定位符时安全返回且告警对应错误码
-    it('returns safely when hero, calculator or locator is missing', () => {
+    // 验证缺少勇士或计算器时告警并返回空序列，缺少定位符时仍按无位置怪物正常计算临界且不告警
+    it('returns safely when hero or calculator is missing and still computes without a locator', () => {
         const fixture = createFixture();
         const noHero = new modules.DamageContext(
             fixture.context,
@@ -574,7 +574,8 @@ describe('DamageContext critical generation', () => {
         expect(heroResult.info.map(v => v.code)).toContain(107);
         expect(calculatorResult.ret).toEqual([]);
         expect(calculatorResult.info.map(v => v.code)).toContain(106);
-        expect(locatorResult.ret).toEqual([]);
+        expect(locatorResult.ret.length).toBeGreaterThan(0);
+        expect(locatorResult.ret[0].nextValue).toBe(1);
         expect(locatorResult.info).toHaveLength(0);
     });
 

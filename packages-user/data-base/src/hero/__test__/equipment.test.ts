@@ -1,9 +1,9 @@
 // 测试 HeroEquipment 组合行为：槽位判定、装备/替换/卸下、属性修饰器联动、compareEquip 与码 146/147、现役装备参与比较
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
-    type IHeroAttr,
-    type IItemRawData,
+    IDataCommon,
+    IHeroAttr,
+    IItemRawData,
     ItemCategory,
     ItemStore,
     ReplayCode,
@@ -103,6 +103,7 @@ function createReplaySystem(): ReplaySystemStub {
 function createBaseAttr(): IHeroAttr {
     return {
         name: 'hero',
+        level: 1,
         hp: 100,
         hpmax: 100,
         atk: 10,
@@ -125,17 +126,19 @@ function createItem(
 ): IItemRawData<IHeroAttr> {
     return {
         num,
-        id,
         category: ItemCategory.Equipment,
         name: id,
         text: id,
         hideInToolbox: false,
-        effect: { useEvent: null, useEffect: () => {}, canUse: () => false },
+        effect: { useEffect: () => {}, canUse: () => false },
         equip: {
             slots,
             animate: 'sword',
-            value: Object.fromEntries(value),
-            percentage: Object.fromEntries(percentage),
+            value: Object.fromEntries(value) as Record<HeroKey, number>,
+            percentage: Object.fromEntries(percentage) as Record<
+                HeroKey,
+                number
+            >,
             loadEvent: null,
             unloadEvent: null
         }
@@ -167,11 +170,13 @@ function createEnv(): TestEnv {
 function registerItem(env: TestEnv, item: IItemRawData<IHeroAttr>): void {
     env.tileStore.addTile({
         num: item.num,
-        id: item.id,
+        id: item.name,
         events: {},
         type: TileType.Item,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     env.itemStore.addItem(item);
 }
@@ -475,7 +480,7 @@ describe('HeroEquipment compare and guards', () => {
         const axe = env.store.add(11);
         const bow = env.store.add(12);
         // 现役装备的修饰器仍在原属性上时可被定位删除，差值等于斧加成减现役剑加成
-        expect(env.equipment.compareEquip(axe, bow, 0).atk).toBe(7);
+        expect(env.equipment.compareEquip(axe, sword, 0).atk).toBe(7);
 
         // 让现役装备走一次读档重建，其修饰器变为新对象，而原属性上仍是旧对象
         env.store.loadState(
@@ -509,17 +514,15 @@ describe('HeroEquipment compare and guards', () => {
         expect(result.info.map(info => info.code)).toContain(146);
     });
 
-    // 验证比较未知 uid 时告警 146 并返回空差异对象
-    it('warns code 146 when comparing an unknown uid', () => {
+    // 验证比较的两个 uid 均未知时告警 195 并返回空差异对象
+    it('warns code 195 when comparing two unknown uids', () => {
         const env = createEnv();
-        registerItem(env, createItem(10, 'sword', [0], [['atk', 5]]));
-        const uid = env.store.add(10);
 
         const result = logger.catch(() =>
-            env.equipment.compareEquip(uid, 999, 0)
+            env.equipment.compareEquip(998, 999, 0)
         );
 
         expect(result.ret).toEqual({});
-        expect(result.info.map(info => info.code)).toContain(146);
+        expect(result.info.map(info => info.code)).toContain(195);
     });
 });

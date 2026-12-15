@@ -1,13 +1,12 @@
 // 测试寻路性能：从有向图构建到最优路径发现的完整 find 流水线总耗时
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { type ITileLocator } from '@motajs/common';
-import { FaceDirection } from '@user/data-common';
+import { IFaceHandler, ITileLocator } from '@motajs/common';
 import {
-    type IDataCommon,
-    type IFaceHandler,
-    type IObjectMovable,
-    type IObjectMover,
-    type ITileStore
+    FaceDirection,
+    IDataCommon,
+    IObjectMovable,
+    IObjectMover,
+    ITileStore
 } from '@user/data-common';
 import {
     type IGameMap,
@@ -279,7 +278,9 @@ function createPerformanceSystem(
                 outPass: tile.outPass,
                 inPass: tile.inPass
             },
-            eventPass: true
+            eventPass: true,
+            translucence: false,
+            faceIds: []
         });
     }
     const faceManager = new modules.FaceManager();
@@ -296,7 +297,14 @@ function createPerformanceSystem(
     const maps = new modules.MapState(commonState);
     const map = maps.fromRaw({
         floorId: 'PERF',
+        title: '',
         width,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: rows },
         layerAlias: { 0: 'event' },
         events: { 0: {} }
@@ -572,7 +580,8 @@ describe('pathfinding performance', () => {
                     fixture.buildGraph()
                 );
                 buildTimes.push(build.duration);
-                expect(build.value.nodes.size).toBeGreaterThan(0);
+                expect(build.value).not.toBeNull();
+                expect(build.value!.nodes.size).toBeGreaterThan(0);
 
                 const find = measureCall('pathfinding-find', () =>
                     fixture.system.getPath(target)

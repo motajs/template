@@ -1,8 +1,38 @@
-import { DefineSetupFnComponent, defineComponent } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { defineComponent } from 'vue';
+import { describe, expect, it, vi } from 'vitest';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import { SaveCompression } from '@user/data-common';
 import { SettingSystem } from '../system';
-import { ISettingComponentProps, ISettingItem } from '../types';
+import {
+    ISettingComponentEntry,
+    ISettingComponentProps,
+    ISettingItem,
+    ISettingItemHooks
+} from '../types';
+
+vi.hoisted(() => {
+    Map.prototype.getOrInsert ??= function <K, V>(
+        this: Map<K, V>,
+        key: K,
+        value: V
+    ): V {
+        const existing = this.get(key);
+        if (existing !== undefined) return existing;
+        this.set(key, value);
+        return value;
+    };
+    Map.prototype.getOrInsertComputed ??= function <K, V>(
+        this: Map<K, V>,
+        key: K,
+        callback: (key: K) => V
+    ): V {
+        const existing = this.get(key);
+        if (existing !== undefined) return existing;
+        const value = callback(key);
+        this.set(key, value);
+        return value;
+    };
+});
 
 interface IFakeItemState {
     value: number;
@@ -14,6 +44,67 @@ interface IFakeItemState {
 interface IFakeItem {
     readonly item: ISettingItem<number>;
     readonly state: IFakeItemState;
+}
+
+const FakeSettingComponent = defineComponent<ISettingComponentProps<number>>(
+    () => () => []
+);
+
+class FakeSettingItem
+    extends Hookable<ISettingItemHooks<number>>
+    implements ISettingItem<number>
+{
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    private readonly state: IFakeItemState;
+
+    constructor(id: string, state: IFakeItemState) {
+        super();
+        this.id = id;
+        this.name = id;
+        this.description = id;
+        this.state = state;
+    }
+
+    protected createController(
+        hook: Partial<ISettingItemHooks<number>>
+    ): IHookController<ISettingItemHooks<number>> {
+        return new HookController(this, hook);
+    }
+
+    getValue(): number {
+        return this.state.value;
+    }
+
+    setValue(value: number): void {
+        this.state.value = value;
+    }
+
+    getPreviewString(): string {
+        return String(this.state.value);
+    }
+
+    getSettingComponent(
+        base: ISettingComponentProps<number>
+    ): ISettingComponentEntry<number> {
+        return {
+            component: FakeSettingComponent,
+            props: base
+        };
+    }
+
+    saveState(compression: SaveCompression): number {
+        this.state.saveCount++;
+        this.state.lastCompression = compression;
+        return this.state.value;
+    }
+
+    loadState(value: number, compression: SaveCompression): void {
+        this.state.loadCount++;
+        this.state.lastCompression = compression;
+        this.state.value = value;
+    }
 }
 
 /**
@@ -28,33 +119,7 @@ function createFakeItem(id: string, initial: number): IFakeItem {
         loadCount: 0,
         lastCompression: null
     };
-    const item: ISettingItem<number> = {
-        id,
-        name: id,
-        description: id,
-        getValue(): number {
-            return state.value;
-        },
-        setValue(value: number): void {
-            state.value = value;
-        },
-        getPreviewString(): string {
-            return String(state.value);
-        },
-        getSettingComponent(): DefineSetupFnComponent<ISettingComponentProps> {
-            return defineComponent<ISettingComponentProps>(() => () => []);
-        },
-        saveState(compression: SaveCompression): number {
-            state.saveCount++;
-            state.lastCompression = compression;
-            return state.value;
-        },
-        loadState(value: number, compression: SaveCompression): void {
-            state.loadCount++;
-            state.lastCompression = compression;
-            state.value = value;
-        }
-    };
+    const item: ISettingItem<number> = new FakeSettingItem(id, state);
     return { item, state };
 }
 
@@ -93,13 +158,17 @@ describe('设置系统', () => {
         expect(Array.from(system.getUngrouped())).toEqual([a.item]);
     });
 
-    // 向不存在的分组添加设置项是空操作，既不报错也不登记
-    it('ignores addSettingToGroup for a missing group', () => {
+    // 向不存在的分组添加设置项时按需创建分组并登记该设置项
+    it('creates a missing group on demand and registers the setting item', () => {
         const system = new SettingSystem();
         const a = createFakeItem('a', 1);
         system.addSettingToGroup('missing', a.item);
-        expect(system.getGroup('missing')).toBeNull();
-        expect(system.getSetting('a')).toBeNull();
+        const group = system.getGroup('missing');
+        expect(group?.name).toBe('missing');
+        expect(Array.from(group?.items ?? []).map(item => item.id)).toEqual([
+            'a'
+        ]);
+        expect(system.getSetting('a')).toBe(a.item);
     });
 
     // 同一设置项重复加入分组不会产生重复项

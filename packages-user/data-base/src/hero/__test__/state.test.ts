@@ -1,19 +1,18 @@
 // 测试 HeroState 装配：子系统装配、属性视图、修饰器注册与 changeFloor 钩子顺序
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
-    type IHeroAttr,
+    IDataCommon,
+    IHeroAttr,
     Dir8FaceHandler,
     FaceDirection,
     ItemStore,
     TileStore
 } from '@user/data-common';
 import { logger } from '@motajs/common';
-import { HeroAttribute } from '../attribute';
 import { ValueModifier } from '../modifier';
 import { HeroState } from '../state';
-import { type IGameMap, MapState } from '../../map';
-import { type IHeroAttribute, type IHeroState } from '../types';
+import { IGameMap, MapState } from '../../map';
+import { IHeroState } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -63,6 +62,7 @@ function createFaceHandler(): Dir8FaceHandler {
 function createBaseAttr(): IHeroAttr {
     return {
         name: 'hero',
+        level: 1,
         hp: 100,
         hpmax: 100,
         atk: 10,
@@ -80,15 +80,15 @@ function createMap(floorId: string): IGameMap {
     return new MapState(createState()).createMap(floorId, 1, 1);
 }
 
-/** 构造一个装配完成的勇士状态对象，可注入既有属性对象 */
-function createHeroState(
-    attribute?: IHeroAttribute<IHeroAttr>
-): IHeroState<IHeroAttr> {
-    return new HeroState<IHeroAttr>(
-        createState(),
-        createFaceHandler(),
-        attribute ?? new HeroAttribute<IHeroAttr>(createBaseAttr())
+/** 构造一个装配完成的勇士状态对象 */
+function createHeroState(): IHeroState<IHeroAttr> {
+    const hero = new HeroState<IHeroAttr>(createState());
+    hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        createFaceHandler()
     );
+    hero.createAttribute(createBaseAttr());
+    return hero;
 }
 
 describe('HeroState assembly', () => {
@@ -106,12 +106,11 @@ describe('HeroState assembly', () => {
         });
     });
 
-    // 验证可修改属性返回共享对象、只读视图共享引用、独立属性为克隆
+    // 验证可修改属性与只读视图共享引用、独立属性为克隆
     it('exposes shared, readonly and isolated attribute views', () => {
-        const attribute = new HeroAttribute<IHeroAttr>(createBaseAttr());
-        const hero = createHeroState(attribute);
+        const hero = createHeroState();
+        const attribute = hero.getModifiableAttribute();
 
-        expect(hero.getModifiableAttribute()).toBe(attribute);
         expect(hero.getAttribute()).toBe(attribute);
 
         const isolated = hero.getIsolatedAttribute();

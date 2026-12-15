@@ -4,25 +4,31 @@ import { logger } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import {
     Dir4FaceHandler,
+    Dir8FaceHandler,
     FaceDirection,
+    FaceGroup,
     ReplayCode,
     ReplayCommandResult,
     SaveCompression,
     TileType,
-    type IReplayArray,
-    type IReplaySandbox,
-    type IReplayStepHandler,
-    type ReplayParamValue
+    IReplayArray,
+    IReplaySandbox,
+    IReplayStepHandler,
+    ReplayParamValue
 } from '@user/data-common';
 import { CoreState } from '../src/core';
-import { DefaultPassPredicateImpl } from '../../../src/data/hero/predicate';
+import {
+    DefaultHeroMoveTopImpl,
+    DefaultPassPredicateImpl
+} from '../../../src/data/hero';
 import {
     ReplayEquip,
     ReplayMove,
     ReplayTeleport,
     ReplayUnequip,
-    ReplayUseItem
-} from '../../../src/data/replay/commands';
+    ReplayUseItem,
+    initializeReplay
+} from '../../../src/data/replay';
 
 vi.hoisted(() => {
     Map.prototype.getOrInsert ??= function <K, V>(
@@ -54,10 +60,44 @@ afterEach(() => {
 
 /** 按 08-08 约定的 CoreState 装配创建一个独立状态实例 */
 function createCoreState(): CoreState {
-    return new CoreState({
+    const state = new CoreState({
         loadStarter: new WebLoadStarter(),
-        coreURL: 'placeholder'
+        coreURL: 'placeholder',
+        dataPlugins: [],
+        events: []
     });
+    const dir4 = new Dir4FaceHandler();
+    const dir8 = new Dir8FaceHandler();
+    state.faceManager.register(FaceGroup.Dir4, dir4);
+    state.faceManager.registerById('dir4', dir4);
+    state.faceManager.register(FaceGroup.Dir8, dir8);
+    state.faceManager.registerById('dir8', dir8);
+    state.hero.createAttribute({
+        name: '',
+        level: 1,
+        hp: 1,
+        hpmax: 0,
+        atk: 0,
+        def: 0,
+        mdef: 0,
+        mana: 0,
+        manamax: 0,
+        money: 0,
+        exp: 0
+    });
+    state.hero.createLocation(
+        { x: 0, y: 0, direction: FaceDirection.Down },
+        dir4
+    );
+    state.hero.location.mover.useTopImplementation(
+        new DefaultHeroMoveTopImpl(state)
+    );
+    state.pathfinding.finder.usePassPredicate(
+        new DefaultPassPredicateImpl(state)
+    );
+    state.pathfinding.useMover(state.hero.location.mover);
+    initializeReplay(state);
+    return state;
 }
 
 interface IRecordedParam {
@@ -100,11 +140,20 @@ function createSmallMapScene(state: CoreState, wireFinder: boolean = true) {
         events: {},
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 0b1111, inPass: 0b1111 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     const map = state.maps.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 3,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: '',
+        ratio: 1,
         map: {
             0: [1, 1, 1, 1, 1, 1, 1, 1, 1],
             20: [1, 1, 1, 1, 1, 1, 1, 1, 1]

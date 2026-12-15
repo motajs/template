@@ -61,7 +61,7 @@ const eventReduceModes = {
 interface TestModules {
     EventExecutor: typeof import('../executor').EventExecutor;
     GameEventSystem: typeof import('../system').GameEventSystem;
-    DefaultHeroMoveTopImpl: typeof import('@user/data-state').DefaultHeroMoveTopImpl;
+    DefaultHeroMoveTopImpl: typeof import('../../../../../src/data/hero').DefaultHeroMoveTopImpl;
     MapState: typeof import('@user/data-base').MapState;
     TileStore: typeof import('@user/data-common').TileStore;
     RoleFaceBinder: typeof import('@user/data-common').RoleFaceBinder;
@@ -120,7 +120,9 @@ function createFixture(
         events: { 30: staticEvent },
         type: 0,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     tileStore.addTile({
         num: 2,
@@ -128,7 +130,9 @@ function createFixture(
         events: { 40: dynamicEvent },
         type: 0,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     const faceManager = new modules.FaceManager();
     faceManager.register(1, new modules.Dir8FaceHandler());
@@ -144,7 +148,14 @@ function createFixture(
     const maps = new modules.MapState(commonState);
     const map = maps.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 3,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: [1, 1, 1] },
         layerAlias: { 0: 'event' },
         events: { 0: pointEvents }

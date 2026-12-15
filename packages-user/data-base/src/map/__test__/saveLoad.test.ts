@@ -69,7 +69,9 @@ function createMapFixture(
         events: { 10: 'base-event' },
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     tileStore.addTile({
         num: 2,
@@ -77,7 +79,9 @@ function createMapFixture(
         events: { 20: 'alternate-event' },
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     const faceManager = new FaceManager();
     faceManager.register(FaceGroup.Dir8, new Dir8FaceHandler());
@@ -93,7 +97,14 @@ function createMapFixture(
     const mapState = new MapState(state);
     const map = mapState.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: blocks },
         layerAlias: { 0: 'event' },
         events: { 0: pointEvents }

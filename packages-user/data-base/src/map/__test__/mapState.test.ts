@@ -61,7 +61,9 @@ function createTileData(
         events,
         type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     };
 }
 
@@ -90,7 +92,14 @@ function createFixture(): MapState {
 function createRaw(): IMapRawData {
     return {
         floorId: 'F1',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: [1, 2, 1, 2] },
         layerAlias: { 0: 'event' },
         events: { 0: { 1: { 5: 'point-event' } } }

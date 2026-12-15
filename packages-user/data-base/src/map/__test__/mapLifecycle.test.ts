@@ -58,7 +58,9 @@ function createMapState(
         events: { 10: 'base-event' },
         type: 0,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     tileStore.addTile({
         num: 2,
@@ -66,7 +68,9 @@ function createMapState(
         events: { 20: 'alternate-event' },
         type: 0,
         pass: { onlyEvents: false, outPass: 15, inPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     const faceManager = new modules.FaceManager();
     faceManager.register(1, new modules.Dir8FaceHandler());
@@ -82,7 +86,14 @@ function createMapState(
     const mapState = new modules.MapState(state);
     const map = mapState.fromRaw({
         floorId: 'F1',
+        title: '',
         width: 2,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: blocks },
         layerAlias: { 0: 'event' },
         events: { 0: pointEvents }

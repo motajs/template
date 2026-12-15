@@ -1,7 +1,7 @@
 // 测试 followers 组合行为：增删与钩子、邻居链接、同步/异步聚集与码 142
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-    type IDataCommon,
+    IDataCommon,
     Dir8FaceHandler,
     FaceDirection,
     ItemStore,
@@ -10,10 +10,10 @@ import {
     TileType
 } from '@user/data-common';
 import { logger } from '@motajs/common';
-import { type IPassPredicate } from '../../map';
+import { IPassPredicate } from '../../map';
 import { HeroFollowersController } from '../follower';
 import { HeroLocation } from '../location';
-import { type IHeroMoveTopImpl } from '../types';
+import { IHeroMoveTopImpl } from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -61,7 +61,9 @@ function createState(): IDataCommon {
         events: {},
         type: TileType.Npc,
         pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true
+        eventPass: true,
+        translucence: false,
+        faceIds: []
     });
     // 录像系统桩，仅用于满足移动时的 array.add 记录
     const replaySystem = { array: { add: vi.fn() } };

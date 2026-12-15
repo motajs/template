@@ -1,11 +1,7 @@
 // 测试寻路有向图构建：BFS 可达过滤、邻域方向组、单向门、终端节点分类、损失预计算与边界守卫
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { FaceDirection } from '@user/data-common';
-import {
-    type IDataCommon,
-    type IFaceHandler,
-    type ITileStore
-} from '@user/data-common';
+import { IFaceHandler } from '@motajs/common';
+import { FaceDirection, IDataCommon, ITileStore } from '@user/data-common';
 import {
     type IGameMap,
     type IPassCheckHandler,
@@ -247,7 +243,9 @@ function createFixture(
                 outPass: tile.outPass,
                 inPass: tile.inPass
             },
-            eventPass: tile.eventPass
+            eventPass: tile.eventPass,
+            translucence: false,
+            faceIds: []
         });
     }
     const faceManager = new modules.FaceManager();
@@ -264,7 +262,14 @@ function createFixture(
     const maps = new modules.MapState(commonState);
     const map = maps.fromRaw({
         floorId: 'F1',
+        title: '',
         width,
+        canFlyTo: true,
+        canFlyFrom: true,
+        canUseQuickShop: true,
+        cannotViewMap: false,
+        defaultGround: 'ground',
+        ratio: 1,
         map: { 0: rows },
         layerAlias: { 0: 'event' },
         events: { 0: {} }
