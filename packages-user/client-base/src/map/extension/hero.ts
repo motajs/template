@@ -4,28 +4,46 @@ import {
     IFaceManager,
     IObjectMover,
     IObjectMoverHooks,
+    IRoleFaceBinder,
     ObjectAnimDirection,
     ObjectMoveStep,
     ObjectMoveType,
     TileType
 } from '@user/data-common';
-import { IHeroLocation, IHeroLocationHooks, IMapLayer } from '@user/data-base';
-import { IMapRenderer } from '../types';
+import {
+    IGameMap,
+    IHeroLocation,
+    IHeroLocationHooks,
+    IMapLayer
+} from '@user/data-base';
+import { IMapRenderer, IOverlayBlock, IRenderBlockMover } from '../types';
+import { RenderBlockMover } from '../moving';
 import { isNil } from 'lodash-es';
 import { IFaceHandler, IHookController, logger } from '@motajs/common';
-import { IMaterialFramedData } from '@user/client-base';
+import { IMaterialFramedData } from '../../material';
 import { ITexture, ITextureSplitter, TextureRowSplitter } from '@motajs/render';
 import { IMapHeroRenderer } from './types';
-import { ExcitationCurve2D } from '@motajs/animate';
+import {
+    ExcitationCurve2D,
+    IExcitable,
+    IExcitableController,
+    IExcitation
+} from '@motajs/animate';
 
 /** 默认的移动时长 */
 const DEFAULT_TIME = 100;
 
 interface IHeroRenderEntity {
-    /** 移动图块对象 */
-    readonly block: IMovingBlock;
+    /** 覆盖层图块对象 */
+    readonly block: IOverlayBlock;
+    /** 覆盖层图块移动器 */
+    readonly mover: IRenderBlockMover;
+    /** 图块数字，勇士自身为 0，跟随者为其图块数字 */
+    readonly tile: number;
     /** 标识符，用于判定跟随者 */
     readonly identifier: string;
+    /** 不透明度，切层重建时保留 */
+    alpha: number;
     /** 目标横坐标，移动时有效 */
     targetX: number;
     /** 目标纵坐标，移动时有效 */
@@ -41,7 +59,7 @@ interface IHeroRenderEntity {
     animating: boolean;
     /** 帧动画间隔 */
     animateInterval: number;
-    /** 当一次动画时刻 */
+    /** 上一次动画时刻 */
     lastAnimateTime: number;
     /** 当前的动画帧数 */
     animateFrame: number;
@@ -51,46 +69,143 @@ interface IHeroRenderEntity {
     animateDirection: ObjectAnimDirection;
 }
 
-export class MapHeroRenderer implements IMapHeroRenderer {
+export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     private static readonly splitter: ITextureSplitter<number> =
         new TextureRowSplitter();
 
+    /** 当前绑定的地图图层 */
+    layer: IMapLayer | null = null;
+    /** 当前绑定的勇士位置对象 */
+    private hero: IHeroLocation | null = null;
     /** 勇士位置钩子 */
-    readonly locationController: IHookController<IHeroLocationHooks>;
+    private locationController: IHookController<IHeroLocationHooks> | null =
+        null;
     /** 勇士移动钩子 */
-    readonly moverController: IHookController<IObjectMoverHooks<IHeroLocation>>;
-    /** 派生自 `faceManager` 的贴图四向朝向处理器 */
-    readonly dir4: IFaceHandler<FaceDirection>;
+    private moverController: IHookController<
+        IObjectMoverHooks<IHeroLocation>
+    > | null = null;
+    /** 激励源控制器 */
+    private excitationController: IExcitableController<number> | null = null;
+    /** 最近一次激励时间戳 */
+    private lastTimestamp: number = 0;
+    /** 勇士不透明度，切层重建时保留 */
+    private heroAlpha: number = 1;
+
     /** 勇士每个朝向的贴图对象 */
     readonly textureMap: Map<FaceDirection, IMaterialFramedData> = new Map();
-    /** 勇士渲染实体，与 `entities[0]` 同引用 */
-    readonly heroEntity: IHeroRenderEntity;
-
     /**
      * 渲染实体，索引 0 表示勇士，后续索引依次表示跟随的跟随者。
      * 整体是一个状态机，而且下一个跟随者只与上一个跟随者有关，下一个跟随者移动的方向就是上一个跟随者上一步移动后指向的方向。
      */
     readonly entities: IHeroRenderEntity[] = [];
 
-    /** 每帧执行的帧动画对象 */
-    readonly ticker: IMapRendererTicker;
-
     constructor(
         readonly renderer: IMapRenderer,
-        readonly layer: IMapLayer,
-        readonly hero: IHeroLocation,
-        readonly faceManager: IFaceManager
+        readonly excitation: IExcitation<number>,
+        readonly faceManager: IFaceManager,
+        readonly roleFace: IRoleFaceBinder
     ) {
-        this.dir4 = faceManager.get<FaceDirection>(FaceGroup.Dir4)!;
+        this.excitationController = this.excitation.add(this);
+    }
+
+    /**
+     * 获取四向朝向处理器
+     */
+    private getDir4(): IFaceHandler<FaceDirection> | null {
+        return this.faceManager.get<FaceDirection>(FaceGroup.Dir4) ?? null;
+    }
+
+    /**
+     * 获取当前勇士实体
+     */
+    private getHeroEntity(): IHeroRenderEntity | null {
+        return this.entities.length > 0 ? this.entities[0] : null;
+    }
+
+    bindHero(hero: IHeroLocation | null): void {
+        if (this.hero === hero) return;
+        if (this.locationController) {
+            this.locationController.unload();
+            this.locationController = null;
+        }
+        if (this.moverController) {
+            this.moverController.unload();
+            this.moverController = null;
+        }
+        this.clearEntities();
+        this.hero = hero;
+        if (!hero) {
+            this.layer = null;
+            return;
+        }
         this.locationController = hero.addHook(new MapHeroLocationHook(this));
         this.moverController = hero.mover.addHook(new MapHeroMoverHook(this));
-        const moving = this.addHeroMoving(renderer, layer, hero);
-        const heroEntity: IHeroRenderEntity = {
-            block: moving,
+        const floor = hero.map;
+        this.bindLayer(floor ? floor.eventLayer : null);
+    }
+
+    bindLayer(layer: IMapLayer | null): void {
+        if (this.layer === layer && this.entities.length > 0) return;
+        const savedFollowers = this.entities.slice(1).map(v => ({
+            tile: v.tile,
+            identifier: v.identifier,
+            alpha: v.alpha
+        }));
+        this.clearEntities();
+        this.layer = layer;
+        if (!layer || !this.hero) return;
+
+        const heroEntity = this.createHeroEntity(layer, this.hero);
+        this.entities.push(heroEntity);
+
+        for (const item of savedFollowers) {
+            this.addFollower(item.tile, item.identifier);
+            if (item.alpha !== 1) {
+                this.setFollowerAlpha(item.identifier, item.alpha);
+            }
+        }
+    }
+
+    /**
+     * 销毁所有当前覆盖层实体
+     */
+    private clearEntities(): void {
+        for (const entity of this.entities) {
+            entity.mover.endMoving(true);
+            entity.block.destroy();
+        }
+        this.entities.length = 0;
+    }
+
+    /**
+     * 在指定图层上创建勇士渲染实体
+     */
+    private createHeroEntity(
+        layer: IMapLayer,
+        hero: IHeroLocation
+    ): IHeroRenderEntity {
+        const dir4 = this.getDir4();
+        const face = hero.getCurrentFaceDirection();
+        const degraded = dir4 ? dir4.degrade(face) : face;
+        const tex = this.textureMap.get(degraded);
+        const block = tex
+            ? this.renderer.addOverlayBlock(layer, tex, hero.x, hero.y)
+            : this.renderer.addOverlayBlock(layer, 0, hero.x, hero.y);
+        block.useSpecifiedFrame(0);
+        if (this.heroAlpha !== 1) {
+            block.setAlpha(this.heroAlpha);
+        }
+        const mover = new RenderBlockMover(this.excitation);
+        mover.bind(block);
+        return {
+            block,
+            mover,
+            tile: 0,
             identifier: '',
+            alpha: this.heroAlpha,
             targetX: hero.x,
             targetY: hero.y,
-            direction: hero.getCurrentFaceDirection(),
+            direction: face,
             nextDirection: FaceDirection.Unknown,
             moving: false,
             animating: false,
@@ -100,55 +215,18 @@ export class MapHeroRenderer implements IMapHeroRenderer {
             promise: Promise.resolve(),
             animateDirection: ObjectAnimDirection.Forward
         };
-        this.heroEntity = heroEntity;
-        this.entities.push(heroEntity);
-        this.ticker = renderer.requestTicker(time => this.tick(time));
-    }
-
-    /**
-     * 添加勇士对应的移动图块
-     * @param renderer 渲染器
-     * @param layer 图块所属图层
-     * @param hero 勇士状态对象
-     */
-    private addHeroMoving(
-        renderer: IMapRenderer,
-        layer: IMapLayer,
-        hero: IHeroLocation
-    ) {
-        // @ts-expect-error 需要重构（贴图别名来源属 D-18，待用户先改数据端后处理）
-        const imageAlias = hero.image;
-        if (isNil(imageAlias)) {
-            logger.warn(88);
-            return renderer.addMovingBlock(layer, 0, hero.x, hero.y);
-        }
-        const image = this.renderer.manager.getImageByAlias(imageAlias);
-        if (!image) {
-            logger.warn(89, imageAlias);
-            return renderer.addMovingBlock(layer, 0, hero.x, hero.y);
-        }
-        this.updateHeroTexture(image);
-        const tex = this.textureMap.get(
-            this.dir4.degrade(hero.getCurrentFaceDirection())
-        );
-        if (!tex) {
-            return renderer.addMovingBlock(layer, 0, hero.x, hero.y);
-        }
-        const block = renderer.addMovingBlock(layer, tex, hero.x, hero.y);
-        block.useSpecifiedFrame(0);
-        return block;
     }
 
     /**
      * 更新勇士贴图
      * @param image 勇士使用的贴图，包含四个方向
      */
-    private updateHeroTexture(image: ITexture) {
+    private updateHeroTexture(image: ITexture): void {
         const textures = [
             ...image.split(MapHeroRenderer.splitter, image.height / 4)
         ];
         if (textures.length !== 4) {
-            logger.warn(90, hero.image);
+            logger.warn(90, 'hero');
             return;
         }
         const faceList = [
@@ -170,8 +248,16 @@ export class MapHeroRenderer implements IMapHeroRenderer {
         });
     }
 
-    private tick(time: number) {
-        this.entities.forEach(v => {
+    excited(time: number): void {
+        this.lastTimestamp = time;
+        for (const entity of this.entities) {
+            entity.mover.excited(time);
+        }
+        this.tick(time);
+    }
+
+    private tick(time: number): void {
+        for (const v of this.entities) {
             if (v.animating) {
                 const dt = time - v.lastAnimateTime;
                 if (dt > v.animateInterval) {
@@ -187,33 +273,39 @@ export class MapHeroRenderer implements IMapHeroRenderer {
                     v.lastAnimateTime = time;
                     v.block.useSpecifiedFrame(v.animateFrame);
                 }
-            } else {
-                if (v.animateFrame !== 0) {
-                    v.animateFrame = 0;
-                    v.block.useSpecifiedFrame(0);
-                }
+            } else if (v.animateFrame !== 0) {
+                v.animateFrame = 0;
+                v.block.useSpecifiedFrame(0);
             }
-        });
+        }
     }
 
     setImage(image: ITexture): void {
         this.updateHeroTexture(image);
-        const tex = this.textureMap.get(
-            this.dir4.degrade(this.hero.getCurrentFaceDirection())
-        );
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity || !this.hero) return;
+        const dir4 = this.getDir4();
+        const face = this.hero.getCurrentFaceDirection();
+        const degraded = dir4 ? dir4.degrade(face) : face;
+        const tex = this.textureMap.get(degraded);
         if (!tex) return;
-        this.heroEntity.block.setTexture(tex);
+        heroEntity.block.setTexture(tex);
     }
 
     setAlpha(alpha: number): void {
-        this.heroEntity.block.setAlpha(alpha);
+        this.heroAlpha = alpha;
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        heroEntity.alpha = alpha;
+        heroEntity.block.setAlpha(alpha);
     }
 
     setPosition(x: number, y: number): void {
-        this.entities.forEach(v => {
+        for (const v of this.entities) {
+            v.mover.endMoving(true);
             v.block.setPos(x, y);
             v.nextDirection = FaceDirection.Unknown;
-        });
+        }
     }
 
     /**
@@ -226,24 +318,32 @@ export class MapHeroRenderer implements IMapHeroRenderer {
         entity: IHeroRenderEntity,
         direction: FaceDirection,
         time: number
-    ) {
+    ): void {
+        if (!this.hero) return;
         const { x: dx, y: dy } =
             this.hero.mover.faceHandler.movement(direction);
         if (dx === 0 && dy === 0) return;
         const block = entity.block;
         const tx = block.x + dx;
         const ty = block.y + dy;
-        const nextTile = state.roleFace.getFaceOf(block.tile, direction);
-        const nextTex = this.renderer.manager.getTile(
-            nextTile?.identifier ?? block.tile
-        );
+        let nextTex: IMaterialFramedData | null = null;
+        if (entity.tile === 0) {
+            const dir4 = this.getDir4();
+            const degraded = dir4 ? dir4.degrade(direction) : direction;
+            nextTex = this.textureMap.get(degraded) ?? null;
+        } else {
+            const nextTile = this.roleFace.getFaceOf(entity.tile, direction);
+            nextTex = this.renderer.manager.getTile(
+                nextTile ? nextTile.identifier : entity.tile
+            );
+        }
         entity.animateInterval = time;
         entity.promise = entity.promise.then(async () => {
             entity.moving = true;
             entity.animating = true;
             entity.direction = direction;
             if (nextTex) block.setTexture(nextTex);
-            await block.lineTo(tx, ty, time);
+            await entity.mover.lineTo(tx, ty, time);
             entity.nextDirection = entity.direction;
         });
     }
@@ -277,26 +377,28 @@ export class MapHeroRenderer implements IMapHeroRenderer {
         x: number,
         y: number,
         time: number
-    ) {
+    ): void {
         const block = entity.block;
         entity.promise = entity.promise.then(async () => {
-            const dx = block.x - x;
-            const dy = block.y - y;
+            const dx = x - block.x;
+            const dy = y - block.y;
             const fn = this.generateJumpFn(dx, dy);
             entity.moving = true;
             entity.animating = false;
             entity.animateFrame = 0;
-            await block.moveRelative(fn, time);
+            await entity.mover.moveRelative(fn, time);
         });
     }
 
     startMove(): void {
-        this.heroEntity.moving = true;
-        this.heroEntity.animating = true;
-        this.heroEntity.lastAnimateTime = this.ticker.timestamp;
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        heroEntity.moving = true;
+        heroEntity.animating = true;
+        heroEntity.lastAnimateTime = this.lastTimestamp;
     }
 
-    private endEntityMoving(entity: IHeroRenderEntity) {
+    private endEntityMoving(entity: IHeroRenderEntity): void {
         entity.moving = false;
         entity.animating = false;
         entity.animateFrame = 0;
@@ -305,18 +407,22 @@ export class MapHeroRenderer implements IMapHeroRenderer {
 
     async waitMoveEnd(): Promise<void> {
         await Promise.all(this.entities.map(v => v.promise));
-        this.entities.forEach(v => this.endEntityMoving(v));
+        for (const v of this.entities) {
+            this.endEntityMoving(v);
+        }
     }
 
     stopMove(): void {
-        this.entities.forEach(v => {
-            v.block.endMoving();
+        for (const v of this.entities) {
+            v.mover.endMoving();
             this.endEntityMoving(v);
-        });
+        }
     }
 
     async move(direction: FaceDirection, time: number): Promise<void> {
-        this.moveEntity(this.heroEntity, direction, time);
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        this.moveEntity(heroEntity, direction, time);
         for (let i = 1; i < this.entities.length; i++) {
             const last = this.entities[i - 1];
             this.moveEntity(this.entities[i], last.nextDirection, time);
@@ -330,6 +436,8 @@ export class MapHeroRenderer implements IMapHeroRenderer {
         time: number,
         waitFollower: boolean
     ): Promise<void> {
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
         // 首先要把所有的跟随者移动到勇士所在位置
         for (let i = 1; i < this.entities.length; i++) {
             // 对于每一个跟随者，需要向前遍历每一个跟随者，然后朝向移动，这样就可以聚集在一起了
@@ -339,27 +447,33 @@ export class MapHeroRenderer implements IMapHeroRenderer {
                 this.moveEntity(now, last.nextDirection, DEFAULT_TIME);
             }
         }
-        this.entities.forEach(v => {
+        for (const v of this.entities) {
             this.jumpEntity(v, x, y, time);
-        });
+        }
         if (waitFollower) {
             await Promise.all(this.entities.map(v => v.promise));
         } else {
-            return this.heroEntity.promise;
+            return heroEntity.promise;
         }
     }
 
     addFollower(image: number, id: string): void {
+        if (!this.layer || !this.hero || this.entities.length === 0) return;
         const last = this.entities[this.entities.length - 1];
         if (last.moving) {
             logger.warn(92);
             return;
         }
-        const degraded = this.dir4.degrade(last.nextDirection);
+        const dir4 = this.getDir4();
+        const degraded = dir4
+            ? dir4.degrade(last.nextDirection)
+            : last.nextDirection;
         const nowFace =
             degraded === FaceDirection.Unknown ? FaceDirection.Down : degraded;
-        const faced = state.roleFace.getFaceOf(image, nowFace);
-        const tex = this.renderer.manager.getTile(faced?.face ?? image);
+        const faced = this.roleFace.getFaceOf(image, nowFace);
+        const tex = this.renderer.manager.getTile(
+            faced ? faced.identifier : image
+        );
         if (!tex) {
             logger.warn(91, image.toString());
             return;
@@ -369,10 +483,16 @@ export class MapHeroRenderer implements IMapHeroRenderer {
         const { x: dx, y: dy } = handler.movement(last.direction);
         const x = last.block.x - dxn;
         const y = last.block.y - dyn;
-        const moving = this.renderer.addMovingBlock(this.layer, tex, x, y);
+        const block = this.renderer.addOverlayBlock(this.layer, tex, x, y);
+        block.useSpecifiedFrame(0);
+        const mover = new RenderBlockMover(this.excitation);
+        mover.bind(block);
         const entity: IHeroRenderEntity = {
-            block: moving,
+            block,
+            mover,
+            tile: image,
             identifier: id,
+            alpha: 1,
             targetX: last.targetX - dx,
             targetY: last.targetY - dy,
             direction: nowFace,
@@ -385,13 +505,12 @@ export class MapHeroRenderer implements IMapHeroRenderer {
             promise: Promise.resolve(),
             animateDirection: ObjectAnimDirection.Forward
         };
-        moving.useSpecifiedFrame(0);
         this.entities.push(entity);
     }
 
     async removeFollower(follower: string, animate: boolean): Promise<void> {
         const index = this.entities.findIndex(v => v.identifier === follower);
-        if (index === -1) return;
+        if (index <= 0) return;
         if (this.entities[index].moving) {
             logger.warn(93);
             return;
@@ -418,8 +537,8 @@ export class MapHeroRenderer implements IMapHeroRenderer {
             const last = this.entities[i - 1];
             const moving = this.entities[i];
             moving.block.setPos(last.block.x, last.block.y);
-            const nextFace = state.roleFace.getFaceOf(
-                moving.block.tile,
+            const nextFace = this.roleFace.getFaceOf(
+                moving.tile,
                 last.nextDirection
             );
             if (!nextFace) continue;
@@ -435,72 +554,64 @@ export class MapHeroRenderer implements IMapHeroRenderer {
 
     removeAllFollowers(): void {
         for (let i = 1; i < this.entities.length; i++) {
+            this.entities[i].mover.endMoving(true);
             this.entities[i].block.destroy();
         }
-        this.entities.length = 1;
+        if (this.entities.length > 1) {
+            this.entities.length = 1;
+        }
     }
 
     setFollowerAlpha(identifier: string, alpha: number): void {
         const follower = this.entities.find(v => v.identifier === identifier);
         if (!follower) return;
+        follower.alpha = alpha;
         follower.block.setAlpha(alpha);
     }
 
     setHeroAnimateDirection(direction: ObjectAnimDirection): void {
-        this.heroEntity.animateDirection = direction;
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        heroEntity.animateDirection = direction;
     }
 
     turn(direction?: FaceDirection): void {
-        const next = isNil(direction)
-            ? this.dir4.next(this.heroEntity.direction)
-            : direction;
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        const dir4 = this.getDir4();
+        let next: FaceDirection;
+        if (isNil(direction)) {
+            next = dir4
+                ? dir4.next(heroEntity.direction)
+                : heroEntity.direction;
+        } else {
+            next = dir4 ? dir4.degrade(direction) : direction;
+        }
         const tex = this.textureMap.get(next);
         if (tex) {
-            this.heroEntity.block.setTexture(tex);
-            this.heroEntity.direction = next;
+            heroEntity.block.setTexture(tex);
+            heroEntity.direction = next;
         }
     }
 
-    destroy() {
-        this.locationController.unload();
-        this.moverController.unload();
+    destroy(): void {
+        if (this.excitationController) {
+            this.excitationController.revoke();
+            this.excitationController = null;
+        }
+        this.bindHero(null);
     }
 }
 
 class MapHeroLocationHook implements Partial<IHeroLocationHooks> {
     constructor(readonly hero: MapHeroRenderer) {}
 
-    onSetImage(image: ImageIds): void {
-        const texture = this.hero.renderer.manager.getImageByAlias(image);
-        if (!texture) {
-            logger.warn(89, hero.image);
-            return;
-        }
-        this.hero.setImage(texture);
-    }
-
     onSetPos(x: number, y: number): void {
         this.hero.setPosition(x, y);
     }
 
-    onSetAlpha(alpha: number): void {
-        this.hero.setAlpha(alpha);
-    }
-
-    onAddFollower(follower: number, identifier: string): void {
-        this.hero.addFollower(follower, identifier);
-    }
-
-    onRemoveFollower(identifier: string, animate: boolean): void {
-        this.hero.removeFollower(identifier, animate);
-    }
-
-    onRemoveAllFollowers(): void {
-        this.hero.removeAllFollowers();
-    }
-
-    onSetFollowerAlpha(identifier: string, alpha: number): void {
-        this.hero.setFollowerAlpha(identifier, alpha);
+    onSetFloor(map: IGameMap | null): void {
+        this.hero.bindLayer(map ? map.eventLayer : null);
     }
 }
 

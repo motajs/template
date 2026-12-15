@@ -9,17 +9,32 @@ import { sleep } from '@motajs/common';
 import { DOOR_ANIMATE_INTERVAL } from '../../shared';
 
 export class MapDoorRenderer implements IMapDoorRenderer {
+    /** 当前绑定的地图图层 */
+    layer: IMapLayer | null = null;
     /** 钩子控制器 */
-    readonly controller: IMapLayerHookController;
-
+    private controller: IMapLayerHookController | null = null;
     /** 动画间隔 */
     private interval: number = DOOR_ANIMATE_INTERVAL;
 
     constructor(
         readonly renderer: IMapRenderer,
-        readonly layer: IMapLayer
+        layer: IMapLayer | null = null
     ) {
-        this.controller = layer.addHook(new MapDoorHook(this));
+        if (layer) {
+            this.bindLayer(layer);
+        }
+    }
+
+    bindLayer(layer: IMapLayer | null): void {
+        if (this.layer === layer) return;
+        if (this.controller) {
+            this.controller.unload();
+            this.controller = null;
+        }
+        this.layer = layer;
+        if (layer) {
+            this.controller = layer.addHook(new MapDoorHook(this));
+        }
     }
 
     setAnimateInterval(interval: number): void {
@@ -27,10 +42,12 @@ export class MapDoorRenderer implements IMapDoorRenderer {
     }
 
     async openDoor(x: number, y: number): Promise<void> {
-        const status = this.renderer.getBlockStatus(this.layer, x, y);
+        const layer = this.layer;
+        if (!layer) return;
+        const status = this.renderer.getBlockStatus(layer, x, y);
         if (!status) return;
-        const array = this.layer.getMapRef().array;
-        const index = y * this.layer.width + x;
+        const array = layer.getMapRef().array;
+        const index = y * layer.width + x;
         const num = array[index];
         const data = this.renderer.manager.getTile(num);
         if (!data) return;
@@ -42,20 +59,26 @@ export class MapDoorRenderer implements IMapDoorRenderer {
     }
 
     async closeDoor(num: number, x: number, y: number): Promise<void> {
+        const layer = this.layer;
+        if (!layer) return;
         const data = this.renderer.manager.getTile(num);
         if (!data) return;
-        const moving = this.renderer.addMovingBlock(this.layer, num, x, y);
+        const overlay = this.renderer.addOverlayBlock(layer, num, x, y);
         const frames = data.frames;
 
         for (let i = frames - 1; i >= 0; i--) {
-            moving.useSpecifiedFrame(i);
+            overlay.useSpecifiedFrame(i);
             await sleep(this.interval);
         }
-        moving.destroy();
+        overlay.destroy();
     }
 
     destroy(): void {
-        this.controller.unload();
+        if (this.controller) {
+            this.controller.unload();
+            this.controller = null;
+        }
+        this.layer = null;
     }
 }
 

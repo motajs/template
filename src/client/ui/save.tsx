@@ -16,7 +16,6 @@ import {
     IClientBase,
     IGameUIPropsBase,
     IMapRenderer,
-    ISaveRead,
     useKey
 } from '@user/client-base';
 import {
@@ -25,7 +24,7 @@ import {
     IMapStoreSave,
     MapState
 } from '@user/data-base';
-import { IHeroAttr } from '@user/data-common';
+import { IHeroAttr, ISaveRead } from '@user/data-common';
 import { ICoreStateSaveMetadata } from '@user/data-state';
 import {
     HALF_HEIGHT,
@@ -247,7 +246,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         /** 构建预览地图 */
         const buildPreview = (
             posIndex: number,
-            saveRead: ISaveRead | null
+            saveRead: ISaveRead<ReadonlyMap<string, unknown>> | null
         ): ISavePreviewData | null => {
             if (!saveRead) return null;
             const heroSave = saveRead.data.get(
@@ -292,7 +291,9 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         const updateDataList = async (page: number) => {
-            const promises: Promise<ISaveRead | null>[] = [];
+            const promises: Promise<ISaveRead<
+                ReadonlyMap<string, unknown>
+            > | null>[] = [];
             for (let i = 0; i < grid.value.count; i++) {
                 const index = getIndex(i, page);
                 promises.push(props.state.save.load(index));

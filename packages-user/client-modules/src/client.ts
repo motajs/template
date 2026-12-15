@@ -35,7 +35,14 @@ import {
     ISettingSystem,
     SettingSystem
 } from '@user/client-base';
-import { IMapRenderer, MapRenderer } from '@user/client-base';
+import {
+    IMapDoorRenderer,
+    IMapHeroRenderer,
+    IMapRenderer,
+    MapDoorRenderer,
+    MapHeroRenderer,
+    MapRenderer
+} from '@user/client-base';
 import {
     ExcitationDivider,
     IExcitation,
@@ -59,6 +66,8 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly materials: ITextureManager;
     readonly mainMapRenderer: IMapRenderer;
     readonly expandMapRenderer: IMapRenderer;
+    readonly doorRenderer: IMapDoorRenderer;
+    readonly heroRenderer: IMapHeroRenderer;
     readonly sceneController: IUIController<IGameUIPropsBase>;
     readonly mainUIController: IUIController<IGameUIPropsBase>;
     readonly hotkey: IClientHotkey;
@@ -108,6 +117,15 @@ export class ClientCore extends CoreState implements IClientCore {
         };
         this.mainMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
         this.expandMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
+        this.doorRenderer = markRaw(new MapDoorRenderer(this.mainMapRenderer));
+        this.heroRenderer = markRaw(
+            new MapHeroRenderer(
+                this.mainMapRenderer,
+                this.rafExcitation,
+                this.faceManager,
+                this.roleFace
+            )
+        );
         this.sceneController = new UIController<IGameUIPropsBase>();
         this.mainUIController = new UIController<IGameUIPropsBase>();
         const pbCreator = createUIPropsBase(this);

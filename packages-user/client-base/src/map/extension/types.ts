@@ -1,47 +1,22 @@
 import { ITexture } from '@motajs/render';
-import { IFaceManager } from '@user/data-common';
 import { IHeroLocation, IMapLayer } from '@user/data-base';
 
-export interface IMapExtensionManager {
-    /** 勇士状态至勇士渲染器的映射 */
-    readonly heroMap: Map<IHeroLocation, IMapHeroRenderer>;
-    /** 地图图层到门渲染器的映射 */
-    readonly doorMap: Map<IMapLayer, IMapDoorRenderer>;
-
-    /**
-     * 添加勇士渲染拓展
-     * @param state 勇士状态
-     * @param layer 勇士所在图层
-     */
-    addHero(
-        state: IHeroLocation,
-        layer: IMapLayer,
-        faceManager: IFaceManager
-    ): IMapHeroRenderer | null;
-
-    /**
-     * 移除勇士渲染拓展
-     * @param state 勇士状态
-     */
-    removeHero(state: IHeroLocation): void;
-
-    /**
-     * 添加开门动画拓展
-     */
-    addDoor(layer: IMapLayer): IMapDoorRenderer | null;
-
-    /**
-     * 移除开门动画拓展
-     */
-    removeDoor(layer: IMapLayer): void;
-
-    /**
-     * 摧毁这个拓展管理对象，释放相关资源
-     */
-    destroy(): void;
-}
-
 export interface IMapHeroRenderer {
+    /** 当前绑定的地图图层 */
+    readonly layer: IMapLayer | null;
+
+    /**
+     * 绑定勇士位置对象，监听其位置、楼层与移动事件
+     * @param hero 勇士位置对象，`null` 表示解绑
+     */
+    bindHero(hero: IHeroLocation | null): void;
+
+    /**
+     * 切换当前渲染所在的地图图层，会自动迁移勇士与跟随者的覆盖层图块
+     * @param layer 目标图层，`null` 表示仅销毁当前覆盖层图块
+     */
+    bindLayer(layer: IMapLayer | null): void;
+
     /**
      * 设置勇士图片
      * @param image 勇士使用的图片
@@ -81,12 +56,21 @@ export interface IMapHeroRenderer {
     setFollowerAlpha(identifier: string, alpha: number): void;
 
     /**
-     * 摧毁这个勇士渲染拓展，释放相关资源
+     * 摧毁这个勇士渲染器，释放相关资源
      */
     destroy(): void;
 }
 
 export interface IMapDoorRenderer {
+    /** 当前绑定的地图图层 */
+    readonly layer: IMapLayer | null;
+
+    /**
+     * 切换当前绑定的地图图层，自动解绑旧图层钩子并绑定新图层钩子
+     * @param layer 目标图层，`null` 表示仅解绑
+     */
+    bindLayer(layer: IMapLayer | null): void;
+
     /**
      * 开启指定位置的门，播放开门动画
      * @param x 门横坐标
@@ -109,7 +93,7 @@ export interface IMapDoorRenderer {
     setAnimateInterval(interval: number): void;
 
     /**
-     * 摧毁这个门动画拓展，释放相关资源
+     * 摧毁这个门动画渲染器，释放相关资源
      */
     destroy(): void;
 }
