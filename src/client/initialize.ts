@@ -71,7 +71,7 @@ export class MainClientPlugin implements IClientPluginDefine {
         }
 
         // 绑定主地图门渲染器与勇士渲染器，并跟随勇士切层同步切换门渲染器绑定图层
-        const initFloor = state.hero.location.floor;
+        const initFloor = state.hero.location.map;
         state.doorRenderer.bindLayer(initFloor ? initFloor.eventLayer : null);
         state.heroRenderer.bindHero(state.hero.location);
         state.hero.location.addHook({
