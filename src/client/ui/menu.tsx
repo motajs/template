@@ -343,8 +343,7 @@ export const GameInfo = defineComponent<MainSettingsProps>(props => {
     const choose = async (choice: ChoiceKey) => {
         switch (choice) {
             case GameInfoChoice.Statistics: {
-                // TODO: statistics.tsx 重构完成后确认 openStatistics 签名
-                openStatistics(props.controller);
+                openStatistics(props.controller, props.state);
                 break;
             }
             case GameInfoChoice.Project: {

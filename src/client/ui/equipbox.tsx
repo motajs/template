@@ -1,5 +1,5 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent, markRaw, ref } from 'vue';
 import { isNil } from 'lodash-es';
 import { Font } from '@motajs/render';
 import { ElementLocator, IActionEvent } from '@motajs/render';
@@ -138,7 +138,9 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
     const hoverSlot = ref(-1);
 
     /** 打字机对象 */
-    const typer = new TextContentTyper({ font: labelFont, fillStyle: '#ddd' });
+    const typer = markRaw(
+        new TextContentTyper({ font: labelFont, fillStyle: '#ddd' })
+    );
 
     /**
      * 获取装备可装备至的同类型第一个槽位索引，找不到时返回 -1

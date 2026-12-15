@@ -3,6 +3,7 @@ import {
     computed,
     defineComponent,
     inject,
+    markRaw,
     onMounted,
     ref,
     shallowRef,
@@ -121,7 +122,10 @@ export const TextContent = defineComponent<
     const root = useRendererRoot();
     const typer = computed(
         () =>
-            props.typer ?? new TextContentTyper({ materials: materials.value })
+            markRaw(
+                props.typer ??
+                    new TextContentTyper({ materials: materials.value })
+            )
     );
     const renderable = shallowRef<TyperRenderable[]>([]);
     const binding = ref(0);

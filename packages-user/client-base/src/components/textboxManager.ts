@@ -7,6 +7,7 @@ import { ITextboxInfo, ITextboxManager } from './types';
 import { TextboxProps, TextboxUI } from './textbox';
 import { TextContentTyper } from './textboxTyper';
 import { ITextureManager } from '../material';
+import { markRaw } from 'vue';
 
 export class TextboxManager implements ITextboxManager {
     /** 文本框映射 */
@@ -26,8 +27,9 @@ export class TextboxManager implements ITextboxManager {
     createTextbox(code: number, props?: TextboxProps): ITextboxInfo {
         const exist = this.textboxMap.get(code);
         if (exist) return exist;
-        const typer =
-            props?.typer ?? new TextContentTyper({ materials: this.materials });
+        const typer = markRaw(
+            props?.typer ?? new TextContentTyper({ materials: this.materials })
+        );
         const instance = this.ui.open(
             TextboxUI,
             props ? { ...props, typer, zIndex: code } : { typer, zIndex: code }

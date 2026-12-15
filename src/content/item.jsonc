@@ -46,56 +46,56 @@
     },
     {
         "num": 71,
-        "category": 2,
+        "category": 3,
         "name": "红宝石",
         "text": "攻击+${core.values.redGem}",
         "hideInToolbox": false
     },
     {
         "num": 72,
-        "category": 2,
+        "category": 3,
         "name": "蓝宝石",
         "text": "，防御+${core.values.blueGem}",
         "hideInToolbox": false
     },
     {
         "num": 73,
-        "category": 2,
+        "category": 3,
         "name": "绿宝石",
         "text": "，护盾+${core.values.greenGem}",
         "hideInToolbox": false
     },
     {
         "num": 74,
-        "category": 2,
+        "category": 3,
         "name": "黄宝石",
         "text": "可以进行加点",
         "hideInToolbox": false
     },
     {
         "num": 75,
-        "category": 2,
+        "category": 3,
         "name": "红血瓶",
         "text": "，生命+${core.values.redPotion}",
         "hideInToolbox": false
     },
     {
         "num": 76,
-        "category": 2,
+        "category": 3,
         "name": "蓝血瓶",
         "text": "，生命+${core.values.bluePotion}",
         "hideInToolbox": false
     },
     {
         "num": 77,
-        "category": 2,
+        "category": 3,
         "name": "绿血瓶",
         "text": "，生命+${core.values.greenPotion}",
         "hideInToolbox": false
     },
     {
         "num": 78,
-        "category": 2,
+        "category": 3,
         "name": "黄血瓶",
         "text": "，生命+${core.values.yellowPotion}",
         "hideInToolbox": false

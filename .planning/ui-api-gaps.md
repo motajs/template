@@ -39,10 +39,9 @@
 
 涉及文件：`src/client/ui/statistics.tsx`、`src/client/ui/viewmap.tsx`、`src/client/ui/statusBar.tsx`、`src/client/ui/title.tsx`、`src/client/ui/toolbar.tsx`、`src/client/ui/menu.tsx`
 
-1. **统计模块重构方案缺失（`statistics.tsx`）**
-    - 旧版通过 `Proxy` 劫持 `core.status.hero` 并直接调用 `item.itemEffectFn?.()` 统计血瓶/宝石收益，同时引用了已标记重构的 `ItemState`。
-    - 新版道具效果通过 `IHeroState.getModifiableAttribute()` 修改属性，且 `viewmap.tsx` 的单层统计信息也依赖 `calculateStatisticsOne`。
-    - 需明确是否通过克隆或沙盒化的 `IHeroState` 模拟执行道具效果来完成统计。
+1. **统计模块重构已完成（`statistics.tsx`）**
+    - 已在 `IItemEffect` 中新增纯属性效果 `attrEffect(attr, ratio, item)`，并在 `HeroItems` 拾取/使用时自动调用；[src/content/item.ts](file:///d:/github/template/src/content/item.ts) 宝石/血瓶已迁移至 `attrEffect` 并挂载到 `itemStore`。
+    - `statistics.tsx` 已通过 `state.hero.getIsolatedAttribute()` 无副作用模拟统计并接入 `menu.tsx` 与 `viewmap.tsx`。
 
 2. **楼层传送接口缺失（`viewmap.tsx`、`toolbar.tsx`）**
     - `data-base`、`data-system`、`data-state` 及现有插件中均未提供楼层传送（原 `core.flyTo` / `core.useFly`）接口，需明确传送逻辑的归属模块与调用方式。

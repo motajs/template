@@ -1,8 +1,13 @@
 import { IItemRawData, ItemCategory } from '@user/data-common';
 
 type HeroAttr = import('@user/data-common').IHeroAttr;
+type HeroAttribute = import('@user/data-base').IHeroAttribute<HeroAttr>;
 type CoreState = import('@user/data-state').ICoreState;
-type ItemEffect = import('@user/data-common').IItemEffect<HeroAttr, CoreState>;
+type ItemEffect = import('@user/data-common').IItemEffect<
+    HeroAttr,
+    CoreState,
+    HeroAttribute
+>;
 
 // --- SYSTEM ITEM PREFIX --- //
 
@@ -61,24 +66,24 @@ export const item070: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item071: ItemEffect = {
-    useEffect(_item, state) {
-        state.hero.getModifiableAttribute().add('atk', 3);
+    attrEffect(attr, ratio) {
+        attr.add('atk', 3 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item072: ItemEffect = {
-    useEffect(_item, state) {
-        state.hero.getModifiableAttribute().add('def', 3);
+    attrEffect(attr, ratio) {
+        attr.add('def', 3 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item073: ItemEffect = {
-    useEffect(_item, state) {
-        state.hero.getModifiableAttribute().add('mdef', 5);
+    attrEffect(attr, ratio) {
+        attr.add('mdef', 5 * ratio);
     }
 };
 
@@ -86,44 +91,43 @@ export const item073: ItemEffect = {
 
 export const item074: ItemEffect = {
     // 对应旧样板拾取效果；背包使用时的加点选择不在此处实现
-    useEffect(_item, state) {
-        const attribute = state.hero.getModifiableAttribute();
-        attribute.add('hp', 1000);
-        attribute.add('atk', 6);
-        attribute.add('def', 6);
-        attribute.add('mdef', 10);
+    attrEffect(attr, ratio) {
+        attr.add('hp', 1000 * ratio);
+        attr.add('atk', 6 * ratio);
+        attr.add('def', 6 * ratio);
+        attr.add('mdef', 10 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item075: ItemEffect = {
-    useEffect() {
-        // TODO: 实现红血瓶效果
+    attrEffect(attr, ratio) {
+        attr.add('hp', 100 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item076: ItemEffect = {
-    useEffect() {
-        // TODO: 实现蓝血瓶效果
+    attrEffect(attr, ratio) {
+        attr.add('hp', 250 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item077: ItemEffect = {
-    useEffect() {
-        // TODO: 实现绿血瓶效果
+    attrEffect(attr, ratio) {
+        attr.add('hp', 800 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item078: ItemEffect = {
-    useEffect() {
-        // TODO: 实现黄血瓶效果
+    attrEffect(attr, ratio) {
+        attr.add('hp', 500 * ratio);
     }
 };
 

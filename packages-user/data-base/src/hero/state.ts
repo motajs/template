@@ -38,7 +38,7 @@ export class HeroState<THero>
 
     constructor(readonly state: IDataCommon) {
         super();
-        this.items = new HeroItems(state);
+        this.items = new HeroItems(state, this);
         this.equip = new HeroEquipment(this.items.equipment, this.attribute);
     }
 

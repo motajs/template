@@ -7,10 +7,13 @@ import {
     IEnemyRawData,
     IFacedTileLocator,
     IHeroAttr,
+    IItemEffect,
     IItemRawData,
     ITileRawData
 } from '@user/data-common';
+import { IHeroAttribute } from '@user/data-base';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
+import * as itemEffects from '@/content/item';
 import { ICombatWeakHandler, initializeEnemy } from './enemy';
 import { initializeReplay } from './replay';
 import { logger } from '@motajs/common';
@@ -108,10 +111,21 @@ export class MainDataPlugin implements IDataMainPlugin {
             state.enemyStore.addEnemy(enemy);
         }
 
+        const effectMap = itemEffects as Record<
+            string,
+            | IItemEffect<IHeroAttr, ICoreState, IHeroAttribute<IHeroAttr>>
+            | undefined
+        >;
         const items =
             state.loader.getConfig<IItemRawData<IHeroAttr>[]>('item') ?? [];
         for (const item of items) {
-            state.itemStore.addItem(item);
+            const key = `item${item.num.toString().padStart(3, '0')}`;
+            const effect = effectMap[key];
+            if (effect) {
+                state.itemStore.addItem({ ...item, effect });
+            } else {
+                state.itemStore.addItem(item);
+            }
         }
 
         // 注册并初始化所有楼层地图

@@ -1,5 +1,5 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, onMounted, ref } from 'vue';
+import { computed, defineComponent, markRaw, onMounted, ref } from 'vue';
 import { Font } from '@motajs/render';
 import { Scroll, TextContent, Icon, TextContentTyper } from '@user/client-base';
 import { IHeroState } from '@user/data-base';
@@ -111,11 +111,13 @@ export const Shop = defineComponent<IShopProps>(props => {
     const sellCounts = new Map<number, number>();
 
     /** 打字机对象 */
-    const typer = new TextContentTyper({
-        materials: props.state.materials,
-        font: textFont,
-        fillStyle: '#ddd'
-    });
+    const typer = markRaw(
+        new TextContentTyper({
+            materials: props.state.materials,
+            font: textFont,
+            fillStyle: '#ddd'
+        })
+    );
 
     /** 商店道具列表，按图块数字升序排列 */
     const entries = computed<IShopItemEntry[]>(() => {

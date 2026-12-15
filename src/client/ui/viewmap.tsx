@@ -19,7 +19,10 @@ import {
 } from 'vue';
 import { ListSelector, MapText } from '@user/client-base';
 import { clamp, mean } from 'lodash-es';
-import { StatisticsDataOneFloor } from './statistics';
+import {
+    calculateStatisticsOne,
+    StatisticsDataOneFloor
+} from './statistics';
 import { Tip, TipExpose, IGameUIPropsBase, useKey } from '@user/client-base';
 import {
     ENABLE_RIGHT_STATUS_BAR,
@@ -191,7 +194,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         const map = props.state.maps.getMap(id);
         renderer.setGameMap(map);
         renderer.transform.reset();
-        // TODO: 统计模块尚未重构，暂时无法计算单层统计数据
+        statistics.value = calculateStatisticsOne(props.state, id);
     };
 
     const moveCamera = (dx: number, dy: number) => {

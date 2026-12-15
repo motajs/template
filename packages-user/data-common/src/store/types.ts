@@ -142,12 +142,21 @@ export const enum ItemCategory {
     Equipment
 }
 
-export interface IItemEffect<THero, State = unknown> {
+export interface IItemEffect<THero, State = unknown, Attr = unknown> {
     /**
      * 道具使用事件内容对于 `Pick` 类型，会在拾取时触发；
      * 对于 `Constant` 和 `Consumable` 类型，会在使用时触发。
      */
     readonly useEvent?: string;
+
+    /**
+     * 纯勇士属性修改效果，用于血瓶、宝石等直接修改勇士属性的道具。
+     * 可与 `useEffect` 共存，也会被数据统计等功能在隔离属性对象上无副作用模拟调用。
+     * @param attr 可修改的勇士属性对象
+     * @param ratio 当前楼层倍率
+     * @param item 当前道具数据
+     */
+    attrEffect?(attr: Attr, ratio: number, item: IItemRawData<THero>): void;
 
     /**
      * 道具使用效果，使用道具时调用。对于 `Pick` 类型，会在拾取时触发；

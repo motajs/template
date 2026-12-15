@@ -1,6 +1,7 @@
 import { isNil } from 'lodash-es';
 import {
     IDataCommon,
+    IItemRawData,
     ItemCategory,
     ReplayCode,
     SaveCompression,
@@ -12,7 +13,8 @@ import {
     IHeroItemSave,
     IHeroItemsHooks,
     IHeroItemsSave,
-    IHeroItemState
+    IHeroItemState,
+    IHeroState
 } from './types';
 import {
     Hookable,
@@ -30,9 +32,26 @@ export class HeroItems<THero>
 
     readonly equipment: HeroEquipsStore<THero>;
 
-    constructor(readonly state: IDataCommon) {
+    constructor(
+        readonly state: IDataCommon,
+        private readonly hero?: IHeroState<THero>
+    ) {
         super();
         this.equipment = new HeroEquipsStore<THero>(state);
+    }
+
+    /**
+     * 执行道具的纯属性修改效果
+     */
+    private applyAttrEffect(raw: IItemRawData<THero>): void {
+        if (!this.hero || !this.hero.attribute) return;
+        const floor = this.hero.location ? this.hero.location.map : null;
+        const ratio = floor ? floor.ratio : 1;
+        raw.effect?.attrEffect?.(
+            this.hero.getModifiableAttribute(),
+            ratio,
+            raw
+        );
     }
 
     protected createController(
@@ -77,6 +96,7 @@ export class HeroItems<THero>
 
         if (raw.category === ItemCategory.Pick) {
             for (let i = 0; i < count; i++) {
+                this.applyAttrEffect(raw);
                 raw.effect?.useEffect?.(raw, this.state);
             }
             return;
@@ -132,6 +152,7 @@ export class HeroItems<THero>
             replay.array.add(ReplayCode.UseItem, [raw.num]);
         }
 
+        this.applyAttrEffect(raw);
         raw.effect?.useEffect?.(raw, this.state);
 
         if (state.consumable) {

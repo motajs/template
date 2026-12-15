@@ -1,5 +1,5 @@
 import { SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, ref, watch } from 'vue';
+import { computed, defineComponent, markRaw, ref, watch } from 'vue';
 import { Font } from '@motajs/render';
 import { ITileLocator } from '@motajs/common';
 import {
@@ -111,10 +111,12 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
     };
 
     /** 特殊属性名称的打字机 */
-    const typer = new TextContentTyper({
-        textAlign: TextAlign.Center,
-        font: statFont
-    });
+    const typer = markRaw(
+        new TextContentTyper({
+            textAlign: TextAlign.Center,
+            font: statFont
+        })
+    );
 
     /** 当前的怪物属性 */
     const enemy = computed(() =>

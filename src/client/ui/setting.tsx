@@ -1,5 +1,5 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent, ref } from 'vue';
+import { defineComponent, markRaw, ref } from 'vue';
 import { ElementLocator, Font } from '@motajs/render';
 import {
     IGameUIPropsBase,
@@ -105,7 +105,7 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
             setting: item,
             controller: props.controller
         });
-        const typer = new TextContentTyper({ font: CONTENT_FONT });
+        const typer = markRaw(new TextContentTyper({ font: CONTENT_FONT }));
         return (
             <container loc={rowLoc}>
                 <text

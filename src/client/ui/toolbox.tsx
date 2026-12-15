@@ -1,5 +1,5 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, nextTick, ref } from 'vue';
+import { computed, defineComponent, markRaw, nextTick, ref } from 'vue';
 import { ElementLocator, Font } from '@motajs/render';
 import {
     Icon,
@@ -77,7 +77,9 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
     const tipRef = ref<TipExpose>();
 
     /** 描述文本的打字机 */
-    const typer = new TextContentTyper({ font: descFont, fillStyle: '#ddd' });
+    const typer = markRaw(
+        new TextContentTyper({ font: descFont, fillStyle: '#ddd' })
+    );
 
     /**
      * 枚举背包内该消耗类型的道具，过滤掉在道具栏隐藏的道具，
