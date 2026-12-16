@@ -54,7 +54,7 @@
         "id": "upFloor",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -66,7 +66,7 @@
         "id": "downFloor",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -78,7 +78,7 @@
         "id": "arrowUp",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 1,
@@ -90,7 +90,7 @@
         "id": "arrowDown",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 4,
@@ -102,7 +102,7 @@
         "id": "arrowLeft",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 8,
@@ -114,7 +114,7 @@
         "id": "arrowRight",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 2,
@@ -126,7 +126,7 @@
         "id": "light",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -150,7 +150,7 @@
         "id": "ski",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -162,7 +162,7 @@
         "id": "flower",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -198,7 +198,7 @@
         "id": "ground",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -210,7 +210,7 @@
         "id": "sWallT",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 14,
@@ -222,7 +222,7 @@
         "id": "sWallL",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 7,
@@ -234,7 +234,7 @@
         "id": "sWallR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 13,
@@ -246,7 +246,7 @@
         "id": "sWallB",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 11,
@@ -258,7 +258,7 @@
         "id": "grass",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -270,7 +270,7 @@
         "id": "sWallTL",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 6,
@@ -282,7 +282,7 @@
         "id": "sWallBR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 9,
@@ -294,7 +294,7 @@
         "id": "grass2",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -306,7 +306,7 @@
         "id": "sWallTR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 12,
@@ -318,7 +318,7 @@
         "id": "sWallBL",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 3,
@@ -330,7 +330,7 @@
         "id": "ground2",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -342,7 +342,7 @@
         "id": "sWallTB",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 10,
@@ -354,7 +354,7 @@
         "id": "ground3",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -366,7 +366,7 @@
         "id": "sWallLR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 5,
@@ -378,7 +378,7 @@
         "id": "sWallBLR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 1,
@@ -390,7 +390,7 @@
         "id": "sWallTLR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 4,
@@ -402,7 +402,7 @@
         "id": "sWallTBR",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 8,
@@ -414,7 +414,7 @@
         "id": "sWallTBL",
         "events": {},
         "type": 2,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 2,
@@ -498,7 +498,7 @@
         "id": "lavaNet",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -510,7 +510,7 @@
         "id": "poisonNet",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -522,7 +522,7 @@
         "id": "weakNet",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -534,7 +534,7 @@
         "id": "curseNet",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -642,7 +642,7 @@
         "id": "portal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -654,7 +654,7 @@
         "id": "starPortal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -666,7 +666,7 @@
         "id": "upPortal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -678,7 +678,7 @@
         "id": "leftPortal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -690,7 +690,7 @@
         "id": "downPortal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -702,7 +702,7 @@
         "id": "rightPortal",
         "events": {},
         "type": 3,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -774,7 +774,7 @@
         "id": "yellowKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -786,7 +786,7 @@
         "id": "blueKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -798,7 +798,7 @@
         "id": "redKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -810,7 +810,7 @@
         "id": "greenKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -822,7 +822,7 @@
         "id": "steelKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -834,7 +834,7 @@
         "id": "bigKey",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -846,7 +846,7 @@
         "id": "redGem",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -858,7 +858,7 @@
         "id": "blueGem",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -870,7 +870,7 @@
         "id": "greenGem",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -882,7 +882,7 @@
         "id": "yellowGem",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -894,7 +894,7 @@
         "id": "redPotion",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -906,7 +906,7 @@
         "id": "bluePotion",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -918,7 +918,7 @@
         "id": "greenPotion",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -930,7 +930,7 @@
         "id": "yellowPotion",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -942,7 +942,7 @@
         "id": "sword1",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -954,7 +954,7 @@
         "id": "shield1",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -966,7 +966,7 @@
         "id": "sword2",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -978,7 +978,7 @@
         "id": "shield2",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -990,7 +990,7 @@
         "id": "sword3",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1002,7 +1002,7 @@
         "id": "shield3",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1014,7 +1014,7 @@
         "id": "sword4",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1026,7 +1026,7 @@
         "id": "shield4",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1038,7 +1038,7 @@
         "id": "sword5",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1050,7 +1050,7 @@
         "id": "shield5",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1062,7 +1062,7 @@
         "id": "book",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1074,7 +1074,7 @@
         "id": "fly",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1086,7 +1086,7 @@
         "id": "pickaxe",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1098,7 +1098,7 @@
         "id": "icePickaxe",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1110,7 +1110,7 @@
         "id": "bomb",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1122,7 +1122,7 @@
         "id": "centerFly",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1134,7 +1134,7 @@
         "id": "upFly",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1146,7 +1146,7 @@
         "id": "downFly",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1158,7 +1158,7 @@
         "id": "coin",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1170,7 +1170,7 @@
         "id": "freezeBadge",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1182,7 +1182,7 @@
         "id": "cross",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1194,7 +1194,7 @@
         "id": "superPotion",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1206,7 +1206,7 @@
         "id": "earthquake",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1218,7 +1218,7 @@
         "id": "poisonWine",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1230,7 +1230,7 @@
         "id": "weakWine",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1242,7 +1242,7 @@
         "id": "curseWine",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1254,7 +1254,7 @@
         "id": "superWine",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1266,7 +1266,7 @@
         "id": "dagger",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1278,7 +1278,7 @@
         "id": "pack",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1290,7 +1290,7 @@
         "id": "amulet",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1302,7 +1302,7 @@
         "id": "hammer",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1314,7 +1314,7 @@
         "id": "lifeWand",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1326,7 +1326,7 @@
         "id": "jumpShoes",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1338,7 +1338,7 @@
         "id": "sword0",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1350,7 +1350,7 @@
         "id": "shield0",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1362,7 +1362,7 @@
         "id": "skill1",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1374,7 +1374,7 @@
         "id": "wand",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1386,7 +1386,7 @@
         "id": "I331",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1398,7 +1398,7 @@
         "id": "I332",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1410,7 +1410,7 @@
         "id": "I333",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1422,7 +1422,7 @@
         "id": "I334",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1434,7 +1434,7 @@
         "id": "I335",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1446,7 +1446,7 @@
         "id": "I336",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1458,7 +1458,7 @@
         "id": "I337",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1470,7 +1470,7 @@
         "id": "I338",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1482,7 +1482,7 @@
         "id": "I339",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1494,7 +1494,7 @@
         "id": "I340",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -1506,7 +1506,7 @@
         "id": "I341",
         "events": {},
         "type": 4,
-        "eventPass": false,
+        "eventPass": true,
         "pass": {
             "onlyEvents": true,
             "outPass": 15,
@@ -2449,10 +2449,22 @@
             "inPass": 15
         },
         "faceIds": [
-            [4, 204],
-            [1, 205],
-            [3, 206],
-            [2, 207]
+            [
+                4,
+                204
+            ],
+            [
+                1,
+                205
+            ],
+            [
+                3,
+                206
+            ],
+            [
+                2,
+                207
+            ]
         ]
     },
     {
@@ -2647,10 +2659,22 @@
             "inPass": 15
         },
         "faceIds": [
-            [4, 220],
-            [1, 221],
-            [3, 222],
-            [2, 223]
+            [
+                4,
+                220
+            ],
+            [
+                1,
+                221
+            ],
+            [
+                3,
+                222
+            ],
+            [
+                2,
+                223
+            ]
         ]
     },
     {
