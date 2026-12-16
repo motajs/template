@@ -1,14 +1,15 @@
 import { logger } from '@motajs/common';
 import {
+    IClientConfig,
     IClientCore,
-    IClientCoreConfig,
     IClientPluginDefine,
     RenderLoaderHooks
 } from '@user/client-modules';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { ExcitationVariator } from '@motajs/animate';
 import { SaveCompression } from '@user/data-common';
-import { IClientHotkeySave } from '@user/client-base';
+import { IClientHotkeySave, ISettingSystemSave } from '@user/client-base';
+import { getMapAttachedData } from '@/data/map';
 import {
     DEBUG_VARIATOR,
     VARIATOR_DEBUG_SPEED,
@@ -16,6 +17,11 @@ import {
     DIVIDER_DEBUG_DIVIDER
 } from './constant';
 import { ClientLoaderHook, IClientLoaderHook } from './loader';
+import {
+    GLOBAL_SETTINGS_KEY,
+    initializeHotkey,
+    initializeSettings
+} from './misc';
 
 export class MainClientPlugin implements IClientPluginDefine {
     id: string = 'main-client-plugin';
@@ -42,13 +48,17 @@ export class MainClientPlugin implements IClientPluginDefine {
         if (DEBUG_DIVIDER) {
             divider.setDivider(DIVIDER_DEBUG_DIVIDER);
         }
+
+        // 初始化快捷键与系统设置项
+        initializeHotkey(state);
+        initializeSettings(state);
     }
 
     async initialize(): Promise<void> {}
 
     async afterLoad(state: IClientCore): Promise<void> {
         const core = state.loader.getConfig<ICoreStateCoreConfig>('core');
-        const client = state.loader.getConfig<IClientCoreConfig>('client');
+        const client = state.loader.getConfig<IClientConfig>('client');
         if (!core) {
             logger.error(79, 'Data');
             return;
@@ -70,13 +80,36 @@ export class MainClientPlugin implements IClientPluginDefine {
             state.hotkey.loadState(hotkey, SaveCompression.NoCompression);
         }
 
-        // 绑定主地图门渲染器与勇士渲染器，并跟随勇士切层同步切换门渲染器绑定图层
+        const savedSettings =
+            await state.save.getGlobal<ISettingSystemSave>(GLOBAL_SETTINGS_KEY);
+        if (savedSettings) {
+            state.mainSettings.loadState(
+                savedSettings,
+                SaveCompression.NoCompression
+            );
+        }
+
+        // 设置勇士默认贴图
+        const heroTexture = state.materials.getImageByAlias(client.heroImage);
+        if (heroTexture) {
+            state.heroRenderer.setImage(heroTexture);
+        }
+
+        // 绑定主地图、门渲染器与勇士渲染器，并跟随勇士切层同步切换
         const initFloor = state.hero.location.map;
+        state.mainMapRenderer.setGameMap(initFloor);
         state.doorRenderer.bindLayer(initFloor ? initFloor.eventLayer : null);
         state.heroRenderer.bindHero(state.hero.location);
         state.hero.location.addHook({
             onSetFloor: map => {
+                state.mainMapRenderer.setGameMap(map);
                 state.doorRenderer.bindLayer(map ? map.eventLayer : null);
+                if (map) {
+                    const attached = getMapAttachedData(map);
+                    if (attached && attached.bgm) {
+                        state.bgmPlayer.play(attached.bgm);
+                    }
+                }
             }
         });
     }

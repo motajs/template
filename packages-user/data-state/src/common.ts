@@ -87,6 +87,19 @@ export interface ICoreStateFlagConfig {
     readonly enableTeleportMerge: boolean;
 }
 
+export interface ICoreStateLevelChooseConfig {
+    /** 显示在标题界面的难度名称 */
+    readonly title: string;
+    /** 难度的唯一标识符 */
+    readonly name: string;
+    /** 难度编号 */
+    readonly hard: number;
+    /** 标题按钮高亮颜色（CSS 颜色字符串） */
+    readonly color: string;
+    /** 选择该难度时执行的事件 id，可选 */
+    readonly event?: string;
+}
+
 export interface ICoreStateCoreConfig {
     /** 游戏的唯一标识符 */
     readonly name: string;
@@ -94,6 +107,8 @@ export interface ICoreStateCoreConfig {
     readonly title: string;
     /** 游戏版本号，仅呈现作用，对游戏本身没有任何影响 */
     readonly version: string;
+    /** 标题界面可选的难度列表 */
+    readonly levelChoose: ICoreStateLevelChooseConfig[];
     /** 地图分区配置 */
     readonly floorAreas: IMapAreaInterval[];
     /** 游戏数据配置 */

@@ -4,6 +4,15 @@
     "titleImage": "title.jpg",
     "titleBGM": "bgm.opus",
     "heroImage": "hero.png",
+    "statusBarItems": [
+        "enableHP",
+        "enableAtk",
+        "enableDef",
+        "enableMdef",
+        "enableMoney",
+        "enableExp",
+        "enableKeys"
+    ],
     "content": {
         "textureDir": "texture",
         "textureListDir": "texture/.list.jsonc",

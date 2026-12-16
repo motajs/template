@@ -5,8 +5,14 @@ import {
     transitionedColor
 } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent, nextTick, onMounted, ref } from 'vue';
+import { defineComponent, onMounted, ref } from 'vue';
 import { HALF_HEIGHT, HALF_WIDTH, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import {
+    getStateReseter,
+    importLocalReplay,
+    SETTING_BGM_ENABLED,
+    SETTING_SOUND_ENABLED
+} from '@/client/misc';
 import { ElementLocator, Font } from '@motajs/render';
 import {
     ExitFullscreen,
@@ -16,6 +22,7 @@ import {
     triggerFullscreen,
     useKey
 } from '@user/client-base';
+import { IClientConfig } from '@user/client-modules';
 import { saveLoad } from './save';
 import { MainSceneUI } from './main';
 import { adjustCover } from '@user/client-base';
@@ -74,9 +81,13 @@ const gameTitleProps = {
 
 export const GameTitle = defineComponent<GameTitleProps>(props => {
     const materials = props.state.materials;
-    const bg = materials.getImageByAlias(TITLE_BACKGROUND_IMAGE);
     const coreConfig =
         props.state.loader.getConfig<ICoreStateCoreConfig>('core');
+    const clientConfig = props.state.loader.getConfig<IClientConfig>('client');
+    const bgAlias = clientConfig
+        ? clientConfig.titleImage
+        : TITLE_BACKGROUND_IMAGE;
+    const bg = materials.getImageByAlias(bgAlias);
 
     //#region 计算背景图
     const [width, height] = adjustCover(
@@ -125,24 +136,23 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                 '#fff',
                 400,
                 cosh(2, CurveMode.EaseOut)
-            )!,
-            scale: transitioned(1, 400, cosh(2, CurveMode.EaseOut))!
+            )!
         };
     });
 
     /** 选择难度界面按钮 */
-    const hard = main.levelChoose.map<ButtonOption>(v => {
+    const levelList = coreConfig ? coreConfig.levelChoose : [];
+    const hard = levelList.map<ButtonOption>(v => {
         return {
             code: v.hard,
-            color: core.arrayToRGBA(v.color!),
+            color: v.color,
             name: v.title,
             hard: v.name,
             colorTrans: transitionedColor(
                 '#fff',
                 400,
                 cosh(2, CurveMode.EaseOut)
-            )!,
-            scale: transitioned(1, 400, cosh(2, CurveMode.EaseOut))!
+            )!
         };
     });
     // 返回按钮
@@ -221,22 +231,30 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
     /**
      * 点击录像回放按钮
      */
-    const replay = () => {
-        core.chooseReplayFile();
+    const replay = async () => {
+        const success = await importLocalReplay(props.state);
+        if (success) {
+            props.controller.close(props.instance);
+            props.controller.open(MainSceneUI, {});
+        }
     };
 
     /**
      * 选择难度并开始游戏
-     * @param hard 选择的难度
+     * @param hardName 选择的难度标识
      */
-    const startGame = async (hard: string) => {
+    const startGame = async (hardName: string) => {
         mainAlpha.set(0);
         await sleep(600);
+        const reseter = getStateReseter(props.state);
+        if (reseter) {
+            reseter.reset();
+        }
+        if (hardName) {
+            props.state.flags.setFieldValue('hard', hardName);
+        }
         props.controller.close(props.instance);
         props.controller.open(MainSceneUI, {});
-        nextTick(() => {
-            core.startGame(hard);
-        });
     };
 
     /**
@@ -251,11 +269,15 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                 return;
             }
             const item = hard[index];
-            startGame(item.name);
+            startGame(item.hard);
         } else {
             switch (code) {
                 case TitleButton.StartGame:
-                    toggleHard();
+                    if (levelList.length > 0) {
+                        toggleHard();
+                    } else {
+                        startGame('');
+                    }
                     break;
                 case TitleButton.LoadGame:
                     loadGame();
@@ -307,12 +329,16 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
 
     //#region 鼠标操作
 
-    // soundOpened.value = mainSetting.getValue('audio.bgmEnabled', true);
-    // if (soundOpened.value) {
-    //     soundColor.set('#ddd');
-    // } else {
-    //     soundColor.set('#d22');
-    // }
+    const bgmSetting = props.state.mainSettings.getSetting(SETTING_BGM_ENABLED);
+    const soundSetting = props.state.mainSettings.getSetting(
+        SETTING_SOUND_ENABLED
+    );
+    soundOpened.value = bgmSetting ? Boolean(bgmSetting.getValue()) : true;
+    if (soundOpened.value) {
+        soundColor.set('#ddd');
+    } else {
+        soundColor.set('#d22');
+    }
 
     const enterMain = (index: number) => {
         buttons.forEach((v, i) => {
@@ -338,7 +364,12 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
 
     const toggleSound = () => {
         soundOpened.value = !soundOpened.value;
-        // mainSetting.setValue('audio.bgmEnabled', soundOpened.value);
+        if (bgmSetting) {
+            bgmSetting.setValue(soundOpened.value);
+        }
+        if (soundSetting) {
+            soundSetting.setValue(soundOpened.value);
+        }
         if (soundOpened.value) {
             soundColor.set('#ddd');
         } else {
@@ -354,6 +385,11 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
     onMounted(() => {
         enterMain(0);
         mainAlpha.set(1);
+        if (clientConfig && clientConfig.titleBGM) {
+            if (props.state.bgmPlayer.playingBGM !== clientConfig.titleBGM) {
+                props.state.bgmPlayer.play(clientConfig.titleBGM);
+            }
+        }
     });
 
     return () => (

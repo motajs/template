@@ -1,18 +1,56 @@
-import { defineComponent, ref } from 'vue';
-import { IGameUIPropsBase, MapText, Tip } from '@user/client-base';
-import { GameUI, SetupComponentOptions } from '@motajs/system';
 import {
+    IGameUIPropsBase,
+    MapText,
+    Tip,
+    TipExpose,
+    useKey
+} from '@user/client-base';
+import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
+import { FaceDirection, FaceGroup } from '@user/data-common';
+import { ElementAnchor, ElementLocator, IActionEvent } from '@motajs/render';
+import { GameUI, SetupComponentOptions } from '@motajs/system';
+import { DefaultProps } from '@motajs/render-vue';
+import {
+    CELL_HEIGHT,
+    CELL_WIDTH,
     ENABLE_RIGHT_STATUS_BAR,
+    FULL_LOC,
+    HALF_HEIGHT,
+    HALF_WIDTH,
     MAIN_HEIGHT,
     MAIN_WIDTH,
     MAP_HEIGHT,
     MAP_WIDTH,
+    POP_BOX_WIDTH,
     RIGHT_STATUS_POS,
     STATUS_BAR_HEIGHT,
     STATUS_BAR_WIDTH
 } from '@/client';
+import { getMapAttachedData } from '@/data/map';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
-import { DefaultProps } from '@motajs/render-vue';
+import { BookUI } from './book';
+import { EquipBoxUI } from './equipbox';
+import { ToolBoxUI } from './toolbox';
+import { saveLoad, saveSave } from './save';
+import { openViewMap } from './viewmap';
+import { openReplay, openSettings } from './menu';
+import { openStatistics } from './statistics';
+import { getConfirm } from './choices';
+import { GameTitleUI } from './title';
+
+/** 菜单弹窗定位 */
+const MENU_LOC: ElementLocator = [
+    HALF_WIDTH,
+    HALF_HEIGHT,
+    POP_BOX_WIDTH,
+    MAIN_HEIGHT - 72
+];
+/** 录像菜单弹窗定位 */
+const REPLAY_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
+/** 确认弹窗定位 */
+const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
+/** 确认弹窗锚点 */
+const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
 
 interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
 
@@ -25,10 +63,148 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const mainMapRenderer = props.state.mainMapRenderer;
     /** 游戏状态对象 */
     const state = props.state;
+    /** 提示组件引用 */
+    const tipRef = ref<TipExpose>();
 
     const hideStatus = ref(
         props.state.flags.getFieldValueDefaults('hideStatusBar', false)
     );
+
+    //#region 提示桥接与初始音乐
+
+    const tipHook = state.addHook({
+        onTip: (tip, icon) => {
+            tipRef.value?.drawTip(tip, icon);
+        }
+    });
+
+    onMounted(() => {
+        const floor = state.hero.location.map;
+        if (floor) {
+            state.mainMapRenderer.setGameMap(floor);
+            const attached = getMapAttachedData(floor);
+            if (attached && attached.bgm) {
+                state.bgmPlayer.play(attached.bgm);
+            }
+        }
+    });
+
+    onUnmounted(() => {
+        tipHook.unload();
+    });
+
+    //#endregion
+
+    //#region 移动与地图点击交互
+
+    const moveHero = async (dir: FaceDirection) => {
+        await state.pathfinding.interrupt();
+        const mover = state.hero.location.mover;
+        if (mover.moving) return;
+        mover.clear().step(dir, 1).start();
+    };
+
+    const turnHero = () => {
+        const mover = state.hero.location.mover;
+        if (mover.moving) return;
+        const dir4 = state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
+        if (!dir4) return;
+        const next = dir4.next(dir4.degrade(mover.faceDirection));
+        mover.setFaceDir(next);
+    };
+
+    const undoAutosave = () => {
+        const data = state.save.undoAutosave(state);
+        if (!data) {
+            state.emitTip('没有可撤回的自动存档！');
+            return;
+        }
+        state.loadState(data.data, data.compression);
+    };
+
+    const redoAutosave = () => {
+        const data = state.save.redoAutosave(state);
+        if (!data) {
+            state.emitTip('没有可重做的自动存档！');
+            return;
+        }
+        state.loadState(data.data, data.compression);
+    };
+
+    const clickMap = async (ev: IActionEvent) => {
+        const [tx, ty] = mainMapRenderer.transform.untransformed(
+            ev.offsetX,
+            ev.offsetY
+        );
+        const x = Math.floor(tx / CELL_WIDTH);
+        const y = Math.floor(ty / CELL_HEIGHT);
+        const map = state.hero.location.map;
+        if (!map) return;
+        if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+        await state.pathfinding.interrupt();
+        state.pathfinding.moveTo({ x, y });
+    };
+
+    //#endregion
+
+    //#region 主场景快捷键
+
+    const key = useKey(state.hotkey.system)!;
+    key.implement('@game/up', () => void moveHero(FaceDirection.Up));
+    key.implement('@game/right', () => void moveHero(FaceDirection.Right));
+    key.implement('@game/down', () => void moveHero(FaceDirection.Down));
+    key.implement('@game/left', () => void moveHero(FaceDirection.Left));
+    key.implement('@game/turn', turnHero);
+    key.implement('@game/undo', undoAutosave);
+    key.implement('@game/redo', redoAutosave);
+
+    key.implement('@ui/book', () => {
+        state.mainUIController.open(BookUI, {});
+    });
+    key.implement('@ui/save', () => {
+        saveSave(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/load', () => {
+        saveLoad(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/menu', () => {
+        openSettings(state.mainUIController, MENU_LOC);
+    });
+    key.implement('@ui/view-map', () => {
+        openViewMap(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/toolbox', () => {
+        state.mainUIController.open(ToolBoxUI, {
+            heroState: state.hero
+        });
+    });
+    key.implement('@ui/command', () => {
+        state.mainUIController.open(EquipBoxUI, {
+            heroState: state.hero,
+            attributes: []
+        });
+    });
+    key.implement('@ui/replay', () => {
+        openReplay(state.mainUIController, REPLAY_LOC);
+    });
+    key.implement('@ui/statistics', () => {
+        void openStatistics(state.mainUIController, state);
+    });
+    key.implement('@system/restart', async () => {
+        const confirm = await getConfirm(
+            state.mainUIController,
+            '确认要返回标题吗？',
+            CONFIRM_LOC,
+            CONFIRM_ANC
+        );
+        if (confirm) {
+            state.mainUIController.closeAll();
+            state.sceneController.closeAll();
+            state.sceneController.open(GameTitleUI, {});
+        }
+    });
+
+    //#endregion
 
     return () => (
         <container
@@ -57,6 +233,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     renderer={mainMapRenderer}
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                     zIndex={0}
+                    onClick={clickMap}
                 >
                     <MapText />
                 </map-render>
@@ -65,6 +242,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 </container>
                 {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}
                 <Tip
+                    ref={tipRef}
                     id="main-tip"
                     zIndex={20}
                     loc={[8, 8, 200, 32]}

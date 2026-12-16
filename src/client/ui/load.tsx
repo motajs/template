@@ -66,7 +66,7 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
     };
 
     const startLoad = async () => {
-        for await (const _ of loader.start()) {
+        for await (const _ of props.state.load()) {
             taskProgress.set(loader.manager.getLoadedTasks());
             byteProgress.set(loader.manager.getLoadedByte());
         }
@@ -85,7 +85,8 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         const loaded = loader.manager.getLoadedTasks();
         const total = loader.manager.getAddedTasks();
         // 这里使用渐变参数，因为要有动画效果
-        const progress = clamp(taskProgress.value / total, 0, 1);
+        const progress =
+            total > 0 ? clamp(taskProgress.value / total, 0, 1) : 0;
         const cx = taskLoc[2]! / 2;
         const cy = taskLoc[3]! / 2;
         ctx.beginPath();
@@ -112,7 +113,8 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         const total = loader.manager.getTotalByte();
         const loaded = loader.manager.getLoadedByte();
         // 这里使用渐变参数，因为要有动画效果
-        const progress = clamp(byteProgress.value / total, 0, 1);
+        const progress =
+            total > 0 ? clamp(byteProgress.value / total, 0, 1) : 0;
         const sx = LOAD_BYTE_LINE_WIDTH;
         const sy = byteFont.size + LOAD_BYTE_LINE_WIDTH;
         ctx.beginPath();

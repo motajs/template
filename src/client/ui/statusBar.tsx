@@ -10,6 +10,7 @@ import {
     shallowRef
 } from 'vue';
 import { IClientBaseExtended, TextContent } from '@user/client-base';
+import { IClientConfig } from '@user/client-modules';
 import { Font, ITexture } from '@motajs/render';
 import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
 import { openViewMap } from './viewmap';
@@ -305,7 +306,8 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     // 如果你想修改状态栏显示，不建议修改这里的内容，而建议直接新增标签
     // 这里的内容是为使用样板默认状态栏的人准备的，对于新增属性来说过于复杂，而且功能有限，对于新手来说也难以理解
 
-    const list = core.flags.statusBarItems;
+    const clientConfig = p.state.loader.getConfig<IClientConfig>('client');
+    const list = clientConfig ? clientConfig.statusBarItems : [];
 
     /** 钥匙显示文字 */
     const key = (num: number) => {
@@ -510,7 +512,7 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     /** 每一行的高度 */
     const rowHeight = computed(() => {
         const length = statusInfo.length + keyLike.length;
-        return STATUS_HEIGHT / length;
+        return length > 0 ? STATUS_HEIGHT / length : STATUS_HEIGHT;
     });
     /** 钥匙、破炸飞、毒衰咒开始显示的纵坐标 */
     const keyStart = computed(() => {

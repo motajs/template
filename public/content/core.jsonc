@@ -4,6 +4,26 @@
     "name": "template",
     "title": "魔塔样板",
     "version": "Ver 2.C",
+    "levelChoose": [
+        {
+            "title": "简单",
+            "name": "easy",
+            "hard": 1,
+            "color": "rgb(0, 255, 0)"
+        },
+        {
+            "title": "普通",
+            "name": "medium",
+            "hard": 2,
+            "color": "rgb(255, 255, 0)"
+        },
+        {
+            "title": "困难",
+            "name": "hard",
+            "hard": 3,
+            "color": "rgb(255, 0, 0)"
+        }
+    ],
     "floorAreas": [],
     "content": {
         "mapsDir": "maps",

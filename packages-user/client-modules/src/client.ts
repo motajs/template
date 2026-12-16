@@ -189,7 +189,7 @@ export class ClientCore extends CoreState implements IClientCore {
         plugin: IClientPluginDefine
     ): IClientPlugin[] {
         const dependencies: IClientPlugin[] = [];
-        for (const dependency of plugin.dataDeps) {
+        for (const dependency of plugin.clientDeps) {
             const plugin = this.clientPlugins.get(dependency);
             if (plugin) dependencies.push(plugin);
         }
