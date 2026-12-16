@@ -36,7 +36,7 @@ export class BGMPlayer implements IBGMPlayer {
     private readonly gain: Map<string, BGMInfo> = new Map();
 
     /** 正在播放的 bgm */
-    playingBgm?: string;
+    playingBGM?: string;
     /** 是否正在播放 */
     playing: boolean = false;
 
@@ -124,9 +124,14 @@ export class BGMPlayer implements IBGMPlayer {
      * @param enabled 是否启用
      */
     setEnabled(enabled: boolean) {
-        if (enabled) this.resume();
-        else this.stop();
-        this.enabled = enabled;
+        if (enabled === this.enabled) return;
+        if (enabled) {
+            this.enabled = true;
+            this.resume();
+        } else {
+            this.stop();
+            this.enabled = false;
+        }
     }
 
     /**
@@ -229,10 +234,10 @@ export class BGMPlayer implements IBGMPlayer {
      */
     play(id: string, when?: number) {
         if (this.blocking) return;
-        if (id !== this.playingBgm && this.playingBgm) {
-            this.ac.pause(this.getId(this.playingBgm));
+        if (id !== this.playingBGM && this.playingBGM) {
+            this.ac.pause(this.getId(this.playingBGM));
         }
-        this.playingBgm = id;
+        this.playingBGM = id;
         if (!this.enabled) return;
         const full = this.getId(id);
         this.ac.play(full, when);
@@ -299,8 +304,8 @@ export class BGMPlayer implements IBGMPlayer {
      */
     resume() {
         if (this.blocking || !this.enabled || this.playing) return;
-        if (this.playingBgm) {
-            this.ac.resume(this.getId(this.playingBgm));
+        if (this.playingBGM) {
+            this.ac.resume(this.getId(this.playingBGM));
         }
         this.playing = true;
     }
@@ -310,8 +315,8 @@ export class BGMPlayer implements IBGMPlayer {
      */
     pause() {
         if (this.blocking || !this.enabled) return;
-        if (this.playingBgm) {
-            this.ac.pause(this.getId(this.playingBgm));
+        if (this.playingBGM) {
+            this.ac.pause(this.getId(this.playingBGM));
         }
         this.playing = false;
     }
@@ -321,8 +326,8 @@ export class BGMPlayer implements IBGMPlayer {
      */
     stop() {
         if (this.blocking || !this.enabled) return;
-        if (this.playingBgm) {
-            this.ac.stop(this.getId(this.playingBgm));
+        if (this.playingBGM) {
+            this.ac.stop(this.getId(this.playingBGM));
         }
         this.playing = false;
     }

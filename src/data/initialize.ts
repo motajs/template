@@ -147,6 +147,11 @@ export class MainDataPlugin implements IDataMainPlugin {
         };
         state.hero.createLocation(location, dir);
 
+        // 初始化全局配置标志位
+        for (const [key, value] of Object.entries(coreConfig.flag)) {
+            state.flags.setFieldValue(key, value);
+        }
+
         // 依赖勇士属性与位置的系统初始化（需在绑定初始楼层前完成，以便切层钩子生效）
         state.pathfinding.useMover(state.hero.location.mover);
         const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);

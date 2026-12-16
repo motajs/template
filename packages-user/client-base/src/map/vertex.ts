@@ -163,7 +163,10 @@ export class MapVertexGenerator
     ) {
         super();
         this.resizeMap();
-        this.block = new BlockSplitter();
+        this.block = new BlockSplitter(
+            config.initBlockWidth,
+            config.initBlockHeight
+        );
         this.blockWidth = config.initBlockWidth;
         this.blockHeight = config.initBlockHeight;
     }
@@ -523,12 +526,34 @@ export class MapVertexGenerator
         const cl = pos.mapX * cw - 1; // cell left
         const ct = 1 - pos.mapY * ch; // cell top
         if (mode === MapTileBehavior.FitToSize) {
-            // 适应到格子大小
+            // 适应到格子大小，按 Float32 对齐相邻格共享边界，避免浮点误差产生接缝
+            const left = Math.fround(cl);
+            const right = Math.fround((pos.mapX + 1) * cw - 1);
+            const top = Math.fround(ct);
+            const bottom = Math.fround(1 - (pos.mapY + 1) * ch);
+            let w = Math.fround(right - left);
+            let h = Math.fround(top - bottom);
+            const edgeRight = Math.fround(left + w);
+            if (edgeRight < right) {
+                const deltaX = Math.max(
+                    right - edgeRight,
+                    Math.abs(w) * 1.2e-7
+                );
+                w = Math.fround(w + deltaX);
+            }
+            const edgeBottom = Math.fround(top - h);
+            if (edgeBottom > bottom) {
+                const deltaY = Math.max(
+                    edgeBottom - bottom,
+                    Math.abs(h) * 1.2e-7
+                );
+                h = Math.fround(h + deltaY);
+            }
             return {
-                x: cl,
-                y: ct,
-                w: cw,
-                h: ch
+                x: left,
+                y: top,
+                w,
+                h
             };
         } else {
             // 维持大小，需要判断对齐

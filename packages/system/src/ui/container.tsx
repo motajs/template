@@ -17,14 +17,14 @@ export const UIContainer = defineComponent<IUIContainerProps>(props => {
     return (): VNode[] => {
         const elements: VNode[] = [];
         const b = back.value;
-        if (data.showBack.value && b && !b.hidden) {
+        if (data.showBack.value && b && !b.hidden.value) {
+            const pb = data.createPropsBase(b);
             elements.push(
                 <b.ui.component
                     {...b.vBind}
-                    controller={data}
-                    instance={b}
+                    {...pb}
                     key={b.key}
-                    hidden={b.hidden && !b.alwaysShow}
+                    hidden={b.hidden.value && !b.alwaysShow}
                     zIndex={0}
                 ></b.ui.component>
             );

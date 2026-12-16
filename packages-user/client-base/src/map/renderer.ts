@@ -214,7 +214,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             ...Array.from({ length: this.overlayCount }, (_, i) => i).reverse()
         );
         this.canvas = document.createElement('canvas');
-        this.gl = this.canvas.getContext('webgl2')!;
+        this.gl = this.canvas.getContext('webgl2', { antialias: false })!;
         this.transform = new Transform();
         this.transform.bind(this);
         this.manager = config.manager;
@@ -562,6 +562,21 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     setTileBackground(tile: number): void {
+        if (
+            this.backgroundType === BackgroundType.Tile &&
+            this.tileBack === tile &&
+            !this.backgroundDirty &&
+            !this.backgroundPending &&
+            this.contextData.backgroundWidth > 0
+        ) {
+            this.updateBackgroundVertex(
+                this.gl,
+                this.contextData,
+                this.contextData.backgroundWidth,
+                this.contextData.backgroundHeight
+            );
+            return;
+        }
         this.backgroundType = BackgroundType.Tile;
         this.tileBack = tile;
         this.staticBack = null;
@@ -1047,8 +1062,16 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
                     v
                 );
             });
-            gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
-            gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+            gl.texParameteri(
+                gl.TEXTURE_2D_ARRAY,
+                gl.TEXTURE_WRAP_S,
+                gl.CLAMP_TO_EDGE
+            );
+            gl.texParameteri(
+                gl.TEXTURE_2D_ARRAY,
+                gl.TEXTURE_WRAP_T,
+                gl.CLAMP_TO_EDGE
+            );
             gl.texParameteri(
                 gl.TEXTURE_2D_ARRAY,
                 gl.TEXTURE_MAG_FILTER,

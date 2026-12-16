@@ -28,6 +28,11 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
     /** 单个分块的高度配置 */
     private splitBlockHeight: number = 0;
 
+    constructor(initChunkWidth: number = 0, initChunkHeight: number = 0) {
+        this.chunkWidth = initChunkWidth;
+        this.chunkHeight = initChunkHeight;
+    }
+
     /**
      * 检查坐标范围
      * @param x 分块横坐标

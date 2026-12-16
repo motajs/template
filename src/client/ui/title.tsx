@@ -5,7 +5,7 @@ import {
     transitionedColor
 } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent, onMounted, ref } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import { HALF_HEIGHT, HALF_WIDTH, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import {
     getStateReseter,
@@ -382,7 +382,12 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         fullscreen.value = !!document.fullscreenElement;
     };
 
+    const onFullscreenChange = () => {
+        fullscreen.value = !!document.fullscreenElement;
+    };
+
     onMounted(() => {
+        document.addEventListener('fullscreenchange', onFullscreenChange);
         enterMain(0);
         mainAlpha.set(1);
         if (clientConfig && clientConfig.titleBGM) {
@@ -390,6 +395,10 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                 props.state.bgmPlayer.play(clientConfig.titleBGM);
             }
         }
+    });
+
+    onUnmounted(() => {
+        document.removeEventListener('fullscreenchange', onFullscreenChange);
     });
 
     return () => (
@@ -490,34 +499,37 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                     circle={[20]}
                     fillStyle="rgba(0, 0, 0, 0.72)"
                 />
-                <SoundVolume
+                <container
                     loc={[20, 0, 40, 40]}
                     cursor="pointer"
-                    strokeStyle={soundColor.ref.value}
                     onClick={toggleSound}
-                />
-                {!fullscreen.value ? (
-                    <Fullscreen
-                        loc={[60, 0, 40, 40]}
-                        onClick={toggleFullscreen}
-                        cursor="pointer"
+                >
+                    <SoundVolume
+                        loc={[0, 0, 40, 40]}
+                        strokeStyle={soundColor.ref.value}
+                        noevent
                     />
-                ) : (
-                    <ExitFullscreen
-                        loc={[60, 0, 40, 40]}
-                        onClick={toggleFullscreen}
-                        cursor="pointer"
+                    <g-line
+                        line={[5, 35, 35, 5]}
+                        strokeStyle="gray"
+                        lineWidth={3}
+                        lineCap="round"
+                        zIndex={5}
+                        noevent
+                        hidden={soundOpened.value}
                     />
-                )}
-                <g-line
-                    line={[25, 35, 55, 5]}
-                    strokeStyle="gray"
-                    lineWidth={3}
-                    lineCap="round"
-                    zIndex={5}
-                    noevent
-                    hidden={soundOpened.value}
-                />
+                </container>
+                <container
+                    loc={[60, 0, 40, 40]}
+                    cursor="pointer"
+                    onClick={toggleFullscreen}
+                >
+                    {!fullscreen.value ? (
+                        <Fullscreen loc={[0, 0, 40, 40]} noevent />
+                    ) : (
+                        <ExitFullscreen loc={[0, 0, 40, 40]} noevent />
+                    )}
+                </container>
             </container>
         </container>
     );

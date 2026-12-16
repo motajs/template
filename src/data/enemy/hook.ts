@@ -1,9 +1,13 @@
+import { IHookController } from '@motajs/common';
 import {
     IGameMap,
+    IHeroAttributeHooks,
     IHeroLocation,
     IHeroLocationHooks,
     IHeroModifier,
     IHeroMover,
+    IMapLayer,
+    IMapLayerHooks,
     PercentageModifier
 } from '@user/data-base';
 import {
@@ -281,6 +285,9 @@ export class EnemyCombatHooks
 }
 
 export class EnemyChangeFloorHooks implements IHeroLocationHooks {
+    /** 当前绑定到事件层的钩子控制器 */
+    private layerHook: IHookController<IMapLayerHooks> | null = null;
+
     constructor(readonly state: ICoreState) {}
 
     /**
@@ -310,12 +317,114 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
         list.length = 0;
     }
 
+    /**
+     * 将事件层中单个坐标的图块同步到怪物上下文
+     * @param block 图块数字
+     * @param x 横坐标
+     * @param y 纵坐标
+     */
+    private syncBlock(block: number, x: number, y: number): void {
+        const ctx = this.state.enemyContext;
+        const enemy =
+            block > 0 ? this.state.enemyManager.createEnemy(block) : null;
+        if (enemy) {
+            ctx.setEnemyAt({ x, y }, enemy);
+        } else {
+            ctx.deleteEnemy({ x, y });
+        }
+    }
+
+    /**
+     * 将目标楼层的事件层怪物全量同步到怪物上下文并构建
+     * @param map 目标楼层地图
+     */
+    private syncMap(map: IGameMap): void {
+        const ctx = this.state.enemyContext;
+        ctx.setFloor(map.floorId);
+        ctx.resize(map.width, map.height);
+
+        const layer = map.eventLayer;
+        if (!layer) {
+            ctx.buildup();
+            return;
+        }
+
+        const data = layer.getMapData();
+        const width = layer.width;
+        const height = layer.height;
+        for (let y = 0; y < height; y++) {
+            const rowOffset = y * width;
+            for (let x = 0; x < width; x++) {
+                const block = data[rowOffset + x];
+                if (block <= 0) continue;
+                const enemy = this.state.enemyManager.createEnemy(block);
+                if (enemy) {
+                    ctx.setEnemyAt({ x, y }, enemy);
+                }
+            }
+        }
+        ctx.buildup();
+    }
+
+    /**
+     * 监听当前楼层事件层的图块变化，实时维护怪物上下文
+     * @param map 目标楼层地图
+     * @param layer 事件层
+     */
+    private bindLayer(map: IGameMap, layer: IMapLayer): void {
+        this.layerHook = layer.addHook({
+            onResize: () => {
+                this.syncMap(map);
+            },
+            onUpdateBlock: (block, x, y) => {
+                this.syncBlock(block, x, y);
+                this.state.enemyContext.buildup();
+            },
+            onUpdateArea: (x, y, width, height) => {
+                const startX = Math.max(0, x);
+                const startY = Math.max(0, y);
+                const endX = Math.min(layer.width, x + width);
+                const endY = Math.min(layer.height, y + height);
+                for (let cy = startY; cy < endY; cy++) {
+                    for (let cx = startX; cx < endX; cx++) {
+                        this.syncBlock(layer.getBlock(cx, cy), cx, cy);
+                    }
+                }
+                this.state.enemyContext.buildup();
+            }
+        });
+    }
+
     onSetFloor(map: IGameMap | null): void {
-        if (!map) return;
+        if (this.layerHook) {
+            this.layerHook.unload();
+            this.layerHook = null;
+        }
+        if (!map) {
+            this.state.enemyContext.setFloor(undefined);
+            this.state.enemyContext.clear();
+            return;
+        }
         // 判断状态对象
         if (map.state !== this.state) return;
 
-        // 处理重生
+        // 处理重生，需在扫描怪物上下文前执行以纳入重生怪物
         this.handleRebirth(map);
+
+        // 同步当前楼层怪物到上下文并监听后续图块变更
+        this.syncMap(map);
+        if (map.eventLayer) {
+            this.bindLayer(map, map.eventLayer);
+        }
+    }
+}
+
+export class EnemyHeroAttributeHooks implements IHeroAttributeHooks<IHeroAttr> {
+    constructor(readonly state: ICoreState) {}
+
+    onUpdateAttribute(): void {
+        const ctx = this.state.enemyContext;
+        ctx.bindHero(this.state.hero.getAttribute());
+        ctx.buildup();
     }
 }

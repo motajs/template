@@ -86,7 +86,7 @@ export class NumberSetting
     setValue(value: number): void {
         const before = this.value;
         this.value = clamp(value, this.min, this.max);
-        this.forEachHook(hook => hook.onUpdateValue?.(value, before));
+        this.forEachHook(hook => hook.onUpdateValue?.(this.value, before));
     }
 
     getPreviewString(): string {
@@ -145,7 +145,9 @@ export class BooleanSetting
     }
 
     setValue(value: boolean): void {
+        const before = this.value;
         this.value = value;
+        this.forEachHook(hook => hook.onUpdateValue?.(this.value, before));
     }
 
     getPreviewString(): string {
@@ -168,7 +170,7 @@ export class BooleanSetting
     }
 
     loadState(state: boolean): void {
-        this.value = state;
+        this.setValue(state);
     }
 }
 
@@ -222,7 +224,9 @@ export class RangeSetting
     }
 
     setValue(value: number): void {
+        const before = this.value;
         this.value = clampSettingValue(value, this.min, this.max, this.step);
+        this.forEachHook(hook => hook.onUpdateValue?.(this.value, before));
     }
 
     getPreviewString(): string {

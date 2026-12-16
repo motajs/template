@@ -41,31 +41,50 @@ export interface IEnemyOneProps extends DefaultProps {
 
 /** 怪物主信息组件的 props 声明 */
 const enemyOneProps = {
-    props: ['enemy', 'view', 'selected', 'loc', 'width', 'height', 'materials']
+    props: [
+        'context',
+        'enemy',
+        'view',
+        'locator',
+        'computed',
+        'selected',
+        'loc',
+        'width',
+        'height',
+        'materials'
+    ]
 } satisfies SetupComponentOptions<IEnemyOneProps>;
 
 /** 怪物图标尺寸 */
-const ICON_SIZE = 48;
+const ICON_SIZE = 44;
 /** 怪物图标中心点横坐标 */
-const ICON_CENTER = 48;
-/** 怪物名称距离图标中心点的距离 */
-const ENEMY_NAME_BOTTOM = ICON_CENTER / 2 + 4;
-/** 怪物特殊属性摘要距离图标中心点的距离 */
-const ENEMY_SPECIAL_TOP = ICON_CENTER / 2 + 4;
+const ICON_CENTER_X = 34;
+/** 怪物名称与特殊属性区域的起始横坐标 */
+const INFO_LEFT = 66;
+/** 怪物名称相对行中线的纵向偏移 */
+const NAME_OFFSET_Y = -13;
+/** 怪物特殊属性相对行中线的纵向偏移 */
+const SPECIAL_OFFSET_Y = 13;
 /** 怪物特殊属性摘要的最大宽度 */
-const ENEMY_SPECIAL_MAX_WIDTH = 80;
+const ENEMY_SPECIAL_MAX_WIDTH = 112;
 /** 怪物特殊属性摘要的高度 */
-const ENEMY_SPECIAL_HEIGHT = 24;
+const ENEMY_SPECIAL_HEIGHT = 22;
 
 /** 属性网格的横向偏移 */
-const GRID_LEFT = 96;
+const GRID_LEFT = 188;
+/** 属性网格右侧预留边距（避开滚动条） */
+const GRID_PAD_RIGHT = 20;
+/** 属性网格上下内边距 */
+const GRID_PAD_Y = 8;
 /** 网格信息区，数值与标签名中间的偏移量 */
-const GRID_VALUE_OFFSET = 32;
+const GRID_VALUE_OFFSET = 36;
 
 /** 怪物名称字体 */
 const nameFont = Font.defaults({ size: 15, weight: 700 });
-/** 特殊摘要与属性字体 */
-const statFont = Font.defaults({ size: 12 });
+/** 特殊属性摘要字体 */
+const specialFont = Font.defaults({ size: 12 });
+/** 属性数值字体 */
+const statFont = Font.defaults({ size: 13 });
 
 /** 怪物主信息组件，供怪物手册列表与详情页共用 */
 export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
@@ -77,7 +96,13 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
 
     /** 网格布局 */
     const grid = computed(() =>
-        adjustGrid2(width.value - GRID_LEFT, height.value, 3, 3, 2)
+        adjustGrid2(
+            width.value - GRID_LEFT - GRID_PAD_RIGHT,
+            height.value - GRID_PAD_Y * 2,
+            3,
+            3,
+            4
+        )
     );
 
     /** 将数值按大数规则格式化为展示字符串 */
@@ -113,8 +138,8 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
     /** 特殊属性名称的打字机 */
     const typer = markRaw(
         new TextContentTyper({
-            textAlign: TextAlign.Center,
-            font: statFont
+            textAlign: TextAlign.Left,
+            font: specialFont
         })
     );
 
@@ -133,13 +158,13 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         else if (names.length === 1)
             return `[c=${names[0][1]}]${names[0][0]}[/c]`;
         else if (names.length === 2) {
-            if (names[0].length + names[1].length > 12) {
+            if (names[0][0].length + names[1][0].length > 12) {
                 return `[c=${names[0][1]}]${names[0][0]}[/c]...`;
             } else {
                 return `[c=${names[0][1]}]${names[0][0]}[/c] [c=${names[1][1]}]${names[1][0]}[/c]`;
             }
         } else {
-            if (names[0].length + names[1].length > 12) {
+            if (names[0][0].length + names[1][0].length > 12) {
                 return `[c=${names[0][1]}]${names[0][0]}[/c]...`;
             } else {
                 return `[c=${names[0][1]}]${names[0][0]}[/c] [c=${names[1][1]}]${names[1][0]}[/c]...`;
@@ -179,59 +204,128 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
     const damageData = computed(() => {
         const enemy = showComputed.value ? getComputed() : getBase();
         const system = props.context.getDamageSystem();
-        if (!system || !enemy) return ['无法战斗', '0', '0', '0'];
+        if (!system || !enemy) {
+            return {
+                damage: '无法战斗',
+                critical: '0',
+                reduce: '0',
+                reduceLabel: '减伤',
+                reduceColor: 'lightpink',
+                def1: '0'
+            };
+        }
         const state = props.context.state;
+        const viewLocator = props.view
+            ? props.context.getEnemyLocatorByView(props.view)
+            : null;
+        const locator = props.locator ?? viewLocator ?? { x: 0, y: 0 };
+        const calcDamage = (
+            targetSystem: Pick<
+                IDamageSystem<IEnemyAttr, IHeroAttr>,
+                'getDamageInfoByComputed' | 'getDamageInfoByHandler'
+            >,
+            targetHero: ReturnType<typeof state.hero.getAttribute>
+        ) => {
+            const byComputed = targetSystem.getDamageInfoByComputed(enemy);
+            if (byComputed) return byComputed;
+            return targetSystem.getDamageInfoByHandler({
+                enemy,
+                context: props.context,
+                locator,
+                hero: targetHero,
+                state
+            });
+        };
         const critical = getCritical(system);
         const first = critical.next();
         const hero = state.hero.getAttribute();
         const isolated = state.hero.getIsolatedAttribute();
         isolated.add('def', 1);
         const system2 = system.with(isolated);
-        const def1 = system2.getDamageInfoByComputed(enemy);
+        const def1 = calcDamage(system2, isolated);
         if (!first.done) {
-            // 有临界，正常算
+            // 有临界，正常算；若当前伤害为无穷大说明尚未破防，展示破防临界
             const value = first.value;
-            const def = def1?.damage ?? value.baseInfo.damage;
-            return [
-                format(value.baseInfo.damage),
-                format(value.nextDiff),
-                format(value.damageDiff),
-                format(value.baseInfo.damage - def)
-            ];
+            if (!isFinite(value.baseInfo.damage)) {
+                const nextDamage = isFinite(value.info.damage)
+                    ? format(value.info.damage)
+                    : '0';
+                return {
+                    damage: '无法战斗',
+                    critical: format(value.nextDiff),
+                    reduce: nextDamage,
+                    reduceLabel: '破伤',
+                    reduceColor: '#ff8866',
+                    def1: '0'
+                };
+            }
+            const defDamage =
+                def1 && isFinite(def1.damage)
+                    ? def1.damage
+                    : value.baseInfo.damage;
+            return {
+                damage: format(value.baseInfo.damage),
+                critical: format(value.nextDiff),
+                reduce: format(-value.damageDiff),
+                reduceLabel: '减伤',
+                reduceColor: 'lightpink',
+                def1: format(value.baseInfo.damage - defDamage)
+            };
         } else {
             // 此时有两种情况，一种是没有下一个临界了，一种是还没破防
-            const curr = system.getDamageInfoByComputed(enemy);
+            const curr = calcDamage(system, hero);
             const def = enemy.getAttribute('def');
             if (hero.getFinalAttribute('atk') <= enemy.getAttribute('def')) {
                 // 未破防
                 isolated.add('def', -1);
                 isolated.set('atk', def + 1);
-                const dam2 = system2.getDamageInfoByComputed(enemy);
-                if (!dam2) {
+                const dam2 = calcDamage(system2, isolated);
+                if (!dam2 || !isFinite(dam2.damage)) {
                     // 还没破防，说明可能是特殊机制怪，那么就直接按 0 算
-                    return ['无法战斗', '0', '0', '0'];
+                    return {
+                        damage: '无法战斗',
+                        critical: '0',
+                        reduce: '0',
+                        reduceLabel: '减伤',
+                        reduceColor: 'lightpink',
+                        def1: '0'
+                    };
                 } else {
                     // 破防了，那么显示破防临界
-                    return [
-                        isNil(curr?.damage) ? '无法战斗' : format(curr.damage),
-                        format(def + 1 - hero.getFinalAttribute('atk')),
-                        `-> ${dam2.damage}`,
-                        '0'
-                    ];
+                    return {
+                        damage:
+                            isNil(curr?.damage) || !isFinite(curr.damage)
+                                ? '无法战斗'
+                                : format(curr.damage),
+                        critical: format(def + 1 - hero.getFinalAttribute('atk')),
+                        reduce: format(dam2.damage),
+                        reduceLabel: '破伤',
+                        reduceColor: '#ff8866',
+                        def1: '0'
+                    };
                 }
             } else {
                 // 已破防，那么应该是没有临界了
-                if (!curr) {
+                if (!curr || !isFinite(curr.damage)) {
                     // 先计算当前伤害，但是如果没有，那么可能是机制怪
-                    return ['无法战斗', '0', '0', '0'];
+                    return {
+                        damage: '无法战斗',
+                        critical: '0',
+                        reduce: '0',
+                        reduceLabel: '减伤',
+                        reduceColor: 'lightpink',
+                        def1: '0'
+                    };
                 } else {
                     const def = def1?.damage ?? curr.damage;
-                    return [
-                        format(curr.damage),
-                        '0',
-                        '0',
-                        format(def - curr.damage)
-                    ];
+                    return {
+                        damage: format(curr.damage),
+                        critical: '0',
+                        reduce: '0',
+                        reduceLabel: '减伤',
+                        reduceColor: 'lightpink',
+                        def1: format(curr.damage - def)
+                    };
                 }
             }
         }
@@ -264,10 +358,18 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 value: format(enemy.value?.getAttribute('exp') ?? 0),
                 color: 'lawngreen'
             },
-            { label: '伤害', value: damageData.value[0], color: 'red' },
-            { label: '临界', value: damageData.value[1], color: 'lightsalmon' },
-            { label: '减伤', value: damageData.value[2], color: 'lightpink' },
-            { label: '1 防', value: damageData.value[3], color: 'cyan' }
+            { label: '伤害', value: damageData.value.damage, color: 'red' },
+            {
+                label: '临界',
+                value: damageData.value.critical,
+                color: 'lightsalmon'
+            },
+            {
+                label: damageData.value.reduceLabel,
+                value: damageData.value.reduce,
+                color: damageData.value.reduceColor
+            },
+            { label: '1 防', value: damageData.value.def1, color: 'cyan' }
         ];
         return (
             <container
@@ -277,25 +379,37 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 nocache
             >
                 <g-rectr
-                    loc={[1, 1, width.value - 2, height.value - 2]}
-                    circle={[10]}
+                    loc={[4, 2, width.value - 18, height.value - 4]}
+                    circle={[8]}
                     hidden={!props.selected}
                     stroke
                     strokeStyle="gold"
                     lineWidth={1.5}
                     noevent
                 />
+                <g-line
+                    line={[
+                        12,
+                        height.value - 1,
+                        width.value - GRID_PAD_RIGHT,
+                        height.value - 1
+                    ]}
+                    lineWidth={1}
+                    strokeStyle="rgba(255, 255, 255, 0.16)"
+                    noevent
+                />
                 <Icon
                     icon={enemy.value?.code ?? 0}
                     materials={props.materials}
-                    loc={[ICON_CENTER, height.value / 2, ICON_SIZE, ICON_SIZE]}
+                    loc={[ICON_CENTER_X, height.value / 2, ICON_SIZE, ICON_SIZE]}
                     anc={[0.5, 0.5]}
+                    noanti
                     noevent
                 />
                 <text
                     text={enemy.value?.getAttribute('name') ?? '新怪物'}
-                    loc={[ICON_CENTER, height.value / 2 - ENEMY_NAME_BOTTOM]}
-                    anc={[0.5, 1]}
+                    loc={[INFO_LEFT, height.value / 2 + NAME_OFFSET_Y]}
+                    anc={[0, 0.5]}
                     font={nameFont}
                     fillStyle="#ffffff"
                     noevent
@@ -306,25 +420,33 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     width={ENEMY_SPECIAL_MAX_WIDTH}
                     height={ENEMY_SPECIAL_HEIGHT}
                     typer={typer}
-                    loc={[ICON_CENTER, height.value / 2 + ENEMY_SPECIAL_TOP]}
-                    anc={[0.5, 0]}
+                    loc={[INFO_LEFT, height.value / 2 + SPECIAL_OFFSET_Y]}
+                    anc={[0, 0.5]}
                     noevent
                 />
                 <container
-                    loc={[GRID_LEFT, 0, width.value - GRID_LEFT, height.value]}
+                    loc={[
+                        GRID_LEFT,
+                        GRID_PAD_Y,
+                        width.value - GRID_LEFT - GRID_PAD_RIGHT,
+                        height.value - GRID_PAD_Y * 2
+                    ]}
                 >
                     {grid.value.locs.map((loc, index) => {
                         const item = items[index];
+                        const bottomY = loc[1]! + (loc[3]! + statFont.size) / 2;
                         return [
                             <text
                                 text={item.label}
-                                loc={[loc[0], loc[1]]}
+                                loc={[loc[0], bottomY]}
+                                anc={[0, 1]}
                                 font={statFont}
                                 fillStyle={item.color}
                             />,
                             <text
                                 text={item.value}
-                                loc={[loc[0]! + GRID_VALUE_OFFSET, loc[1]]}
+                                loc={[loc[0]! + GRID_VALUE_OFFSET, bottomY]}
+                                anc={[0, 1]}
                                 font={statFont}
                                 fillStyle={item.color}
                             />

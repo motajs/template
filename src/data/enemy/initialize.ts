@@ -1,4 +1,7 @@
 import { ICoreState } from '@user/data-state';
+import { Enemy, IReadonlyEnemy } from '@user/data-base';
+import { IEnemyAttr, IEnemyRawData } from '@user/data-common';
+import { isNil } from 'lodash-es';
 import { createSpecials } from './special';
 import { DamageSystem, MapDamage } from '@user/data-system';
 import {
@@ -14,6 +17,7 @@ import { IEnemyInitializationReturns } from './types';
 import {
     EnemyChangeFloorHooks,
     EnemyCombatHooks,
+    EnemyHeroAttributeHooks,
     EnemyMoveHooks,
     EnemyPathfindingHooks
 } from './hook';
@@ -36,6 +40,30 @@ export function initializeEnemy(
     for (const [code, cons] of specials) {
         state.enemyManager.registerSpecial(code, cons);
     }
+
+    // 根据原始怪物配置注册怪物模板并建立存档对比基准
+    const rawEnemies =
+        state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
+    const reference = new Map<number, IReadonlyEnemy<IEnemyAttr>>();
+    for (const raw of rawEnemies) {
+        const id = state.tileStore.numberToId(raw.num) ?? String(raw.num);
+        const enemy = new Enemy<IEnemyAttr>(id, raw.num, {
+            ...raw.attribute,
+            guard: new Set()
+        });
+        for (const [codeStr, value] of Object.entries(raw.special)) {
+            const creator = state.enemyManager.getSpecial(Number(codeStr));
+            if (!creator) continue;
+            const special = creator();
+            if (!isNil(value)) {
+                special.setValue(value);
+            }
+            enemy.addSpecial(special);
+        }
+        state.enemyManager.addPrefab(enemy);
+        reference.set(raw.num, enemy);
+    }
+    state.enemyManager.compareWith(reference);
 
     // 初始化怪物上下文
     const ctx = state.enemyContext;
@@ -65,6 +93,7 @@ export function initializeEnemy(
     const combatHook = new EnemyCombatHooks(state);
     state.combat.addHook(combatHook);
     state.hero.location.addHook(new EnemyChangeFloorHooks(state));
+    state.hero.attribute.addHook(new EnemyHeroAttributeHooks(state));
 
     return { weak: combatHook };
 }

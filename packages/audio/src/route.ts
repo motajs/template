@@ -56,6 +56,8 @@ export class AudioRoute
      * 假如暂停后很快播放，然后很快暂停，那么需要根据这个来判断实际是否应该执行暂停后操作
      */
     stopIdentifier: number = 0;
+    /** 每次发起或取消播放时自增，避免等待 AudioContext.resume 期间被停播后仍继续起播 */
+    private playIdentifier: number = 0;
 
     constructor(
         public readonly source: IAudioSource,
@@ -97,8 +99,10 @@ export class AudioRoute
      */
     async play(when: number = 0) {
         if (this.status === AudioStatus.Playing) return;
+        const identifier = ++this.playIdentifier;
         this.link();
         await this.player.ac.resume();
+        if (this.playIdentifier !== identifier) return;
         if (this.effectRoute.length > 0) {
             const first = this.effectRoute[0];
             this.source.connect(first);
@@ -119,6 +123,7 @@ export class AudioRoute
      * 暂停音频播放
      */
     async pause() {
+        this.playIdentifier++;
         if (this.status !== AudioStatus.Playing) return;
         this.status = AudioStatus.Pausing;
         this.stopIdentifier++;
@@ -155,6 +160,9 @@ export class AudioRoute
             this.status === AudioStatus.Pausing ||
             this.status === AudioStatus.Stoping
         ) {
+            this.status = AudioStatus.Playing;
+            this.stopIdentifier++;
+            this.shouldStop = false;
             this.forEachHook(hook => hook.onStart?.(this));
             this.forEachHook(hook => hook.onResume?.());
             return;
@@ -175,6 +183,7 @@ export class AudioRoute
      * 停止音频播放
      */
     async stop() {
+        this.playIdentifier++;
         if (this.status !== AudioStatus.Playing) {
             if (this.status === AudioStatus.Pausing) {
                 this.shouldStop = true;

@@ -47,20 +47,24 @@ export function formatNumber(
     if (!isFinite(num)) return 'Inf';
     if (isNaN(num)) return '???';
     if (pairs.length === 0) return '???';
-    if (num < pairs[0].start) {
+    const sign = num < 0 ? '-' : '';
+    const absNum = Math.abs(num);
+    if (absNum < pairs[0].start) {
         return num.toFixed(0);
     }
-    const pair = pairs.find(v => {
-        const minified = num / v.start;
-        return minified <= 10 ** (digit - v.flag.length);
+    const pair = pairs.find((v, i) => {
+        if (i < pairs.length - 1) {
+            return absNum < pairs[i + 1].start;
+        }
+        const limit = 10 ** Math.max(digit - v.flag.length, 4);
+        return absNum / v.start < limit;
     });
     if (pair) {
-        const minified = num / pair.start;
-        const minifiedDigit = Math.ceil(Math.log10(minified));
-        const str = minified.toFixed(
-            Math.max(minifiedDigit - pair.flag.length, 0)
-        );
-        return str + pair.flag;
+        const minified = absNum / pair.start;
+        const intDigits = Math.floor(Math.log10(minified)) + 1;
+        const decimals = Math.max(digit - intDigits - pair.flag.length, 0);
+        const str = Number(minified.toFixed(decimals)).toString();
+        return sign + str + pair.flag;
     } else {
         return num.toExponential(Math.max(digit - 4, 2));
     }

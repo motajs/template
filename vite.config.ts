@@ -6,9 +6,13 @@ import postcssPresetEnv from 'postcss-preset-env';
 import * as glob from 'glob';
 
 const custom = [
-    'container', 'custom', 'text', 'image', 'shader', 'comment', 'custom-container',
-    'map-render', 'animate', 'damage', 'graphics', 'icon', 'winskin',
+    'container', 'custom', 'text', 'image', 'shader', 'comment', 'container-custom',
+    'map-render', 'animated', 'animate', 'damage', 'graphics', 'icon', 'winskin',
 ];
+
+const isCustomElement = (tag: string) => {
+    return custom.includes(tag) || tag.startsWith('g-');
+};
 
 const aliases = glob.sync('packages/*/src').map((srcPath) => {
     const packageName = path.basename(path.dirname(srcPath));
@@ -29,11 +33,15 @@ const aliasesUser = glob.sync('packages-user/*/src').map((srcPath) => {
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
-        vue(),
-        vuejsx({
-            isCustomElement: tag => {
-                return custom.includes(tag) || tag.startsWith('g-');
+        vue({
+            template: {
+                compilerOptions: {
+                    isCustomElement
+                }
             }
+        }),
+        vuejsx({
+            isCustomElement
         })
     ],
     base: `./`,

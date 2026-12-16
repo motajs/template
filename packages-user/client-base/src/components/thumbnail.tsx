@@ -1,10 +1,18 @@
 import {
+    CustomRenderItem,
     ElementLocator,
     MotaOffscreenCanvas2D,
     Transform
 } from '@motajs/render';
 import { DefaultProps, xywh } from '@motajs/render-vue';
-import { computed, defineComponent, inject, watch } from 'vue';
+import {
+    computed,
+    defineComponent,
+    inject,
+    onUnmounted,
+    shallowRef,
+    watch
+} from 'vue';
 import { SetupComponentOptions } from '@motajs/system';
 import { IMapRenderer } from '../map';
 import { IMapState } from '@user/data-base';
@@ -141,6 +149,21 @@ export const ThumbnailCell = defineComponent<
         }
     });
 
+    const customRef = shallowRef<CustomRenderItem>();
+    let bgRetryScheduled = false;
+    let bgRetryRaf = 0;
+
+    watch([map, renderSize], () => {
+        bgRetryScheduled = false;
+    });
+
+    onUnmounted(() => {
+        if (bgRetryRaf !== 0 && typeof cancelAnimationFrame !== 'undefined') {
+            cancelAnimationFrame(bgRetryRaf);
+            bgRetryRaf = 0;
+        }
+    });
+
     const render = (canvas: MotaOffscreenCanvas2D) => {
         const [cw, ch] = chunkSize.value;
         const ctx = canvas.ctx;
@@ -162,95 +185,37 @@ export const ThumbnailCell = defineComponent<
         const { width, height } = renderer.canvas;
         const [rw, rh] = renderSize.value;
         const [ox, oy] = origin.value;
-        /** 区块起始位置的像素横坐标 */
-        const otx = ox * rw;
-        /** 区块起始位置的像素纵坐标 */
-        const oty = oy * rh;
-        // 为了保证渲染精度正确，如果 renderSize 大于画布尺寸，那么还需要专门拼图，所以这里要取二者的较小值
-        const dw = Math.min(width, rw);
-        const dh = Math.min(height, rh);
-        renderer.setRenderSize(dw, dh);
-        const xCount = Math.ceil(rw / dw - 1e-8);
-        const yCount = Math.ceil(rh / dh - 1e-8);
+        const { chunkWidth, chunkHeight } = renderer.vertex.block;
+        // 让当前区块铺满整个辅助渲染器画布，再按目标缩略尺寸绘制到 2D 画布，避免 WebGL 视口原点与缩放偏移问题
+        const mapW = cw * renderer.cellWidth;
+        const mapH = ch * renderer.cellHeight;
+        renderer.setRenderSize(mapW, mapH);
+        renderer.setViewport(0, 0, width, height);
+
         const before = renderer.transform;
         const transform = new Transform();
+        const startTileX = ox * chunkWidth;
+        const startTileY = oy * chunkHeight;
+        transform.translate(-(startTileX / cw) * 2, (startTileY / ch) * 2);
         renderer.setTransform(transform);
 
-        if (xCount === 1 && yCount === 1) {
-            // 若二者都是 1，说明渲染区域在画布范围内，那么好说，渲染一次足够，大多数情况下应该都走这条分支
-            renderer.setViewport(0, 0, dw, dh);
-            transform.translate(otx / dw, oty / dh);
-            transform.scale(size.value);
-            const result = renderer.render();
-            ctx.drawImage(result.canvas, 0, 0, dw, dh, 0, 0, dw, dh);
-        } else {
-            // 如果不是的话，说明需要专门拼接
-            // 拼接按照先横向再纵向的顺序
-            for (let ny = 0; ny < yCount - 1; ny++) {
-                renderer.setViewport(0, 0, dw, dh);
-                for (let nx = 0; nx < xCount - 1; nx++) {
-                    /** 这个拼接位置的像素横坐标 */
-                    const rtx = otx / dw + nx;
-                    /** 这个拼接位置的像素纵坐标 */
-                    const rty = oty / dh + ny;
-                    transform.reset();
-                    transform.translate(rtx, rty);
-                    transform.scale(size.value);
-                    const result = renderer.render();
-                    const dx = dw * nx;
-                    const dy = dh * ny;
-                    ctx.drawImage(result.canvas, 0, 0, dw, dh, dx, dy, dw, dh);
-                }
-                // 尾部要专门处理，避免涉及下一个区块，不增加不必要的区块顶点生成
-                // 算法是先获取渲染区域最右侧的坐标，然后 -1 得到对应左侧的坐标
-                // 注意这里要裁剪，只取最右侧的一部分
-                const rtx = (otx + rw) / dw - 1;
-                const rty = oty / dh + ny;
-                const sw = rw % dw;
-                const sx = dw - sw;
-                transform.reset();
-                transform.translate(rtx, rty);
-                transform.scale(size.value);
-                const result = renderer.render();
-                const dx = dw * (xCount - 1);
-                const dy = dh * ny;
-                ctx.drawImage(result.canvas, sx, 0, sw, dh, dx, dy, sw, dh);
-            }
-            // 纵向的尾部也要单独处理
-            for (let nx = 0; nx < xCount - 1; nx++) {
-                const rtx = otx / dw + nx;
-                const rty = (oty + rh) / dh - 1;
-                const sh = rh % dh;
-                const sy = dh - sh;
-                transform.reset();
-                transform.translate(rtx, rty);
-                transform.scale(size.value);
-                const result = renderer.render();
-                const dx = dw * nx;
-                const dy = dh * (yCount - 1);
-                ctx.drawImage(result.canvas, 0, sy, dw, sh, dx, dy, dw, sh);
-            }
-            // 还有最右下角的一个小块
-            const rtx = (otx + rw) / dw - 1;
-            const rty = (oty + rh) / dh - 1;
-            const sw = rw % dw;
-            const sx = dw - sw;
-            const sh = rh % dh;
-            const sy = dh - sh;
-            transform.reset();
-            transform.translate(rtx, rty);
-            transform.scale(size.value);
-            const result = renderer.render();
-            const dx = dw * (xCount - 1);
-            const dy = dh * (yCount - 1);
-            ctx.drawImage(result.canvas, sx, sy, sw, sh, dx, dy, sw, sh);
-        }
-
+        const result = renderer.render();
+        ctx.drawImage(result.canvas, 0, 0, width, height, 0, 0, rw, rh);
         renderer.setTransform(before);
+
+        // 首次加载楼层图块背景为异步上传，上传完毕后补绘一帧以显示完整地面背景
+        if (!bgRetryScheduled && typeof requestAnimationFrame !== 'undefined') {
+            bgRetryScheduled = true;
+            bgRetryRaf = requestAnimationFrame(() => {
+                bgRetryRaf = 0;
+                customRef.value?.update();
+            });
+        }
     };
 
     return () => (
         <custom
+            ref={customRef}
             loc={loc.value}
             render={render}
             bindings={[map.value, renderSize.value]}
@@ -339,10 +304,17 @@ export const Thumbnail = defineComponent<ThumbnailProps>(props => {
         return maps.value.getMap(props.floorId);
     });
 
+    /** 未显式指定 area 时默认渲染整张地图 */
+    const rawArea = computed<[number, number, number, number] | null>(() => {
+        if (props.area) return props.area;
+        if (!map.value) return null;
+        return [0, 0, map.value.width, map.value.height];
+    });
+
     /** 渲染区域，考虑了区域是否超出了地图范围 */
     const area = computed<[number, number, number, number]>(() => {
-        if (!props.area || !map.value) return [0, 0, 0, 0];
-        const [x, y, w, h] = props.area;
+        if (!rawArea.value || !map.value) return [0, 0, 0, 0];
+        const [x, y, w, h] = rawArea.value;
         if (w <= 0 || h <= 0) return [0, 0, 0, 0];
         const { width, height } = map.value;
         const left = clamp(x, 0, width - 1);
@@ -355,8 +327,8 @@ export const Thumbnail = defineComponent<ThumbnailProps>(props => {
     /** 渲染尺寸 */
     const renderSize = computed(() => {
         const renderer = mapRenderer.value;
-        if (!renderer || !props.area) return [1, 1];
-        const [, , w, h] = props.area;
+        if (!renderer || !rawArea.value) return [1, 1];
+        const [, , w, h] = rawArea.value;
         const { cellWidth, cellHeight } = renderer;
         return [cellWidth * w * size.value, cellHeight * h * size.value];
     });
@@ -374,16 +346,22 @@ export const Thumbnail = defineComponent<ThumbnailProps>(props => {
     /** ThumbnailCell 的分块信息 */
     const chunks = computed<IThumbnailChunkData>(() => {
         const renderer = mapRenderer.value;
-        if (!renderer || !props.area) {
+        if (!renderer || !rawArea.value) {
             return {
                 chunks: [],
                 slice: []
             };
         }
         // 原始的 area 还需要用来考虑平移，所以也要读取
-        const [x, y] = props.area;
+        const [x, y] = rawArea.value;
         const [nx, ny, nw, nh] = area.value;
         const { chunkWidth, chunkHeight } = renderer.vertex.block;
+        if (chunkWidth <= 0 || chunkHeight <= 0 || nw <= 0 || nh <= 0) {
+            return {
+                chunks: [],
+                slice: []
+            };
+        }
 
         // 获取目标渲染区域都有哪些分块，然后把这些分块形成 ThumbnailCell 能看懂的参数形式
         const startChunkX = Math.floor(nx / chunkWidth + 1e-8);

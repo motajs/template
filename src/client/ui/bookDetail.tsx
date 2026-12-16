@@ -75,42 +75,53 @@ const noSpecialFont = Font.defaults({ size: 24 });
 /** 临界表字体 */
 const criticalFont = Font.defaults({ size: 12 });
 
+/** 内容区域左右内边距 */
+const CONTENT_PAD_X = 24;
 /** 顶部摘要属性的高度 */
-const SUMMARY_HEIGHT = 72;
+const SUMMARY_HEIGHT = 80;
 /** 顶部摘要属性与特殊属性区的间隔 */
 const SUMMARY_INTERVAL = 16;
 /** 摘要与特殊属性区的分割线 */
 const SUMMARY_SPECIAL_DIVIDER: [number, number, number, number] = [
-    16,
+    CONTENT_PAD_X,
     SUMMARY_HEIGHT + SUMMARY_INTERVAL / 2,
-    MAIN_WIDTH - 16,
+    MAIN_WIDTH - CONTENT_PAD_X,
     SUMMARY_HEIGHT + SUMMARY_INTERVAL / 2
 ];
 
+/** 底部按钮区预留高度 */
+const FOOTER_HEIGHT = 40;
 /** 临界表数量 */
 const CRITICAL_COUNT = 8;
 /** 临界表高度 */
-const CRITICAL_HEIGHT = 64;
+const CRITICAL_HEIGHT = 56;
 /** 临界表左边缘位置 */
-const CRITICAL_LEFT = 0;
+const CRITICAL_LEFT = CONTENT_PAD_X;
+/** 临界表宽度 */
+const CRITICAL_WIDTH = MAIN_WIDTH - CONTENT_PAD_X * 2;
+/** 临界表左侧表头宽度 */
+const CRITICAL_LABEL_WIDTH = 40;
 /** 临界表的网格间距 */
 const CRITICAL_INTERVAL = 4;
+/** 临界表数值缩写位数 */
+const CRITICAL_FORMAT_DIGIT = 4;
+/** 未破防临界伤害显示颜色 */
+const CRITICAL_BREAK_COLOR = '#ff8866';
 
 /** 特殊属性列表区域的横坐标 */
-const SPECIAL_LEFT = 0;
+const SPECIAL_LEFT = CONTENT_PAD_X;
 /** 特殊属性列表区域的宽度 */
-const SPECIAL_WIDTH = MAIN_WIDTH;
+const SPECIAL_WIDTH = MAIN_WIDTH - CONTENT_PAD_X * 2;
 /** 特殊属性列表区域的起始纵坐标 */
 const SPECIAL_TOP = SUMMARY_HEIGHT + SUMMARY_INTERVAL;
+/** 底部临界表区域的起始纵坐标 */
+const CRITICAL_TOP = MAIN_HEIGHT - FOOTER_HEIGHT - CRITICAL_HEIGHT;
 /** 特殊属性列表区域的高度 */
-const SPECIAL_HEIGHT =
-    MAIN_HEIGHT - SUMMARY_HEIGHT - SUMMARY_INTERVAL - CRITICAL_HEIGHT;
-/** 每行特殊属性标题占用的高度 */
-const SPECIAL_LABEL_HEIGHT = 22;
+const SPECIAL_HEIGHT = CRITICAL_TOP - SPECIAL_TOP;
 /** 描述文本首次测量前使用的回退高度 */
 const SPECIAL_MIN_HEIGHT = 20;
 /** 相邻两行特殊属性之间的纵向间隔 */
-const SPECIAL_GAP = 10;
+const SPECIAL_GAP = 8;
 /** 特殊属性列表区域的外接矩形，只由既有布局常量组成 */
 const SPECIAL_SCROLL_LOC: ElementLocator = [
     SPECIAL_LEFT,
@@ -121,21 +132,17 @@ const SPECIAL_SCROLL_LOC: ElementLocator = [
 
 /** 顶部怪物主信息区域的定位符 */
 const MAIN_INFO_LOC: ElementLocator = [0, 0, MAIN_WIDTH, SUMMARY_HEIGHT];
-/** 底部临界表区域的起始纵坐标 */
-const CRITICAL_TOP = 272;
 /** 临界表容器位置 */
 const CRITICAL_LOC: ElementLocator = [
     CRITICAL_LEFT,
     CRITICAL_TOP,
-    MAIN_WIDTH,
+    CRITICAL_WIDTH,
     CRITICAL_HEIGHT
 ];
 
 interface ISpecialRow {
     /** 该行对应的特殊属性 */
     readonly special: ISpecial<unknown>;
-    /** 标题的纵坐标 */
-    readonly labelTop: number;
     /** 描述文本的纵坐标 */
     readonly textTop: number;
     /** 描述文本的高度 */
@@ -152,16 +159,18 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
     /** 临界表 */
     const criticals = shallowRef<IEnemyCritical[]>([]);
 
-    /** 临界表网格布局 */
-    const grid = computed(() =>
-        adjustGrid2(
-            MAIN_WIDTH,
+    /** 临界表数值列网格布局 */
+    const grid = computed(() => {
+        const count = criticals.value.length;
+        if (count === 0) return null;
+        return adjustGrid2(
+            CRITICAL_WIDTH - CRITICAL_LABEL_WIDTH,
             CRITICAL_HEIGHT,
-            criticals.value.length + 1,
+            count,
             1,
             CRITICAL_INTERVAL
-        )
-    );
+        );
+    });
 
     /** 获取基础属性，视图取基础怪物，否则取入参本身 */
     const getBase = (): IReadonlyEnemy<IEnemyAttr> | undefined => {
@@ -224,18 +233,13 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
     const specialRows = computed<ISpecialRow[]>(() => {
         const hs = specials.value.map(special => {
             const measured = textHeights.value[special.code];
-            return (
-                (measured ?? SPECIAL_MIN_HEIGHT) +
-                SPECIAL_LABEL_HEIGHT +
-                SPECIAL_GAP
-            );
+            return (measured ?? SPECIAL_MIN_HEIGHT) + SPECIAL_GAP;
         });
         const ends = cumsum(hs);
         return specials.value.map((special, i) => ({
             special,
-            labelTop: ends[i] - hs[i],
-            textTop: ends[i] - hs[i] + SPECIAL_LABEL_HEIGHT,
-            textHeight: hs[i] - SPECIAL_LABEL_HEIGHT - SPECIAL_GAP
+            textTop: ends[i] - hs[i],
+            textHeight: hs[i] - SPECIAL_GAP
         }));
     });
 
@@ -286,8 +290,16 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
     // 当前怪物或模式变化后重算临界表，current 为空时置空
     watch(current, value => getCriticals(value), { immediate: true });
 
-    /** 将数值按大数规则格式化为展示字符串 */
-    const format = (value: number) => formatNumber(value);
+    /** 将临界表数值按精简位数格式化为展示字符串 */
+    const formatCritical = (value: number) =>
+        formatNumber(value, CRITICAL_FORMAT_DIGIT);
+
+    /** 当前是否处于未破防状态 */
+    const isUnbreakable = computed(
+        () =>
+            criticals.value.length > 0 &&
+            !isFinite(criticals.value[0].baseInfo.damage)
+    );
 
     /** 在基础属性与计算后属性之间切换 */
     const toggleMode = () => {
@@ -313,6 +325,7 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
                 enemy={props.enemy}
                 view={props.view}
                 locator={props.locator}
+                computed={mode.value === DetailMode.Computed}
                 selected={false}
                 materials={props.state.materials}
             />
@@ -350,30 +363,60 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
             <text
                 text="无特殊属性"
                 hidden={specials.value.length > 0}
-                loc={[SPECIAL_LEFT, SPECIAL_TOP + SPECIAL_HEIGHT / 2]}
+                loc={[
+                    SPECIAL_LEFT + SPECIAL_WIDTH / 2,
+                    SPECIAL_TOP + SPECIAL_HEIGHT / 2
+                ]}
                 anc={[0.5, 0.5]}
                 font={noSpecialFont}
                 fillStyle="#888"
             />
             <container loc={CRITICAL_LOC}>
-                {grid.value.locs.map((loc, index) => {
-                    const bottom = loc[1]! + loc[3]!;
-                    const cy = (bottom + loc[1]!) / 2;
-                    const c = criticals.value[index - 1];
-                    const text1 = index === 0 ? '加攻' : format(c.nextDiff);
-                    const text2 = index === 0 ? '减伤' : format(c.damageDiff);
+                <text
+                    text="加攻"
+                    loc={[0, CRITICAL_HEIGHT * 0.25 + criticalFont.size / 2]}
+                    anc={[0, 1]}
+                    font={criticalFont}
+                />
+                <text
+                    text={isUnbreakable.value ? '破伤' : '减伤'}
+                    loc={[0, CRITICAL_HEIGHT * 0.75 + criticalFont.size / 2]}
+                    anc={[0, 1]}
+                    font={criticalFont}
+                    fillStyle={
+                        isUnbreakable.value ? CRITICAL_BREAK_COLOR : '#ffffff'
+                    }
+                />
+                {grid.value?.locs.map((loc, index) => {
+                    const top = loc[1]!;
+                    const h = loc[3]!;
+                    const x = CRITICAL_LABEL_WIDTH + loc[0]!;
+                    const row1Bottom = top + h * 0.25 + criticalFont.size / 2;
+                    const row2Bottom = top + h * 0.75 + criticalFont.size / 2;
+                    const c = criticals.value[index];
+                    const unbreakable = !isFinite(c.baseInfo.damage);
+                    const text1 = formatCritical(c.nextDiff);
+                    let text2 = formatCritical(-c.damageDiff);
+                    let color2 = '#ffffff';
+                    if (unbreakable) {
+                        text2 = isFinite(c.info.damage)
+                            ? formatCritical(c.info.damage)
+                            : '无法战斗';
+                        color2 = CRITICAL_BREAK_COLOR;
+                    }
                     return [
                         <text
                             text={text1}
-                            loc={[loc[0]!, cy]}
-                            anc={[0, 0.5]}
+                            loc={[x, row1Bottom]}
+                            anc={[0, 1]}
                             font={criticalFont}
                         />,
                         <text
                             text={text2}
-                            loc={[loc[0]!, cy]}
-                            anc={[0, 0.5]}
+                            loc={[x, row2Bottom]}
+                            anc={[0, 1]}
                             font={criticalFont}
+                            fillStyle={color2}
                         />
                     ];
                 })}

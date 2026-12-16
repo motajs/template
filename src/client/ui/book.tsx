@@ -9,8 +9,7 @@ import {
 } from 'vue';
 import { Font } from '@motajs/render';
 import { Scroll, useKey } from '@user/client-base';
-import { IReadonlyEnemyContext } from '@user/data-system';
-import { IReadonlyEnemy } from '@user/data-base';
+import { IEnemyView, IReadonlyEnemyContext } from '@user/data-system';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { BookDetailUI } from './bookDetail';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
@@ -29,7 +28,7 @@ const bookProps = {
 } satisfies SetupComponentOptions<BookProps>;
 
 /** 列表中每一行的高度 */
-const ROW_HEIGHT = 72;
+const ROW_HEIGHT = 80;
 /** 列表区域的宽度 */
 const LIST_WIDTH = MAIN_WIDTH;
 /** 列表区域的高度，底部留出退出按钮的空间 */
@@ -55,19 +54,19 @@ export const Book = defineComponent<BookProps>(props => {
     );
 
     // 按怪物图块数字去重，每个数字保留一个代表视图
-    const enemies = computed<IReadonlyEnemy<IEnemyAttr>[]>(() => {
-        const codes = new Set<number>();
+    const enemies = computed<IEnemyView<IEnemyAttr>[]>(() => {
+        const viewMap = new Map<number, IEnemyView<IEnemyAttr>>();
         for (const [, view] of ctx.value.iterateEnemy()) {
-            codes.add(view.getBaseEnemy().code);
+            const code = view.getBaseEnemy().code;
+            if (!viewMap.has(code)) {
+                viewMap.set(code, view);
+            }
         }
-        const manager = props.state.enemyManager;
-        return [...codes].map(code => {
-            return manager.createEnemy(code)!;
-        });
+        return [...viewMap.values()];
     });
 
-    const showDetail = (enemy: IReadonlyEnemy<IEnemyAttr>) => {
-        props.controller.open(BookDetailUI, { enemy, context: ctx.value });
+    const showDetail = (view: IEnemyView<IEnemyAttr>) => {
+        props.controller.open(BookDetailUI, { view, context: ctx.value });
     };
 
     /** 关闭当前怪物手册界面 */
@@ -75,12 +74,13 @@ export const Book = defineComponent<BookProps>(props => {
 
     const key = useKey(props.state.hotkey.system)!;
     key.implement('@common/confirm', () => {
-        const enemy = enemies.value[selected.value];
-        if (enemy) showDetail(enemy);
+        const view = enemies.value[selected.value];
+        if (view) showDetail(view);
     })
-        .implement('@common/exit', close)
+        .implement('@common/exit', exit)
+        .implement('@ui/book', exit)
         .implement('@ui/book-up', () => {
-            if (selected.value > 1) {
+            if (selected.value > 0) {
                 selected.value--;
             }
         })
@@ -108,15 +108,15 @@ export const Book = defineComponent<BookProps>(props => {
                 font={noEnemyFont}
             />
             <Scroll loc={[0, 0, LIST_WIDTH, LIST_HEIGHT]}>
-                {enemies.value.map((base, i) => {
+                {enemies.value.map((view, i) => {
                     return (
                         <EnemyOne
-                            loc={[0, i * ROW_HEIGHT, LIST_WIDTH, LIST_HEIGHT]}
+                            loc={[0, i * ROW_HEIGHT, LIST_WIDTH, ROW_HEIGHT]}
                             context={markRaw(ctx.value)}
-                            enemy={markRaw(base)}
+                            view={markRaw(view)}
                             selected={selected.value === i}
                             materials={props.state.materials}
-                            onClick={() => showDetail(base)}
+                            onClick={() => showDetail(view)}
                             onEnter={() => void (selected.value = i)}
                         />
                     );

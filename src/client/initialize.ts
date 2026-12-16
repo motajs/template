@@ -22,6 +22,7 @@ import {
     initializeHotkey,
     initializeSettings
 } from './misc';
+import { MainBackgroundUI } from './ui/background';
 
 export class MainClientPlugin implements IClientPluginDefine {
     id: string = 'main-client-plugin';
@@ -49,9 +50,27 @@ export class MainClientPlugin implements IClientPluginDefine {
             divider.setDivider(DIVIDER_DEBUG_DIVIDER);
         }
 
-        // 初始化快捷键与系统设置项
+        // 根据页面尺寸与渲染器尺寸自动适配缩放比例，并在窗口缩放或全屏切换时同步更新
+        if (typeof window !== 'undefined') {
+            const updateScale = () => {
+                const viewW = window.innerWidth;
+                const viewH = window.innerHeight;
+                const renderW = state.renderer.width;
+                const renderH = state.renderer.height;
+                if (viewW <= 0 || viewH <= 0 || renderW <= 0 || renderH <= 0) {
+                    return;
+                }
+                const scale = Math.min(viewW / renderW, viewH / renderH);
+                state.renderer.setScale(scale);
+            };
+            updateScale();
+            window.addEventListener('resize', updateScale);
+        }
+
+        // 初始化快捷键、系统设置项与主 UI 背景
         initializeHotkey(state);
         initializeSettings(state);
+        state.mainUIController.setBackground(MainBackgroundUI, {});
     }
 
     async initialize(): Promise<void> {}

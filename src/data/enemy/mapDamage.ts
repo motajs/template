@@ -235,7 +235,11 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
         }
 
         const half = this.hero.getFinalAttribute('hp') / 2;
-        if (core.flags.betweenAttackMax) {
+        const betweenDamageMax = this.context.state.flags.getFieldValueDefaults(
+            'betweenDamageMax',
+            false
+        );
+        if (betweenDamageMax) {
             // 夹击不超伤害值，需要获取两个怪物的伤害
             const sys = this.context.getDamageSystem();
             if (!sys) {

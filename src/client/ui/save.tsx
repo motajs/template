@@ -1,5 +1,5 @@
 import { ElementLocator, IWheelEvent, Font } from '@motajs/render';
-import { DefaultProps, lwh, wh } from '@motajs/render-vue';
+import { DefaultProps, lwh } from '@motajs/render-vue';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import {
     defineComponent,
@@ -29,6 +29,7 @@ import { ICoreStateSaveMetadata } from '@user/data-state';
 import {
     HALF_HEIGHT,
     HALF_WIDTH,
+    MAP_BLOCK_HEIGHT,
     MAP_BLOCK_WIDTH,
     MAP_WIDTH,
     POP_BOX_WIDTH
@@ -36,7 +37,7 @@ import {
 import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
 import { getConfirm } from './choices';
-import { isNil } from 'lodash-es';
+import { clamp, isNil } from 'lodash-es';
 
 /** 存档缩略图尺寸 */
 export const SAVE_ITEM_SIZE = MAP_BLOCK_WIDTH * 10;
@@ -64,6 +65,10 @@ export interface ISavePreviewData {
     readonly previewFloorId: string;
     /** 存档时刻的勇士基础属性 */
     readonly hero: IHeroAttr;
+    /** 存档时刻的勇士横坐标 */
+    readonly heroX: number;
+    /** 存档时刻的勇士纵坐标 */
+    readonly heroY: number;
     /** 存档时间戳 */
     readonly time: number;
 }
@@ -135,8 +140,29 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
 
     const floorId = computed(() => props.data?.previewFloorId ?? '');
 
+    const previewArea = computed<[number, number, number, number] | undefined>(
+        () => {
+            if (!props.data) return void 0;
+            const map = props.maps.getMap(props.data.previewFloorId);
+            if (!map) return void 0;
+            const viewW = Math.min(MAP_BLOCK_WIDTH, map.width);
+            const viewH = Math.min(MAP_BLOCK_HEIGHT, map.height);
+            const startX = clamp(
+                Math.floor(props.data.heroX - viewW / 2),
+                0,
+                Math.max(0, map.width - viewW)
+            );
+            const startY = clamp(
+                Math.floor(props.data.heroY - viewH / 2),
+                0,
+                Math.max(0, map.height - viewH)
+            );
+            return [startX, startY, viewW, viewH];
+        }
+    );
+
     return () => (
-        <container loc={loc.value}>
+        <container loc={loc.value} nocache>
             <text
                 text={name.value}
                 font={font}
@@ -145,21 +171,30 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
             />
             <g-rect
                 loc={imgLoc.value}
-                strokeAndFill
+                fill
                 fillStyle="gray"
-                strokeStyle={strokeStyle.value}
-                lineWidth={lineWidth.value}
-                lineJoin="miter"
                 cursor="pointer"
+                zIndex={0}
             />
             <Thumbnail
                 hidden={!props.data}
                 loc={imgLoc.value}
                 padStyle="gray"
                 floorId={floorId.value}
+                area={previewArea.value}
                 maps={props.maps}
                 renderer={props.renderer}
                 size={(w.value - 4) / MAP_WIDTH}
+                zIndex={5}
+                noevent
+            />
+            <g-rect
+                loc={imgLoc.value}
+                stroke
+                strokeStyle={strokeStyle.value}
+                lineWidth={lineWidth.value}
+                lineJoin="miter"
+                zIndex={10}
                 noevent
             />
             <text
@@ -196,7 +231,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         const previewMaps = markRaw(new MapState(props.state));
         const refCache = new Map<string, Map<number, Uint32Array>>();
 
-        const [width, height] = wh(props);
+        const [loc, width, height] = lwh(props);
 
         const grid = computed<IGridLayoutData>(() =>
             adjustGrid(
@@ -286,6 +321,8 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             return {
                 previewFloorId,
                 hero: heroSave.attribute.values,
+                heroX: heroSave.location.x,
+                heroY: heroSave.location.y,
                 time: metaSave.date.getTime()
             };
         };
@@ -448,7 +485,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         return () => (
-            <container>
+            <container loc={loc.value}>
                 <Page
                     ref={pageRef}
                     loc={[0, 0, width.value, height.value - 10]}

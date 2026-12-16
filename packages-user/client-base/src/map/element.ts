@@ -51,8 +51,8 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
         if (!this.renderer || width <= 0 || height <= 0) return;
         const ratio = this.highResolution ? devicePixelRatio : 1;
         const scale = ratio * this.scale;
-        const w = width * scale;
-        const h = height * scale;
+        const w = Math.max(1, Math.floor(width * scale));
+        const h = Math.max(1, Math.floor(height * scale));
         this.renderer.setRenderSize(width, height);
         this.renderer.setCanvasSize(w, h);
         this.renderer.setViewport(0, 0, w, h);
