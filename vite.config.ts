@@ -37,6 +37,11 @@ export default defineConfig({
         })
     ],
     base: `./`,
+    esbuild: {
+        supported: {
+            decorators: false
+        }
+    },
     resolve: {
         alias: [
             ...aliases,
