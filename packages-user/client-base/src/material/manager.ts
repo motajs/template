@@ -149,7 +149,11 @@ export class TextureManager implements ITextureManager {
     ): Iterable<IMaterialData> {
         const tex = new Texture(source);
         const textures = [...this.gridSplitter.split(tex, [width, height])];
-        if (textures.length !== map.length) {
+        const cols = Math.ceil(tex.width / width);
+        if (
+            textures.length < map.length ||
+            textures.length - map.length >= cols
+        ) {
             logger.warn(75, textures.length.toString(), map.length.toString());
         }
         return this.addSplittedSource(textures, map, 1, width);
@@ -184,9 +188,24 @@ export class TextureManager implements ITextureManager {
             logger.warn(184, num.toString());
             return;
         }
+        const cols = type === AutotileType.Big3x4 ? 3 : 2;
+        const rows = type === AutotileType.Big3x4 ? 4 : 3;
+        if (source.height % rows !== 0) {
+            logger.warn(190, source.width.toString(), source.height.toString());
+            return;
+        }
+        const cellSize = source.height / rows;
+        const frameWidth = cellSize * cols;
+        if (cellSize % 2 !== 0 || source.width % frameWidth !== 0) {
+            logger.warn(190, source.width.toString(), source.height.toString());
+            return;
+        }
+        const frames = source.width / frameWidth;
         this.autotileSource.set(num, source);
         this.tileStore.alias(num, id);
         this.autotileType.set(num, type);
+        this.frames.set(num, frames);
+        this.tileOffsets.set(num, cellSize);
     }
 
     addTileset(

@@ -41,6 +41,8 @@ export interface IClientConfig {
     readonly titleBGM: string;
     /** 初始状态下勇士使用的默认贴图 */
     readonly heroImage: string;
+    /** 所有可能用于勇士贴图的图片别名列表，初始化时会一并打包进地图图集 */
+    readonly heroImages?: readonly string[];
     /** 状态栏启用的显示项列表 */
     readonly statusBarItems: readonly string[];
 }

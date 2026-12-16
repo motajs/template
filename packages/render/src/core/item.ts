@@ -37,8 +37,11 @@ export abstract class RenderItem<
 {
     //#region 元素属性
 
+    /** 元素唯一标识符自增计数器 */
+    private static uidCounter: number = 0;
+
     /** 元素唯一标识符 */
-    uid: number = 0;
+    readonly uid: number = RenderItem.uidCounter++;
     /** 是否是注释元素 */
     readonly isComment: boolean = false;
     /** 元素标识符 */
@@ -534,7 +537,7 @@ export abstract class RenderItem<
         before?.disconnect(this);
         this.root = item;
         if (item) {
-            item.connect(item);
+            item.connect(this);
             this.connected = true;
             this.onConnected(item);
             this.forEachHook(hook => hook.onConnected?.(item));

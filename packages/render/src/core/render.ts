@@ -159,10 +159,8 @@ export class MotaRenderer
     excited(payload: number): void {
         this.beforeFrame.forEach(v => v());
         this.beforeFrame.clear();
-        this.refresh();
-        this.afterFrame.forEach(v => v());
-        this.afterFrame.clear();
 
+        // 先驱动委托激励对象更新渲染状态与脏标记，再执行本帧 refresh，避免隔帧漏绘
         this.excitables.forEach((ex, key) => {
             if (!ex.forever && payload - ex.startTime >= ex.time) {
                 this.toDeleteExcitables.add(key);
@@ -172,6 +170,10 @@ export class MotaRenderer
             }
         });
         this.toDeleteExcitables.forEach(key => this.excitables.delete(key));
+
+        this.refresh();
+        this.afterFrame.forEach(v => v());
+        this.afterFrame.clear();
     }
 
     private getMountCanvas(
@@ -894,8 +896,8 @@ export class MotaRenderer
         } else {
             return (
                 `${' '.repeat(deep * space)}<${name} ${
-                    item.id ? `${item.id} ` : ''
-                }uid="${item.uid}" ${item.hidden ? 'hidden' : ''}>\n` +
+                    item.id ? `id="${item.id}" ` : ''
+                }uid="${item.uid}"${item.hidden ? ' hidden' : ''}>\n` +
                 `${[...item.children]
                     .filter(v => !v.isComment)
                     .map(v => this.toTagString(v, space, deep + 1))

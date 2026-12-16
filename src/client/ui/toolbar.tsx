@@ -115,7 +115,7 @@ type ToolbarEmits = {
 };
 
 const toolbarProps = {
-    props: ['loc', 'state'],
+    props: ['state'],
     emits: ['numpad']
 } satisfies SetupComponentOptions<
     ToolbarProps,
@@ -360,7 +360,7 @@ export interface ReplayingProps extends ToolbarProps {
 }
 
 const replayingProps = {
-    props: ['sandbox', 'loc', 'state']
+    props: ['sandbox', 'replaySystem', 'state']
 } satisfies SetupComponentOptions<ReplayingProps>;
 
 export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
@@ -699,23 +699,14 @@ export const MixedToolbar = defineComponent<ReplayingProps>(props => {
 
     return () =>
         inNumpad.value ? (
-            <NumpadToolbar
-                loc={props.loc}
-                onNumpad={onNumpad}
-                state={props.state}
-            />
+            <NumpadToolbar onNumpad={onNumpad} state={props.state} />
         ) : props.sandbox ? (
             <ReplayingToolbar
-                loc={props.loc}
                 sandbox={props.sandbox}
                 state={props.state}
                 replaySystem={props.replaySystem}
             />
         ) : (
-            <PlayingToolbar
-                loc={props.loc}
-                onNumpad={onNumpad}
-                state={props.state}
-            />
+            <PlayingToolbar onNumpad={onNumpad} state={props.state} />
         );
-}, toolbarProps);
+}, replayingProps);

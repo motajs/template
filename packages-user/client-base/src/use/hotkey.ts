@@ -1,6 +1,6 @@
 import { IHotkeyEmitInfo, IHotkeySystem } from '@motajs/system';
 import { IHotkeyUsing } from './types';
-import { getCurrentInstance, onBeforeMount, onUnmounted } from 'vue';
+import { getCurrentInstance, onBeforeMount, onBeforeUnmount } from 'vue';
 import { logger } from '@motajs/common';
 
 class HotkeyUsing implements IHotkeyUsing {
@@ -35,9 +35,10 @@ class HotkeyUsing implements IHotkeyUsing {
             this.impl.clear();
         });
 
-        onUnmounted(() => {
+        onBeforeUnmount(() => {
             if (this.keyScope) {
-                system.leaveScope(this.keyScope);
+                system.leaveScope();
+                this.keyScope = null;
             } else {
                 logger.warn(211);
             }

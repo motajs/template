@@ -11,6 +11,7 @@ import {
     TileType
 } from '@user/data-common';
 import {
+    HeroMoveCode,
     IGameMap,
     IHeroLocation,
     IHeroLocationHooks,
@@ -138,7 +139,9 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             this.layer = null;
             return;
         }
-        this.locationController = hero.addHook(new MapHeroLocationHook(this));
+        this.locationController = hero.addHook(
+            new MapHeroLocationHook(this, hero)
+        );
         this.moverController = hero.mover.addHook(new MapHeroMoverHook(this));
         const floor = hero.map;
         this.bindLayer(floor ? floor.eventLayer : null);
@@ -256,24 +259,33 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         this.tick(time);
     }
 
+    /**
+     * 按当前动画方向推进一步行走动画帧并刷新计时起点
+     * @param entity 渲染实体
+     * @param time 当前时间戳
+     */
+    private advanceAnimateFrame(entity: IHeroRenderEntity, time: number): void {
+        if (entity.animateDirection === ObjectAnimDirection.Forward) {
+            entity.animateFrame++;
+        } else {
+            entity.animateFrame--;
+            if (entity.animateFrame < 0) {
+                // 小于 0，则加上帧数的整数倍，就写个 10000 倍吧
+                entity.animateFrame += entity.block.texture.frames * 10000;
+            }
+        }
+        entity.lastAnimateTime = time;
+        entity.block.useSpecifiedFrame(entity.animateFrame);
+    }
+
     private tick(time: number): void {
         for (const v of this.entities) {
-            if (v.animating) {
+            if (v.animating && v.animateInterval > 0) {
                 const dt = time - v.lastAnimateTime;
-                if (dt > v.animateInterval) {
-                    if (v.animateDirection === ObjectAnimDirection.Forward) {
-                        v.animateFrame++;
-                    } else {
-                        v.animateFrame--;
-                        if (v.animateFrame < 0) {
-                            // 小于 0，则加上帧数的整数倍，就写个 10000 倍吧
-                            v.animateFrame += v.block.texture.frames * 10000;
-                        }
-                    }
-                    v.lastAnimateTime = time;
-                    v.block.useSpecifiedFrame(v.animateFrame);
+                if (dt >= v.animateInterval) {
+                    this.advanceAnimateFrame(v, time);
                 }
-            } else if (v.animateFrame !== 0) {
+            } else if (!v.animating && v.animateFrame !== 0) {
                 v.animateFrame = 0;
                 v.block.useSpecifiedFrame(0);
             }
@@ -337,12 +349,17 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
                 nextTile ? nextTile.identifier : entity.tile
             );
         }
-        entity.animateInterval = time;
+        // 四帧行走贴图每走一格推进两帧（迈步 -> 站立），连续走两格完成左右脚循环
+        entity.animateInterval = time / 2;
         entity.promise = entity.promise.then(async () => {
+            const starting = !entity.animating;
             entity.moving = true;
             entity.animating = true;
             entity.direction = direction;
             if (nextTex) block.setTexture(nextTex);
+            if (starting) {
+                this.advanceAnimateFrame(entity, this.lastTimestamp);
+            }
             await entity.mover.lineTo(tx, ty, time);
             entity.nextDirection = entity.direction;
         });
@@ -394,7 +411,6 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;
         heroEntity.moving = true;
-        heroEntity.animating = true;
         heroEntity.lastAnimateTime = this.lastTimestamp;
     }
 
@@ -604,9 +620,14 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
 }
 
 class MapHeroLocationHook implements Partial<IHeroLocationHooks> {
-    constructor(readonly hero: MapHeroRenderer) {}
+    constructor(
+        readonly hero: MapHeroRenderer,
+        readonly location: IHeroLocation
+    ) {}
 
     onSetPos(x: number, y: number): void {
+        // 移动器驱动的步骤由 MapHeroMoverHook.onStepEnd 执行平滑动画或瞬移，此处仅响应非移动期的直接坐标变更
+        if (this.location.mover.moving) return;
         this.hero.setPosition(x, y);
     }
 
@@ -627,12 +648,22 @@ class MapHeroMoverHook implements Partial<IObjectMoverHooks<IHeroLocation>> {
     }
 
     async onStepEnd(
-        _code: number,
+        code: number,
         step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation,
         mover: IObjectMover<IHeroLocation>
     ): Promise<void> {
         this.hero.setHeroAnimateDirection(mover.currAnimDir);
+        if (code !== HeroMoveCode.Step) {
+            if (
+                step.type === ObjectMoveType.Dir ||
+                step.type === ObjectMoveType.DirFace ||
+                step.type === ObjectMoveType.Special
+            ) {
+                this.hero.turn(mover.faceDirection);
+            }
+            return;
+        }
         switch (step.type) {
             case ObjectMoveType.Dir:
                 return this.hero.move(step.move, mover.currentSpeed);

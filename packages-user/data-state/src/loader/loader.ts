@@ -101,6 +101,7 @@ export class MotaDataLoader
         const processor = new PrefixedJSONCProcessor<ICoreStateCoreConfig>(
             '// --- SYSTEM PREFIX END --- //'
         );
+        const corePromises: Promise<void>[] = [];
         for (const [id, url] of this.coreConfigs) {
             const coreTask = new LoadTask<
                 LoadDataType.Text,
@@ -113,21 +114,24 @@ export class MotaDataLoader
             coreTask.setProcessor(processor);
             coreTask.setStarter(this.starter);
             this.manager.addTask(coreTask);
-            coreTask.loaded().then(obj => {
+            const promise = coreTask.loaded().then(obj => {
                 if (this.configMap.has(id)) {
                     logger.error(68, id);
                     return;
                 }
                 this.configMap.set(id, obj);
             });
+            corePromises.push(promise);
         }
         yield* this.manager.load();
+        await Promise.all(corePromises);
 
         await Promise.all(
             this.forEachHook(hook => hook.onCoreConfigLoaded?.(this))
         );
 
         // 然后加载其他配置文件
+        const extraPromises: Promise<void>[] = [];
         for (const [id, url] of this.extraConfigs) {
             const task = new LoadTask({
                 identifier: id,
@@ -137,26 +141,31 @@ export class MotaDataLoader
             task.setProcessor(processor);
             task.setStarter(this.starter);
             this.manager.addTask(task);
-            task.loaded().then(obj => {
+            const promise = task.loaded().then(obj => {
                 if (this.configMap.has(id)) {
                     logger.error(68, id);
                     return;
                 }
                 this.configMap.set(id, obj);
             });
+            extraPromises.push(promise);
         }
 
         yield* this.manager.load();
+        await Promise.all(extraPromises);
 
         await Promise.all(
             this.forEachHook(hook => hook.onExtraConfigLoaded?.(this))
         );
 
+        const customPromises: Promise<unknown>[] = [];
         for (const task of this.customTask) {
             this.manager.addTask(task);
+            customPromises.push(task.loaded());
         }
 
         yield* this.manager.load();
+        await Promise.all(customPromises);
 
         this.dataLoaded = true;
         this.loadResolve();

@@ -1136,6 +1136,7 @@ export class MapVertexGenerator
 
     updateOverlay(block: IOverlayBlock, updateTexture: boolean): void {
         if (!this.renderer.getOverlayBlocks().has(block)) return;
+        this.checkRebuild();
         const { tileType, frames, offset, texture } = block.texture;
         const vertex: IMapVertexData = {
             instancedArray: this.dynamicInstancedArray
@@ -1169,7 +1170,7 @@ export class MapVertexGenerator
                 renderable.rect,
                 index,
                 assetIndex,
-                offset,
+                offsetIndex,
                 frames,
                 update,
                 true
@@ -1189,7 +1190,7 @@ export class MapVertexGenerator
                 rect,
                 index,
                 assetIndex,
-                offset,
+                offsetIndex,
                 frames,
                 update,
                 true

@@ -6,6 +6,9 @@ export function initializeHotkey(state: IClientCore) {
     const system = hotkey.system;
 
     system.excitedBy(state.rafExcitation);
+    if (typeof document !== 'undefined') {
+        system.listen(document.body);
+    }
 
     //#region 通用按键
 

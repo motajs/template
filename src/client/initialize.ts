@@ -95,11 +95,15 @@ export class MainClientPlugin implements IClientPluginDefine {
             state.heroRenderer.setImage(heroTexture);
         }
 
+        // 绑定主地图与辅助地图的图集数据
+        state.mainMapRenderer.useAsset(state.materials.trackedAsset);
+        state.expandMapRenderer.useAsset(state.materials.trackedAsset);
+
         // 绑定主地图、门渲染器与勇士渲染器，并跟随勇士切层同步切换
+        // 先注册主地图切换钩子，再绑定勇士渲染器，确保切层时主地图渲染器先于勇士覆盖层更新
         const initFloor = state.hero.location.map;
         state.mainMapRenderer.setGameMap(initFloor);
         state.doorRenderer.bindLayer(initFloor ? initFloor.eventLayer : null);
-        state.heroRenderer.bindHero(state.hero.location);
         state.hero.location.addHook({
             onSetFloor: map => {
                 state.mainMapRenderer.setGameMap(map);
@@ -112,5 +116,6 @@ export class MainClientPlugin implements IClientPluginDefine {
                 }
             }
         });
+        state.heroRenderer.bindHero(state.hero.location);
     }
 }

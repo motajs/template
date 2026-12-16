@@ -10,6 +10,7 @@ import {
     IRenderItem,
     IRenderItemBaseHooks,
     ITextureRenderable,
+    ITransformUpdatable,
     SizedCanvasImageSource,
     Transform
 } from '@motajs/render';
@@ -1273,7 +1274,7 @@ export interface IMapRenderData {
     readonly blockList: IChunkData<IMapVertexBlock>[];
 }
 
-export interface IMapViewportController {
+export interface IMapViewportController extends ITransformUpdatable<Transform> {
     /** 变换矩阵 */
     readonly transform: Transform;
 

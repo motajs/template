@@ -23,10 +23,10 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
     protected onConnected(root: IRenderTreeRoot): void {
         this.delegation = root.delegateExcitable(time => {
             if (!this.renderer) return;
+            this.renderer.excited(time);
             if (this.renderer.needUpdate()) {
                 this.update();
             }
-            this.renderer.excited(time);
         });
     }
 
@@ -48,11 +48,12 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
      * @param height 高度
      */
     private sizeGL(width: number, height: number) {
-        if (!this.renderer) return;
+        if (!this.renderer || width <= 0 || height <= 0) return;
         const ratio = this.highResolution ? devicePixelRatio : 1;
         const scale = ratio * this.scale;
         const w = width * scale;
         const h = height * scale;
+        this.renderer.setRenderSize(width, height);
         this.renderer.setCanvasSize(w, h);
         this.renderer.setViewport(0, 0, w, h);
     }
@@ -112,6 +113,9 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
 
     setRenderer(renderer: IMapRenderer | null): void {
         this.renderer = renderer;
+        if (renderer) {
+            this.sizeGL(this.width, this.height);
+        }
         this.update();
     }
 

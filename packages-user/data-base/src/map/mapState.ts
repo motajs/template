@@ -83,16 +83,18 @@ export class MapState implements IMapState {
 
             // 设置坐标点事件
             const events = raw.events[z];
-            for (const [index, tileEvents] of Object.entries(events)) {
-                const indexNum = Number(index);
-                const x = indexNum % raw.width;
-                const y = Math.floor(indexNum / raw.width);
-                const eventView = layer.event(x, y)!;
-                for (const [priority, id] of Object.entries(tileEvents)) {
-                    const priorityNum = Number(priority);
-                    eventView.set(priorityNum, id);
+            if (events) {
+                for (const [index, tileEvents] of Object.entries(events)) {
+                    const indexNum = Number(index);
+                    const x = indexNum % raw.width;
+                    const y = Math.floor(indexNum / raw.width);
+                    const eventView = layer.event(x, y)!;
+                    for (const [priority, id] of Object.entries(tileEvents)) {
+                        const priorityNum = Number(priority);
+                        eventView.set(priorityNum, id);
+                    }
+                    eventView.markPure();
                 }
-                eventView.markPure();
             }
             if (alias === 'event') {
                 state.setEventLayer(layer);

@@ -43,8 +43,8 @@
         "startEvent": "game-start",
         "hero": {
             "x": 6,
-            "y": 6,
-            "floorId": "MT0",
+            "y": 10,
+            "floorId": "sample0",
             "equipSlots": ["武器", "盾牌"],
             "attribute": {
                 "name": "阳光",

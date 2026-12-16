@@ -453,7 +453,7 @@ export class AutotileProcessor implements IAutotileProcessor {
         connection: number
     ): ITextureRenderable | null {
         const { texture } = tile;
-        const size = texture.height === 32 * 48 ? 32 : 48;
+        const size = texture.height / 48;
         const index = this.distinct.get(connection);
         if (isNil(index)) return null;
         const { rect } = texture.render();
@@ -468,13 +468,19 @@ export class AutotileProcessor implements IAutotileProcessor {
         connection: number
     ): Generator<ITextureRenderable, void> {
         const { texture, frames } = tile;
-        const size = texture.height === 128 ? 32 : 48;
+        const size = texture.height / 48;
         const index = this.distinct.get(connection);
         if (isNil(index)) return;
+        const { rect } = texture.render();
         for (let i = 0; i < frames; i++) {
             yield {
                 source: texture.source,
-                rect: { x: i * size, y: size * index, w: size, h: size }
+                rect: {
+                    x: rect.x + i * size,
+                    y: rect.y + size * index,
+                    w: size,
+                    h: size
+                }
             };
         }
     }

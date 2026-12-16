@@ -32,6 +32,8 @@ export interface ITextureListEntry {
 export interface ITextureListFile {
     /** 贴图配置列表 */
     readonly textures: readonly ITextureListEntry[];
+    /** 图块默认显示帧映射，键为图块数字，值为默认帧索引 */
+    readonly defaultFrames?: Readonly<Record<string, number>>;
 }
 
 export interface IClientLoaderHook extends IMotaDataLoaderHooks {
@@ -140,6 +142,7 @@ export class ClientLoaderHook implements IClientLoaderHook {
         const textureFile =
             state.loader.getConfig<ITextureListFile>('texture-list');
         let imageIndex = 0;
+        const autotiles: number[] = [];
 
         // 图像文件
         if (textureFile) {
@@ -170,6 +173,7 @@ export class ClientLoaderHook implements IClientLoaderHook {
                         entry.identifier,
                         entry.autotileType
                     );
+                    autotiles.push(entry.identifier);
                 } else if (
                     entry.type === 'tileset' &&
                     entry.identifier &&
@@ -188,9 +192,39 @@ export class ClientLoaderHook implements IClientLoaderHook {
                     });
                 }
             }
+            if (textureFile.defaultFrames) {
+                for (const [numStr, frame] of Object.entries(
+                    textureFile.defaultFrames
+                )) {
+                    const num = Number(numStr);
+                    if (!Number.isNaN(num)) {
+                        state.materials.setDefaultFrame(num, frame);
+                    }
+                }
+            }
         }
 
         state.materials.buildAssets();
+        if (autotiles.length > 0) {
+            state.materials.cacheAutotileList(autotiles);
+        }
+
+        // 将可能用于勇士渲染的贴图一并打包进图集
+        const client = state.loader.getConfig<IClientConfig>('client');
+        if (client) {
+            const heroImageSet = new Set<string>(client.heroImages ?? []);
+            if (client.heroImage) {
+                heroImageSet.add(client.heroImage);
+            }
+            const heroTextures = [...heroImageSet]
+                .map(alias => state.materials.getImageByAlias(alias))
+                .filter(tex => tex !== null);
+            if (heroTextures.length > 0) {
+                state.materials.buildListToAsset(heroTextures);
+            }
+        }
+
+        await state.materials.trackedAsset.then();
 
         // 音乐与音频文件
         for (const [id, url] of this.bgms) {

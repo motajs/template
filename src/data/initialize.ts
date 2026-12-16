@@ -20,7 +20,7 @@ import { logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
 import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
-import { initializeHooks } from './hook';
+import { initializeHooks, initializeLoaderHooks } from './hook';
 import { attachMapData } from './map';
 import { CoreStateReseter, ICoreStateReseter } from './misc';
 import { MAIN_DATA_PLUGIN_ID } from './constant';
@@ -62,21 +62,13 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.pathfinding.finder.usePassPredicate(predicate);
         // 初始状态下勇士不在任何楼层，切换楼层后再具体设置
         state.pathfinding.finder.useMapLayer(null);
-        state.pathfinding.useMover(state.hero.location.mover);
-
-        // 勇士同步初始化
-        const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);
-        state.hero.location.mover.useTopImplementation(heroMoveTopImpl);
 
         // 加载
         state.loader.addHook(this.loaderHook);
+        initializeLoaderHooks(state);
 
-        // 其他复杂初始化
-        const enemyReturns = initializeEnemy(state);
+        // 录像与状态重置器初始化
         initializeReplay(state);
-        initializeHooks(state);
-
-        this.weak = enemyReturns.weak;
         this.reseter = new CoreStateReseter(state);
 
         // 存档初始化
@@ -154,6 +146,15 @@ export class MainDataPlugin implements IDataMainPlugin {
             direction: FaceDirection.Down
         };
         state.hero.createLocation(location, dir);
+
+        // 依赖勇士属性与位置的系统初始化（需在绑定初始楼层前完成，以便切层钩子生效）
+        state.pathfinding.useMover(state.hero.location.mover);
+        const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);
+        state.hero.location.mover.useTopImplementation(heroMoveTopImpl);
+        const enemyReturns = initializeEnemy(state);
+        this.weak = enemyReturns.weak;
+        initializeHooks(state);
+
         const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
         state.hero.location.setFloor(initFloor);
         this.reseter.captureInitial();

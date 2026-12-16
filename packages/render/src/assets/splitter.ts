@@ -8,10 +8,9 @@ export class TextureRowSplitter implements ITextureSplitter<number> {
     *split(texture: ITexture, data: number): Generator<ITexture> {
         const { width, height } = texture;
         const lines = Math.ceil(height / data);
-        const { x, y } = texture.render().rect;
         for (let i = 0; i < lines; i++) {
-            const oy = y + i * data;
-            yield texture.clip({ x, y: oy, w: width, h: data });
+            const oy = i * data;
+            yield texture.clip({ x: 0, y: oy, w: width, h: data });
         }
     }
 }
@@ -24,10 +23,9 @@ export class TextureColumnSplitter implements ITextureSplitter<number> {
     *split(texture: ITexture, data: number): Generator<ITexture> {
         const { width, height } = texture;
         const lines = Math.ceil(width / data);
-        const { x, y } = texture.render().rect;
         for (let i = 0; i < lines; i++) {
-            const ox = x + i * data;
-            yield texture.clip({ x: ox, y, w: data, h: height });
+            const ox = i * data;
+            yield texture.clip({ x: ox, y: 0, w: data, h: height });
         }
     }
 }
@@ -41,10 +39,9 @@ export class TextureGridSplitter implements ITextureSplitter<[number, number]> {
         const [w, h] = data;
         const rows = Math.ceil(texture.width / w);
         const lines = Math.ceil(texture.height / h);
-        const { x, y } = texture.render().rect;
         for (let ny = 0; ny < lines; ny++) {
             for (let nx = 0; nx < rows; nx++) {
-                yield texture.clip({ x: x + nx * w, y: y + ny * h, w, h });
+                yield texture.clip({ x: nx * w, y: ny * h, w, h });
             }
         }
     }

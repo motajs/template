@@ -15,12 +15,13 @@ import { Font, ITexture } from '@motajs/render';
 import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
 import { openViewMap } from './viewmap';
 import {
+    HALF_STATUS_WIDTH,
     MAIN_HEIGHT,
     MAIN_WIDTH,
     STATUS_BAR_HEIGHT,
     STATUS_BAR_WIDTH
 } from '../uiConstant';
-import { DefaultProps, wh } from '@motajs/render-vue';
+import { DefaultProps } from '@motajs/render-vue';
 import {
     IFlagCommonFieldHooks,
     IFlagSystemHooks,
@@ -86,8 +87,6 @@ const statusBarProps = {
 
 export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     //#region 参数定义
-
-    const [width] = wh(p);
 
     const materials = p.state.materials;
     const hero = p.state.hero.attribute;
@@ -532,8 +531,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     return () => (
         <container>
             <text
+                id="floor-title"
                 text={floorName.value}
-                loc={[width.value, TITLE_Y]}
+                loc={[HALF_STATUS_WIDTH, TITLE_Y]}
                 anc={[0.5, 0.5]}
                 font={font1}
                 cursor="pointer"

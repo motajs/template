@@ -91,6 +91,10 @@ export class AssetBuilder implements IAssetBuilder {
         return res;
     }
 
+    waitPending(): Promise<void> {
+        return this.pending;
+    }
+
     tracked(): ITrackedAssetData {
         return this.trackedData;
     }
@@ -157,6 +161,7 @@ class TrackedAssetData
     }
 
     async then(): Promise<void> {
+        await this.builder.waitPending();
         await Promise.all([...this.promises]);
     }
 

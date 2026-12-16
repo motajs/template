@@ -6,7 +6,13 @@ import {
     useKey
 } from '@user/client-base';
 import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
-import { FaceDirection, FaceGroup } from '@user/data-common';
+import {
+    FaceDirection,
+    FaceGroup,
+    IMoverController,
+    ObjectMoveType
+} from '@user/data-common';
+import { HeroMoveCode } from '@user/data-base';
 import { ElementAnchor, ElementLocator, IActionEvent } from '@motajs/render';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
@@ -51,6 +57,15 @@ const REPLAY_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 /** 确认弹窗锚点 */
 const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
+/** 方向移动指令与朝向的映射 */
+const MOVE_COMMANDS: readonly (readonly [string, FaceDirection])[] = [
+    ['@game/up', FaceDirection.Up],
+    ['@game/right', FaceDirection.Right],
+    ['@game/down', FaceDirection.Down],
+    ['@game/left', FaceDirection.Left]
+];
+/** 长按方向键预追加下一步的单步进度阈值 */
+const KEY_QUEUE_THRESHOLD = 0.65;
 
 interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
 
@@ -89,19 +104,107 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
     });
 
+    /** 当前由方向键驱动的移动控制器 */
+    let keyMoveController: IMoverController | null = null;
+    /** 当前单步移动开始时刻 */
+    let keyStepStartTime = 0;
+    /** 当前单步移动期间是否已预追加下一步 */
+    let keyStepQueued = false;
+    /** 最近一次受阻方向，用于防止按住撞墙时每帧重复触发 */
+    let lastBlockedDir: FaceDirection = FaceDirection.Unknown;
+    /** 最近一次受阻时刻 */
+    let lastBlockedTime = 0;
+
+    const moverHook = state.hero.location.mover.addHook({
+        onStepStart: async (code, _step, _tile, mover) => {
+            const now = state.rafExcitation.payload();
+            if (code === HeroMoveCode.Step) {
+                keyStepQueued = false;
+                keyStepStartTime = now;
+                lastBlockedDir = FaceDirection.Unknown;
+            } else {
+                lastBlockedDir = mover.faceDirection;
+                lastBlockedTime = now;
+            }
+        },
+        onMoveEnd: async () => {
+            keyMoveController = null;
+            keyStepQueued = false;
+        }
+    });
+
     onUnmounted(() => {
         tipHook.unload();
+        moverHook.unload();
     });
 
     //#endregion
 
     //#region 移动与地图点击交互
 
+    /**
+     * 按按键系统的按下顺序栈查找当前最后按下的方向键，松开后自动回退到上一个按住的方向
+     */
+    const getLastHeldMoveDir = (): FaceDirection | null => {
+        const hotkeySystem = state.hotkey.system;
+        const holding = hotkeySystem.holding;
+        let latestIndex = -1;
+        let latestDir: FaceDirection | null = null;
+
+        for (const [cmdId, dir] of MOVE_COMMANDS) {
+            const cmd = hotkeySystem.getCommand(cmdId);
+            if (!cmd) continue;
+            for (const [, keys] of cmd.iterateKeyCombinations()) {
+                if (keys.length === 0) continue;
+                let maxIndex = -1;
+                let allHeld = true;
+                for (const keyCode of keys) {
+                    const idx = holding.indexOf(keyCode);
+                    if (idx === -1) {
+                        allHeld = false;
+                        break;
+                    }
+                    if (idx > maxIndex) maxIndex = idx;
+                }
+                if (allHeld && maxIndex > latestIndex) {
+                    latestIndex = maxIndex;
+                    latestDir = dir;
+                }
+            }
+        }
+        return latestDir;
+    };
+
     const moveHero = async (dir: FaceDirection) => {
-        await state.pathfinding.interrupt();
+        const activeDir = getLastHeldMoveDir() ?? dir;
         const mover = state.hero.location.mover;
+        const now = state.rafExcitation.payload();
+        // 正在由方向键连续移动时，单步达到阈值后预追加下一步以无缝衔接并保持行走动画连续
+        if (keyMoveController && !keyMoveController.done) {
+            if (
+                !keyStepQueued &&
+                now - keyStepStartTime >=
+                    mover.currentSpeed * KEY_QUEUE_THRESHOLD
+            ) {
+                keyMoveController.push({
+                    type: ObjectMoveType.Dir,
+                    move: activeDir
+                });
+                keyStepQueued = true;
+            }
+            return;
+        }
+        if (
+            lastBlockedDir === activeDir &&
+            now - lastBlockedTime < mover.currentSpeed
+        ) {
+            return;
+        }
+        await state.pathfinding.interrupt();
         if (mover.moving) return;
-        mover.clear().step(dir, 1).start();
+        keyStepQueued = false;
+        keyStepStartTime = state.rafExcitation.payload();
+        keyMoveController = mover.clear().step(activeDir, 1).start();
     };
 
     const turnHero = () => {

@@ -4,6 +4,7 @@
     "titleImage": "bg.jpg",
     "titleBGM": "bgm.opus",
     "heroImage": "hero.png",
+    "heroImages": ["hero.png"],
     "statusBarItems": [
         "enableHP",
         "enableAtk",

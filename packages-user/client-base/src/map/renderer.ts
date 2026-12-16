@@ -217,6 +217,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.gl = this.canvas.getContext('webgl2')!;
         this.transform = new Transform();
         this.transform.bind(this);
+        this.manager = config.manager;
         // 上下文初始化要依赖于 offsetPool，因此提前调用
         const offsetPool = this.getOffsetPool();
         this.offsetPool = offsetPool;
@@ -225,7 +226,6 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             v => v / data.tileTextureWidth
         );
         this.contextData = data;
-        this.manager = config.manager;
         this.vertex = new MapVertexGenerator(this, data, config);
         this.autotile = this.manager.autotile;
         this.viewport = new MapViewport(this);
@@ -491,6 +491,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.resizeLayer();
         this.vertex.updateLayerArray();
         this.vertex.resizeMap();
+        this.viewport.updateTransform(this.viewport.transform);
+        if (map) {
+            const bg = map.getBackground();
+            if (bg > 0) {
+                this.setTileBackground(bg);
+            }
+        }
+        this.updateRequired = true;
     }
 
     hasLayer(layer: IMapLayer): boolean {
@@ -625,6 +633,17 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.sortedLayers.forEach(v => {
             this.vertex.updateArea(v, 0, 0, this.mapWidth, this.mapHeight);
         });
+        if (this.overlayBlocks.size > 0) {
+            this.vertex.updateOverlayList([...this.overlayBlocks], true);
+        }
+        this.updateBackgroundVertex(
+            this.gl,
+            this.contextData,
+            this.contextData.backgroundWidth,
+            this.contextData.backgroundHeight
+        );
+        this.viewport.updateTransform(this.viewport.transform);
+        this.updateRequired = true;
     }
 
     setCellSize(width: number, height: number): void {
@@ -1219,7 +1238,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     ) {
         const w = this.backUseImageSize ? width : this.backRenderWidth;
         const h = this.backUseImageSize ? height : this.backRenderHeight;
-        if (w === 0 || h === 0) return;
+        if (
+            w === 0 ||
+            h === 0 ||
+            this.renderWidth === 0 ||
+            this.renderHeight === 0
+        ) {
+            return;
+        }
         const mapRenderWidth = this.mapWidth * this.cellWidth;
         const mapRenderHeight = this.mapHeight * this.cellHeight;
         const vx = mapRenderWidth / w;
@@ -1360,6 +1386,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         data: IContextData
     ) {
         if (!this.backgroundDirty || this.backgroundPending) return;
+        this.backgroundDirty = false;
         this.backgroundPending = true;
         const { backgroundTexture } = data;
         // 根据背景类型使用不同贴图
@@ -1582,7 +1609,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             const end = Math.min(v.endIndex, dynamicStart);
             const count = end - v.startIndex;
             if (count <= 0) return;
-            const s = v.startIndex * INSTANCED_COUNT;
+            const s = v.startIndex * INSTANCED_COUNT * 4;
             const o1 = s + 0;
             const o2 = o1 + 4 * 4;
             const o3 = o2 + 4 * 4;
@@ -1890,6 +1917,11 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     needUpdate(): boolean {
+        const assetDirty =
+            this.assetData !== null &&
+            (!this.assetData.hasMark(this.contextData.tileTextureMark) ||
+                this.assetData.dirtySince(this.contextData.tileTextureMark)
+                    .size > 0);
         return (
             this.updateRequired ||
             this.needUpdateFrameCounter ||
@@ -1897,7 +1929,8 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             this.needUpdateTransform ||
             this.vertex.dynamicRenderDirty ||
             this.vertex.isOverlayDirty() ||
-            this.needUpdateOffsetPool
+            this.needUpdateOffsetPool ||
+            assetDirty
         );
     }
 
