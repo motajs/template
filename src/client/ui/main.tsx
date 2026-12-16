@@ -64,8 +64,6 @@ const MOVE_COMMANDS: readonly (readonly [string, FaceDirection])[] = [
     ['@game/down', FaceDirection.Down],
     ['@game/left', FaceDirection.Left]
 ];
-/** 长按方向键预追加下一步的单步进度阈值 */
-const KEY_QUEUE_THRESHOLD = 0.65;
 
 interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
 
@@ -106,41 +104,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
 
     /** 当前由方向键驱动的移动控制器 */
     let keyMoveController: IMoverController | null = null;
-    /** 当前单步移动开始时刻 */
-    let keyStepStartTime = 0;
-    /** 当前单步移动期间是否已预追加下一步 */
-    let keyStepQueued = false;
     /** 最近一次受阻方向，用于防止按住撞墙时每帧重复触发 */
     let lastBlockedDir: FaceDirection = FaceDirection.Unknown;
     /** 最近一次受阻时刻 */
     let lastBlockedTime = 0;
-
-    const moverHook = state.hero.location.mover.addHook({
-        onStepStart: async (code, _step, _tile, mover) => {
-            const now = state.rafExcitation.payload();
-            if (code === HeroMoveCode.Step) {
-                keyStepQueued = false;
-                keyStepStartTime = now;
-                lastBlockedDir = FaceDirection.Unknown;
-            } else {
-                lastBlockedDir = mover.faceDirection;
-                lastBlockedTime = now;
-            }
-        },
-        onMoveEnd: async () => {
-            keyMoveController = null;
-            keyStepQueued = false;
-        }
-    });
-
-    onUnmounted(() => {
-        tipHook.unload();
-        moverHook.unload();
-    });
-
-    //#endregion
-
-    //#region 移动与地图点击交互
 
     /**
      * 按按键系统的按下顺序栈查找当前最后按下的方向键，松开后自动回退到上一个按住的方向
@@ -175,25 +142,44 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         return latestDir;
     };
 
+    const moverHook = state.hero.location.mover.addHook({
+        onStepStart: async (code, _step, _tile, mover) => {
+            if (code === HeroMoveCode.Step) {
+                lastBlockedDir = FaceDirection.Unknown;
+            } else {
+                lastBlockedDir = mover.faceDirection;
+                lastBlockedTime = state.rafExcitation.payload();
+            }
+        },
+        onBeforeMoveEnd: async (_tile, _mover, controller) => {
+            if (controller !== keyMoveController) return;
+            const nextDir = getLastHeldMoveDir();
+            if (nextDir === null) return;
+            controller.push({
+                type: ObjectMoveType.Dir,
+                move: nextDir
+            });
+        },
+        onMoveEnd: async () => {
+            keyMoveController = null;
+        }
+    });
+
+    onUnmounted(() => {
+        tipHook.unload();
+        moverHook.unload();
+    });
+
+    //#endregion
+
+    //#region 移动与地图点击交互
+
     const moveHero = async (dir: FaceDirection) => {
         const activeDir = getLastHeldMoveDir() ?? dir;
         const mover = state.hero.location.mover;
+        // 正在由方向键连续移动时交由 onBeforeMoveEnd 在当前步结束瞬间决定是否追加下一步
+        if (keyMoveController && !keyMoveController.done) return;
         const now = state.rafExcitation.payload();
-        // 正在由方向键连续移动时，单步达到阈值后预追加下一步以无缝衔接并保持行走动画连续
-        if (keyMoveController && !keyMoveController.done) {
-            if (
-                !keyStepQueued &&
-                now - keyStepStartTime >=
-                    mover.currentSpeed * KEY_QUEUE_THRESHOLD
-            ) {
-                keyMoveController.push({
-                    type: ObjectMoveType.Dir,
-                    move: activeDir
-                });
-                keyStepQueued = true;
-            }
-            return;
-        }
         if (
             lastBlockedDir === activeDir &&
             now - lastBlockedTime < mover.currentSpeed
@@ -202,8 +188,6 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         await state.pathfinding.interrupt();
         if (mover.moving) return;
-        keyStepQueued = false;
-        keyStepStartTime = state.rafExcitation.payload();
         keyMoveController = mover.clear().step(activeDir, 1).start();
     };
 
@@ -244,6 +228,9 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const map = state.hero.location.map;
         if (!map) return;
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+        if (keyMoveController && !keyMoveController.done) {
+            await keyMoveController.stop();
+        }
         await state.pathfinding.interrupt();
         state.pathfinding.moveTo({ x, y });
     };

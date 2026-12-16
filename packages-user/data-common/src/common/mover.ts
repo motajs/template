@@ -179,6 +179,19 @@ export interface IObjectMoverHooks<T extends IObjectMovable> extends IHookBase {
     onMoveEnd?(tile: T, mover: IObjectMover<T>): Promise<void>;
 
     /**
+     * 当最后一步执行完毕且移动队列已清空、即将进入移动结束结算前触发。
+     * 可在此钩子中通过 `controller.push` 追加后续步骤，从而延续当前移动而不触发 `onMoveEnd`
+     * @param tile 移动器绑定的图块
+     * @param mover 当前移动器
+     * @param controller 当前移动控制器
+     */
+    onBeforeMoveEnd?(
+        tile: T,
+        mover: IObjectMover<T>,
+        controller: Readonly<IMoverController>
+    ): Promise<void>;
+
+    /**
      * 当单步移动开始前触发，此时对象坐标仍为移动前坐标
      * @param code 当前步移动代码
      * @param step 当前步骤
@@ -660,6 +673,13 @@ export abstract class ObjectMover<T extends IObjectMovable>
                 hook.onStepEnd?.(code, step, this.tile, this)
             );
             await Promise.all(stepEndHooks);
+            if (!this.moving || this.shouldStop) break;
+            if (queue.length === 0) {
+                const beforeEndHooks = this.forEachHook(hook =>
+                    hook.onBeforeMoveEnd?.(this.tile, this, controller)
+                );
+                await Promise.all(beforeEndHooks);
+            }
         }
 
         // 移动结束
