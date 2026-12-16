@@ -73,7 +73,7 @@
     },
     "flag": {
         "flyNearStair": false,
-        "flyRecordPosition": true,
+        "flyRecordLocation": true,
         "itemHint": true,
         "enableNegativeDamage": false,
         "betweenDamageMax": true,

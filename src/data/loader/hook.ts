@@ -10,6 +10,11 @@ import {
 
 export interface IDefaultDataLoaderHook extends IMotaDataLoaderHooks {
     /**
+     * 等待所有已注册的地图自定义加载任务全部完成
+     */
+    waitLoaded(): Promise<void>;
+
+    /**
      * 获取所有已加载的地图原始数据
      */
     getLoadedMaps(): readonly IMapRawData[];
@@ -18,6 +23,12 @@ export interface IDefaultDataLoaderHook extends IMotaDataLoaderHooks {
 export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
     /** 当前已加载完成的地图 */
     private readonly loadedMaps: IMapRawData[] = [];
+    /** 等待全部地图任务完成的 Promise */
+    private pendingLoad: Promise<void> = Promise.resolve();
+
+    waitLoaded(): Promise<void> {
+        return this.pendingLoad;
+    }
 
     getLoadedMaps(): readonly IMapRawData[] {
         return this.loadedMaps;
@@ -64,8 +75,9 @@ export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
             });
             tasks.push(task);
         }
-        const maps = await Promise.all(tasks);
-        this.loadedMaps.length = 0;
-        this.loadedMaps.push(...maps);
+        this.pendingLoad = Promise.all(tasks).then(maps => {
+            this.loadedMaps.length = 0;
+            this.loadedMaps.push(...maps);
+        });
     }
 }

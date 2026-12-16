@@ -73,6 +73,8 @@ export class ClientLoaderHook implements IClientLoaderHook {
     private readonly sounds: Map<string, Uint8Array> = new Map();
     /** 所捕获的 bgm 列表 */
     private readonly bgms: Map<string, string> = new Map();
+    /** 等待全部资源加载任务完成的 Promise */
+    private pendingLoad: Promise<void> = Promise.resolve();
 
     async onExtraConfigLoaded(loader: IMotaDataLoader): Promise<void> {
         const client = loader.getConfig<IClientConfig>('client');
@@ -84,9 +86,13 @@ export class ClientLoaderHook implements IClientLoaderHook {
 
         const textureFile = loader.getConfig<ITextureListFile>('texture-list');
         if (textureFile) {
+            const scheduledTextures = new Set<string>();
             for (const entry of textureFile.textures) {
                 const source = entry.source;
-                if (this.bitmaps.has(source)) continue;
+                if (this.bitmaps.has(source) || scheduledTextures.has(source)) {
+                    continue;
+                }
+                scheduledTextures.add(source);
                 const url = `content/${client.content.textureDir}/${source}`;
                 const task = loader
                     .addCustomContent<ImageBitmap, LoadDataType.Blob>({
@@ -108,9 +114,7 @@ export class ClientLoaderHook implements IClientLoaderHook {
             for (const audio of audioList) {
                 const url = `content/${client.content.audioDir}/${audio.source}`;
                 if (audio.type === ClientAudioType.BGM) {
-                    const resolved = import.meta.env.DEV
-                        ? `${import.meta.env.BASE_URL}src/${url}`
-                        : `${import.meta.env.BASE_URL}${url}`;
+                    const resolved = `${import.meta.env.BASE_URL}${url}`;
                     this.bgms.set(audio.source, resolved);
                 } else {
                     const task = loader
@@ -128,10 +132,11 @@ export class ClientLoaderHook implements IClientLoaderHook {
             }
         }
 
-        await Promise.all(tasks);
+        this.pendingLoad = Promise.all(tasks).then(() => void 0);
     }
 
     async registerAll(state: IClientCore): Promise<void> {
+        await this.pendingLoad;
         const textureFile =
             state.loader.getConfig<ITextureListFile>('texture-list');
         let imageIndex = 0;

@@ -129,6 +129,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         }
 
         // 注册并初始化所有楼层地图
+        await this.loaderHook.waitLoaded();
         const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
         state.maps.setMapList(mapList);
         for (const map of this.loaderHook.getLoadedMaps()) {

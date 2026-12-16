@@ -1,7 +1,7 @@
 // Type: packages-user/client-modules/src/common.ts IClientConfig
 // --- SYSTEM PREFIX END --- //
 {
-    "titleImage": "title.jpg",
+    "titleImage": "bg.jpg",
     "titleBGM": "bgm.opus",
     "heroImage": "hero.png",
     "statusBarItems": [

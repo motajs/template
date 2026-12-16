@@ -86,17 +86,11 @@ export class MotaDataLoader
     }
 
     /**
-     * 解析加载路径，根据运行环境确认应当使用什么路径格式
+     * 解析加载路径，统一从静态资源根目录加载
      * @param url 加载路径
      */
     private resolveURL(url: string) {
-        if (import.meta.env.DEV) {
-            // 开发时 content 文件都在 src 文件夹下，因此前置 src
-            return `${import.meta.env.BASE_URL}src/${url}`;
-        } else {
-            // 而构建后就会把文件移动至游戏根目录下，因此不需要前置 src
-            return `${import.meta.env.BASE_URL}${url}`;
-        }
+        return `${import.meta.env.BASE_URL}${url}`;
     }
 
     async *start(): AsyncIterable<number> {
