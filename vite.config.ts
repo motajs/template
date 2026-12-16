@@ -42,8 +42,8 @@ export default defineConfig({
             ...aliases,
             ...aliasesUser,
             {
-                find: '@/',
-                replacement: path.resolve(__dirname, 'src/')
+                find: '@',
+                replacement: path.resolve(__dirname, 'src')
             }
         ]
     },
