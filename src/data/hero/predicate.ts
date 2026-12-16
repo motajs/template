@@ -57,10 +57,10 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
             let canEnter = true;
             const currRaw = curr?.static?.raw();
             const nextRaw = next?.static?.raw();
-            if (currRaw?.pass.onlyEvents) {
+            if (currRaw && !currRaw.pass.onlyEvents) {
                 canLeave = !!(leaveMask & currRaw.pass.outPass);
             }
-            if (nextRaw?.pass.onlyEvents) {
+            if (nextRaw && !nextRaw.pass.onlyEvents) {
                 canEnter = !!(enterMask & nextRaw.pass.inPass);
             }
             if (!canLeave || !canEnter) return false;
