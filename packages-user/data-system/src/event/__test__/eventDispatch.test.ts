@@ -184,6 +184,7 @@ function createFixture(
         floorId: string | undefined;
     } = { x: 0, y: 0, floorId: 'F1' };
     const state: Record<string, unknown> = {
+        tileStore,
         maps,
         hero: { location: heroLocation },
         eventStore: store,

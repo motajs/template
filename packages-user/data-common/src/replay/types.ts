@@ -20,7 +20,19 @@ export const enum ReplayCode {
     /** 卸下装备 */
     Unequip,
     /** 轻按拾取面前道具 */
-    Pick
+    Pick,
+    /** 被动：事件选择框选项 */
+    Choice,
+    /** 被动：事件确认框选择 */
+    Confirm,
+    /** 被动：事件输入框输入 */
+    Input,
+    /** 被动：事件等待交互结果 */
+    Wait,
+    /** 被动：商店购入道具 */
+    ShopBuy,
+    /** 被动：商店售出道具 */
+    ShopSell
 }
 
 export const enum ReplayCommandType {

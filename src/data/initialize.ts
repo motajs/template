@@ -16,6 +16,7 @@ import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import * as itemEffects from '@/content/item';
 import { ICombatWeakHandler, initializeEnemy } from './enemy';
 import { initializeReplay } from './replay';
+import { registerCoreDataEvents } from './event';
 import { logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
 import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
@@ -69,6 +70,7 @@ export class MainDataPlugin implements IDataMainPlugin {
 
         // 录像与状态重置器初始化
         initializeReplay(state);
+        registerCoreDataEvents(state);
         this.reseter = new CoreStateReseter(state);
 
         // 存档初始化

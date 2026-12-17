@@ -24,6 +24,9 @@ export class EventExecutor
     mode: EventExecuteMode = EventExecuteMode.Normal;
     reduce: EventReduceMode = EventReduceMode.NoReduce;
 
+    /** 中止代次，调用 abortAll 时自增，用于终止进行中的事件序列 */
+    private abortEpoch: number = 0;
+
     constructor(
         readonly interpreter: AnonTokyoInterpreter,
         private readonly storeRef: () => IGameEventStore | null
@@ -75,10 +78,12 @@ export class EventExecutor
         events: IGameEventInvocation[],
         param: IBlockEventParam
     ): Promise<R> {
+        const epoch = this.abortEpoch;
         this.forEachHook(hook => hook.onBeforeExecuteEvent?.(events, param));
         // 事件执行
         const results: any[] = [];
         for (const invocation of events) {
+            if (this.abortEpoch !== epoch) break;
             const id = invocation.id;
             const store = this.storeRef();
             if (!store) {
@@ -95,6 +100,7 @@ export class EventExecutor
             if (event.trigger !== invocation.env.trigger) continue;
 
             const result = await event.execute(param, invocation.env);
+            if (this.abortEpoch !== epoch) break;
             results.push(result);
 
             // 执行模式
@@ -110,5 +116,10 @@ export class EventExecutor
             hook.onAfterExecuteEvent?.(events, param, reduced)
         );
         return reduced;
+    }
+
+    abortAll(): void {
+        this.abortEpoch++;
+        this.interpreter.abortAll();
     }
 }

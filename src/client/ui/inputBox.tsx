@@ -291,7 +291,7 @@ export function getInput(
     text: string,
     loc: ElementLocator,
     width: number,
-    props?: InputBoxProps
+    props?: Partial<InputBoxProps>
 ) {
     return new Promise<string>(res => {
         const instance = controller.open(
@@ -328,7 +328,7 @@ export async function getInputNumber(
     text: string,
     loc: ElementLocator,
     width: number,
-    props?: InputBoxProps
+    props?: Partial<InputBoxProps>
 ) {
     const value = await getInput(controller, text, loc, width, props);
     return parseFloat(value);

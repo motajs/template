@@ -11,7 +11,11 @@ import {
     IGameEventStore,
     IReadonlyGameEvent
 } from '@user/data-common';
-import { AnonTokyoInterpreter } from '@motajs/anon-tokyo';
+import {
+    AnonTokyoInterpreter,
+    BuiltInFallback,
+    BuiltInFunction
+} from '@motajs/anon-tokyo';
 
 export const enum BlockEventType {
     /** 普通事件类型，一般是手动触发的 */
@@ -91,18 +95,30 @@ export const enum EventReduceMode {
     AndReduce
 }
 
-export type GameEventBuiltinFunction = (
-    param: IBlockEventParam,
-    env: IBlockEventEnv
-) => any;
+export type EventAsyncCanceler = () => void | Promise<void>;
 
-export interface IGameEventInit {
+export interface IEventAsyncManager {
     /**
-     * 向事件系统添加内建函数
-     * @param name 函数名称
-     * @param func 函数内容
+     * 获取当前仍在运行中的后台异步任务数量
      */
-    addBuiltinFunction(name: string, func: GameEventBuiltinFunction): void;
+    size(): number;
+
+    /**
+     * 登记一个后台异步任务，任务兑现或拒绝后会自动移出登记表
+     * @param task 后台任务对应的 Promise
+     * @param cancel 可选的取消回调，在调用 stopAll 时触发
+     */
+    track(task: Promise<unknown>, cancel?: EventAsyncCanceler): void;
+
+    /**
+     * 等待所有已登记的后台异步任务全部完成
+     */
+    waitAll(): Promise<void>;
+
+    /**
+     * 触发全部已登记任务的取消回调并清空登记表
+     */
+    stopAll(): Promise<void>;
 }
 
 export interface IGameEventExecutorHooks extends IHookBase {
@@ -158,11 +174,18 @@ export interface IGameEventExecutor extends IHookable<IGameEventExecutorHooks> {
         events: IGameEventInvocation[],
         param: IBlockEventParam
     ): Promise<R>;
+
+    /**
+     * 中止当前正在运行中的全部事件执行流程
+     */
+    abortAll(): void;
 }
 
 export interface IGameEventSystem extends IDataBaseExtended {
     /** 游戏事件执行器 */
     readonly executor: IGameEventExecutor;
+    /** 后台异步事件任务管理器 */
+    readonly asyncManager: IEventAsyncManager;
     /** 事件系统使用的存储器 */
     readonly store: IGameEventStore | null;
 
@@ -171,6 +194,41 @@ export interface IGameEventSystem extends IDataBaseExtended {
      * @param store 事件存储器
      */
     useStore(store: IGameEventStore | null): void;
+
+    /**
+     * 动态注册单个事件内建函数，若同名已存在则会覆盖
+     * @param func 内建函数对象
+     */
+    registerBuiltIn(func: BuiltInFunction<any, any>): void;
+
+    /**
+     * 批量动态注册事件内建函数，若同名已存在则会覆盖
+     * @param funcs 内建函数数组
+     */
+    registerBuiltIns(funcs: ReadonlyArray<BuiltInFunction<any, any>>): void;
+
+    /**
+     * 注销指定名称的事件内建函数
+     * @param name 内建函数名称
+     */
+    unregisterBuiltIn(name: string): boolean;
+
+    /**
+     * 判断指定名称的事件内建函数是否已注册
+     * @param name 内建函数名称
+     */
+    hasBuiltIn(name: string): boolean;
+
+    /**
+     * 设置未注册事件内建函数的回退处理器，传入 null 表示关闭回退
+     * @param fallback 回退处理器
+     */
+    setFallback(fallback: BuiltInFallback | null): void;
+
+    /**
+     * 中止所有正在执行中的事件以及已登记的后台异步任务
+     */
+    abortAll(): Promise<void>;
 
     /**
      * 收集指定图层在指定坐标下的所有事件，按照先点事件，后图块事件的顺序排序，

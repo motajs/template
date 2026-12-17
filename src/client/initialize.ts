@@ -13,8 +13,16 @@ import {
     DEBUG_VARIATOR,
     VARIATOR_DEBUG_SPEED,
     DEBUG_DIVIDER,
-    DIVIDER_DEBUG_DIVIDER
+    DIVIDER_DEBUG_DIVIDER,
+    MAIN_CLIENT_PLUGIN_ID
 } from './constant';
+import {
+    IMapViewportEventController,
+    IScreenEffectController,
+    MapViewportEventController,
+    ScreenEffectController
+} from './effect';
+import { registerClientEvents } from './event';
 import { ClientLoaderHook, IClientLoaderHook } from './loader';
 import {
     GLOBAL_SETTINGS_KEY,
@@ -24,10 +32,20 @@ import {
 import { initializeClientHooks } from './hook';
 import { MainBackgroundUI } from './ui/background';
 
-export class MainClientPlugin implements IClientPluginDefine {
-    id: string = 'main-client-plugin';
+export interface IMainClientPlugin extends IClientPluginDefine {
+    /** 画面特效控制器（幕布、闪屏与震屏） */
+    readonly screenEffect: IScreenEffectController;
+    /** 地图视口控制器 */
+    readonly viewportController: IMapViewportEventController;
+}
+
+export class MainClientPlugin implements IMainClientPlugin {
+    id: string = MAIN_CLIENT_PLUGIN_ID;
     clientDeps: readonly string[] = [];
     dataDeps: readonly string[] = [];
+
+    screenEffect!: IScreenEffectController;
+    viewportController!: IMapViewportEventController;
 
     /** 加载器钩子 */
     private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
@@ -67,9 +85,15 @@ export class MainClientPlugin implements IClientPluginDefine {
             window.addEventListener('resize', updateScale);
         }
 
-        // 初始化快捷键、系统设置项与主 UI 背景
+        // 初始化快捷键、系统设置项、画面特效与渲染端事件
         initializeHotkey(state);
         initializeSettings(state);
+        this.screenEffect = new ScreenEffectController(state.rafExcitation);
+        this.viewportController = new MapViewportEventController(
+            state.mainMapRenderer,
+            state.rafExcitation
+        );
+        registerClientEvents(state, this.screenEffect, this.viewportController);
         state.mainUIController.setBackground(MainBackgroundUI, {});
     }
 

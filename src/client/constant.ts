@@ -4,6 +4,8 @@ import { MAIN_HEIGHT, MAIN_WIDTH } from './uiConstant';
 
 //#region 常规配置
 
+/** 渲染端主插件标识 */
+export const MAIN_CLIENT_PLUGIN_ID = 'main-client-plugin';
 /** 渲染端的渲染画布，不懂的话就不要动 */
 export const RENDER_CANVAS = '#render-main';
 /** 渲染端核心配置对象，不懂的话就不要动 */

@@ -5,7 +5,8 @@ import {
     TipExpose,
     useKey
 } from '@user/client-base';
-import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
+import { IClientCore } from '@user/client-modules';
+import { defineComponent, inject, onMounted, onUnmounted, ref } from 'vue';
 import {
     FaceDirection,
     FaceGroup,
@@ -23,6 +24,8 @@ import {
     FULL_LOC,
     HALF_HEIGHT,
     HALF_WIDTH,
+    IMainClientPlugin,
+    MAIN_CLIENT_PLUGIN_ID,
     MAIN_HEIGHT,
     MAIN_WIDTH,
     MAP_HEIGHT,
@@ -77,6 +80,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const mainMapRenderer = props.state.mainMapRenderer;
     /** 游戏状态对象 */
     const state = props.state;
+    /** 渲染端核心对象，用于读取画面特效控制器 */
+    const clientCore = inject<IClientCore>('@default/state');
+    const mainClientPlugin = clientCore?.getClientPlugin<IMainClientPlugin>(
+        MAIN_CLIENT_PLUGIN_ID
+    );
+    const screenEffect = mainClientPlugin?.plugin.screenEffect ?? null;
     /** 提示组件引用 */
     const tipRef = ref<TipExpose>();
 
@@ -318,7 +327,13 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             />
             <container
                 id="map-draw"
-                loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
+                loc={[
+                    STATUS_BAR_WIDTH +
+                        (screenEffect ? screenEffect.vibrateOffsetX.value : 0),
+                    screenEffect ? screenEffect.vibrateOffsetY.value : 0,
+                    MAP_WIDTH,
+                    MAP_HEIGHT
+                ]}
                 zIndex={10}
                 noanti
             >
@@ -337,6 +352,30 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
                     {state.mainTextboxManager.ui.render()}
                 </container>
+                {screenEffect ? (
+                    <g-rect
+                        id="main-curtain"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={15}
+                        fill
+                        noevent
+                        fillStyle={screenEffect.curtainColor.value}
+                        alpha={screenEffect.curtainAlpha.value}
+                        hidden={screenEffect.curtainAlpha.value <= 0}
+                    />
+                ) : null}
+                {screenEffect ? (
+                    <g-rect
+                        id="main-flash"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={16}
+                        fill
+                        noevent
+                        fillStyle={screenEffect.flashColor.value}
+                        alpha={screenEffect.flashAlpha.value}
+                        hidden={screenEffect.flashAlpha.value <= 0}
+                    />
+                ) : null}
                 {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}
                 <Tip
                     ref={tipRef}

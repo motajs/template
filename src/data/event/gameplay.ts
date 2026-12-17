@@ -1,0 +1,117 @@
+import { BuiltInFunction } from '@motajs/anon-tokyo';
+import { IEnemyAttr } from '@user/data-common';
+import { ICoreState } from '@user/data-state';
+import { IBlockEventEnv } from '@user/data-system';
+import { isNil } from 'lodash-es';
+import { IShopPlugin } from '../plugin/shop';
+import {
+    IBattleEventParam,
+    IDisableShopEventParam,
+    ISetEnemyEventParam,
+    ISetGlobalFlagEventParam,
+    ISetGlobalValueEventParam
+} from './types';
+
+export class EventBattle implements BuiltInFunction<
+    IBattleEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'battle';
+
+    constructor(private readonly state: ICoreState) {}
+
+    async func(param: IBattleEventParam) {
+        if (!isNil(param.x) && !isNil(param.y)) {
+            const view = this.state.enemyContext.getEnemyByLoc(
+                param.x,
+                param.y
+            );
+            if (!view) return null;
+            return this.state.combat.battle(view, param.force ?? true);
+        }
+
+        if (!isNil(param.enemy)) {
+            const enemy = this.state.enemyManager.createEnemy(param.enemy);
+            if (!enemy) return null;
+            return this.state.combat.battleComputed(enemy);
+        }
+
+        return null;
+    }
+}
+
+export class EventSetEnemy implements BuiltInFunction<
+    ISetEnemyEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setEnemy';
+
+    func(param: ISetEnemyEventParam, env: IBlockEventEnv) {
+        env.state.enemyManager.modifyPrefabAttribute(param.enemy, prefab => {
+            if (param.attr) {
+                for (const key of Object.keys(
+                    param.attr
+                ) as (keyof IEnemyAttr)[]) {
+                    const value = param.attr[key];
+                    if (isNil(value)) continue;
+                    prefab.setAttribute(key, value as never);
+                }
+            }
+            if (param.add) {
+                for (const key of Object.keys(param.add) as SelectKey<
+                    IEnemyAttr,
+                    number
+                >[]) {
+                    const delta = param.add[key];
+                    if (isNil(delta)) continue;
+                    prefab.addAttribute(key, delta);
+                }
+            }
+            return prefab;
+        });
+    }
+}
+
+export class EventDisableShop implements BuiltInFunction<
+    IDisableShopEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'disableShop';
+
+    constructor(private readonly state: ICoreState) {}
+
+    func(param: IDisableShopEventParam) {
+        const plugin =
+            this.state.getDataPlugin<IShopPlugin>('data-shop-plugin');
+        if (!plugin) return;
+
+        const manager = plugin.plugin.manager;
+        if (param.enabled) {
+            manager.enableShop(param.id);
+        } else {
+            manager.disableShop(param.id);
+        }
+    }
+}
+
+export class EventSetGlobalValue implements BuiltInFunction<
+    ISetGlobalValueEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setGlobalValue';
+
+    func(param: ISetGlobalValueEventParam, env: IBlockEventEnv) {
+        env.state.flags.setFieldValue(param.key, param.value);
+    }
+}
+
+export class EventSetGlobalFlag implements BuiltInFunction<
+    ISetGlobalFlagEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setGlobalFlag';
+
+    func(param: ISetGlobalFlagEventParam, env: IBlockEventEnv) {
+        env.state.flags.setFieldValue(param.key, param.value);
+    }
+}

@@ -63,7 +63,11 @@ import {
 } from './types';
 import { IPluginOrderResult, orderPlugins } from './plugin';
 import { IMotaDataLoader, MotaDataLoader } from './loader';
+import { BuiltInFallback } from '@motajs/anon-tokyo';
 import { CoreStateMetadata } from './meta';
+
+/** 数据端无头模式下的默认事件回退处理器，安全忽略未注册的事件函数 */
+const DEFAULT_HEADLESS_EVENT_FALLBACK: BuiltInFallback = () => void 0;
 
 export class CoreState
     extends Hookable<IDataCommonHooks>
@@ -134,7 +138,13 @@ export class CoreState
         // L2 定义
         this.enemyContext = new EnemyContext<IEnemyAttr, IHeroAttr>(this);
         this.combat = new CombatFlow(this);
-        this.eventSystem = new GameEventSystem(this, config.events);
+        const eventFallback =
+            config.eventFallback ?? DEFAULT_HEADLESS_EVENT_FALLBACK;
+        this.eventSystem = new GameEventSystem(
+            this,
+            config.events,
+            eventFallback
+        );
         this.pathfinding = new PathfindingSystem(this);
 
         // L3 定义

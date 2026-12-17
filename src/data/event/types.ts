@@ -1,19 +1,39 @@
-import { ObjectMoveStep } from '@user/data-common';
+import {
+    EventTrigger,
+    FaceDirection,
+    IEnemyAttr,
+    ObjectMoveStep
+} from '@user/data-common';
 import { Statement } from '@motajs/anon-tokyo';
 
-//#region 地图控制
+//#region 地图与门控制
 
-/** 事件：设置图块 */
 export interface ISetBlockEventParam {
     /** 横坐标 */
     readonly x: number;
     /** 纵坐标 */
     readonly y: number;
-    /** 要设置为的图块 */
+    /** 要设置为的图块数字或 id */
     readonly tile: number | string;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
 }
 
-/** 事件：移动图块 */
+export interface ISetBgFgBlockEventParam {
+    /** 目标图层别名，如 bg、bg2、fg、fg2 */
+    readonly layer: string;
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+    /** 要设置为的图块数字或 id */
+    readonly tile: number | string;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+}
+
 export interface IMoveBlockEventParam {
     /** 起始横坐标 */
     readonly x: number;
@@ -25,9 +45,37 @@ export interface IMoveBlockEventParam {
     readonly keepEvent?: boolean;
     /** 是否仅在目标位置安全时转回静态图块 */
     readonly safe?: boolean;
+    /** 可选每步移动时长（毫秒） */
+    readonly time?: number;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
 }
 
-/** 事件：删除图块 */
+export interface IJumpBlockEventParam {
+    /** 起始横坐标 */
+    readonly x: number;
+    /** 起始纵坐标 */
+    readonly y: number;
+    /** 目标横坐标 */
+    readonly toX: number;
+    /** 目标纵坐标 */
+    readonly toY: number;
+    /** 是否使用相对坐标 */
+    readonly rel?: boolean;
+    /** 可选跳跃时长（毫秒） */
+    readonly time?: number;
+    /** 是否保留图块的图块事件 */
+    readonly keepEvent?: boolean;
+    /** 是否仅在目标位置安全时转回静态图块 */
+    readonly safe?: boolean;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
 export interface IRemoveBlockEventParam {
     /** 横坐标 */
     readonly x: number;
@@ -35,32 +83,199 @@ export interface IRemoveBlockEventParam {
     readonly y: number;
     /** 是否一并删除动态图块 */
     readonly dynamic?: boolean;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
+}
+
+export interface ITurnBlockEventParam {
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+    /** 目标朝向 */
+    readonly direction: FaceDirection;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+}
+
+export interface IOpenDoorEventParam {
+    /** 门横坐标 */
+    readonly x: number;
+    /** 门纵坐标 */
+    readonly y: number;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface ICloseDoorEventParam {
+    /** 门横坐标 */
+    readonly x: number;
+    /** 门纵坐标 */
+    readonly y: number;
+    /** 门图块数字或 id */
+    readonly tile: number | string;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
 }
 
 //#endregion
 
 //#region 玩家控制
 
-/** 事件：按步骤移动勇士 */
 export interface IMoveHeroEventParam {
     /** 移动步骤 */
     readonly steps: readonly ObjectMoveStep[];
+    /** 可选每步移动时长（毫秒） */
+    readonly time?: number;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
 }
 
-/** 事件：向前移动一步 */
-export interface IStepHeroEventParam {}
+export interface IStepHeroEventParam {
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface IJumpHeroEventParam {
+    /** 目标横坐标 */
+    readonly x: number;
+    /** 目标纵坐标 */
+    readonly y: number;
+    /** 是否使用相对坐标 */
+    readonly rel?: boolean;
+    /** 可选跳跃时长（毫秒） */
+    readonly time?: number;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface IChangePosEventParam {
+    /** 目标横坐标 */
+    readonly x: number;
+    /** 目标纵坐标 */
+    readonly y: number;
+    /** 可选目标朝向 */
+    readonly direction?: FaceDirection;
+}
+
+export interface IChangeFloorEventParam {
+    /** 目标楼层 id */
+    readonly floorId: string;
+    /** 目标横坐标 */
+    readonly x: number;
+    /** 目标纵坐标 */
+    readonly y: number;
+    /** 可选目标朝向，不填保持当前朝向 */
+    readonly direction?: FaceDirection;
+}
+
+export interface IUseItemEventParam {
+    /** 道具图块数字或字符串 id */
+    readonly item: number | string;
+    /** 是否不计入录像，事件内调用默认 true */
+    readonly noRoute?: boolean;
+}
+
+export interface ILoadEquipEventParam {
+    /** 装备实例 uid，与 item 二选一，优先使用 uid */
+    readonly uid?: number;
+    /** 装备图块数字或 id，未填 uid 时取该类型首个装备实例 */
+    readonly item?: number | string;
+    /** 目标装备槽索引或名称 */
+    readonly slot: number | string;
+    /** 已装备在其他槽位时是否自动卸下，默认 true */
+    readonly autoUnload?: boolean;
+}
+
+export interface IUnloadEquipEventParam {
+    /** 要卸下的装备槽索引 */
+    readonly slot: number;
+}
 
 //#endregion
 
-//#region 事件控制
+//#region 战斗、怪物、商店与全局状态
 
-/** 事件：临时插入多个事件 */
+export interface IBattleEventParam {
+    /** 怪物图块数字或 id（未指定坐标时按模板创建独立怪物战斗） */
+    readonly enemy?: number | string;
+    /** 地图上的怪物横坐标（与 y 同时填写时按当前楼层视图战斗） */
+    readonly x?: number;
+    /** 地图上的怪物纵坐标 */
+    readonly y?: number;
+    /** 是否强制战斗（跳过战败保护），默认 true */
+    readonly force?: boolean;
+}
+
+export interface ISetEnemyEventParam {
+    /** 目标怪物图块数字或 id */
+    readonly enemy: number | string;
+    /** 直接覆写的属性键值 */
+    readonly attr?: Partial<IEnemyAttr>;
+    /** 增量修改的数值属性键值 */
+    readonly add?: Partial<Record<SelectKey<IEnemyAttr, number>, number>>;
+}
+
+export interface IDisableShopEventParam {
+    /** 商店 id */
+    readonly id: string;
+    /** 是否启用商店，默认 false（禁用） */
+    readonly enabled?: boolean;
+}
+
+export interface ISetGlobalValueEventParam {
+    /** 全局变量键名 */
+    readonly key: string;
+    /** 要设置的值 */
+    readonly value: unknown;
+}
+
+export interface ISetGlobalFlagEventParam {
+    /** 全局开关键名 */
+    readonly key: string;
+    /** 开关布尔值 */
+    readonly value: boolean;
+}
+
+//#endregion
+
+//#region 事件与异步控制
+
 export interface IInsertEventsEventParam {
     /** 事件 id 顺序 */
     readonly ids: readonly string[];
 }
 
-/** 事件：临时执行一段事件语句 */
 export type IInsertEventEventParam = Statement[];
+
+export interface ITriggerEventParam {
+    /** 目标横坐标 */
+    readonly x: number;
+    /** 目标纵坐标 */
+    readonly y: number;
+    /** 触发器类型，默认 EventTrigger.OnTouch */
+    readonly trigger?: EventTrigger;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
+}
+
+export interface ISleepEventParam {
+    /** 延时时长（毫秒） */
+    readonly time: number;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface IWaitAsyncEventParam {}
+
+export interface IStopAsyncEventParam {}
 
 //#endregion

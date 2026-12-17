@@ -1,11 +1,19 @@
 import { IGameMap, IMapLayer } from '@user/data-base';
-import { IBlockEventEnv } from '@user/data-system';
+import { EventAsyncCanceler, IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 
 /**
- * 通过环境参量获取可能的地图对象
+ * 通过环境参量或显式楼层 id 获取可能的地图对象
+ * @param env 事件运行环境
+ * @param floorId 可选目标楼层 id
  */
-export function getPossibleMap(env: IBlockEventEnv): IGameMap | null {
+export function getPossibleMap(
+    env: IBlockEventEnv,
+    floorId?: string
+): IGameMap | null {
+    if (!isNil(floorId)) {
+        return env.state.maps.getMap(floorId);
+    }
     if (env.map) return env.map;
     if (env.layer) return env.layer.map;
 
@@ -18,13 +26,54 @@ export function getPossibleMap(env: IBlockEventEnv): IGameMap | null {
 }
 
 /**
- * 通过环境参量获取可能的事件图层
+ * 通过环境参量或显式楼层/图层别名获取目标图层
+ * @param env 事件运行环境
+ * @param floorId 可选目标楼层 id
+ * @param layerAlias 可选目标图层别名
  */
-export function getPossibleLayer(env: IBlockEventEnv): IMapLayer | null {
+export function getPossibleLayer(
+    env: IBlockEventEnv,
+    floorId?: string,
+    layerAlias?: string
+): IMapLayer | null {
+    if (!isNil(layerAlias)) {
+        const map = getPossibleMap(env, floorId);
+        if (!map) return null;
+        for (const layer of map.layerList) {
+            if (layer.alias === layerAlias) return layer;
+        }
+        return null;
+    }
+
+    if (!isNil(floorId)) {
+        const map = env.state.maps.getMap(floorId);
+        return map?.eventLayer ?? null;
+    }
+
     if (env.layer) return env.layer;
 
     const map = getPossibleMap(env);
     if (map?.eventLayer) return map.eventLayer;
 
     return null;
+}
+
+/**
+ * 按同步等待或后台异步模式调度一个事件任务
+ * @param env 事件运行环境
+ * @param task 异步任务 Promise
+ * @param asyncFlag 是否在后台异步执行不阻塞后续事件
+ * @param cancel 可选的取消回调，供 stopAsync 触发
+ */
+export function runEventTask(
+    env: IBlockEventEnv,
+    task: Promise<void>,
+    asyncFlag?: boolean,
+    cancel?: EventAsyncCanceler
+): Promise<void> | void {
+    if (asyncFlag) {
+        env.system.asyncManager.track(task, cancel);
+        return;
+    }
+    return task;
 }

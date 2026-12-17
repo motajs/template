@@ -244,3 +244,15 @@ export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
 }
 
 //#endregion
+
+//#region 被动指令占位
+
+export class ReplayPassiveCommand implements IReplayCommand {
+    readonly type: ReplayCommandType = ReplayCommandType.Passive;
+
+    execute(): Promise<ReplayCommandResult> {
+        return Promise.resolve(ReplayCommandResult.Ignored);
+    }
+}
+
+//#endregion

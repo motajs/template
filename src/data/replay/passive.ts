@@ -1,0 +1,56 @@
+import {
+    IReplaySystem,
+    ReplayCode,
+    ReplayCommandResult,
+    ReplayParamValue
+} from '@user/data-common';
+
+export interface IPassiveReplayHandleResult<T> {
+    /** 被动录像步的校验与执行状态 */
+    readonly status: ReplayCommandResult;
+    /** 消费回调产出的结果值 */
+    readonly value: T;
+}
+
+export type PassiveReplayConsumer<T> = (
+    params: readonly ReplayParamValue[]
+) => IPassiveReplayHandleResult<T> | Promise<IPassiveReplayHandleResult<T>>;
+
+export interface IPassiveReplayConsumeResult<T> {
+    /** 当前是否处于回放模式 */
+    readonly replaying: boolean;
+    /** 消费成功或忽略时返回的结果值，非回放模式或失败时为 undefined */
+    readonly value: T | undefined;
+}
+
+/**
+ * 若当前正在回放，则校验下一步被动录像指令码并交由消费回调处理，
+ * 待回调完成后再按返回状态推进回放游标并触发 onStep 钩子
+ * @param replay 录像系统
+ * @param code 预期的被动录像指令码
+ * @param consumer 被动录像参数消费回调
+ */
+export async function consumePassiveReplay<T>(
+    replay: IReplaySystem,
+    code: ReplayCode,
+    consumer: PassiveReplayConsumer<T>
+): Promise<IPassiveReplayConsumeResult<T>> {
+    const sandbox = replay.sandbox;
+    if (!sandbox || !sandbox.playing) {
+        return { replaying: false, value: void 0 };
+    }
+    const handler = sandbox.getPassive();
+    if (!handler) {
+        return { replaying: true, value: void 0 };
+    }
+    if (handler.step.command !== code) {
+        await handler.next(ReplayCommandResult.Failed);
+        return { replaying: true, value: void 0 };
+    }
+    const result = await consumer(handler.step.params);
+    await handler.next(result.status);
+    if (result.status === ReplayCommandResult.Failed) {
+        return { replaying: true, value: void 0 };
+    }
+    return { replaying: true, value: result.value };
+}

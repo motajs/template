@@ -10,6 +10,7 @@ export * from './main';
 export * from './menu';
 export * from './save';
 export * from './scene';
+export * from './scrollText';
 export * from './setting';
 export * from './statistics';
 export * from './statusBar';

@@ -3,6 +3,7 @@ import { ICoreState } from '@user/data-state';
 import {
     ReplayEquip,
     ReplayMove,
+    ReplayPassiveCommand,
     ReplayPick,
     ReplayTeleport,
     ReplayUnequip,
@@ -25,6 +26,7 @@ export function initializeReplay(state: ICoreState) {
     const equip = new ReplayEquip(state);
     const unequip = new ReplayUnequip(state);
     const pick = new ReplayPick(state);
+    const passive = new ReplayPassiveCommand();
 
     replay.registerCommand(ReplayCode.Up, up);
     replay.registerCommand(ReplayCode.Right, right);
@@ -35,4 +37,12 @@ export function initializeReplay(state: ICoreState) {
     replay.registerCommand(ReplayCode.Equip, equip);
     replay.registerCommand(ReplayCode.Unequip, unequip);
     replay.registerCommand(ReplayCode.Pick, pick);
+
+    // 被动交互指令统一交由对应交互流程通过 sandbox.getPassive() 消费
+    replay.registerCommand(ReplayCode.Choice, passive);
+    replay.registerCommand(ReplayCode.Confirm, passive);
+    replay.registerCommand(ReplayCode.Input, passive);
+    replay.registerCommand(ReplayCode.Wait, passive);
+    replay.registerCommand(ReplayCode.ShopBuy, passive);
+    replay.registerCommand(ReplayCode.ShopSell, passive);
 }

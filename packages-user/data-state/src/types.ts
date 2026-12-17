@@ -3,7 +3,7 @@ import { ILoadManager, ILoadTaskStarter } from '@motajs/loader';
 import { IStateSystem } from '@user/data-system';
 import { ISaveableContent } from '@user/data-common';
 import { IMotaDataLoader } from './loader/types';
-import { BuiltInFunction } from '@motajs/anon-tokyo';
+import { BuiltInFallback, BuiltInFunction } from '@motajs/anon-tokyo';
 
 //#region 插件系统
 
@@ -83,6 +83,8 @@ export interface ICoreStateConfig {
     readonly dataPlugins: IDataPluginDefine[];
     /** 游戏的事件内建函数列表 */
     readonly events: Readonly<BuiltInFunction>[];
+    /** 未注册事件内建函数的回退处理器，不传时默认静默忽略 */
+    readonly eventFallback?: BuiltInFallback;
 }
 
 export interface ISaveableExecutor<T> {

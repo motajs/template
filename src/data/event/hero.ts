@@ -1,6 +1,17 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IBlockEventEnv } from '@user/data-system';
-import { IMoveHeroEventParam, IStepHeroEventParam } from './types';
+import { isNil } from 'lodash-es';
+import {
+    IChangeFloorEventParam,
+    IChangePosEventParam,
+    IJumpHeroEventParam,
+    ILoadEquipEventParam,
+    IMoveHeroEventParam,
+    IStepHeroEventParam,
+    IUnloadEquipEventParam,
+    IUseItemEventParam
+} from './types';
+import { runEventTask } from './utils';
 
 export class EventMoveHero implements BuiltInFunction<
     IMoveHeroEventParam,
@@ -8,16 +19,26 @@ export class EventMoveHero implements BuiltInFunction<
 > {
     name: string = 'moveHero';
 
-    async func(param: IMoveHeroEventParam, env: IBlockEventEnv) {
+    func(param: IMoveHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
         if (mover.moving) return;
 
         env.state.replaySystem.disable();
+        if (!isNil(param.time)) {
+            mover.speed(param.time);
+        }
         mover.push([...param.steps]);
         const controller = mover.start();
-        if (!controller) return;
-        await controller.onEnd;
-        env.state.replaySystem.revert();
+        if (!controller) {
+            env.state.replaySystem.revert();
+            return;
+        }
+
+        const task = controller.onEnd.then(() => {
+            env.state.replaySystem.revert();
+        });
+
+        return runEventTask(env, task, param.async, () => controller.stop());
     }
 }
 
@@ -27,15 +48,132 @@ export class EventStepHero implements BuiltInFunction<
 > {
     name: string = 'stepHero';
 
-    async func(_param: IStepHeroEventParam, env: IBlockEventEnv) {
+    func(param: IStepHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
         if (mover.moving) return;
 
         env.state.replaySystem.disable();
         mover.forward(1);
         const controller = mover.start();
-        if (!controller) return;
-        await controller.onEnd;
-        env.state.replaySystem.revert();
+        if (!controller) {
+            env.state.replaySystem.revert();
+            return;
+        }
+
+        const task = controller.onEnd.then(() => {
+            env.state.replaySystem.revert();
+        });
+
+        return runEventTask(env, task, param.async, () => controller.stop());
+    }
+}
+
+export class EventJumpHero implements BuiltInFunction<
+    IJumpHeroEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'jumpHero';
+
+    func(param: IJumpHeroEventParam, env: IBlockEventEnv) {
+        const mover = env.state.hero.location.mover;
+        if (mover.moving) return;
+
+        env.state.replaySystem.disable();
+        if (!isNil(param.time)) {
+            mover.speed(param.time);
+        }
+        mover.jump(param.x, param.y, param.rel ?? false);
+        const controller = mover.start();
+        if (!controller) {
+            env.state.replaySystem.revert();
+            return;
+        }
+
+        const task = controller.onEnd.then(() => {
+            env.state.replaySystem.revert();
+        });
+
+        return runEventTask(env, task, param.async, () => controller.stop());
+    }
+}
+
+export class EventChangePos implements BuiltInFunction<
+    IChangePosEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'changePos';
+
+    func(param: IChangePosEventParam, env: IBlockEventEnv) {
+        const location = env.state.hero.location;
+        location.setPos(param.x, param.y);
+        if (!isNil(param.direction)) {
+            location.mover.setFaceDir(param.direction);
+        }
+    }
+}
+
+export class EventChangeFloor implements BuiltInFunction<
+    IChangeFloorEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'changeFloor';
+
+    async func(param: IChangeFloorEventParam, env: IBlockEventEnv) {
+        const target = env.state.maps.getMap(param.floorId);
+        if (!target) return;
+
+        const face =
+            param.direction ?? env.state.hero.location.mover.faceDirection;
+        await env.state.hero.changeFloor({
+            target,
+            x: param.x,
+            y: param.y,
+            face
+        });
+    }
+}
+
+export class EventUseItem implements BuiltInFunction<
+    IUseItemEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'useItem';
+
+    func(param: IUseItemEventParam, env: IBlockEventEnv) {
+        return env.state.hero.items.useItem(param.item, param.noRoute ?? true);
+    }
+}
+
+export class EventLoadEquip implements BuiltInFunction<
+    ILoadEquipEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'loadEquip';
+
+    func(param: ILoadEquipEventParam, env: IBlockEventEnv) {
+        let uid = param.uid;
+        if (isNil(uid) && !isNil(param.item)) {
+            const list = env.state.hero.items.equipment.instancesOf(param.item);
+            if (list.length > 0) {
+                uid = list[0].uid;
+            }
+        }
+        if (isNil(uid)) return undefined;
+        return env.state.hero.equip.equip(
+            uid,
+            param.slot,
+            param.autoUnload ?? true
+        );
+    }
+}
+
+export class EventUnloadEquip implements BuiltInFunction<
+    IUnloadEquipEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'unloadEquip';
+
+    func(param: IUnloadEquipEventParam, env: IBlockEventEnv) {
+        return env.state.hero.equip.unequip(param.slot);
     }
 }

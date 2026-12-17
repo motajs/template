@@ -90,6 +90,12 @@ export class ClientCore extends CoreState implements IClientCore {
     constructor(config: IClientCoreConfig) {
         super(config);
 
+        if (!config.eventFallback) {
+            this.eventSystem.setFallback(name => {
+                logger.warn(218, name);
+            });
+        }
+
         this.save = markRaw(new SaveSystem());
         this.audioContext = markRaw(new MotaAudioContext());
         this.soundPlayer = markRaw(new SoundPlayer(this.audioContext));
