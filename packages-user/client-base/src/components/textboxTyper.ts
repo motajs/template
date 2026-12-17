@@ -304,7 +304,7 @@ export class TextContentTyper
             fontItalic: font.italic,
             keepLast: config.keepLast ?? false,
             interval: config.interval ?? 0,
-            lineHeight: config.lineHeight ?? 0,
+            lineHeight: config.lineHeight ?? 8,
             wordBreak: config.wordBreak ?? WordBreak.Space,
             textAlign: config.textAlign ?? TextAlign.Left,
             ignoreLineStart: config.ignoreLineStart ?? '',
