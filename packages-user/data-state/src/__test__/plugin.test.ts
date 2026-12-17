@@ -201,4 +201,3 @@ describe('CoreState plugin driving', () => {
         await expect(drainLoad(state)).resolves.toBeUndefined();
     });
 });
-

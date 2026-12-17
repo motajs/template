@@ -5,6 +5,7 @@ import {
     inject,
     markRaw,
     onMounted,
+    onUnmounted,
     ref,
     shallowRef,
     watch
@@ -110,8 +111,12 @@ export const TextContent = defineComponent<
     const materials = computed(() => props.materials ?? defaultMaterials);
 
     const [x, y, width, height] = xywh(props);
+    /** 计算出的文本内容高度 */
+    const calculatedHeight = ref(height.value);
     /** 正文高度 */
-    const contentHeight = ref(height.value);
+    const contentHeight = computed(() =>
+        props.autoHeight ? calculatedHeight.value : height.value
+    );
     const loc = computed<ElementLocator>(() => [
         x.value,
         y.value,
@@ -120,12 +125,10 @@ export const TextContent = defineComponent<
     ]);
 
     const root = useRendererRoot();
-    const typer = computed(
-        () =>
-            markRaw(
-                props.typer ??
-                    new TextContentTyper({ materials: materials.value })
-            )
+    const typer = computed(() =>
+        markRaw(
+            props.typer ?? new TextContentTyper({ materials: materials.value })
+        )
     );
     const renderable = shallowRef<TyperRenderable[]>([]);
     const binding = ref(0);
@@ -172,16 +175,12 @@ export const TextContent = defineComponent<
 
     /** 更新定位 */
     const updateLoc = () => {
-        const calculatedHeight = getHeight();
-        if (props.autoHeight) {
-            contentHeight.value = calculatedHeight;
-        } else {
-            contentHeight.value = height.value;
-        }
-        emit('updateHeight', calculatedHeight);
+        const nextHeight = getHeight();
+        calculatedHeight.value = nextHeight;
+        emit('updateHeight', nextHeight);
     };
 
-    watch(width, updateLoc);
+    watch([width, () => props.text], retype);
 
     watch(
         root,
@@ -253,6 +252,10 @@ export const TextContent = defineComponent<
     );
 
     onMounted(retype);
+    onUnmounted(() => {
+        root.value?.excitation.remove(typer.value);
+        typer.value.removeHook(hook);
+    });
 
     return () => (
         <custom
@@ -382,22 +385,24 @@ export const Textbox = defineComponent<
         const pad = padding.value;
         const data = iconData.value;
         if (!data) return [];
-        const width = data.offset;
+        const width = data.offset > 0 ? data.offset : data.texture.width;
         const height = data.texture.height;
         return [pad, pad + y, width, height];
     });
     /** 正文的横坐标 */
     const contentX = computed(() => {
-        if (iconData.value) {
-            return padding.value + 40;
+        const iconWidth = iconLoc.value[2];
+        if (iconData.value && !isNil(iconWidth)) {
+            return padding.value + iconWidth + 8;
         } else {
             return padding.value;
         }
     });
     /** 正文的宽度 */
     const contentWidth = computed(() => {
-        if (iconData.value) {
-            return width.value! - padding.value * 2 - 40;
+        const iconWidth = iconLoc.value[2];
+        if (iconData.value && !isNil(iconWidth)) {
+            return width.value! - padding.value * 2 - iconWidth - 8;
         } else {
             return width.value! - padding.value * 2;
         }
@@ -407,8 +412,8 @@ export const Textbox = defineComponent<
 
     /** 更新标题尺寸 */
     const onUpdateTitleSize = (width: number, height: number) => {
-        tw.value = width;
-        th.value = height;
+        tw.value = width + titlePadding.value * 2;
+        th.value = height + titlePadding.value * 2;
     };
 
     const onTypeStart = () => {
@@ -464,15 +469,8 @@ export const Textbox = defineComponent<
                 loc={[0, contentY.value, width.value, backHeight.value]}
             />
 
-            <Icon
-                hidden={!!iconData.value}
-                icon={props.icon}
-                loc={iconLoc.value}
-                materials={materials.value ?? void 0}
-                animate
-            />
             <g-rect
-                hidden={!!iconData.value}
+                hidden={!iconData.value}
                 loc={iconLoc.value}
                 strokeStyle="gold"
                 fillStyle="#222"
@@ -480,14 +478,28 @@ export const Textbox = defineComponent<
                 fill
                 stroke
             />
+            <Icon
+                hidden={!iconData.value}
+                icon={props.icon}
+                loc={iconLoc.value}
+                materials={materials.value ?? void 0}
+                noanti
+                animate
+            />
 
             <TextContent
-                {...props}
                 ref={content}
-                x={contentX.value}
-                y={contentY.value + padding.value}
-                width={contentWidth.value}
-                height={contentHeight.value}
+                text={props.text}
+                fill={props.fill}
+                stroke={props.stroke}
+                typer={props.typer}
+                materials={materials.value ?? void 0}
+                loc={[
+                    contentX.value,
+                    contentY.value + padding.value,
+                    contentWidth.value,
+                    contentHeight.value
+                ]}
                 onTypeEnd={onTypeEnd}
                 onTypeStart={onTypeStart}
             ></TextContent>

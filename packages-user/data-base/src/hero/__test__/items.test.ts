@@ -259,3 +259,39 @@ describe('HeroItems useItem', () => {
         expect(pick.useEffect).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('HeroItems hooks', () => {
+    // 验证 onItemCountChange 始终按 (item, currCount, prevCount) 顺序回调，且 onAddItem 覆盖全品类并在减数量时不触发
+    it('fires onItemCountChange with (curr, prev) order and onAddItem for all categories', () => {
+        const env = createEnv();
+        const keyItem = createItem(20, 'yellowKey', ItemCategory.Consumable);
+        const equipItem = createItem(30, 'sword', ItemCategory.Equipment);
+        const pickItem = createItem(40, 'redGem', ItemCategory.Pick);
+        registerItem(env, keyItem.item);
+        registerItem(env, equipItem.item);
+        registerItem(env, pickItem.item);
+
+        const onCountChange = vi.fn();
+        const onAddItem = vi.fn();
+        env.items.addHook({
+            onItemCountChange: onCountChange,
+            onAddItem
+        });
+
+        env.items.addItem(20, 1);
+        env.items.addItem(20, 2);
+        env.items.addItem(20, -3);
+        env.items.addItem(30, 1);
+        env.items.addItem(40, 2);
+
+        expect(onCountChange).toHaveBeenNthCalledWith(1, 20, 1, 0);
+        expect(onCountChange).toHaveBeenNthCalledWith(2, 20, 3, 1);
+        expect(onCountChange).toHaveBeenNthCalledWith(3, 20, 0, 3);
+
+        expect(onAddItem).toHaveBeenCalledTimes(4);
+        expect(onAddItem).toHaveBeenNthCalledWith(1, 20, 1);
+        expect(onAddItem).toHaveBeenNthCalledWith(2, 20, 2);
+        expect(onAddItem).toHaveBeenNthCalledWith(3, 30, 1);
+        expect(onAddItem).toHaveBeenNthCalledWith(4, 40, 2);
+    });
+});

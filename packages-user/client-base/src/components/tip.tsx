@@ -1,6 +1,6 @@
 import { ElementLocator, Font } from '@motajs/render';
-import { computed, defineComponent, inject, ref } from 'vue';
-import { cosh } from '@motajs/animate';
+import { computed, defineComponent, inject, onUnmounted, ref } from 'vue';
+import { cosh, CurveMode } from '@motajs/animate';
 import { debounce } from 'lodash-es';
 import { SetupComponentOptions } from '@motajs/system';
 import { DefaultProps, transitioned, xywh } from '@motajs/render-vue';
@@ -60,19 +60,9 @@ export const Tip = defineComponent<TipProps>((props, { expose }) => {
     const textWidth = ref(0);
 
     /** 当前的不透明度 */
-    const alpha = transitioned(0, 500, cosh())!;
+    const alpha = transitioned(0, 500, cosh(2, CurveMode.EaseOut))!;
 
     const [x, y, width, height] = xywh(props);
-    /** 提示内容的宽度 */
-    const contentWidth = ref(width.value);
-    /** 内容定位 */
-    const loc = computed<ElementLocator>(() => [
-        x.value,
-        y.value,
-        contentWidth.value,
-        height.value
-    ]);
-
     /** 使用的字体 */
     const font = computed(
         () => props.font ?? Font.defaults({ size: height.value / 2 })
@@ -89,15 +79,37 @@ export const Tip = defineComponent<TipProps>((props, { expose }) => {
         if (!manager) return [0, 0];
         const data = manager.tile(icon.value);
         if (!data) return [0, 0];
-        return [data.offset, data.texture.height];
+        const frameWidth = data.offset > 0 ? data.offset : data.texture.width;
+        return [frameWidth, data.texture.height];
     });
     const iconLoc = computed<ElementLocator>(() => {
         const [w, h] = iconSize.value;
+        if (w <= 0 || h <= 0) {
+            return [pad.value[0], pad.value[1], 0, 0];
+        }
         const aspect = w / h;
         const realHeight = height.value - pad.value[1] * 2;
         const realWidth = realHeight * aspect;
         return [pad.value[0], pad.value[1], realWidth, realHeight];
     });
+    /** 提示内容的宽度，随文字与图标宽度自适应 */
+    const contentWidth = computed(() => {
+        if (textWidth.value <= 0) return width.value;
+        const padX = pad.value[0];
+        const padY = pad.value[1];
+        if (showIcon.value) {
+            const iconWidth = iconLoc.value[2] ?? 0;
+            return Math.ceil(textWidth.value + iconWidth + padX * 2 + padY);
+        }
+        return Math.ceil(textWidth.value + padX * 2);
+    });
+    /** 内容定位 */
+    const loc = computed<ElementLocator>(() => [
+        x.value,
+        y.value,
+        contentWidth.value,
+        height.value
+    ]);
     const textLoc = computed<ElementLocator>(() => {
         if (showIcon.value) {
             const [, , width] = iconLoc.value;
@@ -137,13 +149,16 @@ export const Tip = defineComponent<TipProps>((props, { expose }) => {
 
     expose<TipExpose>(ex);
 
+    onUnmounted(() => {
+        hide.cancel();
+    });
+
     return () => (
         <container
             loc={loc.value}
             alpha={alpha.ref.value}
             hidden={hidden.value}
             noevent
-            nocache
         >
             <g-rectr
                 loc={rectLoc.value}

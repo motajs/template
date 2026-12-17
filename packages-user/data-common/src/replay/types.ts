@@ -18,7 +18,9 @@ export const enum ReplayCode {
     /** 装备物品 */
     Equip,
     /** 卸下装备 */
-    Unequip
+    Unequip,
+    /** 轻按拾取面前道具 */
+    Pick
 }
 
 export const enum ReplayCommandType {

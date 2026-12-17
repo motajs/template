@@ -95,17 +95,21 @@ export class HeroItems<THero>
         if (!raw) return;
 
         if (raw.category === ItemCategory.Pick) {
+            if (count <= 0) return;
             for (let i = 0; i < count; i++) {
                 this.applyAttrEffect(raw);
                 raw.effect?.useEffect?.(raw, this.state);
             }
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
             return;
         }
 
         if (raw.category === ItemCategory.Equipment) {
+            if (count <= 0) return;
             for (let i = 0; i < count; i++) {
                 this.equipment.add(item);
             }
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
             return;
         }
 
@@ -113,16 +117,21 @@ export class HeroItems<THero>
         if (existing) {
             const before = existing.count;
             existing.count += count;
+            const curr = existing.count > 0 ? existing.count : 0;
             if (existing.count <= 0) {
                 this.items.delete(num);
             }
             this.forEachHook(hook =>
-                hook.onItemCountChange?.(num, before, existing.count)
+                hook.onItemCountChange?.(num, curr, before)
             );
+            if (count > 0) {
+                this.forEachHook(hook => hook.onAddItem?.(num, count));
+            }
         } else if (count > 0) {
             const consumable = raw.category === ItemCategory.Consumable;
             this.items.set(num, { id, num, raw, count, consumable });
             this.forEachHook(hook => hook.onItemCountChange?.(num, count, 0));
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
         }
     }
 

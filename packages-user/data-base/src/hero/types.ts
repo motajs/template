@@ -611,6 +611,13 @@ export interface IHeroItemState<THero> {
 
 export interface IHeroItemsHooks extends IHookBase {
     /**
+     * 当勇士获得道具时触发，覆盖全部分类（含 `Pick`、`Equipment`、`Constant`、`Consumable`），仅在增加数量大于 0 时触发
+     * @param item 道具的图块数字
+     * @param count 本次获得的道具数量
+     */
+    onAddItem?(item: number, count: number): void;
+
+    /**
      * 当勇士拥有的道具数量变化时触发，仅针对 `Consumable` 和 `Constant` 道具，装备相关的钩子在装备系统中
      * @param item 道具的图块数字
      * @param currCount 当前的道具数量

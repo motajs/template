@@ -8,6 +8,7 @@ import {
 } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { logger } from '@motajs/common';
+import { pickNextItem } from '../hero';
 
 //#region 指令基类
 
@@ -216,6 +217,26 @@ export class ReplayUnequip extends BaseReplayCommand implements IReplayCommand {
         equipment.unequip(slot);
         if (equipment.getEquipped(slot) !== void 0) {
             logger.error(2008, slot.toString());
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
+    }
+}
+
+//#endregion
+
+//#region 轻按拾取指令
+
+export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'pick';
+    protected readonly paramTypes: readonly string[] = [];
+
+    async wrappedExecute(): Promise<ReplayCommandResult> {
+        // Parameter: []
+        const picked = await pickNextItem(this.state, true);
+        if (!picked) {
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;

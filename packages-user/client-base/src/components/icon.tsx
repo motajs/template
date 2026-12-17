@@ -65,7 +65,8 @@ export const Icon = defineComponent<IIconProps>(props => {
     const frameSize = computed<readonly [number, number]>(() => {
         if (!data.value) return [0, 0];
         const tex = data.value.texture;
-        const frameWidth = data.value.offset > 0 ? data.value.offset : tex.width;
+        const frameWidth =
+            data.value.offset > 0 ? data.value.offset : tex.width;
         return [frameWidth, tex.height];
     });
     /** 按原图宽高比在目标盒内等比居中缩放后的内部定位 */

@@ -647,7 +647,7 @@ class MapHeroMoverHook implements Partial<IObjectMoverHooks<IHeroLocation>> {
         await this.hero.waitMoveEnd();
     }
 
-    async onStepEnd(
+    async onStepStart(
         code: number,
         step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation,
@@ -675,16 +675,17 @@ class MapHeroMoverHook implements Partial<IObjectMoverHooks<IHeroLocation>> {
             case ObjectMoveType.Face:
                 this.hero.turn(step.value);
                 break;
-            case ObjectMoveType.Teleport:
-                this.hero.setPosition(tile.x, tile.y);
+            case ObjectMoveType.Teleport: {
+                const tx = step.rel ? tile.x + step.x : step.x;
+                const ty = step.rel ? tile.y + step.y : step.y;
+                this.hero.setPosition(tx, ty);
                 break;
-            case ObjectMoveType.Jump:
-                return this.hero.jumpTo(
-                    tile.x,
-                    tile.y,
-                    mover.currentSpeed,
-                    false
-                );
+            }
+            case ObjectMoveType.Jump: {
+                const tx = step.rel ? tile.x + step.x : step.x;
+                const ty = step.rel ? tile.y + step.y : step.y;
+                return this.hero.jumpTo(tx, ty, mover.currentSpeed, false);
+            }
             case ObjectMoveType.AnimDir:
                 this.hero.setHeroAnimateDirection(step.dir);
                 break;

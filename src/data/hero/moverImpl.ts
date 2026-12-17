@@ -4,9 +4,10 @@ import {
     IMapState,
     IPassPredicate
 } from '@user/data-base';
-import { EventTrigger } from '@user/data-common';
+import { EventTrigger, TileType } from '@user/data-common';
 import { IGameEventExecutor, IStateSystem } from '@user/data-system';
 import { DefaultPassPredicate, DefaultPassPredicateImpl } from './predicate';
+import { pickupItem } from './item';
 import { isNil } from 'lodash-es';
 
 export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
@@ -69,7 +70,17 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
 
     async enter(handler: IHeroMoveTopHandler): Promise<void> {
         const { x, y } = handler.nextLoc;
-        return this.commonTrigger(EventTrigger.OnEnter, handler, x, y);
+        await this.commonTrigger(EventTrigger.OnEnter, handler, x, y);
+
+        if (isNil(handler.floorId)) return;
+        if (this.state.hero.location.floorId !== handler.floorId) return;
+        const map = this.maps.getMap(handler.floorId);
+        if (!map || !map.eventLayer) return;
+
+        const block = map.eventLayer.getBlock(x, y);
+        if (block <= 0) return;
+        if (this.state.tileStore.getType(block) !== TileType.Item) return;
+        await pickupItem(this.state, x, y, block, 1, false);
     }
 
     async leave(handler: IHeroMoveTopHandler): Promise<void> {

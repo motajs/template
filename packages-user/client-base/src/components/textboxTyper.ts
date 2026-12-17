@@ -563,7 +563,9 @@ export class TextContentTyper
     typeAll() {
         if (!this.typing) return;
         this.typeChars(Infinity);
+        this.typing = false;
         this.render?.(this.renderData, false);
+        this.forEachHook(hook => hook.onTypeEnd?.());
     }
 
     /**

@@ -33,6 +33,7 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
+import { pickNextItem } from '@/data/hero';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
 import { EquipBoxUI } from './equipbox';
@@ -153,6 +154,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         },
         onBeforeMoveEnd: async (_tile, _mover, controller) => {
             if (controller !== keyMoveController) return;
+            if (state.mainUIController.active.value) return;
             const nextDir = getLastHeldMoveDir();
             if (nextDir === null) return;
             controller.push({
@@ -247,6 +249,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@game/turn', turnHero);
     key.implement('@game/undo', undoAutosave);
     key.implement('@game/redo', redoAutosave);
+    key.implement('@game/get-next', () => void pickNextItem(state));
 
     key.implement('@ui/book', () => {
         state.mainUIController.open(BookUI, {});
@@ -327,7 +330,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 >
                     <MapText />
                 </map-render>
-                <container loc={[0, 0, MAIN_WIDTH, MAP_HEIGHT]} zIndex={10}>
+                <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
                     {state.mainTextboxManager.ui.render()}
                 </container>
                 {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}

@@ -297,7 +297,9 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                             isNil(curr?.damage) || !isFinite(curr.damage)
                                 ? '无法战斗'
                                 : format(curr.damage),
-                        critical: format(def + 1 - hero.getFinalAttribute('atk')),
+                        critical: format(
+                            def + 1 - hero.getFinalAttribute('atk')
+                        ),
                         reduce: format(dam2.damage),
                         reduceLabel: '破伤',
                         reduceColor: '#ff8866',
@@ -401,7 +403,12 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 <Icon
                     icon={enemy.value?.code ?? 0}
                     materials={props.materials}
-                    loc={[ICON_CENTER_X, height.value / 2, ICON_SIZE, ICON_SIZE]}
+                    loc={[
+                        ICON_CENTER_X,
+                        height.value / 2,
+                        ICON_SIZE,
+                        ICON_SIZE
+                    ]}
                     anc={[0.5, 0.5]}
                     noanti
                     noevent

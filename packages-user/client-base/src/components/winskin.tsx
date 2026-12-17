@@ -44,7 +44,7 @@ export const Winskin = defineComponent<IWinskinProps>(props => {
         const ctx = canvas.ctx;
         const w = canvas.width;
         const h = canvas.height;
-        const pad = border.value / 2;
+        const pad = Math.min(border.value / 2, w / 2, h / 2);
         const { width, height, source: s } = texture.value;
         const x1 = CW * width; // 16
         const x2 = CW * 2 * width; // 32

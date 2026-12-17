@@ -1,3 +1,1 @@
-type EventDeclaration = 
-    | '加点事件'
-    | '回收钥匙商店'
+type EventDeclaration = '加点事件' | '回收钥匙商店';

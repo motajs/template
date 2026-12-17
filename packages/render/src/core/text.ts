@@ -25,6 +25,8 @@ export class RenderText
 
     /** 文本的下边缘位置 */
     private descent: number = 0;
+    /** 是否已经测量过文本尺寸 */
+    private measured: boolean = false;
 
     constructor() {
         super();
@@ -107,8 +109,13 @@ export class RenderText
     setStrokeWidth(width: number) {
         const before = this.strokeWidth;
         this.strokeWidth = width;
-        const dw = width - before;
-        this.size(this.width + dw * 2, this.height + dw * 2);
+        if (this.measured) {
+            const dw = width - before;
+            const tw = this.width + dw * 2;
+            const th = this.height + dw * 2;
+            this.size(tw, th);
+            this.forEachHook(hook => hook.onUpdateSize?.(tw, th));
+        }
         this.update();
     }
 
@@ -123,13 +130,14 @@ export class RenderText
         const stroke = this.strokeWidth * 2;
         const tw = width + stroke;
         const th = height + stroke + SAFE_PAD * 2;
+        this.measured = true;
         this.size(tw, th);
         this.forEachHook(hook => hook.onUpdateSize?.(tw, th));
     }
 
     protected handleProps(
         key: string,
-        _prevValue: any,
+        prevValue: any,
         nextValue: any
     ): boolean {
         switch (key) {
@@ -150,6 +158,19 @@ export class RenderText
             case 'strokeWidth':
                 this.setStrokeWidth(nextValue);
                 return true;
+            case 'onUpdateSize': {
+                if (!nextValue) {
+                    this.events.delete(key);
+                    return true;
+                }
+                if (!this.assertType(nextValue, Function, key)) return true;
+                this.events.set(key, nextValue);
+                // 首次绑定回调时若已完成测量，则立即同步一次当前尺寸，避免依赖属性顺序
+                if (!prevValue && this.measured) {
+                    nextValue(this.width, this.height);
+                }
+                return true;
+            }
         }
         return false;
     }
@@ -161,5 +182,9 @@ export class RenderTextDefaultHooks
 {
     onSetText(text: string): void {
         this.list.get('onSetText')?.(text);
+    }
+
+    onUpdateSize(width: number, height: number): void {
+        this.list.get('onUpdateSize')?.(width, height);
     }
 }

@@ -524,8 +524,12 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
         const targetView = context.getEnemyByLocator({ x: 0, y: 0 })!;
         const midView = context.getEnemyByLocator({ x: 1, y: 0 })!;
         const outerView = context.getEnemyByLocator({ x: 2, y: 0 })!;
-        expect(targetView.getComputedEnemy().getAttribute('guard').has(midView)).toBe(true);
-        expect(midView.getComputedEnemy().getAttribute('guard').has(outerView)).toBe(true);
+        expect(
+            targetView.getComputedEnemy().getAttribute('guard').has(midView)
+        ).toBe(true);
+        expect(
+            midView.getComputedEnemy().getAttribute('guard').has(outerView)
+        ).toBe(true);
 
         const info = new MainDamageCalculator().calculate(
             createContextHandler(

@@ -13,6 +13,7 @@ export * from './scene';
 export * from './setting';
 export * from './statistics';
 export * from './statusBar';
+export * from './textbox';
 export * from './title';
 export * from './toolbar';
 export * from './toolbox';

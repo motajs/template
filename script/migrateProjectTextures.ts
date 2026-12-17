@@ -151,7 +151,8 @@ function decodePng(buf: Buffer): IPngImage {
             break;
         }
     }
-    const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 3 ? 1 : 0;
+    const channels =
+        colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 3 ? 1 : 0;
     if (channels === 0) {
         throw new Error('color type ' + colorType + ' unsupported');
     }
@@ -161,7 +162,10 @@ function decodePng(buf: Buffer): IPngImage {
     let prev = Buffer.alloc(stride);
     for (let y = 0; y < height; y++) {
         const filter = raw[y * (stride + 1)];
-        const line = raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride);
+        const line = raw.subarray(
+            y * (stride + 1) + 1,
+            y * (stride + 1) + 1 + stride
+        );
         const cur = Buffer.alloc(stride);
         for (let x = 0; x < stride; x++) {
             const a = x >= channels ? cur[x - channels] : 0;
@@ -216,7 +220,12 @@ function encodePng(image: IPngImage): Buffer {
     const raw = Buffer.alloc(image.height * (stride + 1));
     for (let y = 0; y < image.height; y++) {
         raw[y * (stride + 1)] = 0;
-        image.data.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+        image.data.copy(
+            raw,
+            y * (stride + 1) + 1,
+            y * stride,
+            (y + 1) * stride
+        );
     }
     const compressed = deflateSync(raw, { level: 9 });
     return Buffer.concat([
@@ -309,7 +318,11 @@ function buildGridSheets(
             );
             nums.push(idToNum.get(ids[global])!);
         }
-        sheets.push({ name: group.prefix + (group.start + i) + '.png', image, nums });
+        sheets.push({
+            name: group.prefix + (group.start + i) + '.png',
+            image,
+            nums
+        });
     }
     return sheets;
 }
@@ -352,12 +365,19 @@ function buildRowAnimateSheets(
             );
             nums.push(idToNum.get(idsByRow[blockRow])!);
         }
-        sheets.push({ name: group.prefix + (group.start + i) + '.png', image, nums });
+        sheets.push({
+            name: group.prefix + (group.start + i) + '.png',
+            image,
+            nums
+        });
     }
     return sheets;
 }
 
-const tileArr = readPrefixedJson('src/content/tile.jsonc') as Array<{ num: number; id: string }>;
+const tileArr = readPrefixedJson('src/content/tile.jsonc') as Array<{
+    num: number;
+    id: string;
+}>;
 const idToNum = new Map<string, number>();
 for (const tile of tileArr) {
     idToNum.set(tile.id, tile.num);
@@ -366,20 +386,78 @@ for (const tile of tileArr) {
 const icons = readProjectObject(PROJECT_DIR + '/icons.js');
 
 const groups: ISplitGroup[] = [
-    { source: 'terrains', cls: 'terrains', prefix: 'terrains', start: 0, mode: 'grid', frameWidth: 32, frameHeight: 32 },
-    { source: 'animates', cls: 'animates', prefix: 'terrainsAnim', start: 0, mode: 'rowAnimate', frameWidth: 32, frameHeight: 32 },
-    { source: 'items', cls: 'items', prefix: 'items', start: 0, mode: 'grid', frameWidth: 32, frameHeight: 32 },
-    { source: 'enemys', cls: 'enemys', prefix: 'enemy', start: 0, mode: 'rowAnimate', frameWidth: 32, frameHeight: 32 },
-    { source: 'enemy48', cls: 'enemy48', prefix: 'enemy', start: 19, mode: 'rowAnimate', frameWidth: 32, frameHeight: 48 },
-    { source: 'npcs', cls: 'npcs', prefix: 'npc', start: 0, mode: 'rowAnimate', frameWidth: 32, frameHeight: 32 },
-    { source: 'npc48', cls: 'npc48', prefix: 'npc', start: 4, mode: 'rowAnimate', frameWidth: 32, frameHeight: 48 }
+    {
+        source: 'terrains',
+        cls: 'terrains',
+        prefix: 'terrains',
+        start: 0,
+        mode: 'grid',
+        frameWidth: 32,
+        frameHeight: 32
+    },
+    {
+        source: 'animates',
+        cls: 'animates',
+        prefix: 'terrainsAnim',
+        start: 0,
+        mode: 'rowAnimate',
+        frameWidth: 32,
+        frameHeight: 32
+    },
+    {
+        source: 'items',
+        cls: 'items',
+        prefix: 'items',
+        start: 0,
+        mode: 'grid',
+        frameWidth: 32,
+        frameHeight: 32
+    },
+    {
+        source: 'enemys',
+        cls: 'enemys',
+        prefix: 'enemy',
+        start: 0,
+        mode: 'rowAnimate',
+        frameWidth: 32,
+        frameHeight: 32
+    },
+    {
+        source: 'enemy48',
+        cls: 'enemy48',
+        prefix: 'enemy',
+        start: 19,
+        mode: 'rowAnimate',
+        frameWidth: 32,
+        frameHeight: 48
+    },
+    {
+        source: 'npcs',
+        cls: 'npcs',
+        prefix: 'npc',
+        start: 0,
+        mode: 'rowAnimate',
+        frameWidth: 32,
+        frameHeight: 32
+    },
+    {
+        source: 'npc48',
+        cls: 'npc48',
+        prefix: 'npc',
+        start: 4,
+        mode: 'rowAnimate',
+        frameWidth: 32,
+        frameHeight: 48
+    }
 ];
 
 const textures: ITextureListEntry[] = [];
 
 for (const group of groups) {
     const iconsMap = icons[group.cls] as Record<string, number>;
-    const source = decodePng(readFileSync(PROJECT_DIR + '/materials/' + group.source + '.png'));
+    const source = decodePng(
+        readFileSync(PROJECT_DIR + '/materials/' + group.source + '.png')
+    );
     const srcRows = source.height / group.frameHeight;
     const idsByRow: string[] = new Array(srcRows);
     for (const id of Object.keys(iconsMap)) {
@@ -424,7 +502,10 @@ for (const autotile of autotiles) {
     });
 }
 
-copyFileSync(PROJECT_DIR + '/tilesets/magictower.png', OUTPUT_DIR + '/magictower.png');
+copyFileSync(
+    PROJECT_DIR + '/tilesets/magictower.png',
+    OUTPUT_DIR + '/magictower.png'
+);
 textures.push({
     type: 'tileset',
     source: 'magictower.png',
@@ -435,7 +516,15 @@ textures.push({
 
 writeFileSync(
     'src/content/texture/.list.jsonc',
-    '// Type: type define required\n' + PREFIX_MARK + '\n' + JSON.stringify({ textures }, null, 4) + '\n'
+    '// Type: type define required\n' +
+        PREFIX_MARK +
+        '\n' +
+        JSON.stringify({ textures }, null, 4) +
+        '\n'
 );
 
-console.log('OK generated split sheets: ' + textures.filter((t) => t.map).length + ', autotiles: 4, tileset: 1');
+console.log(
+    'OK generated split sheets: ' +
+        textures.filter(t => t.map).length +
+        ', autotiles: 4, tileset: 1'
+);

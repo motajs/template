@@ -235,7 +235,7 @@ export abstract class RenderItem<
         const ctx = canvas.ctx;
         ctx.save();
         ctx.filter = this.filter;
-        ctx.globalAlpha = this.alpha;
+        ctx.globalAlpha *= this.alpha;
         ctx.globalCompositeOperation = this.composite;
         if (this.enableCache && this.cache) {
             if (this.selfTransform) {

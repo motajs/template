@@ -19,10 +19,7 @@ import {
 } from 'vue';
 import { ListSelector, MapText } from '@user/client-base';
 import { clamp, mean } from 'lodash-es';
-import {
-    calculateStatisticsOne,
-    StatisticsDataOneFloor
-} from './statistics';
+import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
 import { Tip, TipExpose, IGameUIPropsBase, useKey } from '@user/client-base';
 import {
     ENABLE_RIGHT_STATUS_BAR,

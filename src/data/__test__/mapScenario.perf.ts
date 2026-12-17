@@ -32,7 +32,10 @@ import {
 import { MainDamageCalculator } from '../enemy/calculator';
 import { MainEnemyComparer } from '../enemy/comparer';
 import { MainEnemyFinalEffect } from '../enemy/final';
-import { MainMapDamageConverter, MainMapDamageReducer } from '../enemy/mapDamage';
+import {
+    MainMapDamageConverter,
+    MainMapDamageReducer
+} from '../enemy/mapDamage';
 import {
     ISpecial9Value,
     ISpecial13Value,
@@ -311,10 +314,7 @@ const MONSTER_PORTFOLIO: readonly IMonsterPrefab[] = [
         id: 'perf-laser',
         code: 107,
         attrs: { hp: 55, atk: 5, def: 1, money: 2, exp: 3, point: 1 },
-        specials: [
-            createSpecial<number>(22, 4),
-            createSpecial<number>(4, 2)
-        ]
+        specials: [createSpecial<number>(22, 4), createSpecial<number>(4, 2)]
     },
     {
         id: 'perf-ambush',

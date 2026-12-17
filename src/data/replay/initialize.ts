@@ -3,6 +3,7 @@ import { ICoreState } from '@user/data-state';
 import {
     ReplayEquip,
     ReplayMove,
+    ReplayPick,
     ReplayTeleport,
     ReplayUnequip,
     ReplayUseItem
@@ -23,6 +24,7 @@ export function initializeReplay(state: ICoreState) {
     const useItem = new ReplayUseItem(state);
     const equip = new ReplayEquip(state);
     const unequip = new ReplayUnequip(state);
+    const pick = new ReplayPick(state);
 
     replay.registerCommand(ReplayCode.Up, up);
     replay.registerCommand(ReplayCode.Right, right);
@@ -32,4 +34,5 @@ export function initializeReplay(state: ICoreState) {
     replay.registerCommand(ReplayCode.UseItem, useItem);
     replay.registerCommand(ReplayCode.Equip, equip);
     replay.registerCommand(ReplayCode.Unequip, unequip);
+    replay.registerCommand(ReplayCode.Pick, pick);
 }

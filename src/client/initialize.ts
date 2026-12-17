@@ -9,7 +9,6 @@ import { ICoreStateCoreConfig } from '@user/data-state';
 import { ExcitationVariator } from '@motajs/animate';
 import { SaveCompression } from '@user/data-common';
 import { IClientHotkeySave, ISettingSystemSave } from '@user/client-base';
-import { getMapAttachedData } from '@/data/map';
 import {
     DEBUG_VARIATOR,
     VARIATOR_DEBUG_SPEED,
@@ -22,6 +21,7 @@ import {
     initializeHotkey,
     initializeSettings
 } from './misc';
+import { initializeClientHooks } from './hook';
 import { MainBackgroundUI } from './ui/background';
 
 export class MainClientPlugin implements IClientPluginDefine {
@@ -118,23 +118,11 @@ export class MainClientPlugin implements IClientPluginDefine {
         state.mainMapRenderer.useAsset(state.materials.trackedAsset);
         state.expandMapRenderer.useAsset(state.materials.trackedAsset);
 
-        // 绑定主地图、门渲染器与勇士渲染器，并跟随勇士切层同步切换
-        // 先注册主地图切换钩子，再绑定勇士渲染器，确保切层时主地图渲染器先于勇士覆盖层更新
+        // 绑定主地图、门渲染器与渲染端钩子，先注册切层钩子再绑定勇士渲染器，确保切层时主地图先于勇士覆盖层更新
         const initFloor = state.hero.location.map;
         state.mainMapRenderer.setGameMap(initFloor);
         state.doorRenderer.bindLayer(initFloor ? initFloor.eventLayer : null);
-        state.hero.location.addHook({
-            onSetFloor: map => {
-                state.mainMapRenderer.setGameMap(map);
-                state.doorRenderer.bindLayer(map ? map.eventLayer : null);
-                if (map) {
-                    const attached = getMapAttachedData(map);
-                    if (attached && attached.bgm) {
-                        state.bgmPlayer.play(attached.bgm);
-                    }
-                }
-            }
-        });
+        initializeClientHooks(state);
         state.heroRenderer.bindHero(state.hero.location);
     }
 }
