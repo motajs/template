@@ -39,9 +39,11 @@ import {
     IMapDoorRenderer,
     IMapHeroRenderer,
     IMapRenderer,
+    IMapTextManager,
     MapDoorRenderer,
     MapHeroRenderer,
-    MapRenderer
+    MapRenderer,
+    MapTextManager
 } from '@user/client-base';
 import {
     ExcitationDivider,
@@ -68,6 +70,7 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly expandMapRenderer: IMapRenderer;
     readonly doorRenderer: IMapDoorRenderer;
     readonly heroRenderer: IMapHeroRenderer;
+    readonly mainMapTextManager: IMapTextManager;
     readonly sceneController: IUIController<IGameUIPropsBase>;
     readonly mainUIController: IUIController<IGameUIPropsBase>;
     readonly hotkey: IClientHotkey;
@@ -125,6 +128,9 @@ export class ClientCore extends CoreState implements IClientCore {
                 this.faceManager,
                 this.roleFace
             )
+        );
+        this.mainMapTextManager = markRaw(
+            new MapTextManager(this.mainMapRenderer)
         );
         this.sceneController = new UIController<IGameUIPropsBase>();
         this.mainUIController = new UIController<IGameUIPropsBase>();

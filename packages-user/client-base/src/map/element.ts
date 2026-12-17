@@ -9,7 +9,6 @@ import {
     RenderItemDefaultHooks,
     Transform
 } from '@motajs/render';
-import { mat3 } from 'gl-matrix';
 import { IMapRenderer, IMapRenderItem } from './types';
 import { MapRenderer } from './renderer';
 
@@ -87,15 +86,15 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
         const map = this.renderer.render();
         canvas.ctx.drawImage(map.canvas, 0, 0, canvas.width, canvas.height);
 
-        // 在外部计算好要乘的视角变换矩阵
+        // 将 WebGL2 NDC 下的地图视角矩阵换算为 Canvas2D 像素坐标系下的等价变换
         const { renderWidth, renderHeight } = this.renderer;
         const [a, b, , c, d, , e, f] = this.renderer.transform.mat;
-        const ee = (e * renderWidth) / 2;
-        const ff = (f * renderHeight) / 2;
-        const mat = mat3.fromValues(a, b, 0, c, d, 0, ee, ff, 1);
-        mat3.mul(mat, mat, mat3.fromValues(1, 0, 0, 0, -1, 0, 0, 0, 1));
+        const ratioX = renderHeight > 0 ? renderWidth / renderHeight : 1;
+        const ratioY = renderWidth > 0 ? renderHeight / renderWidth : 1;
+        const tx = ((1 - a + c + e) * renderWidth) / 2;
+        const ty = ((1 + b - d - f) * renderHeight) / 2;
         const vTransform = new Transform();
-        vTransform.setTransform(mat[0], mat[1], mat[3], mat[4], mat[6], mat[7]);
+        vTransform.setTransform(a, -b * ratioY, -c * ratioX, d, tx, ty);
 
         const sorted = this.getSortedChildren() as RenderItem[];
         sorted.forEach(item => {

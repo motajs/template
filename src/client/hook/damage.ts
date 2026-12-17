@@ -1,0 +1,604 @@
+import { IHookController } from '@motajs/common';
+import {
+    IFlagCommonField,
+    IFlagCommonFieldHooks,
+    IGameMap,
+    IMapLayer,
+    IMapLayerHooks
+} from '@user/data-base';
+import {
+    IHeroAttr,
+    IItemRawData,
+    ItemCategory,
+    TileType
+} from '@user/data-common';
+import { IMapDamageInfo } from '@user/data-system';
+import { IClientCore } from '@user/client-modules';
+import {
+    DEFAULT_DAMAGE_COLOR_CONFIG,
+    DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
+    formatNumber,
+    getDamageColor,
+    getItemDetailColor,
+    IDamageColorConfig,
+    IItemDetailColorConfig,
+    SETTING_DISPLAY_CRITICAL,
+    SETTING_DISPLAY_ENEMY_DAMAGE,
+    SETTING_DISPLAY_EXTRA_DAMAGE,
+    SETTING_DISPLAY_ITEM_DETAIL
+} from '../misc';
+import { DAMAGE_FONT } from '../uiConstant';
+
+export interface IMapDamageColorConfig {
+    /** 怪物战斗伤害颜色分档配置 */
+    readonly enemy: IDamageColorConfig;
+    /** 宝石/血瓶/装备属性显伤颜色配置 */
+    readonly itemDetail: IItemDetailColorConfig;
+    /** 怪物临界文字颜色 */
+    readonly critical: string;
+    /** 文字描边颜色 */
+    readonly stroke: string;
+    /** 正数地图伤害文字颜色 */
+    readonly extraPositive: string;
+    /** 负数地图伤害（回血）文字颜色 */
+    readonly extraNegative: string;
+    /** 捕捉（追猎）标记颜色 */
+    readonly extraCatch: string;
+    /** 阻击标记颜色 */
+    readonly extraRepulse: string;
+}
+
+/** 默认的地图显伤颜色配置 */
+export const DEFAULT_MAP_DAMAGE_COLOR_CONFIG: IMapDamageColorConfig = {
+    enemy: DEFAULT_DAMAGE_COLOR_CONFIG,
+    itemDetail: DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
+    critical: '#ffffff',
+    stroke: '#000000',
+    extraPositive: '#ffaa33',
+    extraNegative: '#6eff6a',
+    extraCatch: '#ffdd44',
+    extraRepulse: '#ffaa33'
+};
+
+/** 参与宝石/血瓶属性显伤统计的勇士数值属性顺序（由下到上堆叠显示） */
+const ITEM_DETAIL_ATTR_KEYS: readonly SelectKey<IHeroAttr, number>[] = [
+    'atk',
+    'def',
+    'mdef',
+    'hp',
+    'hpmax',
+    'mana',
+    'manamax',
+    'money',
+    'exp',
+    'level'
+];
+
+interface IItemDetailEntry {
+    /** 显示的加成文本 */
+    readonly text: string;
+    /** 显示颜色 */
+    readonly color: string;
+}
+
+/** 影响伤害与地图伤害计算的标志位集合 */
+const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
+    'enableNegativeDamage',
+    'betweenDamageMax',
+    'currHatred',
+    'curse'
+]);
+
+/**
+ * 解析地图伤害（领域/激光/夹击/阻击/捕捉）的居中显示文本与颜色
+ * @param info 合并后的地图伤害信息
+ * @param colors 显伤颜色配置
+ */
+function resolveMapDamageDisplay(
+    info: Readonly<IMapDamageInfo>,
+    colors: IMapDamageColorConfig
+): { text: string; color: string } | null {
+    if (info.damage > 0) {
+        return {
+            text: formatNumber(info.damage, 4),
+            color: colors.extraPositive
+        };
+    }
+    if (info.damage < 0) {
+        return {
+            text: formatNumber(info.damage, 4),
+            color: colors.extraNegative
+        };
+    }
+    if (info.extra.catch.size > 0) {
+        return { text: '!', color: colors.extraCatch };
+    }
+    if (info.extra.repulse.size > 0) {
+        return { text: '阻', color: colors.extraRepulse };
+    }
+    return null;
+}
+
+/**
+ * 计算单个道具在当前楼层倍率下应显示的属性加成列表（支持即捡即用的 attrEffect 与装备的数值/百分比加成）
+ * @param state 客户端核心状态
+ * @param item 道具原始数据
+ * @param ratio 当前楼层倍率
+ * @param colorConfig 道具显伤颜色配置
+ */
+function resolveItemEntries(
+    state: IClientCore,
+    item: IItemRawData<IHeroAttr>,
+    ratio: number,
+    colorConfig: IItemDetailColorConfig
+): IItemDetailEntry[] | null {
+    const entries: IItemDetailEntry[] = [];
+
+    if (item.category === ItemCategory.Equipment && item.equip) {
+        for (const [key, value] of Object.entries(item.equip.value ?? {})) {
+            if (!value) continue;
+            entries.push({
+                text: formatNumber(value, 4),
+                color: getItemDetailColor(key, false, colorConfig)
+            });
+        }
+        for (const [key, value] of Object.entries(
+            item.equip.percentage ?? {}
+        )) {
+            if (!value) continue;
+            entries.push({
+                text: `${formatNumber(value, 4)}%`,
+                color: getItemDetailColor(key, true, colorConfig)
+            });
+        }
+        return entries.length > 0 ? entries : null;
+    }
+
+    if (item.category !== ItemCategory.Pick || !item.effect?.attrEffect) {
+        return null;
+    }
+
+    const isolated = state.hero.getIsolatedAttribute();
+    const baseBefore = new Map<SelectKey<IHeroAttr, number>, number>();
+    const finalBefore = new Map<SelectKey<IHeroAttr, number>, number>();
+    for (const key of ITEM_DETAIL_ATTR_KEYS) {
+        baseBefore.set(key, isolated.getBaseAttribute(key));
+        finalBefore.set(key, isolated.getFinalAttribute(key));
+    }
+
+    item.effect.attrEffect(isolated, ratio, item);
+
+    for (const key of ITEM_DETAIL_ATTR_KEYS) {
+        const baseDiff =
+            isolated.getBaseAttribute(key) - (baseBefore.get(key) ?? 0);
+        const finalDiff =
+            isolated.getFinalAttribute(key) - (finalBefore.get(key) ?? 0);
+        // 优先取基础属性差值，避免虚弱等临时修饰器导致宝石/血瓶数值失真
+        const diff = baseDiff !== 0 ? baseDiff : finalDiff;
+        if (diff === 0) continue;
+        entries.push({
+            text: formatNumber(diff, 4),
+            color: getItemDetailColor(key, false, colorConfig)
+        });
+    }
+
+    return entries.length > 0 ? entries : null;
+}
+
+/**
+ * 判断地图某格在静态通行属性上是否四方向均不可进入（墙体、门等障碍格不绘制地图伤害）
+ * @param map 当前楼层地图
+ * @param x 格横坐标
+ * @param y 格纵坐标
+ */
+function isTileImpassable(map: IGameMap, x: number, y: number): boolean {
+    const eventLayer = map.eventLayer;
+    if (eventLayer) {
+        const raw = eventLayer.getLocationData(x, y)?.static?.raw();
+        if (raw && raw.pass.inPass === 0) {
+            return true;
+        }
+    }
+    for (const layer of map.layerList) {
+        if (layer === eventLayer) continue;
+        const raw = layer.getLocationData(x, y)?.static?.raw();
+        if (raw && !raw.pass.onlyEvents && raw.pass.inPass === 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * 主地图显伤同步器：监听怪物上下文、地图伤害、楼层与事件层变更、标志位及显示开关，
+ * 将怪物伤害、临界值与地图伤害写入 `state.mainMapTextManager`。
+ */
+export class ClientMapDamageDisplay {
+    /** 当前事件层的图块变化钩子 */
+    private layerHook: IHookController<IMapLayerHooks> | null = null;
+    /** 各个伤害相关标志位字段的值变更钩子 */
+    private readonly flagFieldHooks: Map<
+        PropertyKey,
+        IHookController<IFlagCommonFieldHooks<unknown>>
+    > = new Map();
+    /** 是否已排队等待微任务合并刷新 */
+    private refreshScheduled: boolean = false;
+    /** 本次排队刷新前是否需要先使伤害与地图伤害缓存失效 */
+    private pendingInvalidate: boolean = false;
+    /** 显伤颜色配置 */
+    private readonly colors: IMapDamageColorConfig;
+
+    constructor(
+        readonly state: IClientCore,
+        colorConfig?: Partial<IMapDamageColorConfig>
+    ) {
+        this.colors = {
+            ...DEFAULT_MAP_DAMAGE_COLOR_CONFIG,
+            ...colorConfig
+        };
+        this.bindEnemyContext();
+        this.bindMapDamage();
+        this.bindFloorAndLayer();
+        this.bindDamageFlags();
+        this.bindDisplaySettings();
+        this.refresh();
+    }
+
+    //#region 监听绑定
+
+    private bindEnemyContext(): void {
+        this.state.enemyContext.addHook({
+            onBuildup: () => this.scheduleRefresh(),
+            onRefreshEnemy: () => this.scheduleRefresh(),
+            onSetEnemy: () => this.scheduleRefresh(),
+            onDeleteEnemy: () => this.scheduleRefresh(),
+            onClear: () => this.scheduleRefresh()
+        });
+    }
+
+    private bindMapDamage(): void {
+        const mapDamage = this.state.enemyContext.getMapDamage();
+        if (!mapDamage) return;
+        mapDamage.addHook({
+            onRefreshAll: () => this.scheduleRefresh(),
+            onUpdateIndex: () => this.scheduleRefresh(),
+            onUpdateEnemy: () => this.scheduleRefresh()
+        });
+    }
+
+    private bindEventLayer(layer: IMapLayer | null): void {
+        if (this.layerHook) {
+            this.layerHook.unload();
+            this.layerHook = null;
+        }
+        if (!layer) return;
+        // 删墙、开门等非怪物图块变动可能不触发 enemyContext.buildup，需要单独同步地图伤害显隐
+        this.layerHook = layer.addHook({
+            onUpdateBlock: () => this.scheduleRefresh(),
+            onUpdateArea: () => this.scheduleRefresh(),
+            onResize: () => this.scheduleRefresh()
+        });
+    }
+
+    private bindFloorAndLayer(): void {
+        const initialMap = this.state.hero.location.map;
+        this.bindEventLayer(initialMap ? initialMap.eventLayer : null);
+
+        this.state.hero.location.addHook({
+            onSetFloor: map => {
+                this.bindEventLayer(map ? map.eventLayer : null);
+                this.scheduleRefresh();
+            }
+        });
+    }
+
+    private bindFlagField(
+        key: PropertyKey,
+        field: IFlagCommonField<unknown>
+    ): void {
+        const prev = this.flagFieldHooks.get(key);
+        if (prev) {
+            prev.unload();
+        }
+        const controller = field.addHook({
+            onSetValue: () => {
+                this.invalidateDamageAndRefresh();
+            }
+        });
+        this.flagFieldHooks.set(key, controller);
+    }
+
+    private bindDamageFlags(): void {
+        const flags = this.state.flags;
+        for (const key of DAMAGE_AFFECTING_FLAGS) {
+            const field = flags.getField<unknown>(key);
+            if (field) {
+                this.bindFlagField(key, field);
+            }
+        }
+        flags.addHook({
+            onInsertField: (key, field) => {
+                if (!DAMAGE_AFFECTING_FLAGS.has(key)) return;
+                this.bindFlagField(key, field);
+                this.invalidateDamageAndRefresh();
+            },
+            onDeleteField: key => {
+                if (!DAMAGE_AFFECTING_FLAGS.has(key)) return;
+                const prev = this.flagFieldHooks.get(key);
+                if (prev) {
+                    prev.unload();
+                    this.flagFieldHooks.delete(key);
+                }
+                this.invalidateDamageAndRefresh();
+            },
+            onClearFields: () => {
+                for (const controller of this.flagFieldHooks.values()) {
+                    controller.unload();
+                }
+                this.flagFieldHooks.clear();
+                this.invalidateDamageAndRefresh();
+            }
+        });
+    }
+
+    private bindDisplaySettings(): void {
+        const ids = [
+            SETTING_DISPLAY_ENEMY_DAMAGE,
+            SETTING_DISPLAY_CRITICAL,
+            SETTING_DISPLAY_EXTRA_DAMAGE,
+            SETTING_DISPLAY_ITEM_DETAIL
+        ];
+        for (const id of ids) {
+            const setting = this.state.mainSettings.getSetting(id);
+            if (!setting) continue;
+            setting.addHook({
+                onUpdateValue: () => this.scheduleRefresh()
+            });
+        }
+    }
+
+    //#endregion
+
+    //#region 显伤刷新
+
+    /**
+     * 伤害相关标志位变化时，标记缓存失效并排队在微任务中统一刷新，避免钩子重入递归
+     */
+    private invalidateDamageAndRefresh(): void {
+        this.pendingInvalidate = true;
+        this.scheduleRefresh();
+    }
+
+    /**
+     * 合并同一同步批次内的多次状态变动，微任务末尾统一重绘一次地图显伤
+     */
+    scheduleRefresh(): void {
+        if (this.refreshScheduled) return;
+        this.refreshScheduled = true;
+        queueMicrotask(() => {
+            this.refreshScheduled = false;
+            if (this.pendingInvalidate) {
+                this.pendingInvalidate = false;
+                const ctx = this.state.enemyContext;
+                ctx.getDamageSystem()?.markAllDirty();
+                ctx.getMapDamage()?.refreshAll();
+            }
+            this.refresh();
+        });
+    }
+
+    /**
+     * 立即全量重建主地图文字管理器中的显伤内容
+     */
+    refresh(): void {
+        const state = this.state;
+        const textManager = state.mainMapTextManager;
+        const renderer = state.mainMapRenderer;
+        const map = state.hero.location.map;
+
+        textManager.clear();
+
+        if (!map || renderer.map !== map) return;
+        if (renderer.mapWidth <= 0 || renderer.mapHeight <= 0) return;
+
+        const settings = state.mainSettings;
+        const showEnemyDamage =
+            settings.getSetting(SETTING_DISPLAY_ENEMY_DAMAGE)?.getValue() !==
+            false;
+        const showCritical =
+            settings.getSetting(SETTING_DISPLAY_CRITICAL)?.getValue() !== false;
+        const showExtraDamage =
+            settings.getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)?.getValue() !==
+            false;
+        const showItemDetail =
+            settings.getSetting(SETTING_DISPLAY_ITEM_DETAIL)?.getValue() !==
+            false;
+
+        if (showEnemyDamage || showCritical) {
+            this.renderEnemyDamage(showEnemyDamage, showCritical);
+        }
+        if (showExtraDamage) {
+            this.renderExtraDamage(map);
+        }
+        if (showItemDetail) {
+            this.renderItemDetail(map);
+        }
+    }
+
+    /**
+     * 绘制怪物战斗伤害与临界值（靠图块左下角显示，临界位于伤害上方）
+     * @param showEnemyDamage 是否显示怪物伤害
+     * @param showCritical 是否显示怪物临界
+     */
+    private renderEnemyDamage(
+        showEnemyDamage: boolean,
+        showCritical: boolean
+    ): void {
+        const state = this.state;
+        const ctx = state.enemyContext;
+        const damageSystem = ctx.getDamageSystem();
+        if (!damageSystem) return;
+
+        const textManager = state.mainMapTextManager;
+        const { mapWidth, mapHeight, cellHeight } = state.mainMapRenderer;
+        const heroHp = state.hero.getAttribute().getFinalAttribute('hp');
+
+        for (const [locator, view] of ctx.iterateEnemy()) {
+            const { x, y } = locator;
+            if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
+
+            const area = textManager.requireBlockArea(x, y);
+            if (!area) continue;
+
+            const damageInfo = damageSystem.getDamageInfo(view);
+            const damage = damageInfo?.damage ?? Infinity;
+
+            if (showEnemyDamage) {
+                const text = Number.isFinite(damage)
+                    ? formatNumber(damage, 4)
+                    : '???';
+                const color = getDamageColor(damage, heroHp, this.colors.enemy);
+                area.addTextRenderable({
+                    text,
+                    font: DAMAGE_FONT,
+                    fill: true,
+                    stroke: true,
+                    fillStyle: color,
+                    strokeStyle: this.colors.stroke,
+                    px: 1,
+                    py: cellHeight,
+                    textAlign: 'left',
+                    textBaseline: 'bottom'
+                });
+            }
+
+            if (showCritical) {
+                const firstCritical = damageSystem
+                    .calculateViewCritical(view, 'atk')
+                    .next().value;
+                const criText = formatNumber(firstCritical?.nextDiff ?? 0, 4);
+                const criPy = cellHeight - 10;
+                area.addTextRenderable({
+                    text: criText,
+                    font: DAMAGE_FONT,
+                    fill: true,
+                    stroke: true,
+                    fillStyle: this.colors.critical,
+                    strokeStyle: this.colors.stroke,
+                    px: 1,
+                    py: criPy,
+                    textAlign: 'left',
+                    textBaseline: 'bottom'
+                });
+            }
+        }
+    }
+
+    /**
+     * 绘制领域、激光、夹击、阻击与捕捉等地图伤害（居中显示在可通行非怪物格上）
+     * @param map 当前楼层地图
+     */
+    private renderExtraDamage(map: IGameMap): void {
+        const state = this.state;
+        const ctx = state.enemyContext;
+        const mapDamage = ctx.getMapDamage();
+        if (!mapDamage) return;
+
+        const textManager = state.mainMapTextManager;
+        const { mapWidth, mapHeight, cellWidth, cellHeight } =
+            state.mainMapRenderer;
+
+        for (const locator of mapDamage.iterateDamagedLocations()) {
+            const { x, y } = locator;
+            if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
+            if (ctx.getEnemyByLoc(x, y)) continue;
+            if (isTileImpassable(map, x, y)) continue;
+
+            const reduced = mapDamage.getReducedDamage(locator);
+            if (!reduced) continue;
+
+            const display = resolveMapDamageDisplay(reduced, this.colors);
+            if (!display) continue;
+
+            const area = textManager.requireBlockArea(x, y);
+            if (!area) continue;
+
+            area.addTextRenderable({
+                text: display.text,
+                font: DAMAGE_FONT,
+                fill: true,
+                stroke: true,
+                fillStyle: display.color,
+                strokeStyle: this.colors.stroke,
+                px: cellWidth / 2,
+                py: cellHeight / 2,
+                textAlign: 'center',
+                textBaseline: 'middle'
+            });
+        }
+    }
+
+    /**
+     * 绘制宝石、血瓶与装备的属性加成数值（靠图块左下角自下而上堆叠显示）
+     * @param map 当前楼层地图
+     */
+    private renderItemDetail(map: IGameMap): void {
+        const layer = map.eventLayer;
+        if (!layer) return;
+
+        const state = this.state;
+        const textManager = state.mainMapTextManager;
+        const { mapWidth, mapHeight, cellHeight } = state.mainMapRenderer;
+        const data = layer.getMapData();
+        const layerWidth = layer.width;
+        const layerHeight = layer.height;
+        const ratio = map.ratio;
+        const itemDetailCache = new Map<number, IItemDetailEntry[] | null>();
+
+        for (let y = 0; y < layerHeight && y < mapHeight; y++) {
+            const rowOffset = y * layerWidth;
+            for (let x = 0; x < layerWidth && x < mapWidth; x++) {
+                const tileNum = data[rowOffset + x];
+                if (tileNum <= 0) continue;
+
+                const entries = itemDetailCache.getOrInsertComputed(
+                    tileNum,
+                    () => {
+                        if (state.tileStore.getType(tileNum) !== TileType.Item)
+                            return null;
+                        const item = state.itemStore.getData(tileNum);
+                        if (!item) return null;
+                        const color = this.colors.itemDetail;
+                        return resolveItemEntries(state, item, ratio, color);
+                    }
+                );
+                if (!entries) continue;
+
+                const area = textManager.requireBlockArea(x, y);
+                if (!area) continue;
+
+                const lineStep =
+                    entries.length > 3
+                        ? Math.floor((cellHeight - 8) / (entries.length - 1))
+                        : 10;
+                for (let i = 0; i < entries.length; i++) {
+                    const entry = entries[i];
+                    area.addTextRenderable({
+                        text: entry.text,
+                        font: DAMAGE_FONT,
+                        fill: true,
+                        stroke: true,
+                        fillStyle: entry.color,
+                        strokeStyle: this.colors.stroke,
+                        px: 1,
+                        py: cellHeight - 1 - i * lineStep,
+                        textAlign: 'left',
+                        textBaseline: 'bottom'
+                    });
+                }
+            }
+        }
+    }
+
+    //#endregion
+}

@@ -1,10 +1,17 @@
-import { logger, ITileLocator } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger,
+    ITileLocator
+} from '@motajs/common';
 import {
     IEnemyContext,
     IReadonlyEnemyHandler,
     IEnemyView,
     IMapDamage,
     IMapDamageConverter,
+    IMapDamageHooks,
     IMapDamageInfo,
     IMapDamageReducer,
     IMapDamageView
@@ -35,7 +42,10 @@ interface IDamageStore<TAttr> {
     readonly index: number;
 }
 
-export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
+export class MapDamage<TEnemy, THero>
+    extends Hookable<IMapDamageHooks<TEnemy, THero>>
+    implements IMapDamage<TEnemy, THero>
+{
     /** 当前使用的地图伤害转换器 */
     private converter: IMapDamageConverter<TEnemy, THero> | null = null;
     /** 当前使用的地图伤害合并器 */
@@ -68,8 +78,15 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     readonly state: IStateBase;
 
     constructor(readonly context: IEnemyContext<TEnemy, THero>) {
+        super();
         this.indexer = context.indexer;
         this.state = context.state;
+    }
+
+    protected createController(
+        hook: Partial<IMapDamageHooks<TEnemy, THero>>
+    ): IHookController<IMapDamageHooks<TEnemy, THero>> {
+        return new HookController(this, hook);
     }
 
     useConverter(converter: IMapDamageConverter<TEnemy, THero>): void {
@@ -119,6 +136,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         );
         store.damages.add(info);
         this.markDirtyIndex(index);
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     deleteMapDamage(locator: ITileLocator, info: IMapDamageInfo): void {
@@ -130,6 +148,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
             this.sourcelessDamage.delete(index);
         }
         this.markDirtyIndex(index);
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     /**
@@ -143,6 +162,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
 
     markDirty(locator: ITileLocator): void {
         this.markDirtyIndex(this.indexer.locatorToIndex(locator));
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     markEnemyDirty(view: IEnemyView<TEnemy>): void {
@@ -158,6 +178,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         }
         if (!locator) return;
         this.refreshEnemyAndClearCache(view, locator);
+        this.forEachHook(hook => hook.onUpdateEnemy?.(view, this));
     }
 
     /**
@@ -190,6 +211,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     deleteEnemy(view: IEnemyView<TEnemy>): void {
         this.removeEnemyAffecting(view);
         this.enemyStore.delete(view);
+        this.forEachHook(hook => hook.onUpdateEnemy?.(view, this));
     }
 
     getReducedDamage(locator: ITileLocator): Readonly<IMapDamageInfo> | null {
@@ -245,6 +267,21 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
             this.refreshIndex(index);
         }
         return this.getSeparatedDamageByIndex(index);
+    }
+
+    *iterateDamagedLocations(): Iterable<Readonly<ITileLocator>> {
+        const visited = new Set<number>();
+        for (const [index, point] of this.sourcedDamage) {
+            if (point.damages.size === 0 && point.affectedBy.size === 0) {
+                continue;
+            }
+            visited.add(index);
+            yield this.indexer.locator(index);
+        }
+        for (const [index, point] of this.sourcelessDamage) {
+            if (visited.has(index) || point.damages.size === 0) continue;
+            yield this.indexer.locator(index);
+        }
     }
 
     /**
@@ -362,6 +399,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         for (const [locator, view] of this.context.iterateEnemy()) {
             this.refreshEnemy(view, locator);
         }
+        this.forEachHook(hook => hook.onRefreshAll?.(this));
     }
 
     /**

@@ -6,11 +6,10 @@ import {
 } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
-import { defineComponent, onMounted, ref, watch } from 'vue';
+import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { SetupComponentOptions } from '@motajs/system';
 import { isNil } from 'lodash-es';
 import {
-    IBlockSplitter,
     IChunkData,
     IMapRenderer,
     IMapTextArea,
@@ -24,14 +23,11 @@ export class MapTextManager
     extends Hookable<IMapTextManagerHooks>
     implements IMapTextManager
 {
-    /** 分块上附着文本区域的标识符 */
-    private readonly attachSymbol: symbol = Symbol('onMapTextAreas');
-    /** 分块对象 */
-    private readonly block: IBlockSplitter<IMapVertexBlock>;
+    /** 图块索引 -> 文字区域（独立于顶点分块存储，避免切层延迟 rebuild 重建分块时丢失数据） */
+    private readonly areaMap: Map<number, MapTextArea> = new Map();
 
     constructor(private readonly renderer: IMapRenderer) {
         super();
-        this.block = renderer.vertex.block;
     }
 
     protected createController(
@@ -47,75 +43,63 @@ export class MapTextManager
         this.forEachHook(hook => hook.onUpdate?.());
     }
 
-    /**
-     * 获取分块所附着的文字数据
-     * @param blockData 分块数据
-     */
-    private getAttachedMap(
-        blockData: IChunkData<IMapVertexBlock>
-    ): Map<number, MapTextArea> {
-        return blockData.data.getOrInsertAttachedData(
-            this.attachSymbol,
-            () => new Map<number, MapTextArea>()
-        );
-    }
-
     requireBlockArea(x: number, y: number): Readonly<IMapTextArea> | null {
-        const index = y * this.renderer.mapWidth + x;
-        const blockData = this.block.getChunkByElementIndex(index);
-        if (!blockData) {
+        const { mapWidth, mapHeight } = this.renderer;
+        if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) {
             logger.error(47);
             return null;
         }
-        const map = this.getAttachedMap(blockData);
-        return map.getOrInsertComputed(index, () => {
+        const index = y * mapWidth + x;
+        return this.areaMap.getOrInsertComputed(index, () => {
             // 新增的时候，TextArea 本身是没有任何内容的，所以不需要触发更新
             return new MapTextArea(index, x, y, () => this.update());
         });
     }
 
     getBlockByLoc(x: number, y: number): Readonly<IMapTextArea> | null {
-        return this.getBlockByIndex(y * this.renderer.mapWidth + x);
+        const { mapWidth, mapHeight } = this.renderer;
+        if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) return null;
+        return this.getBlockByIndex(y * mapWidth + x);
     }
 
     getBlockByIndex(index: number): Readonly<IMapTextArea> | null {
-        const blockData = this.block.getChunkByElementIndex(index);
-        if (!blockData) return null;
-        const map = blockData.data.getAttachedData<Map<number, MapTextArea>>(
-            this.attachSymbol
-        );
-        return map?.get(index) ?? null;
+        return this.areaMap.get(index) ?? null;
     }
 
-    iterateBlockData(
+    *iterateBlockData(
         block: IChunkData<IMapVertexBlock>
     ): Iterable<IMapTextArea> {
-        const attached = this.getAttachedMap(block);
-        return attached.values();
+        if (this.areaMap.size === 0) return;
+        const mapWidth = this.renderer.mapWidth;
+        const startX = block.elX;
+        const startY = block.elY;
+        const endX = startX + block.width;
+        const endY = startY + block.height;
+        for (let y = startY; y < endY; y++) {
+            const row = y * mapWidth;
+            for (let x = startX; x < endX; x++) {
+                const area = this.areaMap.get(row + x);
+                if (area) yield area;
+            }
+        }
     }
 
     deleteBlockArea(x: number, y: number): void {
-        const index = y * this.renderer.mapWidth + x;
-        const blockData = this.block.getChunkByElementIndex(index);
-        if (!blockData) return;
-        const map = this.getAttachedMap(blockData);
-        map.delete(index);
-        if (map.size === 0) {
-            blockData.data.deleteAttachedData(this.attachSymbol);
+        const { mapWidth, mapHeight } = this.renderer;
+        if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) return;
+        const index = y * mapWidth + x;
+        const deleted = this.areaMap.delete(index);
+        if (deleted) {
+            this.update();
         }
     }
 
     clear(): void {
-        for (const b of this.block.iterateChunks()) {
-            const blk = b.data;
-            const map = blk.getAttachedData<Map<number, MapTextArea>>(
-                this.attachSymbol
-            );
-            if (map) {
-                for (const area of map.values()) area.clear();
-                blk.deleteAttachedData(this.attachSymbol);
-            }
+        if (this.areaMap.size === 0) return;
+        for (const area of this.areaMap.values()) {
+            area.clear();
         }
+        this.areaMap.clear();
         this.update();
     }
 
@@ -221,6 +205,8 @@ export const MapText = defineComponent<IMapTextProps>(props => {
         const ctx = canvas.ctx;
         const blockList = renderer.viewport.getRenderArea().blockList;
         ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
         for (const chunk of blockList) {
             const areas = manager.iterateBlockData(chunk);
             for (const area of areas) {
@@ -248,6 +234,11 @@ export const MapText = defineComponent<IMapTextProps>(props => {
 
     onMounted(() => {
         props.manager?.addHook(hook);
+        counter.value++;
+    });
+
+    onUnmounted(() => {
+        props.manager?.removeHook(hook);
     });
 
     watch(
@@ -261,7 +252,7 @@ export const MapText = defineComponent<IMapTextProps>(props => {
     return () => {
         return (
             <custom
-                selfTransform
+                nocache
                 loc={props.loc}
                 render={render}
                 bindings={[counter.value]}

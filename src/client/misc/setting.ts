@@ -20,6 +20,14 @@ export const SETTING_SOUND_ENABLED = 'audio.soundEnabled';
 export const SETTING_SOUND_VOLUME = 'audio.soundVolume';
 /** 渲染分频设置项 id */
 export const SETTING_RENDER_DIVIDER = 'display.divider';
+/** 地图显示怪物伤害开关设置项 id */
+export const SETTING_DISPLAY_ENEMY_DAMAGE = 'display.enemyDamage';
+/** 地图显示怪物临界开关设置项 id */
+export const SETTING_DISPLAY_CRITICAL = 'display.critical';
+/** 地图显示领域/激光/夹击等地图伤害开关设置项 id */
+export const SETTING_DISPLAY_EXTRA_DAMAGE = 'display.extraDamage';
+/** 地图显示宝石血瓶装备属性加成开关设置项 id */
+export const SETTING_DISPLAY_ITEM_DETAIL = 'display.itemDetail';
 /** 按键设置子页 id */
 export const SETTING_HOTKEY_PAGE = 'control.hotkey';
 
@@ -112,6 +120,54 @@ export function initializeSettings(state: IClientCore): void {
         }
     });
 
+    const displayEnemyDamage = defineBooleanSetting({
+        id: SETTING_DISPLAY_ENEMY_DAMAGE,
+        name: '显示怪物伤害',
+        description: '在地图上的怪物左下角显示战斗伤害数值',
+        defaultValue: true
+    });
+    displayEnemyDamage.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const displayCritical = defineBooleanSetting({
+        id: SETTING_DISPLAY_CRITICAL,
+        name: '显示临界值',
+        description: '在地图上的怪物伤害上方显示下一临界所需攻击力',
+        defaultValue: true
+    });
+    displayCritical.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const displayExtraDamage = defineBooleanSetting({
+        id: SETTING_DISPLAY_EXTRA_DAMAGE,
+        name: '显示地图伤害',
+        description: '在地图格子中央显示领域、激光、夹击、阻击与捕捉等伤害提示',
+        defaultValue: true
+    });
+    displayExtraDamage.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const displayItemDetail = defineBooleanSetting({
+        id: SETTING_DISPLAY_ITEM_DETAIL,
+        name: '宝石血瓶显伤',
+        description: '在地图上显示宝石、血瓶与装备增加的属性数值',
+        defaultValue: true
+    });
+    displayItemDetail.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
     const hotkeyPage = defineSubPageSetting({
         id: SETTING_HOTKEY_PAGE,
         name: '按键设置',
@@ -127,5 +183,12 @@ export function initializeSettings(state: IClientCore): void {
         soundEnabled,
         soundVolume
     ]);
-    settings.setGroup('control', '操作与显示', [hotkeyPage, renderDivider]);
+    settings.setGroup('control', '操作与显示', [
+        hotkeyPage,
+        renderDivider,
+        displayEnemyDamage,
+        displayCritical,
+        displayExtraDamage,
+        displayItemDetail
+    ]);
 }

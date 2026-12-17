@@ -9,7 +9,12 @@ import { IBGMPlayer, IMotaAudioContext, ISoundPlayer } from '@motajs/audio';
 import { ICoreState } from '@user/data-state';
 import { ISaveSystem } from './save';
 import { ITextureManager } from './material';
-import { IMapDoorRenderer, IMapHeroRenderer, IMapRenderer } from './map';
+import {
+    IMapDoorRenderer,
+    IMapHeroRenderer,
+    IMapRenderer,
+    IMapTextManager
+} from './map';
 import { IClientHotkey } from './hotkey';
 import { App } from 'vue';
 import { ITextboxManager } from './components';
@@ -46,6 +51,8 @@ export interface IClientBase extends ICoreState {
     readonly doorRenderer: IMapDoorRenderer;
     /** 主地图勇士渲染器 */
     readonly heroRenderer: IMapHeroRenderer;
+    /** 主地图文字管理器（用于地图显伤等地图附着文字） */
+    readonly mainMapTextManager: IMapTextManager;
     /** 主场景的 UI 控制器，管理游戏主场景的 UI 显示 */
     readonly sceneController: IUIController<IGameUIPropsBase>;
     /** 主界面的 UI 控制器，管理游戏主界面的 UI 显示 */

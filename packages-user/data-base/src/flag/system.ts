@@ -40,7 +40,7 @@ export class FlagSystem
             field,
             () => new FlagCommonField<T>(this, field, defaultValue)
         );
-        if (exist) {
+        if (!exist) {
             this.forEachHook(hook => hook.onInsertField?.(field, f));
         }
         return f;
@@ -55,7 +55,7 @@ export class FlagSystem
             field,
             () => new FlagCommonField<T>(this, field, defaultValue(field))
         );
-        if (exist) {
+        if (!exist) {
             this.forEachHook(hook => hook.onInsertField?.(field, f));
         }
         return f;
@@ -98,6 +98,7 @@ export class FlagSystem
             const field = new FlagCommonField(this, key, void 0);
             field.fromStructured(data);
             this.fieldMap.set(key, field);
+            this.forEachHook(hook => hook.onInsertField?.(key, field));
         }
     }
 }

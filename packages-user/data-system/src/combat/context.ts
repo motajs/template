@@ -1,4 +1,11 @@
-import { IRange, ITileLocator, logger } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    IRange,
+    ITileLocator,
+    logger
+} from '@motajs/common';
 import {
     IAuraConverter,
     IAuraView,
@@ -7,6 +14,7 @@ import {
     IEnemyAuraView,
     IEnemyCommonQueryEffect,
     IEnemyContext,
+    IEnemyContextHooks,
     IEnemyFinalEffect,
     IEnemyHandler,
     IEnemySpecialModifier,
@@ -26,10 +34,10 @@ import { EnemyView } from './enemy';
 import { ILocationIndexer, MapLocIndexer } from '@user/data-common';
 import { isNil } from 'lodash-es';
 
-export class EnemyContext<TEnemy, THero> implements IEnemyContext<
-    TEnemy,
-    THero
-> {
+export class EnemyContext<TEnemy, THero>
+    extends Hookable<IEnemyContextHooks<TEnemy, THero>>
+    implements IEnemyContext<TEnemy, THero>
+{
     /** 坐标索引 -> 怪物视图 */
     private readonly enemyViewMap: Map<number, IComputingEnemyView<TEnemy>> =
         new Map();
@@ -104,7 +112,15 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
     height: number = 0;
     floor: string | undefined;
 
-    constructor(readonly state: IStateBase) {}
+    constructor(readonly state: IStateBase) {
+        super();
+    }
+
+    protected createController(
+        hook: Partial<IEnemyContextHooks<TEnemy, THero>>
+    ): IHookController<IEnemyContextHooks<TEnemy, THero>> {
+        return new HookController(this, hook);
+    }
 
     setFloor(floor: string | undefined): void {
         this.floor = floor;
@@ -303,6 +319,8 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
         this.enemyMap.delete(index);
         this.locatorViewMap.delete(view);
         this.locatorEnemyMap.delete(enemy);
+        const locator = this.indexer.locator(index);
+        this.forEachHook(hook => hook.onDeleteEnemy?.(locator, view, this));
     }
 
     setEnemyAt(locator: ITileLocator, enemy: IEnemy<TEnemy>): void {
@@ -324,6 +342,7 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
         }
 
         this.needUpdate = true;
+        this.forEachHook(hook => hook.onSetEnemy?.(locator, view, this));
     }
 
     deleteEnemy(locator: ITileLocator): void {
@@ -740,6 +759,7 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
         if (this.mapDamage) {
             this.mapDamage.refreshAll();
         }
+        this.forEachHook(hook => hook.onBuildup?.(this));
     }
 
     //#endregion
@@ -901,6 +921,7 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
         if (this.mapDamage) {
             this.mapDamage.markEnemyDirty(view);
         }
+        this.forEachHook(hook => hook.onRefreshEnemy?.(view, this));
     }
 
     requestRefresh(view: IEnemyView<TEnemy>): void {
@@ -940,6 +961,7 @@ export class EnemyContext<TEnemy, THero> implements IEnemyContext<
         if (this.mapDamage) {
             this.mapDamage.refreshAll();
         }
+        this.forEachHook(hook => hook.onClear?.(this));
     }
 
     destroy(): void {

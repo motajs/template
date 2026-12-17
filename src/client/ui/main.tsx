@@ -328,7 +328,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     zIndex={0}
                     onClick={clickMap}
                 >
-                    <MapText />
+                    <MapText
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        manager={state.mainMapTextManager}
+                        renderer={mainMapRenderer}
+                    />
                 </map-render>
                 <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
                     {state.mainTextboxManager.ui.render()}

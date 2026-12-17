@@ -302,7 +302,36 @@ export interface IMapDamageReducer {
     ): Readonly<IMapDamageInfo>;
 }
 
-export interface IMapDamage<TEnemy, THero> extends IDataBaseExtended {
+export interface IMapDamageHooks<TEnemy, THero> extends IHookBase {
+    /**
+     * 当全量刷新地图伤害后触发
+     * @param damage 地图伤害管理器
+     */
+    onRefreshAll?(damage: IMapDamage<TEnemy, THero>): void;
+
+    /**
+     * 当指定位置的地图伤害发生变更或被标脏时触发
+     * @param locator 地图定位符
+     * @param damage 地图伤害管理器
+     */
+    onUpdateIndex?(
+        locator: Readonly<ITileLocator>,
+        damage: IMapDamage<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当指定怪物产生的地图伤害发生变更或被移除时触发
+     * @param view 怪物视图
+     * @param damage 地图伤害管理器
+     */
+    onUpdateEnemy?(
+        view: IEnemyView<TEnemy>,
+        damage: IMapDamage<TEnemy, THero>
+    ): void;
+}
+
+export interface IMapDamage<TEnemy, THero>
+    extends IDataBaseExtended, IHookable<IMapDamageHooks<TEnemy, THero>> {
     /** 当前绑定的怪物上下文 */
     readonly context: IEnemyContext<TEnemy, THero>;
 
@@ -368,6 +397,11 @@ export interface IMapDamage<TEnemy, THero> extends IDataBaseExtended {
     getSeparatedDamage(
         locator: ITileLocator
     ): Iterable<Readonly<IMapDamageInfo>>;
+
+    /**
+     * 迭代当前存在地图伤害（有来源或无来源）的所有坐标点
+     */
+    iterateDamagedLocations(): Iterable<Readonly<ITileLocator>>;
 }
 
 //#endregion
@@ -529,10 +563,56 @@ export interface IDamageSystem<TEnemy, THero> extends IDamageContext<
 
 //#region 上下文
 
-export interface IReadonlyEnemyContext<
-    TEnemy,
-    THero
-> extends IDataBaseExtended {
+export interface IEnemyContextHooks<TEnemy, THero> extends IHookBase {
+    /**
+     * 当上下文完成一次全量构建（buildup）后触发
+     * @param context 怪物上下文
+     */
+    onBuildup?(context: IEnemyContext<TEnemy, THero>): void;
+
+    /**
+     * 当上下文完成局部怪物刷新后触发
+     * @param view 被刷新的怪物视图
+     * @param context 怪物上下文
+     */
+    onRefreshEnemy?(
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当在指定位置放置怪物后触发
+     * @param locator 怪物定位符
+     * @param view 新创建的怪物视图
+     * @param context 怪物上下文
+     */
+    onSetEnemy?(
+        locator: Readonly<ITileLocator>,
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当删除指定位置的怪物后触发
+     * @param locator 怪物定位符
+     * @param view 被删除的怪物视图
+     * @param context 怪物上下文
+     */
+    onDeleteEnemy?(
+        locator: Readonly<ITileLocator>,
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当清空整个上下文后触发
+     * @param context 怪物上下文
+     */
+    onClear?(context: IEnemyContext<TEnemy, THero>): void;
+}
+
+export interface IReadonlyEnemyContext<TEnemy, THero>
+    extends IDataBaseExtended, IHookable<IEnemyContextHooks<TEnemy, THero>> {
     /** 怪物上下文宽度 */
     readonly width: number;
     /** 怪物上下文高度 */

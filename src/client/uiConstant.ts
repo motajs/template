@@ -63,5 +63,7 @@ export const CENTER_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT];
 export const POP_BOX_WIDTH = MAP_WIDTH / 2;
 /** 默认字体 */
 export const DEFAULT_FONT = new Font('Verdana', 16);
+/** 显伤字体 */
+export const DAMAGE_FONT = new Font('Arial', 10, 'px', 600);
 
 //#endregion

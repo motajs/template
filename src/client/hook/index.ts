@@ -1,3 +1,4 @@
+export * from './damage';
 export * from './floor';
 export * from './initialize';
 export * from './item';
