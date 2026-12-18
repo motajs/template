@@ -1,13 +1,12 @@
 import Dexie, { Table } from 'dexie';
 import { logger } from '@motajs/common';
-import {
-    IGlobalTrasaction,
-    ISaveRead,
-    ISaveSystem,
-    ISaveSystemConfig
-} from './types';
+import { IGlobalTrasaction, ISaveSystem, ISaveSystemConfig } from './types';
 import { isNil } from 'lodash-es';
-import { SaveCompression, ISaveableContent } from '@user/data-common';
+import {
+    SaveCompression,
+    ISaveableContent,
+    ISaveRead
+} from '@user/data-common';
 
 interface ISaveRecord {
     /** 存档 id */
@@ -15,7 +14,7 @@ interface ISaveRecord {
     /** 存档压缩级别 */
     readonly compression: SaveCompression;
     /** 存档内容 */
-    readonly data: Map<string, unknown>;
+    readonly data: ReadonlyMap<string, unknown>;
 }
 
 interface IGlobalRecord {
@@ -42,9 +41,9 @@ export class SaveSystem implements ISaveSystem {
     db!: Dexie;
 
     /** 当前的撤回栈 */
-    private readonly undoStack: ISaveRead[] = [];
+    private readonly undoStack: ISaveRead<ReadonlyMap<string, unknown>>[] = [];
     /** 当前的重做栈 */
-    private readonly redoStack: ISaveRead[] = [];
+    private readonly redoStack: ISaveRead<ReadonlyMap<string, unknown>>[] = [];
 
     /** 撤回栈与重做栈的最大长度 */
     private stackSize: number = 20;
@@ -91,13 +90,10 @@ export class SaveSystem implements ISaveSystem {
     }
 
     undoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
-    ): ISaveRead | null {
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null {
         if (this.undoStack.length === 0) return null;
-        const data = new Map<string, unknown>();
-        for (const [key, content] of current) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+        const data = current.saveState(this.autosaveLevel);
         this.redoStack.push({ compression: this.autosaveLevel, data });
         if (this.redoStack.length > this.stackSize) {
             this.redoStack.splice(0, this.redoStack.length - this.stackSize);
@@ -106,13 +102,10 @@ export class SaveSystem implements ISaveSystem {
     }
 
     redoAutosave(
-        current: Map<string, ISaveableContent<unknown>>
-    ): ISaveRead | null {
+        current: ISaveableContent<ReadonlyMap<string, unknown>>
+    ): ISaveRead<ReadonlyMap<string, unknown>> | null {
         if (this.redoStack.length === 0) return null;
-        const data = new Map<string, unknown>();
-        for (const [key, content] of current) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+        const data = current.saveState(this.autosaveLevel);
         this.undoStack.push({ compression: this.autosaveLevel, data });
         if (this.undoStack.length > this.stackSize) {
             this.undoStack.splice(0, this.undoStack.length - this.stackSize);
@@ -120,19 +113,16 @@ export class SaveSystem implements ISaveSystem {
         return this.redoStack.pop()!;
     }
 
-    getUndoStack(): ISaveRead[] {
+    getUndoStack(): ISaveRead<ReadonlyMap<string, unknown>>[] {
         return this.undoStack.slice();
     }
 
-    getRedoStack(): ISaveRead[] {
+    getRedoStack(): ISaveRead<ReadonlyMap<string, unknown>>[] {
         return this.redoStack.slice();
     }
 
-    autosave(state: Map<string, ISaveableContent<unknown>>): void {
-        const data = new Map<string, unknown>();
-        for (const [key, content] of state) {
-            data.set(key, content.saveState(this.autosaveLevel));
-        }
+    autosave(state: ISaveableContent<ReadonlyMap<string, unknown>>): void {
+        const data = state.saveState(this.autosaveLevel);
         this.undoStack.push({ compression: this.autosaveLevel, data });
         this.redoStack.length = 0;
         if (this.undoStack.length > this.stackSize) {
@@ -162,36 +152,78 @@ export class SaveSystem implements ISaveSystem {
 
     async save(
         id: number,
-        state: Map<string, ISaveableContent<unknown>>
+        state: ISaveableContent<ReadonlyMap<string, unknown>>
     ): Promise<void> {
-        const t0 = performance.now();
-        const data = new Map<string, unknown>();
-        for (const [key, content] of state) {
-            data.set(key, content.saveState(this.commonSaveLevel));
-        }
+        performance.mark('save-mark-start');
+        const data = state.saveState(this.commonSaveLevel);
         const table = this.db.table<ISaveRecord, number>('saves');
         await table.put({ id, compression: this.commonSaveLevel, data });
         await this.setGlobal('lastSlot', id);
-        const t1 = performance.now();
-        if (t1 - t0 > this.saveTimeTolerance) {
-            logger.warn(
-                114,
-                (t1 - t0).toFixed(0),
-                this.saveTimeTolerance.toString()
-            );
+        performance.mark('save-mark-end');
+        const dt = performance.measure('save-mark', {
+            start: 'save-mark-start',
+            end: 'save-mark-end'
+        }).duration;
+        performance.clearMarks('save-mark-start');
+        performance.clearMarks('save-mark-end');
+        performance.clearMeasures('save-mark');
+        if (dt > this.saveTimeTolerance) {
+            logger.warn(114, dt.toFixed(0), this.saveTimeTolerance.toString());
         }
     }
 
-    async load(id: number): Promise<ISaveRead | null> {
+    async load(
+        id: number
+    ): Promise<ISaveRead<ReadonlyMap<string, unknown>> | null> {
         const table = this.db.table<ISaveRecord, number>('saves');
         const record = await table.get(id);
-        if (record === undefined) return null;
+        if (!record) return null;
         return { compression: record.compression, data: record.data };
     }
 
     async deleteSave(id: number): Promise<void> {
         const table = this.db.table<ISaveRecord, number>('saves');
         await table.delete(id);
+    }
+
+    async deleteSaves(ids: Iterable<number>): Promise<void> {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        await table.bulkDelete([...ids]);
+    }
+
+    async clearSaves(): Promise<void> {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        await table.clear();
+        this.undoStack.length = 0;
+        this.redoStack.length = 0;
+        await this.setGlobal('lastSlot', 0);
+    }
+
+    async *iterateSaves(
+        offset: number = 0,
+        batchSize: number = 50
+    ): AsyncGenerator<
+        [id: number, save: ISaveRead<ReadonlyMap<string, unknown>>],
+        void
+    > {
+        const table = this.db.table<ISaveRecord, number>('saves');
+        const size = Math.max(1, batchSize);
+        let batch = await table
+            .orderBy('id')
+            .offset(Math.max(0, offset))
+            .limit(size)
+            .toArray();
+        while (batch.length > 0) {
+            for (const record of batch) {
+                yield [
+                    record.id,
+                    { compression: record.compression, data: record.data }
+                ];
+            }
+            if (batch.length < size) break;
+            const lastId = batch[batch.length - 1].id;
+            batch = await table.where('id').above(lastId).limit(size).toArray();
+        }
     }
 
     async getLastSlot(): Promise<number> {

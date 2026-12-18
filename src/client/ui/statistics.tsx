@@ -1,0 +1,376 @@
+import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
+import { ElementLocator } from '@motajs/render';
+import { DefaultProps } from '@motajs/render-vue';
+import { defineComponent, markRaw } from 'vue';
+import {
+    IGameUIPropsBase,
+    ListPage,
+    TextContent,
+    TextContentTyper,
+    useKey
+} from '@user/client-base';
+import {
+    IHeroAttr,
+    IItemRawData,
+    ItemCategory,
+    TileType
+} from '@user/data-common';
+import { ICoreState } from '@user/data-state';
+import {
+    CENTER_LOC,
+    FULL_LOC,
+    MAIN_HEIGHT,
+    MAIN_WIDTH,
+    POP_BOX_WIDTH
+} from '@/client';
+import { waitbox } from './waitBox';
+
+/** 左侧分组栏宽度 */
+const GROUP_WIDTH = 140;
+/** 左侧分组栏占整个界面的宽度比例 */
+const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
+/** 左侧分组行高 */
+const GROUP_LINE_HEIGHT = 24;
+/** 右侧内容区宽度 */
+const CONTENT_WIDTH = MAIN_WIDTH - GROUP_WIDTH - 24;
+/** 右侧内容区高度 */
+const CONTENT_HEIGHT = MAIN_HEIGHT - 16;
+/** 右侧内容文本定位 */
+const CONTENT_LOC: ElementLocator = [8, 8, CONTENT_WIDTH, CONTENT_HEIGHT];
+/** 文本行间距 */
+const CONTENT_LINE_HEIGHT = 9;
+/** 关闭按钮定位 */
+const CLOSE_LOC: ElementLocator = [10, MAIN_HEIGHT - 10];
+
+export interface StatisticsDataOneFloor {
+    enemyCount: number;
+    potionCount: number;
+    gemCount: number;
+    potionValue: number;
+    atkValue: number;
+    defValue: number;
+    mdefValue: number;
+    atkGemCount: number;
+    defGemCount: number;
+    mdefGemCount: number;
+}
+
+export interface StatisticsDataPotionGem {
+    atkGemCount: number;
+    defGemCount: number;
+    mdefGemCount: number;
+    potionCount: number;
+}
+
+export interface StatisticsData {
+    total: StatisticsDataOneFloor;
+    floors: Map<string, StatisticsDataOneFloor>;
+    potionGem: StatisticsDataPotionGem;
+}
+
+interface IItemAttrDelta {
+    readonly hp: number;
+    readonly atk: number;
+    readonly def: number;
+    readonly mdef: number;
+}
+
+export interface StatisticsProps extends IGameUIPropsBase, DefaultProps {
+    data: StatisticsData;
+}
+
+const statisticsProps = {
+    props: ['data', 'controller', 'instance', 'state']
+} satisfies SetupComponentOptions<StatisticsProps>;
+
+export const Statistics = defineComponent<StatisticsProps>(props => {
+    const list: [string, string][] = [
+        ['total', '总览'],
+        ['floor', '楼层'],
+        ['enemy', '怪物'],
+        ['potion', '血瓶宝石']
+    ];
+
+    const close = () => {
+        props.controller.close(props.instance);
+    };
+
+    const key = useKey(props.state.hotkey.system)!;
+    key.implement('@common/exit', close);
+
+    return () => (
+        <ListPage
+            list={list}
+            selected="total"
+            loc={FULL_LOC}
+            basis={GROUP_BASIS}
+            close
+            onClose={close}
+            lineHeight={GROUP_LINE_HEIGHT}
+            closeLoc={CLOSE_LOC}
+        >
+            {{
+                total: () => <TotalStatistics data={props.data} />,
+                floor: () => <FloorStatistics data={props.data} />,
+                enemy: () => <EnemyStatistics data={props.data} />,
+                potion: () => <PotionStatistics data={props.data} />
+            }}
+        </ListPage>
+    );
+}, statisticsProps);
+
+interface StatisticsPanelProps extends DefaultProps {
+    data: StatisticsData;
+}
+
+const statisticsPanelProps = {
+    props: ['data']
+} satisfies SetupComponentOptions<StatisticsPanelProps>;
+
+const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
+    const typer = markRaw(
+        new TextContentTyper({ lineHeight: CONTENT_LINE_HEIGHT })
+    );
+
+    return () => {
+        const total = props.data.total;
+
+        const text1 = `全塔地图中，共有怪物${total.enemyCount}个。`;
+        const text2 = `共有宝石${total.gemCount}个，共加攻击力${total.atkValue}点、防御力${total.defValue}点，魔防${total.mdefValue}点。`;
+        const text3 = `共有血瓶${total.potionCount}个，共加生命值${total.potionValue}点。`;
+
+        return (
+            <TextContent
+                text={`${text1}${text2}${text3}`}
+                width={CONTENT_WIDTH}
+                loc={CONTENT_LOC}
+                typer={typer}
+            ></TextContent>
+        );
+    };
+}, statisticsPanelProps);
+
+const FloorStatistics = defineComponent<StatisticsPanelProps>(_props => {
+    return () => <container></container>;
+}, statisticsPanelProps);
+
+const EnemyStatistics = defineComponent<StatisticsPanelProps>(_props => {
+    return () => <container></container>;
+}, statisticsPanelProps);
+
+const PotionStatistics = defineComponent<StatisticsPanelProps>(props => {
+    const typer = markRaw(
+        new TextContentTyper({ lineHeight: CONTENT_LINE_HEIGHT })
+    );
+
+    return () => {
+        const gemPotion = props.data.potionGem;
+
+        const text1 = `全塔地图中，共有红宝石${gemPotion.atkGemCount}个，共有蓝宝石${gemPotion.defGemCount}个，共有绿宝石${gemPotion.mdefGemCount}个。`;
+        const text2 = `共有血瓶${gemPotion.potionCount}个。`;
+
+        return (
+            <TextContent
+                text={`${text1}${text2}`}
+                width={CONTENT_WIDTH}
+                loc={CONTENT_LOC}
+                typer={typer}
+            ></TextContent>
+        );
+    };
+}, statisticsPanelProps);
+
+//#region 统计计算
+
+function createEmptyFloorStatistics(): StatisticsDataOneFloor {
+    return {
+        enemyCount: 0,
+        potionCount: 0,
+        gemCount: 0,
+        potionValue: 0,
+        atkValue: 0,
+        defValue: 0,
+        mdefValue: 0,
+        atkGemCount: 0,
+        defGemCount: 0,
+        mdefGemCount: 0
+    };
+}
+
+/**
+ * 在隔离属性对象上模拟执行道具的 `attrEffect`，计算对 `hp / atk / def / mdef` 的增量
+ */
+function measureItemAttrDelta(
+    state: ICoreState,
+    item: IItemRawData<IHeroAttr>,
+    ratio: number
+): IItemAttrDelta | null {
+    const effect = item.effect;
+    if (!effect || !effect.attrEffect) return null;
+
+    const isolated = state.hero.getIsolatedAttribute();
+    const baseHp = isolated.getFinalAttribute('hp');
+    const baseAtk = isolated.getFinalAttribute('atk');
+    const baseDef = isolated.getFinalAttribute('def');
+    const baseMdef = isolated.getFinalAttribute('mdef');
+
+    effect.attrEffect(isolated, ratio, item);
+
+    return {
+        hp: isolated.getFinalAttribute('hp') - baseHp,
+        atk: isolated.getFinalAttribute('atk') - baseAtk,
+        def: isolated.getFinalAttribute('def') - baseDef,
+        mdef: isolated.getFinalAttribute('mdef') - baseMdef
+    };
+}
+
+/**
+ * 将单个图块的统计结果累加到当前楼层统计中
+ */
+function accumulateTileStatistics(
+    state: ICoreState,
+    tileNum: number,
+    ratio: number,
+    statistics: StatisticsDataOneFloor,
+    deltaCache: Map<number, IItemAttrDelta | null>
+): void {
+    if (tileNum === 0) return;
+    const type = state.tileStore.getType(tileNum);
+    if (type === TileType.Enemy) {
+        statistics.enemyCount++;
+        return;
+    }
+    if (type !== TileType.Item) return;
+
+    const item = state.itemStore.getData(tileNum);
+    if (!item || item.category !== ItemCategory.Pick) return;
+
+    let delta = deltaCache.get(tileNum);
+    if (delta === void 0) {
+        delta = measureItemAttrDelta(state, item, ratio);
+        deltaCache.set(tileNum, delta);
+    }
+    if (!delta) return;
+
+    if (delta.hp > 0) {
+        statistics.potionCount++;
+        statistics.potionValue += delta.hp;
+    }
+    if (delta.atk > 0 || delta.def > 0 || delta.mdef > 0) {
+        statistics.gemCount++;
+    }
+    if (delta.atk > 0) {
+        statistics.atkValue += delta.atk;
+        statistics.atkGemCount++;
+    }
+    if (delta.def > 0) {
+        statistics.defValue += delta.def;
+        statistics.defGemCount++;
+    }
+    if (delta.mdef > 0) {
+        statistics.mdefValue += delta.mdef;
+        statistics.mdefGemCount++;
+    }
+}
+
+/**
+ * 计算单层地图的怪物、血瓶与宝石统计信息
+ * @param state 数据端主对象
+ * @param floorId 楼层 id
+ */
+export function calculateStatisticsOne(
+    state: ICoreState,
+    floorId: string
+): StatisticsDataOneFloor {
+    const statistics = createEmptyFloorStatistics();
+    const map = state.maps.getMap(floorId);
+    if (!map || !map.eventLayer) return statistics;
+
+    const ratio = map.ratio;
+    const deltaCache = new Map<number, IItemAttrDelta | null>();
+
+    for (const block of map.eventLayer.iterateBlocks()) {
+        accumulateTileStatistics(
+            state,
+            block.tile,
+            ratio,
+            statistics,
+            deltaCache
+        );
+        for (const dynamic of block.dynamics) {
+            accumulateTileStatistics(
+                state,
+                dynamic.num(),
+                ratio,
+                statistics,
+                deltaCache
+            );
+        }
+    }
+
+    return statistics;
+}
+
+/**
+ * 计算全塔所有楼层的统计信息
+ * @param state 数据端主对象
+ */
+export function calculateStatistics(state: ICoreState): StatisticsData {
+    const floors = new Map<string, StatisticsDataOneFloor>();
+    const total = createEmptyFloorStatistics();
+    const potionGem: StatisticsDataPotionGem = {
+        atkGemCount: 0,
+        defGemCount: 0,
+        mdefGemCount: 0,
+        potionCount: 0
+    };
+
+    for (const [floorId] of state.maps.iterateAllMaps()) {
+        const one = calculateStatisticsOne(state, floorId);
+        floors.set(floorId, one);
+
+        total.enemyCount += one.enemyCount;
+        total.potionCount += one.potionCount;
+        total.gemCount += one.gemCount;
+        total.potionValue += one.potionValue;
+        total.atkValue += one.atkValue;
+        total.defValue += one.defValue;
+        total.mdefValue += one.mdefValue;
+        total.atkGemCount += one.atkGemCount;
+        total.defGemCount += one.defGemCount;
+        total.mdefGemCount += one.mdefGemCount;
+
+        potionGem.atkGemCount += one.atkGemCount;
+        potionGem.defGemCount += one.defGemCount;
+        potionGem.mdefGemCount += one.mdefGemCount;
+        potionGem.potionCount += one.potionCount;
+    }
+
+    return {
+        total,
+        floors,
+        potionGem
+    };
+}
+
+//#endregion
+
+/**
+ * 打开数据统计界面
+ * @param controller 要在哪个 UI 控制器上打开
+ * @param state 数据端主对象
+ */
+export async function openStatistics(
+    controller: IUIController<IGameUIPropsBase>,
+    state: ICoreState
+): Promise<void> {
+    const cal = Promise.resolve().then<StatisticsData>(() =>
+        calculateStatistics(state)
+    );
+    const data = await waitbox(controller, CENTER_LOC, POP_BOX_WIDTH, cal, {
+        text: '正在统计...'
+    });
+    controller.open(StatisticsUI, { data });
+}
+
+export const StatisticsUI = new GameUI('statistics', Statistics);

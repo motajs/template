@@ -1,7 +1,16 @@
-import { IFlagCommonField, IFlagSystem } from './types';
-import { logger } from '@motajs/common';
+import { shouldReplay } from '@user/data-common';
+import { IFlagCommonField, IFlagCommonFieldHooks, IFlagSystem } from './types';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger
+} from '@motajs/common';
 
-export class FlagCommonField<T> implements IFlagCommonField<T> {
+export class FlagCommonField<T>
+    extends Hookable<IFlagCommonFieldHooks<T>>
+    implements IFlagCommonField<T>
+{
     readonly system: IFlagSystem;
 
     /** Flag 当前值 */
@@ -11,15 +20,25 @@ export class FlagCommonField<T> implements IFlagCommonField<T> {
     private readonly key: PropertyKey;
 
     constructor(system: IFlagSystem, key: PropertyKey, value: T) {
+        super();
         this.system = system;
         this.key = key;
         this.value = value;
     }
 
-    set(value: T): void {
-        this.value = value;
+    protected createController(
+        hook: Partial<IFlagCommonFieldHooks<T>>
+    ): IHookController<IFlagCommonFieldHooks<T>> {
+        return new HookController(this, hook);
     }
 
+    @shouldReplay('Flag field value set should be replayed.')
+    set(value: T): void {
+        this.value = value;
+        this.forEachHook(hook => hook.onSetValue?.(value));
+    }
+
+    @shouldReplay('Flag field value set should be replayed.')
     add(value: number): void {
         if (typeof this.value !== 'number') {
             logger.warn(111, String(this.key));
@@ -27,6 +46,7 @@ export class FlagCommonField<T> implements IFlagCommonField<T> {
         }
         // @ts-expect-error T 已通过运行时检查确认为 number
         this.value += value;
+        this.forEachHook(hook => hook.onSetValue?.(this.value));
     }
 
     get(): T {

@@ -1,0 +1,99 @@
+import { ICoreState } from '@user/data-state';
+import { Enemy, IReadonlyEnemy } from '@user/data-base';
+import { IEnemyAttr, IEnemyRawData } from '@user/data-common';
+import { isNil } from 'lodash-es';
+import { createSpecials } from './special';
+import { DamageSystem, MapDamage } from '@user/data-system';
+import {
+    SpecialAuraConverter,
+    CommonAuraConverter,
+    GuardAuraConverter
+} from './aura';
+import { MainEnemyFinalEffect } from './final';
+import { MainDamageCalculator } from './calculator';
+import { MainEnemyComparer } from './comparer';
+import { MainMapDamageConverter, MainMapDamageReducer } from './mapDamage';
+import { IEnemyInitializationReturns } from './types';
+import {
+    EnemyChangeFloorHooks,
+    EnemyCombatHooks,
+    EnemyHeroAttributeHooks,
+    EnemyMoveHooks,
+    EnemyPathfindingHooks
+} from './hook';
+import { MainCombatScript } from './script';
+
+/**
+ * 初始化怪物相关内容
+ * @param state 数据端主对象
+ * @param config 数据端配置
+ */
+export function initializeEnemy(
+    state: ICoreState
+): IEnemyInitializationReturns {
+    // 怪物管理器初始化
+    const comparer = new MainEnemyComparer();
+    state.enemyManager.attachEnemyComparer(comparer);
+
+    // 特殊属性定义注册
+    const specials = createSpecials(state);
+    for (const [code, cons] of specials) {
+        state.enemyManager.registerSpecial(code, cons);
+    }
+
+    // 根据原始怪物配置注册怪物模板并建立存档对比基准
+    const rawEnemies =
+        state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
+    const reference = new Map<number, IReadonlyEnemy<IEnemyAttr>>();
+    for (const raw of rawEnemies) {
+        const id = state.tileStore.numberToId(raw.num) ?? String(raw.num);
+        const enemy = new Enemy<IEnemyAttr>(id, raw.num, {
+            ...raw.attribute,
+            guard: new Set()
+        });
+        for (const [codeStr, value] of Object.entries(raw.special)) {
+            const creator = state.enemyManager.getSpecial(Number(codeStr));
+            if (!creator) continue;
+            const special = creator();
+            if (!isNil(value)) {
+                special.setValue(value);
+            }
+            enemy.addSpecial(special);
+        }
+        state.enemyManager.addPrefab(enemy);
+        reference.set(raw.num, enemy);
+    }
+    state.enemyManager.compareWith(reference);
+
+    // 初始化怪物上下文
+    const ctx = state.enemyContext;
+    const damageSystem = new DamageSystem(ctx);
+    const mapDamage = new MapDamage(ctx);
+    damageSystem.useCalculator(new MainDamageCalculator());
+    mapDamage.useReducer(new MainMapDamageReducer());
+    mapDamage.useConverter(new MainMapDamageConverter());
+    ctx.attachDamageSystem(damageSystem);
+    ctx.attachMapDamage(mapDamage);
+    ctx.bindHero(state.hero.getAttribute());
+
+    // 注册光环转换器
+    ctx.registerAuraConverter(new CommonAuraConverter());
+    ctx.registerAuraConverter(new GuardAuraConverter());
+    ctx.registerAuraConverter(new SpecialAuraConverter());
+
+    // 注册怪物最终效果
+    ctx.registerFinalEffect(new MainEnemyFinalEffect());
+
+    // 添加默认战前战后脚本
+    state.combat.addCombatScript(new MainCombatScript());
+
+    // 注册相关的钩子
+    state.hero.location.mover.addHook(new EnemyMoveHooks(state));
+    state.pathfinding.addHook(new EnemyPathfindingHooks(state));
+    const combatHook = new EnemyCombatHooks(state);
+    state.combat.addHook(combatHook);
+    state.hero.location.addHook(new EnemyChangeFloorHooks(state));
+    state.hero.attribute.addHook(new EnemyHeroAttributeHooks(state));
+
+    return { weak: combatHook };
+}

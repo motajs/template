@@ -1,17 +1,21 @@
-import EventEmitter from 'eventemitter3';
 import { isNil } from 'lodash-es';
-import { sleep } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    sleep
+} from '@motajs/common';
 import { AudioEffect } from './effect';
 import {
     IAudioRoute,
     AudioStatus,
+    IAudioRouteHooks,
     IAudioSource,
-    IMotaAudioContext,
-    EAudioRouteEvent
+    IMotaAudioContext
 } from './types';
 
 export class AudioRoute
-    extends EventEmitter<EAudioRouteEvent>
+    extends Hookable<IAudioRouteHooks>
     implements IAudioRoute
 {
     output: AudioNode;
@@ -52,6 +56,8 @@ export class AudioRoute
      * 假如暂停后很快播放，然后很快暂停，那么需要根据这个来判断实际是否应该执行暂停后操作
      */
     stopIdentifier: number = 0;
+    /** 每次发起或取消播放时自增，避免等待 AudioContext.resume 期间被停播后仍继续起播 */
+    private playIdentifier: number = 0;
 
     constructor(
         public readonly source: IAudioSource,
@@ -59,16 +65,24 @@ export class AudioRoute
     ) {
         super();
         this.output = source.output;
-        source.on('end', () => {
-            if (this.status === AudioStatus.Playing) {
-                this.status = AudioStatus.Stoped;
+        source.addHook({
+            onEnd: () => {
+                if (this.status === AudioStatus.Playing) {
+                    this.status = AudioStatus.Stoped;
+                }
+            },
+            onPlay: () => {
+                if (this.status !== AudioStatus.Playing) {
+                    this.status = AudioStatus.Playing;
+                }
             }
         });
-        source.on('play', () => {
-            if (this.status !== AudioStatus.Playing) {
-                this.status = AudioStatus.Playing;
-            }
-        });
+    }
+
+    protected createController(
+        hook: Partial<IAudioRouteHooks>
+    ): IHookController<IAudioRouteHooks> {
+        return new HookController(this, hook);
     }
 
     /**
@@ -85,8 +99,10 @@ export class AudioRoute
      */
     async play(when: number = 0) {
         if (this.status === AudioStatus.Playing) return;
+        const identifier = ++this.playIdentifier;
         this.link();
         await this.player.ac.resume();
+        if (this.playIdentifier !== identifier) return;
         if (this.effectRoute.length > 0) {
             const first = this.effectRoute[0];
             this.source.connect(first);
@@ -98,20 +114,21 @@ export class AudioRoute
         this.source.play(when);
         this.status = AudioStatus.Playing;
         this.pauseTime = 0;
-        this.emit('start', this);
+        this.forEachHook(hook => hook.onStart?.(this));
         this.startAllEffect();
-        this.emit('play');
+        this.forEachHook(hook => hook.onPlay?.());
     }
 
     /**
      * 暂停音频播放
      */
     async pause() {
+        this.playIdentifier++;
         if (this.status !== AudioStatus.Playing) return;
         this.status = AudioStatus.Pausing;
         this.stopIdentifier++;
         const identifier = this.stopIdentifier;
-        this.emit('end', this.endTime, this);
+        this.forEachHook(hook => hook.onEnd?.(this.endTime, this));
         await sleep(this.endTime);
         if (
             this.status !== AudioStatus.Pausing ||
@@ -125,12 +142,12 @@ export class AudioRoute
         if (this.shouldStop) {
             this.status = AudioStatus.Stoped;
             this.endAllEffect();
-            this.emit('stop');
+            this.forEachHook(hook => hook.onStop?.());
             this.shouldStop = false;
         } else {
             this.status = AudioStatus.Paused;
             this.endAllEffect();
-            this.emit('pause');
+            this.forEachHook(hook => hook.onPause?.());
         }
     }
 
@@ -143,8 +160,11 @@ export class AudioRoute
             this.status === AudioStatus.Pausing ||
             this.status === AudioStatus.Stoping
         ) {
-            this.emit('start', this);
-            this.emit('resume');
+            this.status = AudioStatus.Playing;
+            this.stopIdentifier++;
+            this.shouldStop = false;
+            this.forEachHook(hook => hook.onStart?.(this));
+            this.forEachHook(hook => hook.onResume?.());
             return;
         }
         if (this.status === AudioStatus.Paused) {
@@ -154,15 +174,16 @@ export class AudioRoute
         }
         this.status = AudioStatus.Playing;
         this.pauseTime = 0;
-        this.emit('start', this);
+        this.forEachHook(hook => hook.onStart?.(this));
         this.startAllEffect();
-        this.emit('resume');
+        this.forEachHook(hook => hook.onResume?.());
     }
 
     /**
      * 停止音频播放
      */
     async stop() {
+        this.playIdentifier++;
         if (this.status !== AudioStatus.Playing) {
             if (this.status === AudioStatus.Pausing) {
                 this.shouldStop = true;
@@ -172,7 +193,7 @@ export class AudioRoute
         this.status = AudioStatus.Stoping;
         this.stopIdentifier++;
         const identifier = this.stopIdentifier;
-        this.emit('end', this.endTime, this);
+        this.forEachHook(hook => hook.onEnd?.(this.endTime, this));
         await sleep(this.endTime);
         if (
             this.status !== AudioStatus.Stoping ||
@@ -184,7 +205,7 @@ export class AudioRoute
         this.status = AudioStatus.Stoped;
         this.pauseTime = 0;
         this.endAllEffect();
-        this.emit('stop');
+        this.forEachHook(hook => hook.onStop?.());
     }
 
     /**
@@ -208,7 +229,7 @@ export class AudioRoute
         }
         this.setOutput();
         if (this.source.playing) this.link();
-        this.emit('updateEffect');
+        this.forEachHook(hook => hook.onUpdateEffect?.());
     }
 
     /**
@@ -222,7 +243,7 @@ export class AudioRoute
         effect.disconnect();
         this.setOutput();
         if (this.source.playing) this.link();
-        this.emit('updateEffect');
+        this.forEachHook(hook => hook.onUpdateEffect?.());
     }
 
     destroy() {

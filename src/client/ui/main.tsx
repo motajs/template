@@ -1,0 +1,483 @@
+import {
+    IGameUIPropsBase,
+    MapText,
+    Tip,
+    TipExpose,
+    useKey
+} from '@user/client-base';
+import { IClientCore } from '@user/client-modules';
+import { defineComponent, inject, onMounted, onUnmounted, ref } from 'vue';
+import {
+    FaceDirection,
+    FaceGroup,
+    IMoverController,
+    ObjectMoveType
+} from '@user/data-common';
+import {
+    HeroMoveCode,
+    IFlagCommonField,
+    IFlagCommonFieldHooks
+} from '@user/data-base';
+import { IHookController } from '@motajs/common';
+import { ElementAnchor, ElementLocator, IActionEvent } from '@motajs/render';
+import { GameUI, SetupComponentOptions } from '@motajs/system';
+import { DefaultProps } from '@motajs/render-vue';
+import {
+    CELL_HEIGHT,
+    CELL_WIDTH,
+    ENABLE_RIGHT_STATUS_BAR,
+    FULL_LOC,
+    HALF_HEIGHT,
+    HALF_WIDTH,
+    IMainClientPlugin,
+    MAIN_CLIENT_PLUGIN_ID,
+    MAIN_HEIGHT,
+    MAIN_WIDTH,
+    MAP_HEIGHT,
+    MAP_WIDTH,
+    POP_BOX_WIDTH,
+    RIGHT_STATUS_POS,
+    STATUS_BAR_HEIGHT,
+    STATUS_BAR_WIDTH
+} from '@/client';
+import { getMapAttachedData } from '@/data/map';
+import { pickNextItem } from '@/data/hero';
+import { LeftStatusBar, RightStatusBar } from './statusBar';
+import { BookUI } from './book';
+import { EquipBoxUI } from './equipbox';
+import { ToolBoxUI } from './toolbox';
+import { isSaveForbidden, saveLoad, saveSave } from './save';
+import { openViewMap } from './viewmap';
+import { openReplay, openSettings } from './menu';
+import { openStatistics } from './statistics';
+import { getConfirm } from './choices';
+import { GameTitleUI } from './title';
+
+/** 菜单弹窗定位 */
+const MENU_LOC: ElementLocator = [
+    HALF_WIDTH,
+    HALF_HEIGHT,
+    POP_BOX_WIDTH,
+    MAIN_HEIGHT - 72
+];
+/** 录像菜单弹窗定位 */
+const REPLAY_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
+/** 确认弹窗定位 */
+const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
+/** 确认弹窗锚点 */
+const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
+/** 方向移动指令与朝向的映射 */
+const MOVE_COMMANDS: readonly (readonly [string, FaceDirection])[] = [
+    ['@game/up', FaceDirection.Up],
+    ['@game/right', FaceDirection.Right],
+    ['@game/down', FaceDirection.Down],
+    ['@game/left', FaceDirection.Left]
+];
+
+interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
+
+const mainSceneProps = {
+    props: ['controller', 'instance', 'state']
+} satisfies SetupComponentOptions<MainSceneProps>;
+
+const MainScene = defineComponent<MainSceneProps>(props => {
+    /** 主地图渲染器 */
+    const mainMapRenderer = props.state.mainMapRenderer;
+    /** 游戏状态对象 */
+    const state = props.state;
+    /** 渲染端核心对象，用于读取画面特效控制器 */
+    const clientCore = inject<IClientCore>('@default/state');
+    const mainClientPlugin = clientCore?.getClientPlugin<IMainClientPlugin>(
+        MAIN_CLIENT_PLUGIN_ID
+    );
+    const screenEffect = mainClientPlugin?.plugin.screenEffect ?? null;
+    /** 提示组件引用 */
+    const tipRef = ref<TipExpose>();
+
+    const hideStatus = ref(
+        props.state.flags.getFieldValueDefaults('hideStatusBar', false)
+    );
+    let hideStatusFieldHook: IHookController<
+        IFlagCommonFieldHooks<unknown>
+    > | null = null;
+
+    const bindHideStatusField = (field: IFlagCommonField<unknown> | null) => {
+        if (hideStatusFieldHook) {
+            hideStatusFieldHook.unload();
+            hideStatusFieldHook = null;
+        }
+        if (!field) {
+            hideStatus.value = false;
+            return;
+        }
+        hideStatus.value = Boolean(field.get());
+        hideStatusFieldHook = field.addHook({
+            onSetValue: value => {
+                hideStatus.value = Boolean(value);
+            }
+        });
+    };
+
+    bindHideStatusField(state.flags.getField('hideStatusBar'));
+
+    const flagHook = state.flags.addHook({
+        onInsertField: (key, field) => {
+            if (key === 'hideStatusBar') {
+                bindHideStatusField(field);
+            }
+        },
+        onDeleteField: key => {
+            if (key === 'hideStatusBar') {
+                bindHideStatusField(null);
+            }
+        },
+        onClearFields: () => {
+            bindHideStatusField(null);
+        }
+    });
+
+    //#region 提示桥接与初始音乐
+
+    const tipHook = state.addHook({
+        onTip: (tip, icon) => {
+            tipRef.value?.drawTip(tip, icon);
+        }
+    });
+
+    onMounted(() => {
+        const floor = state.hero.location.map;
+        if (floor) {
+            state.mainMapRenderer.setGameMap(floor);
+            const attached = getMapAttachedData(floor);
+            if (attached && attached.bgm) {
+                state.bgmPlayer.play(attached.bgm);
+            }
+        }
+    });
+
+    /** 当前由方向键驱动的移动控制器 */
+    let keyMoveController: IMoverController | null = null;
+    /** 最近一次受阻方向，用于防止按住撞墙时每帧重复触发 */
+    let lastBlockedDir: FaceDirection = FaceDirection.Unknown;
+    /** 最近一次受阻时刻 */
+    let lastBlockedTime = 0;
+
+    /**
+     * 按按键系统的按下顺序栈查找当前最后按下的方向键，松开后自动回退到上一个按住的方向
+     */
+    const getLastHeldMoveDir = (): FaceDirection | null => {
+        const hotkeySystem = state.hotkey.system;
+        const holding = hotkeySystem.holding;
+        let latestIndex = -1;
+        let latestDir: FaceDirection | null = null;
+
+        for (const [cmdId, dir] of MOVE_COMMANDS) {
+            const cmd = hotkeySystem.getCommand(cmdId);
+            if (!cmd) continue;
+            for (const [, keys] of cmd.iterateKeyCombinations()) {
+                if (keys.length === 0) continue;
+                let maxIndex = -1;
+                let allHeld = true;
+                for (const keyCode of keys) {
+                    const idx = holding.indexOf(keyCode);
+                    if (idx === -1) {
+                        allHeld = false;
+                        break;
+                    }
+                    if (idx > maxIndex) maxIndex = idx;
+                }
+                if (allHeld && maxIndex > latestIndex) {
+                    latestIndex = maxIndex;
+                    latestDir = dir;
+                }
+            }
+        }
+        return latestDir;
+    };
+
+    const moverHook = state.hero.location.mover.addHook({
+        onStepStart: async (code, _step, _tile, mover) => {
+            if (code === HeroMoveCode.Step) {
+                lastBlockedDir = FaceDirection.Unknown;
+            } else {
+                lastBlockedDir = mover.faceDirection;
+                lastBlockedTime = state.rafExcitation.payload();
+            }
+        },
+        onBeforeMoveEnd: async (_tile, _mover, controller) => {
+            if (controller !== keyMoveController) return;
+            if (state.mainUIController.active.value) return;
+            const nextDir = getLastHeldMoveDir();
+            if (nextDir === null) return;
+            controller.push({
+                type: ObjectMoveType.Dir,
+                move: nextDir
+            });
+        },
+        onMoveEnd: async () => {
+            keyMoveController = null;
+        }
+    });
+
+    onUnmounted(() => {
+        if (hideStatusFieldHook) {
+            hideStatusFieldHook.unload();
+            hideStatusFieldHook = null;
+        }
+        flagHook.unload();
+        tipHook.unload();
+        moverHook.unload();
+    });
+
+    //#endregion
+
+    //#region 移动与地图点击交互
+
+    const moveHero = async (dir: FaceDirection) => {
+        const activeDir = getLastHeldMoveDir() ?? dir;
+        const mover = state.hero.location.mover;
+        // 正在由方向键连续移动时交由 onBeforeMoveEnd 在当前步结束瞬间决定是否追加下一步
+        if (keyMoveController && !keyMoveController.done) return;
+        const now = state.rafExcitation.payload();
+        if (
+            lastBlockedDir === activeDir &&
+            now - lastBlockedTime < mover.currentSpeed
+        ) {
+            return;
+        }
+        await state.pathfinding.interrupt();
+        if (mover.moving) return;
+        keyMoveController = mover.clear().step(activeDir, 1).start();
+    };
+
+    const turnHero = () => {
+        const mover = state.hero.location.mover;
+        if (mover.moving) return;
+        const dir4 = state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
+        if (!dir4) return;
+        const next = dir4.next(dir4.degrade(mover.faceDirection));
+        mover.setFaceDir(next);
+    };
+
+    const undoAutosave = () => {
+        const data = state.save.undoAutosave(state);
+        if (!data) {
+            state.emitTip('没有可撤回的自动存档！');
+            return;
+        }
+        state.loadState(data.data, data.compression);
+    };
+
+    const redoAutosave = () => {
+        const data = state.save.redoAutosave(state);
+        if (!data) {
+            state.emitTip('没有可重做的自动存档！');
+            return;
+        }
+        state.loadState(data.data, data.compression);
+    };
+
+    const clickMap = async (ev: IActionEvent) => {
+        const [tx, ty] = mainMapRenderer.transform.untransformed(
+            ev.offsetX,
+            ev.offsetY
+        );
+        const x = Math.floor(tx / CELL_WIDTH);
+        const y = Math.floor(ty / CELL_HEIGHT);
+        const map = state.hero.location.map;
+        if (!map) return;
+        if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+        if (keyMoveController && !keyMoveController.done) {
+            await keyMoveController.stop();
+        }
+        await state.pathfinding.interrupt();
+        state.pathfinding.moveTo({ x, y });
+    };
+
+    //#endregion
+
+    //#region 主场景快捷键
+
+    const key = useKey(state.hotkey.system)!;
+    key.implement('@game/up', () => void moveHero(FaceDirection.Up));
+    key.implement('@game/right', () => void moveHero(FaceDirection.Right));
+    key.implement('@game/down', () => void moveHero(FaceDirection.Down));
+    key.implement('@game/left', () => void moveHero(FaceDirection.Left));
+    key.implement('@game/turn', turnHero);
+    key.implement('@game/undo', undoAutosave);
+    key.implement('@game/redo', redoAutosave);
+    key.implement('@game/get-next', () => void pickNextItem(state));
+
+    key.implement('@ui/book', () => {
+        state.mainUIController.open(BookUI, {});
+    });
+    key.implement('@ui/save', () => {
+        if (isSaveForbidden(state)) {
+            state.emitTip('当前禁止存档！');
+            return;
+        }
+        saveSave(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/load', () => {
+        saveLoad(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/menu', () => {
+        openSettings(state.mainUIController, MENU_LOC);
+    });
+    key.implement('@ui/view-map', () => {
+        openViewMap(state.mainUIController, FULL_LOC);
+    });
+    key.implement('@ui/toolbox', () => {
+        state.mainUIController.open(ToolBoxUI, {
+            heroState: state.hero
+        });
+    });
+    key.implement('@ui/command', () => {
+        state.mainUIController.open(EquipBoxUI, {
+            heroState: state.hero,
+            attributes: []
+        });
+    });
+    key.implement('@ui/replay', () => {
+        openReplay(state.mainUIController, REPLAY_LOC);
+    });
+    key.implement('@ui/statistics', () => {
+        void openStatistics(state.mainUIController, state);
+    });
+    key.implement('@system/restart', async () => {
+        const confirm = await getConfirm(
+            state.mainUIController,
+            '确认要返回标题吗？',
+            CONFIRM_LOC,
+            CONFIRM_ANC
+        );
+        if (confirm) {
+            state.mainUIController.closeAll();
+            state.sceneController.closeAll();
+            state.sceneController.open(GameTitleUI, {});
+        }
+    });
+
+    //#endregion
+
+    return () => (
+        <container
+            id="main-scene"
+            width={MAIN_WIDTH}
+            height={MAIN_HEIGHT}
+            noanti
+            nocache
+        >
+            <LeftStatusBar
+                loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                hidden={hideStatus.value}
+                state={props.state}
+            ></LeftStatusBar>
+            <g-line
+                line={[STATUS_BAR_WIDTH, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
+                lineWidth={1}
+            />
+            <container
+                id="map-draw"
+                loc={[
+                    STATUS_BAR_WIDTH +
+                        (screenEffect ? screenEffect.vibrateOffsetX.value : 0),
+                    screenEffect ? screenEffect.vibrateOffsetY.value : 0,
+                    MAP_WIDTH,
+                    MAP_HEIGHT
+                ]}
+                zIndex={10}
+                noanti
+            >
+                <map-render
+                    renderer={mainMapRenderer}
+                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    zIndex={0}
+                    onClick={clickMap}
+                >
+                    <MapText
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        manager={state.mainMapTextManager}
+                        renderer={mainMapRenderer}
+                    />
+                </map-render>
+                <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
+                    {state.mainTextboxManager.ui.render()}
+                </container>
+                {screenEffect ? (
+                    <g-rect
+                        id="main-curtain"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={15}
+                        fill
+                        noevent
+                        fillStyle={screenEffect.curtainColor.value}
+                        alpha={screenEffect.curtainAlpha.value}
+                        hidden={screenEffect.curtainAlpha.value <= 0}
+                    />
+                ) : null}
+                {screenEffect ? (
+                    <g-rect
+                        id="main-flash"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={16}
+                        fill
+                        noevent
+                        fillStyle={screenEffect.flashColor.value}
+                        alpha={screenEffect.flashAlpha.value}
+                        hidden={screenEffect.flashAlpha.value <= 0}
+                    />
+                ) : null}
+                {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}
+                <Tip
+                    ref={tipRef}
+                    id="main-tip"
+                    zIndex={20}
+                    loc={[8, 8, 200, 32]}
+                    pad={[12, 6]}
+                    corner={16}
+                />
+            </container>
+            <g-line
+                line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAP_HEIGHT]}
+                lineWidth={1}
+            />
+            <RightStatusBar
+                loc={[RIGHT_STATUS_POS, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                hidden={hideStatus.value && ENABLE_RIGHT_STATUS_BAR}
+                state={props.state}
+            ></RightStatusBar>
+            <container
+                loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
+                hidden={!props.state.mainUIController.active.value}
+                zIndex={200}
+            >
+                {props.state.mainUIController.render()}
+            </container>
+            <g-rect
+                loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
+                hidden={hideStatus.value}
+                zIndex={100}
+                stroke
+                noevent
+            ></g-rect>
+            <g-line
+                line={[STATUS_BAR_WIDTH, 0, RIGHT_STATUS_POS, 0]}
+                hidden={!hideStatus.value}
+                zIndex={100}
+            />
+            <g-line
+                line={[
+                    STATUS_BAR_WIDTH,
+                    MAP_HEIGHT,
+                    RIGHT_STATUS_POS,
+                    MAP_HEIGHT
+                ]}
+                hidden={!hideStatus.value}
+                zIndex={100}
+            />
+        </container>
+    );
+}, mainSceneProps);
+
+export const MainSceneUI = new GameUI('main-scene', MainScene);

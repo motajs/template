@@ -213,4 +213,7 @@ export interface Scope {
     env: Record<string, any>;
 }
 
-export type ExecutionNode = (scope: Scope) => Promise<OP> | OP;
+export type ExecutionNode = (
+    scope: Scope,
+    isAborted?: () => boolean
+) => Promise<OP> | OP;

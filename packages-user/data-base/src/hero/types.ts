@@ -92,7 +92,18 @@ export interface IHeroAttributeCloneOption {
     cloneModifier: boolean;
 }
 
-export interface IReadonlyHeroAttribute<THero> {
+export interface IHeroAttributeHooks<THero> extends IHookBase {
+    /**
+     * 当勇士的某个属性发生变化时触发
+     * @param name 属性名称
+     * @param value 属性值
+     */
+    onUpdateAttribute?<K extends keyof THero>(name: K, value: THero[K]): void;
+}
+
+export interface IReadonlyHeroAttribute<THero> extends IHookable<
+    IHeroAttributeHooks<THero>
+> {
     /**
      * 获取勇士的基础属性，即未经过任何 Buff 或装备等加成的属性
      * @param name 属性名称
@@ -167,6 +178,10 @@ export interface IReadonlyHeroAttribute<THero> {
      */
     getModifierSaveEnabled(modifier: IHeroModifier): boolean;
 }
+
+export type HeroModifierCreator<THero> = <
+    K extends keyof THero
+>() => IHeroModifier<THero[K]>;
 
 export interface IHeroAttribute<THero>
     extends
@@ -248,10 +263,7 @@ export interface IHeroAttribute<THero>
      * @param type 修饰器类型
      * @param cons 工厂函数
      */
-    registerModifier(
-        type: string,
-        cons: <K extends keyof THero>() => IHeroModifier<THero[K]>
-    ): void;
+    registerModifier(type: string, cons: HeroModifierCreator<THero>): void;
 
     /**
      * 创建指定类型的修饰器实例
@@ -418,156 +430,6 @@ export interface IHeroMover<T extends IHeroLocation>
 
 //#endregion
 
-//#region 勇士渲染
-
-export interface IHeroRenderingSave {
-    /** 勇士的不透明度 */
-    readonly alpha: number;
-}
-
-export interface IHeroRenderingHooks extends IHookBase {
-    /**
-     * 当勇士的不透明度被修改时触发
-     * @param alpha 不透明度
-     */
-    onSetAlpha?(alpha: number): void;
-}
-
-export interface IHeroRendering
-    extends
-        ISaveableContent<IHeroRenderingSave>,
-        IHookable<IHeroRenderingHooks>,
-        IDataCommonExtended {
-    /** 勇士的当前不透明度 */
-    readonly alpha: number;
-
-    /**
-     * 设置勇士的不透明度
-     * @param alpha 不透明度
-     */
-    setAlpha(alpha: number): void;
-}
-
-//#endregion
-
-//#region 勇士跟随者
-
-export interface IHeroFollowerSave {
-    /** 跟随者图块数字 */
-    readonly num: number;
-    /** 跟随者渲染对象保存 */
-    readonly rendering: IHeroRenderingSave;
-    /** 跟随者位置保存 */
-    readonly location: IHeroLocationSave;
-}
-
-export interface IHeroFollower
-    extends ISaveableContent<IHeroFollowerSave>, IDataCommonExtended {
-    /** 跟随者的图块数字 */
-    readonly num: number;
-    /** 跟随者的渲染信息对象 */
-    readonly rendering: IHeroRendering;
-    /** 跟随者的位置对象 */
-    readonly location: IHeroLocation;
-
-    /**
-     * 获取下一个跟随者
-     * @returns null 表示当前为最后一个
-     */
-    next(): IHeroFollower | null;
-
-    /**
-     * 获取上一个跟随者
-     * @returns null 表示当前为第一个
-     */
-    last(): IHeroFollower | null;
-}
-
-export interface IHeroFollowersControllerHooks extends IHookBase {
-    /**
-     * 当添加跟随者时触发
-     * @param follower 跟随者对象
-     * @param index 添加的跟随者的索引
-     */
-    onAddFollower?(follower: IHeroFollower, index: number): void;
-
-    /**
-     * 当移除跟随者时触发
-     * @param follower 跟随者对象
-     * @param index 要移除的跟随者索引
-     */
-    onRemoveFollower?(follower: IHeroFollower, index: number): void;
-
-    /**
-     * 当聚集跟随者时触发
-     * @param sync 是否为同步调用（即是否通过 `gatherFollowersSync` 触发）
-     */
-    onGatherFollowers?(sync: boolean): void;
-}
-
-export interface IHeroFollowersController
-    extends IHookable<IHeroFollowersControllerHooks>, IDataCommonExtended {
-    /**
-     * 添加跟随者
-     * @param num 跟随者的图块数字或图块 id
-     */
-    addFollower(num: number | string): IHeroFollower;
-
-    /**
-     * 按存档恢复跟随者列表：索引相同且图块数字相同的跟随者在其原实例上原地读档，
-     * 索引相同但图块数字不同的槽位替换为新实例，存档中不存在的末尾跟随者按存档为准删除。
-     * 仅发生替换或删除时触发 `onRemoveFollower`，仅新建实例时触发 `onAddFollower`，
-     * 原地读档的跟随者不触发增删钩子。
-     * @param saves 跟随者存档列表
-     * @param compression 存档压缩级别
-     */
-    restoreFollowers(
-        saves: readonly IHeroFollowerSave[],
-        compression: SaveCompression
-    ): void;
-
-    /**
-     * 根据跟随者的索引数字获取跟随者对象
-     * @param index 跟随者的索引数字
-     */
-    getFollower(index: number): IHeroFollower | null;
-
-    /**
-     * 根据跟随者的图块数字或图块 id 获取所有符合的跟随者
-     * @param num 跟随者的图块数字或图块 id
-     * @returns 一个输出 [跟随者索引, 跟随者对象] 的迭代器
-     */
-    getFollowersById(num: number | string): Iterable<[number, IHeroFollower]>;
-
-    /**
-     * 获取勇士的所有跟随者
-     */
-    getAllFollowers(): IHeroFollower[];
-
-    /**
-     * 移除指定跟随者
-     * @param index 跟随者索引
-     */
-    removeFollower(index: number): Promise<void>;
-
-    /**
-     * 移除所有的跟随者
-     */
-    removeAllFollowers(): Promise<void>;
-
-    /**
-     * 将所有跟随者聚集到勇士位置，并调整朝向为与勇士相同
-     */
-    gatherFollowers(): Promise<void>;
-
-    /**
-     * 立刻将所有跟随者聚集到勇士位置，并调整朝向为与勇士相同，不会播放移动动画
-     */
-    gatherFollowersSync(): void;
-}
-
-//#endregion
-
 //#region 勇士道具
 
 export interface IHeroItemSave {
@@ -579,9 +441,7 @@ export interface IHeroItemSave {
 
 export interface IHeroItemsSave<THero> {
     /** 永久道具存档 */
-    readonly constants: readonly IHeroItemSave[];
-    /** 消耗道具存档 */
-    readonly consumables: readonly IHeroItemSave[];
+    readonly items: readonly IHeroItemSave[];
     /** 装备实例仓库存档 */
     readonly equipStore: IHeroEquipsStoreSave<THero>;
 }
@@ -593,12 +453,44 @@ export interface IHeroItemState<THero> {
     readonly num: number;
     /** 道具原始定义数据引用 */
     readonly raw: IItemRawData<THero>;
+    /** 是否为可消耗道具 */
+    readonly consumable: boolean;
     /** 道具持有数量 */
     count: number;
 }
 
+export interface IHeroItemsHooks extends IHookBase {
+    /**
+     * 当勇士获得道具时触发，覆盖全部分类（含 `Pick`、`Equipment`、`Constant`、`Consumable`），仅在增加数量大于 0 时触发
+     * @param item 道具的图块数字
+     * @param count 本次获得的道具数量
+     */
+    onAddItem?(item: number, count: number): void;
+
+    /**
+     * 当勇士拥有的道具数量变化时触发，仅针对 `Consumable` 和 `Constant` 道具，装备相关的钩子在装备系统中
+     * @param item 道具的图块数字
+     * @param currCount 当前的道具数量
+     * @param beforeCount 变化之前的道具数量
+     */
+    onItemCountChange?(
+        item: number,
+        currCount: number,
+        prevCount: number
+    ): void;
+
+    /**
+     * 当使用指定道具时触发，仅针对 `Consumable` 和 `Constant` 道具，`Pick` 道具不会触发此钩子
+     * @param item 道具的图块数字
+     */
+    onUseItem?(item: number): void;
+}
+
 export interface IHeroItems<THero>
-    extends ISaveableContent<IHeroItemsSave<THero>>, IDataCommonExtended {
+    extends
+        ISaveableContent<IHeroItemsSave<THero>>,
+        IDataCommonExtended,
+        IHookable<IHeroItemsHooks> {
     /** 勇士装备实例存储 */
     readonly equipment: IHeroEquipsStore<THero>;
 
@@ -610,24 +502,23 @@ export interface IHeroItems<THero>
     addItem(item: number | string, count?: number): void;
 
     /**
-     * 勇士获取指定道具，当道具为 `Pick` 类型时会立刻执行其效果，否则使背包中的数量加一。
-     * 是 `addItem(item, 1)` 的另一种写法。
-     * @param item 带锯图块数字或 id
-     */
-    getItem(item: number | string): void;
-
-    /**
      * 获取指定道具的状态
      * @param item 道具图块数字或字符串 id
      */
     getItemState(item: number | string): Readonly<IHeroItemState<THero>> | null;
 
     /**
+     * 迭代勇士所拥有的所有道具，键表示道具的图块数字，值表示道具状态
+     */
+    iterateItems(): Iterable<[num: number, item: IHeroItemState<THero>]>;
+
+    /**
      * 使用道具，仅对 Constant 与 Consumable 类型生效。Consumable 类型使用后数量减一。
      * @param item 道具图块数字或字符串 id
+     * @param noRoute 是否不计入录像，默认为 `false`，即计入录像，这对于被动触发使用道具的场景很有用
      * @returns 道具是否使用成功
      */
-    useItem(item: number | string): boolean;
+    useItem(item: number | string, noRoute?: boolean): boolean;
 
     /**
      * 获取指定道具的持有数量
@@ -640,12 +531,6 @@ export interface IHeroItems<THero>
 
 //#region 勇士装备
 
-/**
- * 装备实例的存档。装备自身的数值与百分比加成是加成的唯一事实源，
- * 存档持久化的正是这两个表：无压缩档全量存储、压缩档只存与原始定义的差异；
- * 读档也由它们重建装备修饰器。故运行时要改变装备加成，必须改装备自身属性，
- * 而不是修改它的修饰器
- */
 export interface IEquipmentStateSave<THero> {
     /** 装备实例 uid */
     readonly uid: number;
@@ -662,17 +547,55 @@ export interface IHeroEquipsStoreSave<THero> {
     readonly equipments: readonly IEquipmentStateSave<THero>[];
 }
 
-/**
- * 装备实例。其修饰器由装备自身加成重建而来，是派生视图：
- * 跨读档不保留旧的修饰器对象引用属预期行为，读档后它们会被重新创建
- */
-export interface IEquipmentState<THero> extends ISaveableContent<
-    IEquipmentStateSave<THero>
-> {
+export interface IEquipmentStateHooks<THero> extends IHookBase {
+    /**
+     * 当装备的修饰器发生变化时执行，当发生修饰器增加、减少、数值修改时都会触发
+     * @param modifiers 当前装备所拥有的所有修饰器
+     */
+    onChangeModifier?(
+        modifiers: Iterable<[SelectKey<THero, number>, IHeroModifier<number>]>
+    ): void;
+}
+
+export interface IEquipmentState<THero>
+    extends
+        ISaveableContent<IEquipmentStateSave<THero>>,
+        IHookable<IEquipmentStateHooks<THero>> {
     /** 装备实例 uid */
     readonly uid: number;
     /** 装备的定义数据引用 */
     readonly item: IItemRawData<THero>;
+
+    /**
+     * 设置此装备对指定勇士属性值的增加量
+     * @param name 勇士属性名
+     * @param value 要将装备的此属性增量设置为的值
+     */
+    setValue(name: SelectKey<THero, number>, value: number): void;
+
+    /**
+     * 设置此装备对指定勇士属性值的百分比增加量
+     * @param name 勇士属性名
+     * @param value 要将装备的此属性百分比增量设置为的值
+     */
+    setPercentage(name: SelectKey<THero, number>, value: number): void;
+
+    /**
+     * 获取装备对指定勇士属性值的增加量，若装备不增加对应属性，则返回 `0`
+     * @param name 勇士属性名
+     */
+    getValue(name: SelectKey<THero, number>): number;
+
+    /**
+     * 获取装备对指定勇士属性值的百分比增加量，若装备不增加对应属性，则返回 `0`
+     * @param name 勇士属性名
+     */
+    getPercentage(name: SelectKey<THero, number>): number;
+
+    /**
+     * 构建所有的修饰器，每个装备实例只需要进行一次构建
+     */
+    buildModifiers(): void;
 
     /**
      * 获取装备产生的所有修饰器，每个元素为 [属性名, 修饰器]
@@ -829,8 +752,8 @@ export interface IHeroEquipment<THero>
 
     /**
      * 比较两个装备在指定槽位的表现，输出装备 A 时的属性减装备 B 时的属性
-     * @param equipA 要比较的装备 A 的 uid
-     * @param equipB 要比较的装备 B 的 uid
+     * @param equipA 要比较的装备 A 的 uid，填写 -1 表示无装备
+     * @param equipB 要比较的装备 B 的 uid，填写 -1 表示无装备
      * @param slot 要比较的装备槽索引
      */
     compareEquip(
@@ -876,10 +799,6 @@ export interface IHeroStateSave<THero> {
     readonly attribute: IHeroAttributeSave<THero>;
     /** 勇士当前位置 */
     readonly location: IHeroLocationSave;
-    /** 勇士渲染状态 */
-    readonly rendering: IHeroRenderingSave;
-    /** 勇士当前的跟随者 */
-    readonly followers: readonly IHeroFollowerSave[];
     /** 勇士道具背包状态 */
     readonly items: IHeroItemsSave<THero>;
     /** 勇士装备状态 */
@@ -889,19 +808,34 @@ export interface IHeroStateSave<THero> {
 export interface IHeroState<THero>
     extends
         ISaveableContent<IHeroStateSave<THero>>,
-        IHookable<IHeroStateHooks> {
-    /** 勇士移动对象 */
+        IHookable<IHeroStateHooks>,
+        IDataCommonExtended {
+    /** 勇士移动位置对象 */
     readonly location: IHeroLocation;
     /** 勇士属性对象 */
     readonly attribute: IReadonlyHeroAttribute<THero>;
-    /** 勇士跟随者对象 */
-    readonly followers: IHeroFollowersController;
-    /** 勇士的渲染对象，包含一些必要渲染信息，存在于数据端，并非渲染端 */
-    readonly rendering: IHeroRendering;
     /** 勇士道具背包 */
     readonly items: IHeroItems<THero>;
     /** 勇士装备系统 */
     readonly equip: IHeroEquipment<THero>;
+
+    /**
+     * 创建勇士移动位置对象，在创建前不可使用 `this.location`，但为避免频繁判空，类型表示为必选。
+     * 仅能调用一次，多次调用无效。
+     * @param location 勇士的初始位置
+     * @param faceHandler 朝向处理器
+     */
+    createLocation(
+        location: IFacedTileLocator,
+        faceHandler: IFaceHandler<FaceDirection>
+    ): void;
+
+    /**
+     * 绑定勇士属性对象，在绑定前不可使用 `this.attribute`，但为避免频繁判空，类型表示为必选。
+     * 仅能调用一次，多次调用无效
+     * @param attribute 勇士属性对象
+     */
+    createAttribute(attribute: THero): void;
 
     /**
      * 获取勇士当前的位置

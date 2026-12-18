@@ -1,0 +1,257 @@
+import {
+    Dir4FaceHandler,
+    Dir8FaceHandler,
+    FaceDirection,
+    FaceGroup,
+    IEnemyAttr,
+    IEnemyRawData,
+    IFacedTileLocator,
+    IHeroAttr,
+    IItemEffect,
+    IItemRawData,
+    ITileRawData
+} from '@user/data-common';
+import { IHeroAttribute } from '@user/data-base';
+import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
+import * as itemEffects from '@/content/item';
+import { ICombatWeakHandler, initializeEnemy } from './enemy';
+import { initializeReplay } from './replay';
+import { registerCoreDataEvents } from './event';
+import { logger } from '@motajs/common';
+import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
+import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
+import { IDataMainPlugin } from './types';
+import { initializeHooks, initializeLoaderHooks } from './hook';
+import { attachMapData } from './map';
+import { CoreStateReseter, ICoreStateReseter } from './misc';
+import { MAIN_DATA_PLUGIN_ID } from './constant';
+import { isNil } from 'lodash-es';
+
+interface IFaceBindingEntry {
+    /** 朝向方向 */
+    readonly dir: FaceDirection;
+    /** 绑定的目标图块数字 */
+    readonly num: number;
+    /** 声明该绑定的来源图块数字 */
+    readonly source: number;
+}
+
+export class MainDataPlugin implements IDataMainPlugin {
+    readonly id: string = MAIN_DATA_PLUGIN_ID;
+    readonly dataDeps: string[] = [];
+
+    weak!: ICombatWeakHandler;
+    reseter!: ICoreStateReseter;
+
+    /** 加载器钩子 */
+    private readonly loaderHook: IDefaultDataLoaderHook =
+        new DefaultDataLoaderHook();
+
+    constructor(readonly heroFace: FaceGroup) {}
+
+    awake(state: ICoreState): void {
+        // 朝向组初始化
+        const dir4 = new Dir4FaceHandler();
+        const dir8 = new Dir8FaceHandler();
+        state.faceManager.register(FaceGroup.Dir4, dir4);
+        state.faceManager.registerById('dir4', dir4);
+        state.faceManager.register(FaceGroup.Dir8, dir8);
+        state.faceManager.registerById('dir8', dir8);
+
+        // 寻路初始化
+        const predicate = new DefaultPassPredicateImpl(state);
+        state.pathfinding.finder.usePassPredicate(predicate);
+        // 初始状态下勇士不在任何楼层，切换楼层后再具体设置
+        state.pathfinding.finder.useMapLayer(null);
+
+        // 加载
+        state.loader.addHook(this.loaderHook);
+        initializeLoaderHooks(state);
+
+        // 录像与状态重置器初始化
+        initializeReplay(state);
+        registerCoreDataEvents(state);
+        this.reseter = new CoreStateReseter(state);
+
+        // 存档初始化
+        state.addSaveableContent('@system/hero', state.hero);
+        state.addSaveableContent('@system/flags', state.flags);
+        state.addSaveableContent('@system/maps', state.maps);
+        state.addSaveableContent('@system/enemy', state.enemyManager);
+        state.addSaveableContent('@system/replay', state.replaySystem);
+        state.addSaveableContent('@system/metadata', state.meta);
+    }
+
+    async initialize(): Promise<void> {}
+
+    async afterLoad(state: ICoreState): Promise<void> {
+        // 进行勇士的加载后初始化
+        const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
+        if (!coreConfig) {
+            logger.error(79, 'Data');
+            return;
+        }
+
+        // 注册图块、怪物与道具原始数据
+        const tiles = state.loader.getConfig<ITileRawData[]>('tile') ?? [];
+        for (const tile of tiles) {
+            state.tileStore.addTile(tile);
+        }
+        this.registerRoleFaces(state, tiles);
+
+        const enemies =
+            state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
+        for (const enemy of enemies) {
+            state.enemyStore.addEnemy(enemy);
+        }
+
+        const effectMap = itemEffects as Record<
+            string,
+            | IItemEffect<IHeroAttr, ICoreState, IHeroAttribute<IHeroAttr>>
+            | undefined
+        >;
+        const items =
+            state.loader.getConfig<IItemRawData<IHeroAttr>[]>('item') ?? [];
+        for (const item of items) {
+            const key = `item${item.num.toString().padStart(3, '0')}`;
+            const effect = effectMap[key];
+            if (effect) {
+                state.itemStore.addItem({ ...item, effect });
+            } else {
+                state.itemStore.addItem(item);
+            }
+        }
+
+        // 注册并初始化所有楼层地图
+        await this.loaderHook.waitLoaded();
+        const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
+        state.maps.setMapList(mapList);
+        for (const map of this.loaderHook.getLoadedMaps()) {
+            state.mapStore.addMap(map);
+            const gameMap = state.maps.fromRaw(map);
+            if (!gameMap) continue;
+            attachMapData(gameMap, map);
+        }
+        if (coreConfig.floorAreas.length > 0) {
+            state.maps.setArea(new Set([coreConfig.floorAreas]));
+        }
+
+        const dir = state.faceManager.get(this.heroFace);
+        if (!dir) {
+            logger.error(80);
+            return;
+        }
+        state.hero.createAttribute(coreConfig.init.hero.attribute);
+        const location: IFacedTileLocator = {
+            x: coreConfig.init.hero.x,
+            y: coreConfig.init.hero.y,
+            direction: FaceDirection.Down
+        };
+        state.hero.createLocation(location, dir);
+
+        // 初始化全局配置标志位
+        for (const [key, value] of Object.entries(coreConfig.flag)) {
+            state.flags.setFieldValue(key, value);
+        }
+
+        // 依赖勇士属性与位置的系统初始化（需在绑定初始楼层前完成，以便切层钩子生效）
+        state.pathfinding.useMover(state.hero.location.mover);
+        const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);
+        state.hero.location.mover.useTopImplementation(heroMoveTopImpl);
+        const enemyReturns = initializeEnemy(state);
+        this.weak = enemyReturns.weak;
+        initializeHooks(state);
+
+        const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
+        state.hero.location.setFloor(initFloor);
+        this.reseter.captureInitial();
+    }
+
+    /**
+     * 注册朝向绑定信息
+     * @param state 数据端主对象
+     * @param tiles 需要初始化的图块列表
+     */
+    private registerRoleFaces(state: ICoreState, tiles: ITileRawData[]) {
+        const groups: IFaceBindingEntry[][] = [];
+        const numToGroup = new Map<number, number>();
+
+        // 扫描朝向信息，生成朝向图
+        for (const tile of tiles) {
+            if (!tile.faceIds || tile.faceIds.length === 0) continue;
+            let groupIndex = -1;
+            for (const [, num] of tile.faceIds) {
+                const existing = numToGroup.get(num);
+                if (isNil(existing) || groupIndex === existing) continue;
+                if (groupIndex === -1) {
+                    groupIndex = existing;
+                } else {
+                    for (const entry of groups[existing]) {
+                        numToGroup.set(entry.num, groupIndex);
+                    }
+                    groups[groupIndex].push(...groups[existing]);
+                    groups[existing] = [];
+                }
+            }
+            if (groupIndex === -1) {
+                groupIndex = groups.length;
+                groups.push([]);
+            }
+            for (const [dir, num] of tile.faceIds) {
+                groups[groupIndex].push({ dir, num, source: tile.num });
+                numToGroup.set(num, groupIndex);
+            }
+        }
+
+        // 绑定朝向图并进行冲突检查
+        for (const group of groups) {
+            if (group.length === 0) continue;
+            const dirToEntry = new Map<FaceDirection, IFaceBindingEntry>();
+            const numToEntry = new Map<number, IFaceBindingEntry>();
+            let conflict = false;
+
+            for (const entry of group) {
+                const prevByDir = dirToEntry.get(entry.dir);
+                if (prevByDir && prevByDir.num !== entry.num) {
+                    logger.warn(
+                        1002,
+                        prevByDir.source.toString(),
+                        prevByDir.num.toString(),
+                        entry.dir.toString(),
+                        entry.source.toString(),
+                        entry.num.toString()
+                    );
+                    conflict = true;
+                    break;
+                }
+                const prevByNum = numToEntry.get(entry.num);
+                if (prevByNum && prevByNum.dir !== entry.dir) {
+                    logger.warn(
+                        1002,
+                        prevByNum.source.toString(),
+                        prevByNum.num.toString(),
+                        prevByNum.dir.toString(),
+                        entry.source.toString(),
+                        entry.num.toString()
+                    );
+                    conflict = true;
+                    break;
+                }
+                dirToEntry.set(entry.dir, entry);
+                numToEntry.set(entry.num, entry);
+            }
+            if (conflict) continue;
+
+            const downEntry = dirToEntry.get(FaceDirection.Down);
+            const firstEntry = group[0];
+            const rootDir = downEntry ? FaceDirection.Down : firstEntry.dir;
+            const rootNum = downEntry ? downEntry.num : firstEntry.num;
+
+            state.roleFace.malloc(rootNum, rootDir);
+            for (const [dir, entry] of dirToEntry) {
+                if (entry.num === rootNum) continue;
+                state.roleFace.bind(entry.num, rootNum, dir);
+            }
+        }
+    }
+}

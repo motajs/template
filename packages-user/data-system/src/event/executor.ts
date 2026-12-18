@@ -1,5 +1,11 @@
-import { logger } from '@motajs/common';
-import { IGameEventStore, ignoreReplay } from '@user/data-common';
+import {
+    Hookable,
+    HookController,
+    IHookBase,
+    IHookController,
+    logger
+} from '@motajs/common';
+import { IGameEventStore, shouldReplay } from '@user/data-common';
 import { AnonTokyoInterpreter } from '@motajs/anon-tokyo';
 import {
     EventExecuteMode,
@@ -7,17 +13,32 @@ import {
     IGameEventExecutor,
     IBlockEventEnv,
     IBlockEventParam,
-    IGameEventInvocation
+    IGameEventInvocation,
+    IGameEventExecutorHooks
 } from './types';
 
-export class EventExecutor implements IGameEventExecutor {
+export class EventExecutor
+    extends Hookable<IGameEventExecutorHooks>
+    implements IGameEventExecutor
+{
     mode: EventExecuteMode = EventExecuteMode.Normal;
     reduce: EventReduceMode = EventReduceMode.NoReduce;
+
+    /** 中止代次，调用 abortAll 时自增，用于终止进行中的事件序列 */
+    private abortEpoch: number = 0;
 
     constructor(
         readonly interpreter: AnonTokyoInterpreter,
         private readonly storeRef: () => IGameEventStore | null
-    ) {}
+    ) {
+        super();
+    }
+
+    protected createController(
+        hook: Partial<IHookBase>
+    ): IHookController<IHookBase> {
+        return new HookController(this, hook);
+    }
 
     setMode(mode: EventExecuteMode): void {
         this.mode = mode;
@@ -52,15 +73,17 @@ export class EventExecutor implements IGameEventExecutor {
         }
     }
 
-    // @ts-expect-error 泛型无法推导
-    @ignoreReplay('事件一般由其他动作被动触发，不应计入录像')
+    @shouldReplay('Executing event should be replayed.')
     async execute<R = void>(
         events: IGameEventInvocation[],
         param: IBlockEventParam
     ): Promise<R> {
+        const epoch = this.abortEpoch;
+        this.forEachHook(hook => hook.onBeforeExecuteEvent?.(events, param));
         // 事件执行
         const results: any[] = [];
         for (const invocation of events) {
+            if (this.abortEpoch !== epoch) break;
             const id = invocation.id;
             const store = this.storeRef();
             if (!store) {
@@ -77,6 +100,7 @@ export class EventExecutor implements IGameEventExecutor {
             if (event.trigger !== invocation.env.trigger) continue;
 
             const result = await event.execute(param, invocation.env);
+            if (this.abortEpoch !== epoch) break;
             results.push(result);
 
             // 执行模式
@@ -87,6 +111,15 @@ export class EventExecutor implements IGameEventExecutor {
             }
         }
 
-        return this.reduceResults(this.reduce, results);
+        const reduced = this.reduceResults(this.reduce, results);
+        this.forEachHook(hook =>
+            hook.onAfterExecuteEvent?.(events, param, reduced)
+        );
+        return reduced;
+    }
+
+    abortAll(): void {
+        this.abortEpoch++;
+        this.interpreter.abortAll();
     }
 }
