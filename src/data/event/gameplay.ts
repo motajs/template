@@ -4,13 +4,18 @@ import { ICoreState } from '@user/data-state';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { IShopPlugin } from '../plugin/shop';
+import { IMapAttachedData, setMapAttachedField } from '../map';
 import {
     IBattleEventParam,
     IDisableShopEventParam,
+    IForbidSaveEventParam,
     ISetEnemyEventParam,
+    ISetFloorEventParam,
     ISetGlobalFlagEventParam,
-    ISetGlobalValueEventParam
+    ISetGlobalValueEventParam,
+    IShowHideStatusBarEventParam
 } from './types';
+import { getPossibleMap } from './utils';
 
 export class EventBattle implements BuiltInFunction<
     IBattleEventParam,
@@ -113,5 +118,70 @@ export class EventSetGlobalFlag implements BuiltInFunction<
 
     func(param: ISetGlobalFlagEventParam, env: IBlockEventEnv) {
         env.state.flags.setFieldValue(param.key, param.value);
+    }
+}
+
+export class EventSetFloor implements BuiltInFunction<
+    ISetFloorEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setFloor';
+
+    func(param: ISetFloorEventParam, env: IBlockEventEnv) {
+        const map = getPossibleMap(env, param.floorId);
+        if (!map) return;
+
+        if (param.name === 'title' && typeof param.value === 'string') {
+            map.setTitle(param.value);
+        } else if (param.name === 'ratio' && typeof param.value === 'number') {
+            map.setRatio(param.value);
+        } else if (
+            param.name === 'background' &&
+            (typeof param.value === 'number' || typeof param.value === 'string')
+        ) {
+            const num = env.state.tileStore.num(param.value);
+            if (!isNil(num)) {
+                map.setBackground(num);
+            }
+        } else {
+            setMapAttachedField(
+                map,
+                param.name as keyof IMapAttachedData,
+                param.value as never
+            );
+        }
+    }
+}
+
+export class EventShowStatusBar implements BuiltInFunction<
+    IShowHideStatusBarEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'showStatusBar';
+
+    func(_param: IShowHideStatusBarEventParam, env: IBlockEventEnv) {
+        env.state.flags.setFieldValue('hideStatusBar', false);
+    }
+}
+
+export class EventHideStatusBar implements BuiltInFunction<
+    IShowHideStatusBarEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'hideStatusBar';
+
+    func(_param: IShowHideStatusBarEventParam, env: IBlockEventEnv) {
+        env.state.flags.setFieldValue('hideStatusBar', true);
+    }
+}
+
+export class EventForbidSave implements BuiltInFunction<
+    IForbidSaveEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'forbidSave';
+
+    func(param: IForbidSaveEventParam, env: IBlockEventEnv) {
+        env.state.flags.setFieldValue('forbidSave', param.forbid);
     }
 }

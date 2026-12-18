@@ -19,11 +19,16 @@ import {
 } from '@user/data-base';
 import { IMapRenderer, IOverlayBlock, IRenderBlockMover } from '../types';
 import { RenderBlockMover } from '../moving';
-import { isNil } from 'lodash-es';
+import { clamp, isNil } from 'lodash-es';
 import { IFaceHandler, IHookController, logger } from '@motajs/common';
 import { IMaterialFramedData } from '../../material';
 import { ITexture, ITextureSplitter, TextureRowSplitter } from '@motajs/render';
-import { IMapHeroRenderer } from './types';
+import {
+    IMapHeroFollowerInfo,
+    IMapHeroFollowerSave,
+    IMapHeroRenderer,
+    IMapHeroRendererSave
+} from './types';
 import {
     ExcitationCurve2D,
     IExcitable,
@@ -91,6 +96,16 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     private lastTimestamp: number = 0;
     /** 勇士不透明度，切层重建时保留 */
     private heroAlpha: number = 1;
+    /** 勇士是否可见，切层重建时保留 */
+    private heroVisible: boolean = true;
+    /** 勇士自定义贴图别名，空字符串表示使用默认贴图 */
+    private heroIcon: string = '';
+    /** 勇士默认贴图别名 */
+    private defaultIcon: string = '';
+    /** 尚未绑定图层时暂存的跟随者列表（如读档或未切层前添加） */
+    private pendingFollowers: IMapHeroFollowerSave[] = [];
+    /** 自动生成跟随者标识符的自增计数 */
+    private followerIdCounter: number = 0;
 
     /** 勇士每个朝向的贴图对象 */
     readonly textureMap: Map<FaceDirection, IMaterialFramedData> = new Map();
@@ -123,6 +138,24 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         return this.entities.length > 0 ? this.entities[0] : null;
     }
 
+    /**
+     * 获取结合可见性与不透明度后的勇士最终绘制不透明度
+     */
+    private getEffectiveHeroAlpha(): number {
+        return this.heroVisible ? this.heroAlpha : 0;
+    }
+
+    /**
+     * 按别名解析并应用勇士贴图
+     * @param alias 贴图别名
+     */
+    private applyIconAlias(alias: string): void {
+        if (alias === '') return;
+        const tex = this.renderer.manager.getImageByAlias(alias);
+        if (!tex) return;
+        this.setImage(tex);
+    }
+
     bindHero(hero: IHeroLocation | null): void {
         if (this.hero === hero) return;
         if (this.locationController) {
@@ -149,22 +182,30 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
 
     bindLayer(layer: IMapLayer | null): void {
         if (this.layer === layer && this.entities.length > 0) return;
-        const savedFollowers = this.entities.slice(1).map(v => ({
-            tile: v.tile,
-            identifier: v.identifier,
-            alpha: v.alpha
-        }));
+        const savedFollowers: IMapHeroFollowerSave[] =
+            this.entities.length > 1
+                ? this.entities.slice(1).map(v => ({
+                      tile: v.tile,
+                      id: v.identifier,
+                      alpha: v.alpha
+                  }))
+                : this.pendingFollowers.slice();
         this.clearEntities();
         this.layer = layer;
-        if (!layer || !this.hero) return;
+        if (!layer || !this.hero) {
+            this.pendingFollowers = savedFollowers;
+            return;
+        }
 
+        this.pendingFollowers = [];
         const heroEntity = this.createHeroEntity(layer, this.hero);
         this.entities.push(heroEntity);
 
         for (const item of savedFollowers) {
-            this.addFollower(item.tile, item.identifier);
-            if (item.alpha !== 1) {
-                this.setFollowerAlpha(item.identifier, item.alpha);
+            this.addFollower(item.tile, item.id);
+            const alpha = item.alpha ?? 1;
+            if (alpha !== 1) {
+                this.setFollowerAlpha(item.id, alpha);
             }
         }
     }
@@ -195,8 +236,9 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             ? this.renderer.addOverlayBlock(layer, tex, hero.x, hero.y)
             : this.renderer.addOverlayBlock(layer, 0, hero.x, hero.y);
         block.useSpecifiedFrame(0);
-        if (this.heroAlpha !== 1) {
-            block.setAlpha(this.heroAlpha);
+        const effectiveAlpha = this.getEffectiveHeroAlpha();
+        if (effectiveAlpha !== 1) {
+            block.setAlpha(effectiveAlpha);
         }
         const mover = new RenderBlockMover(this.excitation);
         mover.bind(block);
@@ -205,7 +247,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             mover,
             tile: 0,
             identifier: '',
-            alpha: this.heroAlpha,
+            alpha: effectiveAlpha,
             targetX: hero.x,
             targetY: hero.y,
             direction: face,
@@ -304,12 +346,47 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         heroEntity.block.setTexture(tex);
     }
 
-    setAlpha(alpha: number): void {
-        this.heroAlpha = alpha;
+    setDefaultIcon(alias: string): void {
+        this.defaultIcon = alias;
+        if (this.heroIcon === '') {
+            this.applyIconAlias(alias);
+        }
+    }
+
+    setIcon(alias: string): void {
+        this.heroIcon = alias;
+        const target = alias !== '' ? alias : this.defaultIcon;
+        this.applyIconAlias(target);
+    }
+
+    getIcon(): string {
+        return this.heroIcon;
+    }
+
+    getAlpha(): number {
+        return this.heroAlpha;
+    }
+
+    getVisible(): boolean {
+        return this.heroVisible;
+    }
+
+    setVisible(visible: boolean): void {
+        this.heroVisible = visible;
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;
-        heroEntity.alpha = alpha;
-        heroEntity.block.setAlpha(alpha);
+        const effective = this.getEffectiveHeroAlpha();
+        heroEntity.alpha = effective;
+        heroEntity.block.setAlpha(effective);
+    }
+
+    setAlpha(alpha: number): void {
+        this.heroAlpha = clamp(alpha, 0, 1);
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        const effective = this.getEffectiveHeroAlpha();
+        heroEntity.alpha = effective;
+        heroEntity.block.setAlpha(effective);
     }
 
     setPosition(x: number, y: number): void {
@@ -473,12 +550,16 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         }
     }
 
-    addFollower(image: number, id: string): void {
-        if (!this.layer || !this.hero || this.entities.length === 0) return;
+    addFollower(image: number, id?: string): string {
+        const identifier = id ?? `follower-${this.followerIdCounter++}`;
+        if (!this.layer || !this.hero || this.entities.length === 0) {
+            this.pendingFollowers.push({ tile: image, id: identifier });
+            return identifier;
+        }
         const last = this.entities[this.entities.length - 1];
         if (last.moving) {
             logger.warn(92);
-            return;
+            return identifier;
         }
         const dir4 = this.getDir4();
         const degraded = dir4
@@ -492,7 +573,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         );
         if (!tex) {
             logger.warn(91, image.toString());
-            return;
+            return identifier;
         }
         const handler = this.hero.mover.faceHandler;
         const { x: dxn, y: dyn } = handler.movement(last.nextDirection);
@@ -507,7 +588,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             block,
             mover,
             tile: image,
-            identifier: id,
+            identifier,
             alpha: 1,
             targetX: last.targetX - dx,
             targetY: last.targetY - dy,
@@ -522,6 +603,63 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             animateDirection: ObjectAnimDirection.Forward
         };
         this.entities.push(entity);
+        return identifier;
+    }
+
+    getFollowerCount(): number {
+        if (this.entities.length > 0) {
+            return this.entities.length - 1;
+        }
+        return this.pendingFollowers.length;
+    }
+
+    getFollowerList(): readonly IMapHeroFollowerInfo[] {
+        if (this.entities.length > 0) {
+            return this.entities.slice(1).map(v => ({
+                tile: v.tile,
+                id: v.identifier,
+                alpha: v.alpha
+            }));
+        }
+        return this.pendingFollowers.map(v => ({
+            tile: v.tile,
+            id: v.id,
+            alpha: v.alpha ?? 1
+        }));
+    }
+
+    async removeFollowerByIndex(
+        index: number,
+        animate: boolean
+    ): Promise<void> {
+        if (index < 0) return;
+        if (this.entities.length === 0) {
+            if (index < this.pendingFollowers.length) {
+                this.pendingFollowers.splice(index, 1);
+            }
+            return;
+        }
+        const entity = this.entities[index + 1];
+        if (!entity) return;
+        await this.removeFollower(entity.identifier, animate);
+    }
+
+    async removeFollowersByTile(tile: number, animate: boolean): Promise<void> {
+        if (this.entities.length === 0) {
+            this.pendingFollowers = this.pendingFollowers.filter(
+                v => v.tile !== tile
+            );
+            return;
+        }
+        const ids: string[] = [];
+        for (let i = this.entities.length - 1; i >= 1; i--) {
+            if (this.entities[i].tile === tile) {
+                ids.push(this.entities[i].identifier);
+            }
+        }
+        for (const id of ids) {
+            await this.removeFollower(id, animate);
+        }
     }
 
     async removeFollower(follower: string, animate: boolean): Promise<void> {
@@ -569,6 +707,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     }
 
     removeAllFollowers(): void {
+        this.pendingFollowers = [];
         for (let i = 1; i < this.entities.length; i++) {
             this.entities[i].mover.endMoving(true);
             this.entities[i].block.destroy();
@@ -579,10 +718,53 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     }
 
     setFollowerAlpha(identifier: string, alpha: number): void {
+        const clamped = clamp(alpha, 0, 1);
+        if (this.entities.length === 0) {
+            const idx = this.pendingFollowers.findIndex(
+                v => v.id === identifier
+            );
+            if (idx !== -1) {
+                this.pendingFollowers[idx] = {
+                    ...this.pendingFollowers[idx],
+                    alpha: clamped
+                };
+            }
+            return;
+        }
         const follower = this.entities.find(v => v.identifier === identifier);
         if (!follower) return;
-        follower.alpha = alpha;
-        follower.block.setAlpha(alpha);
+        follower.alpha = clamped;
+        follower.block.setAlpha(clamped);
+    }
+
+    saveState(): IMapHeroRendererSave {
+        const followersList = this.getFollowerList().map(v => ({
+            tile: v.tile,
+            id: v.id,
+            alpha: v.alpha !== 1 ? v.alpha : void 0
+        }));
+        return {
+            alpha: this.heroAlpha,
+            visible: this.heroVisible ? void 0 : false,
+            icon: this.heroIcon !== '' ? this.heroIcon : void 0,
+            followers: followersList.length > 0 ? followersList : void 0
+        };
+    }
+
+    loadState(save: IMapHeroRendererSave): void {
+        this.setAlpha(save.alpha);
+        this.setVisible(save.visible ?? true);
+        this.setIcon(save.icon ?? '');
+        this.removeAllFollowers();
+        if (save.followers) {
+            for (const item of save.followers) {
+                this.addFollower(item.tile, item.id);
+                const alpha = item.alpha ?? 1;
+                if (alpha !== 1) {
+                    this.setFollowerAlpha(item.id, alpha);
+                }
+            }
+        }
     }
 
     setHeroAnimateDirection(direction: ObjectAnimDirection): void {

@@ -493,10 +493,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.vertex.resizeMap();
         this.viewport.updateTransform(this.viewport.transform);
         if (map) {
-            const bg = map.getBackground();
-            if (bg > 0) {
-                this.setTileBackground(bg);
-            }
+            this.syncMapBackground();
         }
         this.updateRequired = true;
     }
@@ -537,6 +534,38 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     //#endregion
 
     //#region 背景处理
+
+    /**
+     * 按当前楼层的背景楼层贴图与默认背景图块同步地图背景：
+     * 若存在未禁用的 `bg` 楼层贴图且素材已加载，则作为静态背景图绘制；否则回退至楼层默认背景图块
+     */
+    syncMapBackground(): void {
+        if (!this.map) return;
+        const bgImage = this.map.images.find(
+            img => img.canvas === 'bg' && !img.disabled
+        );
+        if (bgImage) {
+            const tex = this.manager.getImageByAlias(bgImage.name);
+            if (tex) {
+                this.configBackground({
+                    useImageSize: true,
+                    repeatX: MapBackgroundRepeat.ClampToEdge,
+                    repeatY: MapBackgroundRepeat.ClampToEdge
+                });
+                this.setStaticBackground(tex.render());
+                return;
+            }
+        }
+        const bg = this.map.getBackground();
+        if (bg > 0) {
+            this.configBackground({
+                useImageSize: true,
+                repeatX: MapBackgroundRepeat.Repeat,
+                repeatY: MapBackgroundRepeat.Repeat
+            });
+            this.setTileBackground(bg);
+        }
+    }
 
     setStaticBackground(renderable: ITextureRenderable): void {
         this.backgroundType = BackgroundType.Static;
@@ -1177,7 +1206,18 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             h !== data.backgroundHeight ||
             data.backgroundDepth !== 1
         ) {
-            gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, w, h, 1);
+            gl.texImage3D(
+                gl.TEXTURE_2D_ARRAY,
+                0,
+                gl.RGBA8,
+                w,
+                h,
+                1,
+                0,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                null
+            );
             data.backgroundWidth = w;
             data.backgroundHeight = h;
             data.backgroundDepth = 1;
@@ -1222,7 +1262,18 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             h !== data.backgroundHeight ||
             data.backgroundDepth !== depth
         ) {
-            gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, w, h, depth);
+            gl.texImage3D(
+                gl.TEXTURE_2D_ARRAY,
+                0,
+                gl.RGBA8,
+                w,
+                h,
+                depth,
+                0,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                null
+            );
             data.backgroundWidth = w;
             data.backgroundHeight = h;
             data.backgroundDepth = depth;
@@ -1747,6 +1798,25 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.updateRequired = true;
     }
 
+    updateLayerBlockAlpha(
+        layer: IMapLayer,
+        x: number,
+        y: number,
+        alpha: number
+    ) {
+        this.vertex.setStaticAlpha(layer, x, y, layer.visible ? alpha : 0);
+        this.updateRequired = true;
+    }
+
+    updateLayerVisible(layer: IMapLayer) {
+        this.vertex.updateArea(layer, 0, 0, layer.width, layer.height);
+        for (const [index, alpha] of layer.iterateBlockAlphas()) {
+            const { x, y } = layer.indexer.locator(index);
+            this.vertex.setStaticAlpha(layer, x, y, layer.visible ? alpha : 0);
+        }
+        this.updateRequired = true;
+    }
+
     getBlockStatus(
         layer: IMapLayer,
         x: number,
@@ -1963,8 +2033,12 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
 class RendererLayerStateHook implements Partial<IGameMapHooks> {
     constructor(readonly renderer: MapRenderer) {}
 
-    onChangeBackground(tile: number): void {
-        this.renderer.setTileBackground(tile);
+    onChangeBackground(): void {
+        this.renderer.syncMapBackground();
+    }
+
+    onUpdateImages(): void {
+        this.renderer.syncMapBackground();
     }
 
     onResizeLayer(): void {
@@ -1988,5 +2062,13 @@ class RendererLayerHook implements Partial<IMapLayerHooks> {
 
     onUpdateBlock(block: number, x: number, y: number): void {
         this.renderer.updateLayerBlock(this.layer, block, x, y);
+    }
+
+    onUpdateBlockAlpha(x: number, y: number, alpha: number): void {
+        this.renderer.updateLayerBlockAlpha(this.layer, x, y, alpha);
+    }
+
+    onUpdateVisible(): void {
+        this.renderer.updateLayerVisible(this.layer);
     }
 }

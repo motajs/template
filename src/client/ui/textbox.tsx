@@ -16,6 +16,8 @@ export interface IShowTextboxOptions extends TextboxProps {
     code?: number;
     /** 打开期间是否隐藏 mainUIController 的暗色背景，默认 true */
     hideBackground?: boolean;
+    /** 打字结束后自动关闭延时（毫秒），不填或小于等于 0 时需手动确认关闭 */
+    autoCloseTime?: number;
 }
 
 interface TextboxMaskProps extends IGameUIPropsBase, DefaultProps {
@@ -125,7 +127,12 @@ export function showTextbox(
     state: IClientCore,
     options: IShowTextboxOptions
 ): Promise<void> {
-    const { code: explicitCode, hideBackground, ...rest } = options;
+    const {
+        code: explicitCode,
+        hideBackground,
+        autoCloseTime,
+        ...rest
+    } = options;
     const code = explicitCode ?? modalCodeCounter++;
 
     // 若外部复用同一 code，先移除旧实例以确保使用最新参数重建
@@ -158,12 +165,30 @@ export function showTextbox(
 
     const info = state.mainTextboxManager.createTextbox(code, textboxProps);
     let typing = false;
+    let autoTimer: ReturnType<typeof setTimeout> | null = null;
+    let triggerAutoClose: (() => void) | null = null;
+    const scheduleAutoClose = () => {
+        if (!autoCloseTime || autoCloseTime <= 0) return;
+        if (autoTimer !== null) {
+            clearTimeout(autoTimer);
+        }
+        autoTimer = setTimeout(() => {
+            autoTimer = null;
+            triggerAutoClose?.();
+        }, autoCloseTime);
+    };
+
     const typerHook = info.typer.addHook({
         onTypeStart() {
             typing = true;
+            if (autoTimer !== null) {
+                clearTimeout(autoTimer);
+                autoTimer = null;
+            }
         },
         onTypeEnd() {
             typing = false;
+            scheduleAutoClose();
         }
     });
 
@@ -173,6 +198,10 @@ export function showTextbox(
         const cleanup = () => {
             if (closed) return;
             closed = true;
+            if (autoTimer !== null) {
+                clearTimeout(autoTimer);
+                autoTimer = null;
+            }
             typerHook.unload();
             state.mainTextboxManager.deleteTextbox(code);
             resolve();
@@ -191,5 +220,14 @@ export function showTextbox(
             },
             onDispose: cleanup
         });
+
+        triggerAutoClose = () => {
+            cleanup();
+            state.mainUIController.close(maskIns);
+        };
+
+        if (!typing && info.typer.config.interval <= 0) {
+            scheduleAutoClose();
+        }
     });
 }

@@ -124,6 +124,50 @@ export interface ICloseDoorEventParam {
     readonly async?: boolean;
 }
 
+export interface ISetBlockOpacityEventParam {
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+    /** 目标不透明度（0 到 1） */
+    readonly opacity: number;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
+}
+
+export interface IShowHideBlockEventParam {
+    /** 横坐标 */
+    readonly x: number;
+    /** 纵坐标 */
+    readonly y: number;
+    /** hide 时是否彻底删除图块而非置不透明度为 0，默认 false */
+    readonly remove?: boolean;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
+}
+
+export interface ILayerVisibleEventParam {
+    /** 目标图层别名，如 bg、bg2、fg、fg2 */
+    readonly layer: string;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+}
+
+export interface IFloorImgVisibleEventParam {
+    /** 按坐标横坐标匹配（可选） */
+    readonly x?: number;
+    /** 按坐标纵坐标匹配（可选） */
+    readonly y?: number;
+    /** 按图片名称匹配（可选） */
+    readonly name?: string;
+    /** 可选目标楼层 id */
+    readonly floorId?: string;
+}
+
 //#endregion
 
 //#region 玩家控制
@@ -241,6 +285,22 @@ export interface ISetGlobalFlagEventParam {
     readonly key: string;
     /** 开关布尔值 */
     readonly value: boolean;
+}
+
+export interface ISetFloorEventParam {
+    /** 要修改的楼层字段名（支持 title/ratio/background 及楼层附着字段如 bgm、canFlyTo 等） */
+    readonly name: string;
+    /** 目标值 */
+    readonly value: unknown;
+    /** 可选目标楼层 id，不填默认当前楼层 */
+    readonly floorId?: string;
+}
+
+export interface IShowHideStatusBarEventParam {}
+
+export interface IForbidSaveEventParam {
+    /** 是否禁止存档 */
+    readonly forbid: boolean;
 }
 
 //#endregion

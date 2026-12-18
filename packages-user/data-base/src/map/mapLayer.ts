@@ -1,4 +1,4 @@
-import { isNil } from 'lodash-es';
+import { clamp, isNil } from 'lodash-es';
 import {
     IDynamicBlockSave,
     IDynamicTile,
@@ -38,8 +38,12 @@ export class MapLayer
     height: number;
     empty: boolean = true;
     zIndex: number = 0;
+    visible: boolean = true;
 
     faceBinder: IRoleFaceBinder;
+
+    /** 静态图块不透明度稀疏映射，key = y * width + x，仅存小于 1 的值 */
+    private readonly blockAlpha: Map<number, number> = new Map();
 
     /** 地图图块数组 */
     private mapArray: Uint32Array;
@@ -125,6 +129,9 @@ export class MapLayer
         const index = this.indexer.index(x, y);
         if (block === this.mapArray[index]) return;
         this.mapArray[index] = block;
+        if (block === 0) {
+            this.blockAlpha.delete(index);
+        }
         this.layerDirty = true;
         this.forEachHook(hook => {
             hook.onUpdateBlock?.(block, x, y);
@@ -132,6 +139,42 @@ export class MapLayer
         if (block !== 0) {
             this.empty = false;
         }
+    }
+
+    setVisible(visible: boolean): void {
+        if (this.visible === visible) return;
+        this.visible = visible;
+        this.layerDirty = true;
+        this.forEachHook(hook => {
+            hook.onUpdateVisible?.(visible);
+        });
+    }
+
+    setBlockAlpha(x: number, y: number, alpha: number): void {
+        if (!this.inMap(x, y)) return;
+        const clamped = clamp(alpha, 0, 1);
+        const index = this.indexer.index(x, y);
+        const prev = this.blockAlpha.get(index) ?? 1;
+        if (prev === clamped) return;
+        if (clamped >= 1) {
+            this.blockAlpha.delete(index);
+        } else {
+            this.blockAlpha.set(index, clamped);
+        }
+        this.layerDirty = true;
+        this.forEachHook(hook => {
+            hook.onUpdateBlockAlpha?.(x, y, clamped);
+        });
+    }
+
+    getBlockAlpha(x: number, y: number): number {
+        if (!this.inMap(x, y)) return 1;
+        const index = this.indexer.index(x, y);
+        return this.blockAlpha.get(index) ?? 1;
+    }
+
+    iterateBlockAlphas(): Iterable<[number, number]> {
+        return this.blockAlpha.entries();
     }
 
     getBlock(x: number, y: number): number {
@@ -765,13 +808,23 @@ export class MapLayer
     }
 
     saveState(compression: SaveCompression): IMapLayerSave {
+        let base: IMapLayerSave;
         if (compression === SaveCompression.HighCompression) {
-            return this.saveHighCompression();
+            base = this.saveHighCompression();
         } else if (compression === SaveCompression.LowCompression) {
-            return this.saveLowCompression();
+            base = this.saveLowCompression();
         } else {
-            return this.saveNoCompression();
+            base = this.saveNoCompression();
         }
+        if (this.blockAlpha.size === 0 && this.visible) {
+            return base;
+        }
+        return {
+            ...base,
+            blockAlphas:
+                this.blockAlpha.size > 0 ? new Map(this.blockAlpha) : void 0,
+            visible: this.visible ? void 0 : false
+        };
     }
 
     /**
@@ -944,6 +997,33 @@ export class MapLayer
         }
     }
 
+    /**
+     * 根据存档恢复静态图块不透明度映射，并向渲染层同步变化
+     * @param save 图块不透明度稀疏存档
+     */
+    private loadBlockAlphas(save?: ReadonlyMap<number, number>): void {
+        const previous = new Map(this.blockAlpha);
+        this.blockAlpha.clear();
+        if (save) {
+            for (const [index, alpha] of save) {
+                const clamped = clamp(alpha, 0, 1);
+                if (clamped >= 1) continue;
+                this.blockAlpha.set(index, clamped);
+                const { x, y } = this.indexer.locator(index);
+                this.forEachHook(hook => {
+                    hook.onUpdateBlockAlpha?.(x, y, clamped);
+                });
+            }
+        }
+        for (const index of previous.keys()) {
+            if (this.blockAlpha.has(index)) continue;
+            const { x, y } = this.indexer.locator(index);
+            this.forEachHook(hook => {
+                hook.onUpdateBlockAlpha?.(x, y, 1);
+            });
+        }
+    }
+
     loadState(save: IMapLayerSave, compression: SaveCompression): void {
         this.clearDynamics();
         if (compression === SaveCompression.HighCompression) {
@@ -954,6 +1034,8 @@ export class MapLayer
             this.loadNoCompression(save);
         }
         this.loadPointEvents(save.pointEvents);
+        this.setVisible(save.visible ?? true);
+        this.loadBlockAlphas(save.blockAlphas);
     }
 
     //#endregion

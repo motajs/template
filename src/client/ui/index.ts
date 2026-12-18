@@ -20,3 +20,4 @@ export * from './toolbar';
 export * from './toolbox';
 export * from './viewmap';
 export * from './waitBox';
+export * from './waitInput';

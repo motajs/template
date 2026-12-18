@@ -5,10 +5,12 @@ import { clamp, isNil } from 'lodash-es';
 import {
     AudioVolumeTarget,
     IFreeBgmEventParam,
+    ILoadBgmEventParam,
     IPauseBgmEventParam,
     IPlayBgmEventParam,
     IPlaySoundEventParam,
     IResumeBgmEventParam,
+    ISetBgmSpeedEventParam,
     ISetVolumeEventParam,
     IStopSoundEventParam
 } from './types';
@@ -52,6 +54,19 @@ export class EventResumeBgm implements BuiltInFunction<
     }
 }
 
+export class EventLoadBgm implements BuiltInFunction<
+    ILoadBgmEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'loadBgm';
+
+    constructor(private readonly state: IClientCore) {}
+
+    func(param: ILoadBgmEventParam) {
+        this.state.bgmPlayer.loadBgm(param.name);
+    }
+}
+
 export class EventFreeBgm implements BuiltInFunction<
     IFreeBgmEventParam,
     IBlockEventEnv
@@ -62,6 +77,19 @@ export class EventFreeBgm implements BuiltInFunction<
 
     func(param: IFreeBgmEventParam) {
         this.state.bgmPlayer.removeBgm(param.name);
+    }
+}
+
+export class EventSetBgmSpeed implements BuiltInFunction<
+    ISetBgmSpeedEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setBgmSpeed';
+
+    constructor(private readonly state: IClientCore) {}
+
+    func(param: ISetBgmSpeedEventParam) {
+        this.state.bgmPlayer.setSpeed(param.speed, param.preservesPitch);
     }
 }
 
@@ -77,7 +105,8 @@ export class EventPlaySound implements BuiltInFunction<
         return this.state.soundPlayer.play(
             param.name,
             param.position,
-            param.orientation
+            param.orientation,
+            param.pitch
         );
     }
 }
@@ -93,6 +122,8 @@ export class EventStopSound implements BuiltInFunction<
     func(param: IStopSoundEventParam) {
         if (!isNil(param.id)) {
             this.state.soundPlayer.stop(param.id);
+        } else if (!isNil(param.name)) {
+            this.state.soundPlayer.stopByName(param.name);
         } else {
             this.state.soundPlayer.stopAllSounds();
         }
@@ -114,13 +145,13 @@ export class EventSetVolume implements BuiltInFunction<
             target === AudioVolumeTarget.All ||
             target === AudioVolumeTarget.Bgm
         ) {
-            this.state.bgmPlayer.setVolume(volume);
+            this.state.bgmPlayer.setVolume(volume, param.time);
         }
         if (
             target === AudioVolumeTarget.All ||
             target === AudioVolumeTarget.Sound
         ) {
-            this.state.soundPlayer.setVolume(volume);
+            this.state.soundPlayer.setVolume(volume, param.time);
         }
     }
 }

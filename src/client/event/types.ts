@@ -38,6 +38,49 @@ export interface IScrollTextEventParam {
     readonly pad?: number;
 }
 
+export interface IEventTextStyle {
+    /** 默认文本框定位 */
+    loc?: ElementLocator;
+    /** 默认文本框锚点 */
+    anc?: ElementAnchor;
+    /** 默认窗口皮肤图片 id */
+    winskin?: ImageIds;
+    /** 默认背景色 */
+    backColor?: CanvasStyle;
+    /** 默认边框色 */
+    borderColor?: CanvasStyle;
+    /** 默认标题颜色 */
+    titleFill?: CanvasStyle;
+    /** 默认内边距 */
+    padding?: number;
+    /** 默认打字机每字间隔（毫秒） */
+    interval?: number;
+}
+
+export interface ISetTextEventParam extends IEventTextStyle {
+    /** 是否重置为默认样式 */
+    readonly reset?: boolean;
+}
+
+export interface IAutoTextEventParam extends ITextEventParam {
+    /** 打字结束后自动关闭的等待时长（毫秒），默认 3000 */
+    readonly time?: number;
+}
+
+export interface IMoveTextBoxEventParam {
+    /** 目标文本框编号 */
+    readonly code: number;
+    /** 目标定位 */
+    readonly loc?: ElementLocator;
+    /** 目标锚点 */
+    readonly anc?: ElementAnchor;
+}
+
+export interface IClearTextBoxEventParam {
+    /** 可选文本框编号，不填时清空全部事件文本框 */
+    readonly code?: number;
+}
+
 //#endregion
 
 //#region 交互选择与输入
@@ -79,6 +122,13 @@ export interface IInputEventParam {
     readonly flagKey?: string;
 }
 
+export interface IWaitEventParam {
+    /** 可选超时时长（毫秒），默认 0 表示不超时 */
+    readonly timeout?: number;
+    /** 是否自动将结果写入 flags（type/x/y/px/py/keycode），默认 true */
+    readonly writeFlags?: boolean;
+}
+
 //#endregion
 
 //#region 系统面板与流程
@@ -101,6 +151,22 @@ export interface IOpenShopEventParam {
     readonly id: string;
 }
 
+export interface IWinEventParam {
+    /** 胜利结局描述 */
+    readonly reason?: string;
+    /** 是否不计入成绩/排行（写入 flag 供外部读取） */
+    readonly norank?: boolean;
+    /** 是否不返回标题界面，默认 false */
+    readonly noexit?: boolean;
+}
+
+export interface ILoseEventParam {
+    /** 失败描述 */
+    readonly reason?: string;
+}
+
+export interface IExitEventParam {}
+
 //#endregion
 
 //#region 音频控制
@@ -116,9 +182,21 @@ export interface IPauseBgmEventParam {}
 
 export interface IResumeBgmEventParam {}
 
+export interface ILoadBgmEventParam {
+    /** 要预载的 BGM 名称 */
+    readonly name: string;
+}
+
 export interface IFreeBgmEventParam {
     /** 要释放的 BGM 名称 */
     readonly name: string;
+}
+
+export interface ISetBgmSpeedEventParam {
+    /** 播放速率倍率（如 1 为原速，1.5 为 1.5 倍速） */
+    readonly speed: number;
+    /** 是否在变速时保持原音调，默认 false */
+    readonly preservesPitch?: boolean;
 }
 
 export interface IPlaySoundEventParam {
@@ -128,11 +206,15 @@ export interface IPlaySoundEventParam {
     readonly position?: AudioLocationArray;
     /** 可选声源朝向 */
     readonly orientation?: AudioLocationArray;
+    /** 可选播放速率（影响音调），默认 1 */
+    readonly pitch?: number;
 }
 
 export interface IStopSoundEventParam {
-    /** 可选要停止的音效播放 id，不填则停止全部音效 */
+    /** 可选要停止的音效播放 id */
     readonly id?: number;
+    /** 可选按音效名称停止同名音效，id 与 name 均不填时停止全部音效 */
+    readonly name?: string;
 }
 
 export const enum AudioVolumeTarget {
@@ -149,6 +231,8 @@ export interface ISetVolumeEventParam {
     readonly volume: number;
     /** 作用目标，默认 AudioVolumeTarget.All */
     readonly target?: AudioVolumeTarget;
+    /** 可选渐变时长（毫秒），默认 0 */
+    readonly time?: number;
 }
 
 //#endregion
@@ -208,6 +292,38 @@ export interface ISetViewportEventParam {
 export interface ILockViewportEventParam {
     /** 是否锁定视口 */
     readonly locked: boolean;
+}
+
+//#endregion
+
+//#region 勇士渲染与跟随者
+
+export interface IFollowEventParam {
+    /** 跟随者图块数字或 id */
+    readonly tile: number | string;
+}
+
+export interface IUnfollowEventParam {
+    /** 按图块数字或 id 移除匹配的跟随者（可选） */
+    readonly tile?: number | string;
+    /** 按索引移除指定跟随者（可选） */
+    readonly index?: number;
+    /** 是否移除全部跟随者 */
+    readonly all?: boolean;
+    /** 移除中间跟随者时是否播放后续跟随者补位动画，默认 true */
+    readonly animate?: boolean;
+}
+
+export interface IShowHideHeroEventParam {}
+
+export interface ISetHeroOpacityEventParam {
+    /** 目标不透明度（0 到 1） */
+    readonly opacity: number;
+}
+
+export interface ISetHeroIconEventParam {
+    /** 勇士贴图别名，传空字符串恢复默认贴图 */
+    readonly icon: string;
 }
 
 //#endregion

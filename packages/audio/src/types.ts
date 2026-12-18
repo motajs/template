@@ -117,6 +117,18 @@ export interface IAudioElementSource extends IAudioSource {
      * @param url 音频路径
      */
     setSource(url: string): void;
+
+    /**
+     * 预载当前音频源而不触发播放
+     */
+    preload(): void;
+
+    /**
+     * 设置播放速率与是否保持音调
+     * @param rate 播放速率倍率（默认 1）
+     * @param preservesPitch 是否保持原音调，默认 false
+     */
+    setPlaybackRate(rate: number, preservesPitch?: boolean): void;
 }
 
 export interface IAudioBufferSource extends IAudioSource {
@@ -130,6 +142,12 @@ export interface IAudioBufferSource extends IAudioSource {
      * @param buffer 音频源，可以是未解析的 ArrayBuffer，也可以是已解析的 AudioBuffer
      */
     setBuffer(buffer: ArrayBuffer | AudioBuffer): Promise<void>;
+
+    /**
+     * 设置播放速率（同时影响音调）
+     * @param rate 播放速率倍率（默认 1）
+     */
+    setPlaybackRate(rate: number): void;
 }
 
 //#endregion
@@ -308,8 +326,9 @@ export interface IAudioVolumeEffect extends IAudioEffect {
     /**
      * 设置音量大小，不采用音量映射
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number): void;
+    setVolume(volume: number, time?: number): void;
 
     /**
      * 获取音量大小，不采用音量映射
@@ -644,13 +663,14 @@ export interface ISoundPlayer {
     /**
      * 设置音量大小
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number): void;
+    setVolume(volume: number, time?: number): void;
 
     /**
      * 获取音量大小
      */
-    getVolume(): void;
+    getVolume(): number;
 
     /**
      * 添加一个音效
@@ -664,11 +684,13 @@ export interface ISoundPlayer {
      * @param id 音效名称
      * @param position 音频位置，[0, 0, 0]表示正中心，x轴指向水平向右，y轴指向水平向上，z轴指向竖直向上
      * @param orientation 音频朝向，[0, 1, 0]表示朝向前方
+     * @param pitch 可选播放速率（默认 1）
      */
     play(
         id: string,
         position?: AudioLocationArray,
-        orientation?: AudioLocationArray
+        orientation?: AudioLocationArray,
+        pitch?: number
     ): number;
 
     /**
@@ -676,6 +698,12 @@ export interface ISoundPlayer {
      * @param num 音效的唯一 id
      */
     stop(num: number): void;
+
+    /**
+     * 按音效名称停止所有正在播放的同名音效
+     * @param id 音效名称
+     */
+    stopByName(id: string): void;
 
     /**
      * 停止播放所有音效
@@ -725,13 +753,32 @@ export interface IBGMPlayer {
     /**
      * 设置总音量大小，不进行音量映射
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number): void;
+    setVolume(volume: number, time?: number): void;
 
     /**
      * 获取总音量大小，不进行音量映射
      */
     getVolume(): number;
+
+    /**
+     * 设置背景音乐播放速率与是否保持音调
+     * @param speed 播放速率倍率（1 为原速）
+     * @param preservesPitch 是否保持原音调，默认 false
+     */
+    setSpeed(speed: number, preservesPitch?: boolean): void;
+
+    /**
+     * 获取当前背景音乐播放速率倍率
+     */
+    getSpeed(): number;
+
+    /**
+     * 预载指定名称的背景音乐但不开始播放
+     * @param id 要预载的 bgm 名称
+     */
+    loadBgm(id: string): void;
 
     /**
      * 设置是否启用

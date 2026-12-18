@@ -13,7 +13,12 @@ import {
     IMoverController,
     ObjectMoveType
 } from '@user/data-common';
-import { HeroMoveCode } from '@user/data-base';
+import {
+    HeroMoveCode,
+    IFlagCommonField,
+    IFlagCommonFieldHooks
+} from '@user/data-base';
+import { IHookController } from '@motajs/common';
 import { ElementAnchor, ElementLocator, IActionEvent } from '@motajs/render';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
@@ -41,7 +46,7 @@ import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
 import { EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
-import { saveLoad, saveSave } from './save';
+import { isSaveForbidden, saveLoad, saveSave } from './save';
 import { openViewMap } from './viewmap';
 import { openReplay, openSettings } from './menu';
 import { openStatistics } from './statistics';
@@ -92,6 +97,44 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const hideStatus = ref(
         props.state.flags.getFieldValueDefaults('hideStatusBar', false)
     );
+    let hideStatusFieldHook: IHookController<
+        IFlagCommonFieldHooks<unknown>
+    > | null = null;
+
+    const bindHideStatusField = (field: IFlagCommonField<unknown> | null) => {
+        if (hideStatusFieldHook) {
+            hideStatusFieldHook.unload();
+            hideStatusFieldHook = null;
+        }
+        if (!field) {
+            hideStatus.value = false;
+            return;
+        }
+        hideStatus.value = Boolean(field.get());
+        hideStatusFieldHook = field.addHook({
+            onSetValue: value => {
+                hideStatus.value = Boolean(value);
+            }
+        });
+    };
+
+    bindHideStatusField(state.flags.getField('hideStatusBar'));
+
+    const flagHook = state.flags.addHook({
+        onInsertField: (key, field) => {
+            if (key === 'hideStatusBar') {
+                bindHideStatusField(field);
+            }
+        },
+        onDeleteField: key => {
+            if (key === 'hideStatusBar') {
+                bindHideStatusField(null);
+            }
+        },
+        onClearFields: () => {
+            bindHideStatusField(null);
+        }
+    });
 
     //#region 提示桥接与初始音乐
 
@@ -177,6 +220,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     });
 
     onUnmounted(() => {
+        if (hideStatusFieldHook) {
+            hideStatusFieldHook.unload();
+            hideStatusFieldHook = null;
+        }
+        flagHook.unload();
         tipHook.unload();
         moverHook.unload();
     });
@@ -264,6 +312,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         state.mainUIController.open(BookUI, {});
     });
     key.implement('@ui/save', () => {
+        if (isSaveForbidden(state)) {
+            state.emitTip('当前禁止存档！');
+            return;
+        }
         saveSave(state.mainUIController, FULL_LOC);
     });
     key.implement('@ui/load', () => {

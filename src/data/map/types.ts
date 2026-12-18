@@ -1,4 +1,5 @@
 import { ITileLocator } from '@motajs/common';
+import { ISaveableContent } from '@user/data-common';
 
 export interface IMapAttachedData {
     /** 是否允许传送至此楼层 */
@@ -26,4 +27,21 @@ export interface IMapAttachedData {
     readonly weather?: readonly [string, number];
     /** 本层背景音乐 */
     readonly bgm?: string;
+}
+
+export interface ISaveableMapAttachedData extends ISaveableContent<IMapAttachedData> {
+    /**
+     * 获取当前的楼层附着数据
+     */
+    getData(): IMapAttachedData;
+
+    /**
+     * 修改楼层附着数据的单个字段
+     * @param key 字段名称
+     * @param value 目标值
+     */
+    setField<K extends keyof IMapAttachedData>(
+        key: K,
+        value: IMapAttachedData[K]
+    ): void;
 }

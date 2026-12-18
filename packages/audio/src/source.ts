@@ -337,6 +337,17 @@ export class AudioElementSource
     setLoop(loop: boolean): void {
         this.audio.loop = loop;
     }
+
+    preload(): void {
+        if (this.audio.src) {
+            this.audio.load();
+        }
+    }
+
+    setPlaybackRate(rate: number, preservesPitch: boolean = false): void {
+        this.audio.playbackRate = rate;
+        this.audio.preservesPitch = preservesPitch;
+    }
 }
 
 export class AudioBufferSource
@@ -350,6 +361,8 @@ export class AudioBufferSource
     buffer: AudioBuffer | null = null;
     /** 是否循环 */
     private loop: boolean = false;
+    /** 播放速率倍率 */
+    private playbackRate: number = 1;
 
     /** 当前是否正在播放 */
     playing: boolean = false;
@@ -415,9 +428,15 @@ export class AudioBufferSource
         if (!this.target) return;
         const node = this.ac.createBufferSource();
         node.buffer = buffer;
+        node.playbackRate.value = this.playbackRate;
         this.output = node;
         node.connect(this.target.input);
         node.loop = this.loop;
+    }
+
+    setPlaybackRate(rate: number): void {
+        this.playbackRate = rate;
+        this.output.playbackRate.value = rate;
     }
 
     stop(): number {

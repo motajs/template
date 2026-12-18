@@ -1,13 +1,48 @@
 import { tupleToLocatorNullable } from '@motajs/common';
 import { IGameMap } from '@user/data-base';
 import { IMapRawData } from '@user/data-common';
-import { IMapAttachedData } from './types';
+import { IMapAttachedData, ISaveableMapAttachedData } from './types';
 
 /** 地图附着数据的存储键 */
 export const MAP_ATTACHED_DATA_KEY = '@template/map-data';
 
+class SaveableMapAttachedData implements ISaveableMapAttachedData {
+    /** 当前楼层附着数据 */
+    private data: IMapAttachedData;
+
+    constructor(
+        private readonly gameMap: IGameMap,
+        initial: IMapAttachedData
+    ) {
+        this.data = initial;
+    }
+
+    getData(): IMapAttachedData {
+        return this.data;
+    }
+
+    setField<K extends keyof IMapAttachedData>(
+        key: K,
+        value: IMapAttachedData[K]
+    ): void {
+        this.data = {
+            ...this.data,
+            [key]: value
+        };
+        this.gameMap.markDirty(true);
+    }
+
+    saveState(): IMapAttachedData {
+        return structuredClone(this.data);
+    }
+
+    loadState(save: IMapAttachedData): void {
+        this.data = structuredClone(save);
+    }
+}
+
 /**
- * 根据地图原始数据生成并绑定不进存档的楼层附着数据
+ * 根据地图原始数据生成并绑定可存档的楼层附着数据
  * @param gameMap 地图实例
  * @param raw 地图原始数据
  */
@@ -29,7 +64,8 @@ export function attachMapData(
         weather: raw.weather,
         bgm: raw.bgm
     };
-    gameMap.setAttachedData(MAP_ATTACHED_DATA_KEY, data);
+    const holder = new SaveableMapAttachedData(gameMap, data);
+    gameMap.setSaveableAttachedData(MAP_ATTACHED_DATA_KEY, holder);
     return data;
 }
 
@@ -40,5 +76,27 @@ export function attachMapData(
 export function getMapAttachedData(
     gameMap: IGameMap
 ): IMapAttachedData | undefined {
-    return gameMap.getAttachedData<IMapAttachedData>(MAP_ATTACHED_DATA_KEY);
+    const holder = gameMap.getSaveableAttachedData<ISaveableMapAttachedData>(
+        MAP_ATTACHED_DATA_KEY
+    );
+    return holder?.getData();
+}
+
+/**
+ * 修改地图上的楼层附着数据字段，修改会标记地图为脏并随存档持久化
+ * @param gameMap 地图实例
+ * @param key 字段名称
+ * @param value 目标值
+ */
+export function setMapAttachedField<K extends keyof IMapAttachedData>(
+    gameMap: IGameMap,
+    key: K,
+    value: IMapAttachedData[K]
+): boolean {
+    const holder = gameMap.getSaveableAttachedData<ISaveableMapAttachedData>(
+        MAP_ATTACHED_DATA_KEY
+    );
+    if (!holder) return false;
+    holder.setField(key, value);
+    return true;
 }

@@ -153,6 +153,9 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
 
     setImages(images: readonly IMapImageData[]): void {
         this.images = images;
+        this.forEachHook(hook => {
+            hook.onUpdateImages?.(images);
+        });
     }
 
     @shouldReplay('Setting game map ratio should be replayed.')
@@ -214,6 +217,8 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         if (save.staticBlocks && save.staticBlocks.size > 0) return false;
         if (save.dynamicBlocks && save.dynamicBlocks.size > 0) return false;
         if (save.pointEvents && save.pointEvents.size > 0) return false;
+        if (save.blockAlphas && save.blockAlphas.size > 0) return false;
+        if (save.visible === false) return false;
         return true;
     }
 

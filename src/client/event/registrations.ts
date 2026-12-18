@@ -5,25 +5,35 @@ import {
 } from '../effect';
 import {
     EventAutoSave,
+    EventAutoText,
     EventCallBook,
     EventCallLoad,
     EventCallSave,
     EventChoices,
+    EventClearTextBox,
     EventConfirm,
+    EventExit,
     EventInput,
     EventInput2,
+    EventLose,
+    EventMoveTextBox,
     EventOpenShop,
     EventRestart,
     EventScrollText,
+    EventSetText,
     EventText,
-    EventTip
+    EventTip,
+    EventWait,
+    EventWin
 } from './ui';
 import {
     EventFreeBgm,
+    EventLoadBgm,
     EventPauseBgm,
     EventPlayBgm,
     EventPlaySound,
     EventResumeBgm,
+    EventSetBgmSpeed,
     EventSetVolume,
     EventStopSound
 } from './audio';
@@ -34,6 +44,15 @@ import {
     EventSetViewport,
     EventVibrate
 } from './effect';
+import {
+    EventFollow,
+    EventHideHero,
+    EventSetHeroIcon,
+    EventSetHeroOpacity,
+    EventShowHero,
+    EventUnfollow
+} from './hero';
+import { IEventTextStyle } from './types';
 
 /**
  * 向渲染端主对象动态注册渲染、UI、音频与画面特效事件内建函数
@@ -46,10 +65,16 @@ export function registerClientEvents(
     screenEffect: IScreenEffectController,
     viewportController: IMapViewportEventController
 ): void {
+    const textStyle: IEventTextStyle = {};
+
     state.eventSystem.registerBuiltIns([
         // 对话与提示
         new EventTip(state),
-        new EventText(state),
+        new EventText(state, textStyle),
+        new EventAutoText(state, textStyle),
+        new EventSetText(textStyle),
+        new EventMoveTextBox(state),
+        new EventClearTextBox(state),
         new EventScrollText(state),
 
         // 交互选择与输入
@@ -57,6 +82,7 @@ export function registerClientEvents(
         new EventConfirm(state),
         new EventInput(state),
         new EventInput2(state),
+        new EventWait(state),
 
         // 系统面板与流程
         new EventCallBook(state),
@@ -65,12 +91,17 @@ export function registerClientEvents(
         new EventAutoSave(state),
         new EventRestart(state, screenEffect, viewportController),
         new EventOpenShop(state),
+        new EventWin(state, screenEffect, viewportController),
+        new EventLose(state, screenEffect, viewportController),
+        new EventExit(state),
 
         // 音频控制
         new EventPlayBgm(state),
         new EventPauseBgm(state),
         new EventResumeBgm(state),
+        new EventLoadBgm(state),
         new EventFreeBgm(state),
+        new EventSetBgmSpeed(state),
         new EventPlaySound(state),
         new EventStopSound(state),
         new EventSetVolume(state),
@@ -80,6 +111,14 @@ export function registerClientEvents(
         new EventScreenFlash(screenEffect),
         new EventVibrate(screenEffect),
         new EventSetViewport(viewportController),
-        new EventLockViewport(viewportController)
+        new EventLockViewport(viewportController),
+
+        // 勇士渲染与跟随者
+        new EventFollow(state),
+        new EventUnfollow(state),
+        new EventShowHero(state),
+        new EventHideHero(state),
+        new EventSetHeroOpacity(state),
+        new EventSetHeroIcon(state)
     ]);
 }

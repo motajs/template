@@ -2,17 +2,25 @@ import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IBlockEventEnv } from '@user/data-system';
 import {
     ICloseDoorEventParam,
+    IFloorImgVisibleEventParam,
     IJumpBlockEventParam,
+    ILayerVisibleEventParam,
     IMoveBlockEventParam,
     IOpenDoorEventParam,
     IRemoveBlockEventParam,
     ISetBgFgBlockEventParam,
     ISetBlockEventParam,
+    ISetBlockOpacityEventParam,
+    IShowHideBlockEventParam,
     ITurnBlockEventParam
 } from './types';
 import { isNil } from 'lodash-es';
 import { logger } from '@motajs/common';
-import { getPossibleLayer, runEventTask } from './utils';
+import {
+    getPossibleLayer,
+    runEventTask,
+    updateFloorImgDisabled
+} from './utils';
 
 export class EventSetBlock implements BuiltInFunction<
     ISetBlockEventParam,
@@ -190,5 +198,101 @@ export class EventCloseDoor implements BuiltInFunction<
             layer.closeDoor(num, param.x, param.y),
             param.async
         );
+    }
+}
+
+export class EventSetBlockOpacity implements BuiltInFunction<
+    ISetBlockOpacityEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setBlockOpacity';
+
+    func(param: ISetBlockOpacityEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer || !layer.inMap(param.x, param.y)) return;
+
+        layer.setBlockAlpha(param.x, param.y, param.opacity);
+    }
+}
+
+export class EventShowBlock implements BuiltInFunction<
+    IShowHideBlockEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'show';
+
+    func(param: IShowHideBlockEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer || !layer.inMap(param.x, param.y)) return;
+
+        layer.setBlockAlpha(param.x, param.y, 1);
+    }
+}
+
+export class EventHideBlock implements BuiltInFunction<
+    IShowHideBlockEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'hide';
+
+    func(param: IShowHideBlockEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer || !layer.inMap(param.x, param.y)) return;
+
+        if (param.remove) {
+            layer.removeBlock(param.x, param.y);
+        } else {
+            layer.setBlockAlpha(param.x, param.y, 0);
+        }
+    }
+}
+
+export class EventShowBgFgMap implements BuiltInFunction<
+    ILayerVisibleEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'showBgFgMap';
+
+    func(param: ILayerVisibleEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer) return;
+
+        layer.setVisible(true);
+    }
+}
+
+export class EventHideBgFgMap implements BuiltInFunction<
+    ILayerVisibleEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'hideBgFgMap';
+
+    func(param: ILayerVisibleEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer) return;
+
+        layer.setVisible(false);
+    }
+}
+
+export class EventShowFloorImg implements BuiltInFunction<
+    IFloorImgVisibleEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'showFloorImg';
+
+    func(param: IFloorImgVisibleEventParam, env: IBlockEventEnv) {
+        updateFloorImgDisabled(param, env, false);
+    }
+}
+
+export class EventHideFloorImg implements BuiltInFunction<
+    IFloorImgVisibleEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'hideFloorImg';
+
+    func(param: IFloorImgVisibleEventParam, env: IBlockEventEnv) {
+        updateFloorImgDisabled(param, env, true);
     }
 }

@@ -133,10 +133,7 @@ export class MainClientPlugin implements IMainClientPlugin {
         }
 
         // 设置勇士默认贴图
-        const heroTexture = state.materials.getImageByAlias(client.heroImage);
-        if (heroTexture) {
-            state.heroRenderer.setImage(heroTexture);
-        }
+        state.heroRenderer.setDefaultIcon(client.heroImage);
 
         // 绑定主地图与辅助地图的图集数据
         state.mainMapRenderer.useAsset(state.materials.trackedAsset);

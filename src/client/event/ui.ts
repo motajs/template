@@ -20,27 +20,41 @@ import {
 import { BookUI } from '../ui/book';
 import { ChoiceKey, getChoice, getConfirm } from '../ui/choices';
 import { getInput, getInputNumber } from '../ui/inputBox';
-import { saveLoad, saveSave } from '../ui/save';
+import { isSaveForbidden, saveLoad, saveSave } from '../ui/save';
 import { showScrollText } from '../ui/scrollText';
 import { showTextbox } from '../ui/textbox';
 import { GameTitleUI } from '../ui/title';
+import {
+    IWaitInputResult,
+    waitEventInput,
+    WaitInputType
+} from '../ui/waitInput';
 import {
     IMapViewportEventController,
     IScreenEffectController
 } from '../effect';
 import {
     IAutoSaveEventParam,
+    IAutoTextEventParam,
     ICallBookEventParam,
     ICallLoadEventParam,
     ICallSaveEventParam,
     IChoicesEventParam,
+    IClearTextBoxEventParam,
     IConfirmEventParam,
+    IEventTextStyle,
+    IExitEventParam,
     IInputEventParam,
+    ILoseEventParam,
+    IMoveTextBoxEventParam,
     IOpenShopEventParam,
     IRestartEventParam,
     IScrollTextEventParam,
+    ISetTextEventParam,
     ITextEventParam,
-    ITipEventParam
+    ITipEventParam,
+    IWaitEventParam,
+    IWinEventParam
 } from './types';
 
 /** 交互弹窗默认居中定位 */
@@ -108,7 +122,10 @@ export class EventText implements BuiltInFunction<
 > {
     name: string = 'text';
 
-    constructor(private readonly state: IClientCore) {}
+    constructor(
+        private readonly state: IClientCore,
+        private readonly textStyle: IEventTextStyle
+    ) {}
 
     async func(param: ITextEventParam) {
         if (isReplaying(this.state)) return;
@@ -122,14 +139,121 @@ export class EventText implements BuiltInFunction<
         }
 
         await showTextbox(this.state, {
+            ...this.textStyle,
             text: param.text,
             title: param.title,
             icon: iconNum,
             code: param.code,
             hideBackground: param.hideBackground,
-            loc: param.loc,
-            anc: param.anc
+            loc: param.loc ?? this.textStyle.loc,
+            anc: param.anc ?? this.textStyle.anc
         });
+    }
+}
+
+export class EventAutoText implements BuiltInFunction<
+    IAutoTextEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'autoText';
+
+    constructor(
+        private readonly state: IClientCore,
+        private readonly textStyle: IEventTextStyle
+    ) {}
+
+    async func(param: IAutoTextEventParam) {
+        if (isReplaying(this.state)) return;
+
+        let iconNum: number | undefined;
+        if (!isNil(param.icon)) {
+            const num = this.state.tileStore.num(param.icon);
+            if (!isNil(num)) {
+                iconNum = num;
+            }
+        }
+
+        await showTextbox(this.state, {
+            ...this.textStyle,
+            text: param.text,
+            title: param.title,
+            icon: iconNum,
+            code: param.code,
+            hideBackground: param.hideBackground,
+            loc: param.loc ?? this.textStyle.loc,
+            anc: param.anc ?? this.textStyle.anc,
+            autoCloseTime: param.time ?? 3000
+        });
+    }
+}
+
+export class EventSetText implements BuiltInFunction<
+    ISetTextEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setText';
+
+    constructor(private readonly textStyle: IEventTextStyle) {}
+
+    func(param: ISetTextEventParam) {
+        if (param.reset) {
+            this.textStyle.loc = void 0;
+            this.textStyle.anc = void 0;
+            this.textStyle.winskin = void 0;
+            this.textStyle.backColor = void 0;
+            this.textStyle.borderColor = void 0;
+            this.textStyle.titleFill = void 0;
+            this.textStyle.padding = void 0;
+            this.textStyle.interval = void 0;
+        }
+        if (!isNil(param.loc)) this.textStyle.loc = param.loc;
+        if (!isNil(param.anc)) this.textStyle.anc = param.anc;
+        if (!isNil(param.winskin)) this.textStyle.winskin = param.winskin;
+        if (!isNil(param.backColor)) this.textStyle.backColor = param.backColor;
+        if (!isNil(param.borderColor)) {
+            this.textStyle.borderColor = param.borderColor;
+        }
+        if (!isNil(param.titleFill)) this.textStyle.titleFill = param.titleFill;
+        if (!isNil(param.padding)) this.textStyle.padding = param.padding;
+        if (!isNil(param.interval)) this.textStyle.interval = param.interval;
+    }
+}
+
+export class EventMoveTextBox implements BuiltInFunction<
+    IMoveTextBoxEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'moveTextBox';
+
+    constructor(private readonly state: IClientCore) {}
+
+    func(param: IMoveTextBoxEventParam) {
+        const info = this.state.mainTextboxManager.getTextboxInfo(param.code);
+        if (!info) return;
+        const bind = info.instance.vBind as Record<string, unknown>;
+        if (!isNil(param.loc)) {
+            bind.loc = param.loc;
+        }
+        if (!isNil(param.anc)) {
+            bind.anc = param.anc;
+        }
+    }
+}
+
+export class EventClearTextBox implements BuiltInFunction<
+    IClearTextBoxEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'clearTextBox';
+
+    constructor(private readonly state: IClientCore) {}
+
+    func(param: IClearTextBoxEventParam) {
+        if (!isNil(param.code)) {
+            this.state.mainTextboxManager.deleteTextbox(param.code);
+        } else {
+            this.state.mainTextboxManager.deleteAllTextbox();
+        }
     }
 }
 
@@ -360,6 +484,98 @@ export class EventInput2 implements BuiltInFunction<
     }
 }
 
+export class EventWait implements BuiltInFunction<
+    IWaitEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'wait';
+
+    constructor(private readonly state: IClientCore) {}
+
+    private writeResultFlags(
+        result: IWaitInputResult,
+        writeFlags: boolean
+    ): void {
+        if (!writeFlags) return;
+        this.state.flags.setFieldValue('type', result.type);
+        this.state.flags.setFieldValue('x', result.x);
+        this.state.flags.setFieldValue('y', result.y);
+        this.state.flags.setFieldValue('px', result.px);
+        this.state.flags.setFieldValue('py', result.py);
+        this.state.flags.setFieldValue('keycode', result.keyCode);
+    }
+
+    async func(param: IWaitEventParam) {
+        const shouldWrite = param.writeFlags ?? true;
+        const passive = await consumePassiveReplay<IWaitInputResult>(
+            this.state.replaySystem,
+            ReplayCode.Wait,
+            params => {
+                if (params.length < 6) {
+                    return {
+                        status: ReplayCommandResult.Failed,
+                        value: {
+                            type: WaitInputType.Timeout,
+                            x: -1,
+                            y: -1,
+                            px: -1,
+                            py: -1,
+                            keyCode: 0
+                        }
+                    };
+                }
+                const [type, keyCode, x, y, px, py] = params;
+                if (
+                    typeof type !== 'number' ||
+                    typeof keyCode !== 'number' ||
+                    typeof x !== 'number' ||
+                    typeof y !== 'number' ||
+                    typeof px !== 'number' ||
+                    typeof py !== 'number'
+                ) {
+                    return {
+                        status: ReplayCommandResult.Failed,
+                        value: {
+                            type: WaitInputType.Timeout,
+                            x: -1,
+                            y: -1,
+                            px: -1,
+                            py: -1,
+                            keyCode: 0
+                        }
+                    };
+                }
+                const result: IWaitInputResult = {
+                    type: type as WaitInputType,
+                    keyCode,
+                    x,
+                    y,
+                    px,
+                    py
+                };
+                this.writeResultFlags(result, shouldWrite);
+                return { status: ReplayCommandResult.Success, value: result };
+            }
+        );
+        if (passive.replaying) {
+            return passive.value;
+        }
+
+        const result = await waitEventInput(this.state, param.timeout ?? 0);
+        this.state.replaySystem.record(
+            ReplayCode.Wait,
+            result.type,
+            result.keyCode,
+            result.x,
+            result.y,
+            result.px,
+            result.py
+        );
+        this.writeResultFlags(result, shouldWrite);
+        return result;
+    }
+}
+
 //#endregion
 
 //#region 系统面板与流程
@@ -389,6 +605,10 @@ export class EventCallSave implements BuiltInFunction<
 
     async func() {
         if (isReplaying(this.state)) return false;
+        if (isSaveForbidden(this.state)) {
+            this.state.emitTip('当前禁止存档！');
+            return false;
+        }
         return saveSave(this.state.mainUIController, FULL_LOC);
     }
 }
@@ -479,6 +699,90 @@ export class EventOpenShop implements BuiltInFunction<
         });
         await waitUIClose(this.state.mainUIController, ins);
         dataShop.plugin.shop.closeShop();
+    }
+}
+
+export class EventWin implements BuiltInFunction<
+    IWinEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'win';
+
+    constructor(
+        private readonly state: IClientCore,
+        private readonly screenEffect: IScreenEffectController,
+        private readonly viewportController: IMapViewportEventController
+    ) {}
+
+    async func(param: IWinEventParam) {
+        this.state.flags.setFieldValue('win', true);
+        if (!isNil(param.reason)) {
+            this.state.flags.setFieldValue('winReason', param.reason);
+        }
+        if (param.norank) {
+            this.state.flags.setFieldValue('norank', true);
+        }
+        if (isReplaying(this.state)) return;
+
+        await showTextbox(this.state, {
+            title: '恭喜通关',
+            text: param.reason ?? '恭喜你获得了游戏胜利！'
+        });
+        if (param.noexit) return;
+
+        await this.state.eventSystem.abortAll();
+        this.screenEffect.reset();
+        this.viewportController.reset();
+        this.state.mainUIController.closeAll();
+        this.state.sceneController.closeAll();
+        const reseter = getStateReseter(this.state);
+        reseter?.reset();
+        this.state.sceneController.open(GameTitleUI, {});
+    }
+}
+
+export class EventLose implements BuiltInFunction<
+    ILoseEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'lose';
+
+    constructor(
+        private readonly state: IClientCore,
+        private readonly screenEffect: IScreenEffectController,
+        private readonly viewportController: IMapViewportEventController
+    ) {}
+
+    async func(param: ILoseEventParam) {
+        this.state.flags.setFieldValue('lose', true);
+        if (isReplaying(this.state)) return;
+
+        await showTextbox(this.state, {
+            title: '游戏结束',
+            text: param.reason ?? '你失败了！'
+        });
+
+        await this.state.eventSystem.abortAll();
+        this.screenEffect.reset();
+        this.viewportController.reset();
+        this.state.mainUIController.closeAll();
+        this.state.sceneController.closeAll();
+        const reseter = getStateReseter(this.state);
+        reseter?.reset();
+        this.state.sceneController.open(GameTitleUI, {});
+    }
+}
+
+export class EventExit implements BuiltInFunction<
+    IExitEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'exit';
+
+    constructor(private readonly state: IClientCore) {}
+
+    async func() {
+        await this.state.eventSystem.abortAll();
     }
 }
 

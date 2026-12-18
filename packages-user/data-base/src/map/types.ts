@@ -280,6 +280,20 @@ export interface IMapLayerHooks extends IHookBase {
      * @param tile 更新位置的图块
      */
     onUpdateDynamicPosition?(tile: IDynamicTile): void;
+
+    /**
+     * 当更新指定坐标静态图块的不透明度时触发
+     * @param x 图块横坐标
+     * @param y 图块纵坐标
+     * @param alpha 更新后的不透明度（0 到 1）
+     */
+    onUpdateBlockAlpha?(x: number, y: number, alpha: number): void;
+
+    /**
+     * 当图层整体可见性发生变化时触发
+     * @param visible 更新后的可见性
+     */
+    onUpdateVisible?(visible: boolean): void;
 }
 
 export interface IMapLayerHookController extends IHookController<IMapLayerHooks> {
@@ -474,6 +488,12 @@ export interface IMapLayerSave {
      * 点事件存储，键表示坐标索引，值表示该坐标的优先级到事件 id 映射
      */
     readonly pointEvents?: ReadonlyMap<number, ReadonlyMap<number, string>>;
+
+    /** 静态图块不透明度稀疏映射，键表示坐标索引，仅存储小于 1 的值 */
+    readonly blockAlphas?: ReadonlyMap<number, number>;
+
+    /** 图层可见性，缺省为 true */
+    readonly visible?: boolean;
 }
 
 export interface IMapLayer
@@ -497,6 +517,8 @@ export interface IMapLayer
     readonly empty: boolean;
     /** 图层纵深 */
     readonly zIndex: number;
+    /** 图层是否可见 */
+    readonly visible: boolean;
 
     /** 当前图层所属的地图状态对象 */
     readonly map: IGameMap;
@@ -537,6 +559,32 @@ export interface IMapLayer
      * @param zIndex 纵深
      */
     setZIndex(zIndex: number): void;
+
+    /**
+     * 设置图层整体可见性
+     * @param visible 是否可见
+     */
+    setVisible(visible: boolean): void;
+
+    /**
+     * 设置指定坐标静态图块的不透明度（0 到 1），默认值为 1
+     * @param x 图块横坐标
+     * @param y 图块纵坐标
+     * @param alpha 目标不透明度
+     */
+    setBlockAlpha(x: number, y: number, alpha: number): void;
+
+    /**
+     * 获取指定坐标静态图块的不透明度，未设置过或越界时返回 1
+     * @param x 图块横坐标
+     * @param y 图块纵坐标
+     */
+    getBlockAlpha(x: number, y: number): number;
+
+    /**
+     * 迭代全部非 1 不透明度的静态图块，输出 [坐标索引, 不透明度]
+     */
+    iterateBlockAlphas(): Iterable<[number, number]>;
 
     /**
      * 开启指定位置的门
@@ -640,6 +688,12 @@ export interface IGameMapHooks extends IHookBase {
      * @param height 地图的新高度
      */
     onResizeLayer?(layer: IMapLayer, width: number, height: number): void;
+
+    /**
+     * 当楼层贴图列表发生变化时执行
+     * @param images 更新后的楼层贴图列表
+     */
+    onUpdateImages?(images: readonly IMapImageData[]): void;
 }
 
 export interface IGameMapSave {

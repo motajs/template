@@ -78,32 +78,30 @@
 | `animate` / `stopAnimate` | **MARK：需补播放器与管理器** | 当前已有动画解析工具，但缺少地图动画播放器与按 id 管理的运行时管理器 |
 | `setWeather` | **MARK：需重构** | 现有 [WeatherController](../packages-user/client-modules/src/render/weather/controller.ts) 需重构：限定为**只能部署在地图渲染器的后处理接口（`IMapRendererPostEffect`）上**，不再提供给 2D 画布叠加天气的功能（避免画布上传带来的性能开销） |
 
-### 3.2 地图与图块系统
+### 3.2 地图与图块系统 — 【已完成】
 
 | 涉及事件 | 状态 | 结论与说明 |
 | --- | --- | --- |
-| `show` / `hide`（隐藏与恢复语义） | **已定思路** | 通过**设置图块不透明度为 0** 来实现隐藏、恢复不透明度来实现 `show`，不引入独立隐藏图层数据（依赖 `setBlockOpacity` 的持久化） |
-| `setBlockOpacity` | **MARK：透明度持久化缺失** | `IBlockStatus.setAlpha` 仅在渲染层有效，需补充数据层持久化与切层同步（同时支撑 `show`/`hide` 隐藏语义） |
-| `showFloorImg` / `hideFloorImg` / `showBgFgMap` / `hideBgFgMap` | **MARK：实现缺失** | 补齐 `IGameMapHooks.onUpdateImages` + 楼层贴图渲染，以及 `IMapLayer` / `MapRenderer` 的图层可见性控制 |
+| `show` / `hide` / `setBlockOpacity` | **已完成** | 已在 [mapLayer.ts](../packages-user/data-base/src/map/mapLayer.ts) 补齐 `setBlockAlpha`/`getBlockAlpha`/`iterateBlockAlphas`/`blockAlphas` 存档持久化，在 [MapRenderer](../packages-user/client-base/src/map/renderer.ts) 同步图块透明度，并在 [src/data/event/map.ts](../src/data/event/map.ts) 注册 `setBlockOpacity`/`show`/`hide`（`hide` 默认透明度 0，支持 `remove: true` 删除） |
+| `showBgFgMap` / `hideBgFgMap` / `showFloorImg` / `hideFloorImg` | **已完成** | 已补齐 `IMapLayer.visible`/`setVisible`/`onUpdateVisible` 与 `MapRenderer` 同步，补齐 `IMapImageData.disabled`、`IGameMapHooks.onUpdateImages`，由 [MapRenderer.syncMapBackground](../packages-user/client-base/src/map/renderer.ts) 接入 `bg` 楼层贴图渲染（前景贴图暂不启用），并在 [src/data/event/map.ts](../src/data/event/map.ts) 注册对应事件 |
 
-### 3.3 勇士与实体状态
+### 3.3 勇士与实体状态 — 【已完成】
 
 | 涉及事件 | 状态 | 结论与说明 |
 | --- | --- | --- |
-| `follow` / `unfollow` / `showHero` / `hideHero` / `setHeroOpacity` / `setHeroIcon` | **MARK：实现缺失** | `HeroFollower`、`HeroRendering` 与 `IMapHeroRenderer` 底层均已有雏形，缺失主状态挂载、存档持久化与数据到渲染的钩子同步 |
-| `setFloor` | **MARK：单独待补** | 需补齐楼层元数据（含附着字段如 `bgm`、`canFlyTo` 等）的统一动态修改与存档同步接口 |
+| `follow` / `unfollow` / `showHero` / `hideHero` / `setHeroOpacity` / `setHeroIcon` | **已完成** | 勇士渲染与跟随者全量收归渲染端：由 [MapHeroRenderer](../packages-user/client-base/src/map/extension/hero.ts) 统一管理 `visible`/`alpha`/`icon` 及跟随者并实现 `ISaveableContent`，在 [ClientCore](../packages-user/client-modules/src/client.ts) 注册 `hero-render` 持久化，删除数据端冗余 `rendering.ts`/`follower.ts`；在 [src/client/event/hero.ts](../src/client/event/hero.ts) 注册全部 6 个渲染端事件 |
+| `setFloor` | **已完成** | 已将 [src/data/map/attached.ts](../src/data/map/attached.ts) 升级为 `setSaveableAttachedData` 可存档附加数据并提供 `setMapAttachedField`，在 [src/data/event/gameplay.ts](../src/data/event/gameplay.ts) 注册 `setFloor` 统一修改楼层内建与附加属性 |
 
-### 3.4 交互、文本、系统与音频（第五大类） — 【整体判定：实现缺失，无需大动设计】
+### 3.4 交互、文本、系统与音频（第五大类） — 【已完成】
 
-以下均属于常规实现缺失，按现有架构直接补齐即可，无需大改设计：
+均已按现有架构补齐：
 
-- **`wait`**：补事件级输入等待器（监听地图点击/按键/超时并输出坐标与键码；注意区别于等 Promise 的 `src/client/ui/waitBox.tsx`）。
-- **文本系统扩展**（`setText` / `autoText` / `moveTextBox` / `clearTextBox` / `scrollText`）：基于现有 `showTextbox`、`ITextboxManager`、`ScrollText` 补齐全局默认样式状态、自动翻页计时、运行中对话框位移/清空及 `ScrollText` 弹窗封装。
-- **胜负与退出流程**（`win` / `lose` / `exit`）：补齐结算 UI、录像钩子与返回/重置流程（`restart` 已有 `CoreStateReseter` + `GameTitleUI`）。
-- **禁止存档**（`forbidSave`）：在 `flags` 或 `ISaveSystem` 补禁存状态并在存档入口拦截。
-- **状态栏显隐**（`showStatusBar` / `hideStatusBar`）：在 `MainScene` 补监听 `hideStatusBar` flag 变更实现响应式刷新。
-- **商店事件**（`openShop`）：按新版商店插件接口接入（若需兼容经典加点商店，确认按 `choices` + 循环替代还是扩展商店模式）。
-- **音频细分补齐**：按需在 `packages/audio` 补齐 `setBgmSpeed`、`loadBgm`（仅预载）、`playSound`（`pitch`）、`stopSound`（按名停止）、`setVolume`（渐变时长）。
+- **`wait`**：新增 [src/client/ui/waitInput.tsx](../src/client/ui/waitInput.tsx)（`WaitInputMaskUI` / `waitEventInput`）与 `EventWait`，接入 `consumePassiveReplay(ReplayCode.Wait)` 录像录制与回放消费，并回写 `type`/`x`/`y`/`px`/`py`/`keycode` 标志位。
+- **文本系统扩展**（`setText` / `autoText` / `moveTextBox` / `clearTextBox` / `scrollText`）：为 [showTextbox](../src/client/ui/textbox.tsx) 补充 `autoCloseTime` 自动关闭计时，在 [src/client/event/ui.ts](../src/client/event/ui.ts) 注册共享文本样式 `IEventTextStyle` 与 4 个扩展文本事件。
+- **胜负与退出流程**（`win` / `lose` / `exit`）：在 [src/client/event/ui.ts](../src/client/event/ui.ts) 实现 `EventWin`、`EventLose`、`EventExit`（通过 `abortAll()` 中止事件并走结算/回标题流程）。
+- **禁止存档**（`forbidSave`）：在 [src/data/event/gameplay.ts](../src/data/event/gameplay.ts) 注册 `forbidSave`，在 [save.tsx](../src/client/ui/save.tsx) 提供 `isSaveForbidden` 并在 `MainScene`、`toolbar.tsx` 与 `EventCallSave` 统一拦截。
+- **状态栏显隐**（`showStatusBar` / `hideStatusBar`）：在 [src/data/event/gameplay.ts](../src/data/event/gameplay.ts) 注册事件，在 [MainScene](../src/client/ui/main.tsx) 监听 `flags` 中 `hideStatusBar` 字段实现响应式刷新。
+- **音频细分补齐**：已在 `packages/audio` 补齐 `VolumeEffect.setVolume(vol, time?)`、`AudioElementSource.preload()`/`setPlaybackRate`、`AudioBufferSource.setPlaybackRate`、`SoundPlayer.play(..., pitch?)`/`stopByName`、`BGMPlayer.setSpeed`/`getSpeed`/`loadBgm`，并在 [src/client/event/audio.ts](../src/client/event/audio.ts) 注册 `loadBgm`/`setBgmSpeed` 及扩展 `playSound`/`stopSound`/`setVolume`。
 
 ---
 
@@ -127,17 +125,13 @@
 
 ---
 
-## 5. 待办专题索引（已 MARK 项）
+## 5. 待办专题索引（剩余 MARK 项）
 
-- **需深度设计 / 分析（3 项）**：
-  1. 图片 / 立绘 / GIF 覆盖层系统设计
-  2. 动画播放器与管理器设计（基于现有解析工具）
-  3. 天气系统重构（仅部署至 `IMapRendererPostEffect`）
+常规实现缺失（第三批 A~E 共 5 大模块）已全部完成，当前仅剩余以下需深度设计的专题项：
+
+- **需深度设计 / 分析（3 项，第四批）**：
+  1. 图片 / 立绘 / GIF 覆盖层系统设计（`showImage` / `showTextImage` / `hideImage` / `showGif` / `moveImage` / `rotateImage` / `scaleImage`）
+  2. 动画播放器与管理器设计（`animate` / `stopAnimate`，基于现有解析工具）
+  3. 天气系统重构（`setWeather`，仅部署至 `IMapRendererPostEffect`）
 - **低复杂度确认项（1 项）**：
-  5. `lockViewport` 是否仍需保留
-- **常规实现缺失（5 项）**：
-  6. 图块不透明度持久化（支撑 `setBlockOpacity` 与 `show`/`hide`）
-  7. 楼层贴图渲染 + 背景/前景图层显隐
-  8. `HeroFollower` 与 `HeroRendering` 挂载、存档及渲染同步
-  9. `setFloor` 动态修改与存档同步
-  10. 第五大类（`wait`、文本扩展、`win`/`lose`/`exit`、`forbidSave`、状态栏响应式、音频细分补齐）
+  4. `lockViewport` 是否仍需保留

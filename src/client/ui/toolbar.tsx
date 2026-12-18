@@ -24,7 +24,7 @@ import {
 import { linear } from '@motajs/animate';
 import { Progress } from '@user/client-base';
 import { KeyCode, SetupComponentOptions } from '@motajs/system';
-import { saveSave, saveLoad } from './save';
+import { isSaveForbidden, saveSave, saveLoad } from './save';
 import {
     FULL_LOC,
     HALF_HEIGHT,
@@ -188,6 +188,10 @@ export const PlayingToolbar = defineComponent<
     };
     const fly = () => core.useFly(true);
     const save = () => {
+        if (isSaveForbidden(props.state)) {
+            props.state.emitTip('当前禁止存档！');
+            return;
+        }
         saveSave(props.state.mainUIController, FULL_LOC);
     };
     const load = () => {
@@ -458,6 +462,10 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
         props.state.mainUIController.open(BookUI, {});
     };
     const save = () => {
+        if (isSaveForbidden(props.state)) {
+            props.state.emitTip('当前禁止存档！');
+            return;
+        }
         saveSave(props.state.mainUIController, FULL_LOC);
     };
     const view = () => {

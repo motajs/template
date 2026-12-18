@@ -11,6 +11,8 @@ export class SoundPlayer implements ISoundPlayer {
     readonly buffer: Map<string, AudioBuffer> = new Map();
     /** 所有正在播放的音乐 */
     readonly playing: Set<number> = new Set();
+    /** 播放实例 id 到音效名称的映射 */
+    private readonly playingNames: Map<number, string> = new Map();
     /** 音量节点 */
     readonly gain: IAudioVolumeEffect;
 
@@ -33,9 +35,10 @@ export class SoundPlayer implements ISoundPlayer {
     /**
      * 设置音量大小
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number) {
-        this.gain.setVolume(volume);
+    setVolume(volume: number, time?: number) {
+        this.gain.setVolume(volume, time);
     }
 
     /**
@@ -72,7 +75,8 @@ export class SoundPlayer implements ISoundPlayer {
     play(
         id: string,
         position: LocationArray = [0, 0, 0],
-        orientation: LocationArray = [1, 0, 0]
+        orientation: LocationArray = [1, 0, 0],
+        pitch: number = 1
     ) {
         if (!this.enabled) return -1;
         const buffer = this.buffer.get(id);
@@ -83,6 +87,9 @@ export class SoundPlayer implements ISoundPlayer {
         const soundNum = this.num++;
         const source = this.ac.createBufferSource();
         source.setBuffer(buffer);
+        if (pitch !== 1 && pitch > 0) {
+            source.setPlaybackRate(pitch);
+        }
         const route = this.ac.createRoute(source);
         const stereo = this.ac.createStereoEffect();
         stereo.setPosition(position[0], position[1], position[2]);
@@ -93,9 +100,11 @@ export class SoundPlayer implements ISoundPlayer {
         // 清理垃圾
         source.output.addEventListener('ended', () => {
             this.playing.delete(soundNum);
+            this.playingNames.delete(soundNum);
             this.ac.removeRoute(`sounds.${soundNum}`);
         });
         this.playing.add(soundNum);
+        this.playingNames.set(soundNum, id);
         return soundNum;
     }
 
@@ -110,6 +119,19 @@ export class SoundPlayer implements ISoundPlayer {
             route.stop();
             this.ac.removeRoute(id);
             this.playing.delete(num);
+            this.playingNames.delete(num);
+        }
+    }
+
+    stopByName(id: string) {
+        const targets: number[] = [];
+        for (const [num, name] of this.playingNames) {
+            if (name === id) {
+                targets.push(num);
+            }
+        }
+        for (const num of targets) {
+            this.stop(num);
         }
     }
 
@@ -126,5 +148,6 @@ export class SoundPlayer implements ISoundPlayer {
             }
         });
         this.playing.clear();
+        this.playingNames.clear();
     }
 }

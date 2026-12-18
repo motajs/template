@@ -1,6 +1,7 @@
 import { IGameMap, IMapLayer } from '@user/data-base';
 import { EventAsyncCanceler, IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
+import { IFloorImgVisibleEventParam } from './types';
 
 /**
  * 通过环境参量或显式楼层 id 获取可能的地图对象
@@ -76,4 +77,30 @@ export function runEventTask(
         return;
     }
     return task;
+}
+
+/**
+ * 批量更新指定楼层上符合条件的贴图禁用状态
+ * @param param 贴图筛选参数
+ * @param env 事件运行环境
+ * @param disabled 是否禁用隐藏
+ */
+export function updateFloorImgDisabled(
+    param: IFloorImgVisibleEventParam,
+    env: IBlockEventEnv,
+    disabled: boolean
+): void {
+    const map = getPossibleMap(env, param.floorId);
+    if (!map) return;
+
+    const next = map.images.map(img => {
+        const matchX = isNil(param.x) || img.x === param.x;
+        const matchY = isNil(param.y) || img.y === param.y;
+        const matchName = isNil(param.name) || img.name === param.name;
+        if (matchX && matchY && matchName) {
+            return { ...img, disabled };
+        }
+        return img;
+    });
+    map.setImages(next);
 }

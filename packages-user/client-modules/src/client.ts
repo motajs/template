@@ -135,6 +135,7 @@ export class ClientCore extends CoreState implements IClientCore {
                 this.roleFace
             )
         );
+        this.addSaveableContent('hero-render', this.heroRenderer);
         this.mainMapTextManager = markRaw(
             new MapTextManager(this.mainMapRenderer)
         );

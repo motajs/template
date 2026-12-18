@@ -48,6 +48,10 @@ export class BGMPlayer implements IBGMPlayer {
     private blocking: boolean = false;
     /** 渐变时长 */
     private transitionTime: number = 2000;
+    /** 当前播放速率倍率 */
+    private playbackSpeed: number = 1;
+    /** 变速时是否保持原音调 */
+    private keepPitch: boolean = false;
 
     /** 最大缓存容量 */
     maxCacheSize: number = 256;
@@ -107,9 +111,10 @@ export class BGMPlayer implements IBGMPlayer {
     /**
      * 设置总音量大小
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number) {
-        this.mainGain.setVolume(volume);
+    setVolume(volume: number, time?: number) {
+        this.mainGain.setVolume(volume, time);
     }
 
     /**
@@ -117,6 +122,36 @@ export class BGMPlayer implements IBGMPlayer {
      */
     getVolume() {
         return this.mainGain.getVolume();
+    }
+
+    private applySpeedToRoute(route: IAudioRoute | null) {
+        if (!route) return;
+        const source = route.source;
+        if (source instanceof AudioElementSource) {
+            source.setPlaybackRate(this.playbackSpeed, this.keepPitch);
+        }
+    }
+
+    setSpeed(speed: number, preservesPitch: boolean = false) {
+        if (speed <= 0) return;
+        this.playbackSpeed = speed;
+        this.keepPitch = preservesPitch;
+        if (this.playingBGM) {
+            this.applySpeedToRoute(this.get(this.playingBGM));
+        }
+    }
+
+    getSpeed() {
+        return this.playbackSpeed;
+    }
+
+    loadBgm(id: string) {
+        const route = this.get(id);
+        if (!route) return;
+        const source = route.source;
+        if (source instanceof AudioElementSource) {
+            source.preload();
+        }
     }
 
     /**
@@ -244,6 +279,7 @@ export class BGMPlayer implements IBGMPlayer {
         this.playing = true;
         const route = this.ac.getRoute(full);
         if (!route) return;
+        this.applySpeedToRoute(route);
         const index = this.cachePool.findIndex(v => v.route === route);
         if (index !== -1) {
             // 说明还在缓冲区内，将其移动至最后面

@@ -209,11 +209,23 @@ function isTileImpassable(map: IGameMap, x: number, y: number): boolean {
     return false;
 }
 
+export interface IClientMapDamageDisplay {
+    /**
+     * 绑定全部监听钩子并触发首次地图显伤刷新
+     */
+    init(): void;
+
+    /**
+     * 卸载全部监听钩子
+     */
+    destroy(): void;
+}
+
 /**
  * 主地图显伤同步器：监听怪物上下文、地图伤害、楼层与事件层变更、标志位及显示开关，
  * 将怪物伤害、临界值与地图伤害写入 `state.mainMapTextManager`。
  */
-export class ClientMapDamageDisplay {
+export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
     /** 当前事件层的图块变化钩子 */
     private layerHook: IHookController<IMapLayerHooks> | null = null;
     /** 各个伤害相关标志位字段的值变更钩子 */
@@ -221,6 +233,10 @@ export class ClientMapDamageDisplay {
         PropertyKey,
         IHookController<IFlagCommonFieldHooks<unknown>>
     > = new Map();
+    /** 顶层监听钩子卸载回调列表 */
+    private readonly cleanups: (() => void)[] = [];
+    /** 是否已完成初始化绑定 */
+    private initialized: boolean = false;
     /** 是否已排队等待微任务合并刷新 */
     private refreshScheduled: boolean = false;
     /** 本次排队刷新前是否需要先使伤害与地图伤害缓存失效 */
@@ -236,34 +252,30 @@ export class ClientMapDamageDisplay {
             ...DEFAULT_MAP_DAMAGE_COLOR_CONFIG,
             ...colorConfig
         };
-        this.bindEnemyContext();
-        this.bindMapDamage();
-        this.bindFloorAndLayer();
-        this.bindDamageFlags();
-        this.bindDisplaySettings();
-        this.refresh();
     }
 
     //#region 监听绑定
 
     private bindEnemyContext(): void {
-        this.state.enemyContext.addHook({
+        const ctrl = this.state.enemyContext.addHook({
             onBuildup: () => this.scheduleRefresh(),
             onRefreshEnemy: () => this.scheduleRefresh(),
             onSetEnemy: () => this.scheduleRefresh(),
             onDeleteEnemy: () => this.scheduleRefresh(),
             onClear: () => this.scheduleRefresh()
         });
+        this.cleanups.push(() => ctrl.unload());
     }
 
     private bindMapDamage(): void {
         const mapDamage = this.state.enemyContext.getMapDamage();
         if (!mapDamage) return;
-        mapDamage.addHook({
+        const ctrl = mapDamage.addHook({
             onRefreshAll: () => this.scheduleRefresh(),
             onUpdateIndex: () => this.scheduleRefresh(),
             onUpdateEnemy: () => this.scheduleRefresh()
         });
+        this.cleanups.push(() => ctrl.unload());
     }
 
     private bindEventLayer(layer: IMapLayer | null): void {
@@ -284,12 +296,13 @@ export class ClientMapDamageDisplay {
         const initialMap = this.state.hero.location.map;
         this.bindEventLayer(initialMap ? initialMap.eventLayer : null);
 
-        this.state.hero.location.addHook({
+        const ctrl = this.state.hero.location.addHook({
             onSetFloor: map => {
                 this.bindEventLayer(map ? map.eventLayer : null);
                 this.scheduleRefresh();
             }
         });
+        this.cleanups.push(() => ctrl.unload());
     }
 
     private bindFlagField(
@@ -316,7 +329,7 @@ export class ClientMapDamageDisplay {
                 this.bindFlagField(key, field);
             }
         }
-        flags.addHook({
+        const ctrl = flags.addHook({
             onInsertField: (key, field) => {
                 if (!DAMAGE_AFFECTING_FLAGS.has(key)) return;
                 this.bindFlagField(key, field);
@@ -339,6 +352,7 @@ export class ClientMapDamageDisplay {
                 this.invalidateDamageAndRefresh();
             }
         });
+        this.cleanups.push(() => ctrl.unload());
     }
 
     private bindDisplaySettings(): void {
@@ -351,10 +365,39 @@ export class ClientMapDamageDisplay {
         for (const id of ids) {
             const setting = this.state.mainSettings.getSetting(id);
             if (!setting) continue;
-            setting.addHook({
+            const ctrl = setting.addHook({
                 onUpdateValue: () => this.scheduleRefresh()
             });
+            this.cleanups.push(() => ctrl.unload());
         }
+    }
+
+    init(): void {
+        if (this.initialized) return;
+        this.initialized = true;
+        this.bindEnemyContext();
+        this.bindMapDamage();
+        this.bindFloorAndLayer();
+        this.bindDamageFlags();
+        this.bindDisplaySettings();
+        this.refresh();
+    }
+
+    destroy(): void {
+        if (!this.initialized) return;
+        this.initialized = false;
+        for (const fn of this.cleanups) {
+            fn();
+        }
+        this.cleanups.length = 0;
+        if (this.layerHook) {
+            this.layerHook.unload();
+            this.layerHook = null;
+        }
+        for (const controller of this.flagFieldHooks.values()) {
+            controller.unload();
+        }
+        this.flagFieldHooks.clear();
     }
 
     //#endregion

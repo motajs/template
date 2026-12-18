@@ -1138,7 +1138,7 @@ export class MapVertexGenerator
                     const mapX = nx + block.elX;
                     const mapY = ny + block.elY;
                     const mapIndex = mapY * this.mapWidth + mapX;
-                    const num = array[mapIndex];
+                    const num = layer.visible ? array[mapIndex] : 0;
                     const index: BlockIndex = {
                         layer,
                         num,
@@ -1150,6 +1150,12 @@ export class MapVertexGenerator
                         mapIndex
                     };
                     this.updateVertexArray(array, vertex, index, num, false);
+                    if (num > 0) {
+                        const alpha = layer.getBlockAlpha(mapX, mapY);
+                        if (alpha < 1) {
+                            this.setStaticAlpha(layer, mapX, mapY, alpha);
+                        }
+                    }
                 }
             }
         });

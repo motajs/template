@@ -661,6 +661,14 @@ export function selectSave(
 }
 
 /**
+ * 判断当前游戏状态是否禁止手动存档
+ * @param state 客户端基础状态对象
+ */
+export function isSaveForbidden(state: IClientBase): boolean {
+    return Boolean(state.flags.getFieldValueDefaults('forbidSave', false));
+}
+
+/**
  * 打开存档界面并在指定位置存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
  * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
  * @param controller 在哪个控制器上打开
@@ -688,6 +696,10 @@ export async function saveSave(
         props
     );
     if (index === -2) return false;
+    if (isSaveForbidden(state)) {
+        state.emitTip('当前禁止存档！');
+        return false;
+    }
     await state.save.save(index, state);
     return true;
 }

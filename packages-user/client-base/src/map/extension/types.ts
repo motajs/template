@@ -1,7 +1,37 @@
 import { ITexture } from '@motajs/render';
 import { IHeroLocation, IMapLayer } from '@user/data-base';
+import { ISaveableContent } from '@user/data-common';
 
-export interface IMapHeroRenderer {
+export interface IMapHeroFollowerSave {
+    /** 跟随者图块数字 */
+    readonly tile: number;
+    /** 跟随者唯一标识符 */
+    readonly id: string;
+    /** 跟随者不透明度，缺省为 1 */
+    readonly alpha?: number;
+}
+
+export interface IMapHeroFollowerInfo {
+    /** 跟随者图块数字 */
+    readonly tile: number;
+    /** 跟随者唯一标识符 */
+    readonly id: string;
+    /** 跟随者不透明度 */
+    readonly alpha: number;
+}
+
+export interface IMapHeroRendererSave {
+    /** 勇士不透明度 */
+    readonly alpha: number;
+    /** 勇士是否可见，缺省为 true */
+    readonly visible?: boolean;
+    /** 勇士自定义贴图别名，缺省为空字符串（使用默认贴图） */
+    readonly icon?: string;
+    /** 跟随者列表，缺省为空 */
+    readonly followers?: readonly IMapHeroFollowerSave[];
+}
+
+export interface IMapHeroRenderer extends ISaveableContent<IMapHeroRendererSave> {
     /** 当前绑定的地图图层 */
     readonly layer: IMapLayer | null;
 
@@ -24,11 +54,68 @@ export interface IMapHeroRenderer {
     setImage(image: ITexture): void;
 
     /**
+     * 设置勇士默认贴图别名，当自定义贴图别名为空时使用该贴图
+     * @param alias 默认贴图别名
+     */
+    setDefaultIcon(alias: string): void;
+
+    /**
+     * 设置勇士自定义贴图别名，空字符串表示恢复默认贴图
+     * @param alias 贴图别名
+     */
+    setIcon(alias: string): void;
+
+    /**
+     * 获取当前勇士自定义贴图别名，空字符串表示使用默认贴图
+     */
+    getIcon(): string;
+
+    /**
+     * 获取当前勇士不透明度（不含可见性状态）
+     */
+    getAlpha(): number;
+
+    /**
+     * 获取当前勇士是否可见
+     */
+    getVisible(): boolean;
+
+    /**
+     * 设置勇士是否可见
+     * @param visible 是否可见
+     */
+    setVisible(visible: boolean): void;
+
+    /**
      * 添加跟随者
      * @param image 跟随者图块数字
-     * @param id 跟随者的 id，用于删除操作
+     * @param id 跟随者的 id，不传则自动分配
      */
-    addFollower(image: number, id: string): void;
+    addFollower(image: number, id?: string): string;
+
+    /**
+     * 获取当前跟随者数量
+     */
+    getFollowerCount(): number;
+
+    /**
+     * 获取当前跟随者快照列表
+     */
+    getFollowerList(): readonly IMapHeroFollowerInfo[];
+
+    /**
+     * 按索引移除跟随者（从 0 开始计数）
+     * @param index 跟随者索引
+     * @param animate 是否播放后续跟随者补位动画
+     */
+    removeFollowerByIndex(index: number, animate: boolean): Promise<void>;
+
+    /**
+     * 移除指定图块数字对应的全部跟随者
+     * @param tile 跟随者图块数字
+     * @param animate 是否播放后续跟随者补位动画
+     */
+    removeFollowersByTile(tile: number, animate: boolean): Promise<void>;
 
     /**
      * 取消跟随者

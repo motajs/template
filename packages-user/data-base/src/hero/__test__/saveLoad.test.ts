@@ -16,12 +16,10 @@ import { logger } from '@motajs/common';
 import { HeroAttribute } from '../attribute';
 import { PercentageModifier, ValueModifier } from '../modifier';
 import { HeroLocation } from '../location';
-import { HeroRendering } from '../rendering';
 import { HeroState } from '../state';
 import { HeroEquipment } from '../equipment';
 import { EquipmentState, HeroEquipsStore } from '../equipStore';
 import { HeroItems } from '../items';
-import { HeroFollowersController } from '../follower';
 import { IGameMap, MapState } from '../../map';
 import { IHeroState } from '../types';
 
@@ -191,22 +189,6 @@ function createEquipEnv(): EquipEnv {
     };
 }
 
-/** 极E��一个注册亁E��随老E��块的公共层假对象 */
-function createFollowerState(): IDataCommon {
-    const state = createState();
-    state.tileStore.addTile({
-        num: 100,
-        id: 'ghost',
-        events: {},
-        type: TileType.Npc,
-        pass: { onlyEvents: false, inPass: 15, outPass: 15 },
-        eventPass: true,
-        translucence: false,
-        faceIds: []
-    });
-    return state;
-}
-
 /** 极E��一个裁E�E完�E皁E��士状态对象 */
 function createHeroState(): IHeroState<IHeroAttr> {
     const hero = new HeroState<IHeroAttr>(createState());
@@ -301,20 +283,6 @@ describe('HeroLocation save and load round trips', () => {
         expect(location.y).toBe(2);
         expect(location.floorId).toBe('F2');
         expect(location.getCurrentFaceDirection()).toBe(FaceDirection.Up);
-    });
-});
-
-describe('HeroRendering save and load round trips', () => {
-    // 验证不透�E度在同实例上恢夁E
-    it('restores alpha on the same instance', () => {
-        const rendering = new HeroRendering(createState());
-        rendering.setAlpha(0.25);
-
-        const saved = rendering.saveState();
-        rendering.setAlpha(1);
-        rendering.loadState(saved);
-
-        expect(rendering.alpha).toBe(0.25);
     });
 });
 
@@ -495,46 +463,6 @@ describe('HeroItems save and load round trips', () => {
             expect(items.itemCount(20)).toBe(3);
             expect(items.itemCount(21)).toBe(2);
             expect(items.getItemState(20)?.id).toBe('key');
-        }
-    });
-});
-
-describe('HeroFollower save and load round trips', () => {
-    // 验证跟随老E��置、楼层与渲染在同实例上恢夁E
-    it('restores follower location and rendering on the same instance', () => {
-        const state = createFollowerState();
-        const faceHandler = new Dir8FaceHandler();
-        const heroLocation = new HeroLocation(
-            state,
-            { x: 0, y: 0, direction: FaceDirection.Down },
-            faceHandler
-        );
-        const controller = new HeroFollowersController(
-            state,
-            heroLocation,
-            faceHandler
-        );
-        const follower = controller.addFollower(100);
-        follower.location.setPos(2, 3);
-        follower.location.setFloor(createMap('F1'));
-        follower.location.mover.setFaceDir(FaceDirection.Up);
-        follower.rendering.setAlpha(0.5);
-
-        for (const compression of SAVE_COMPRESSIONS) {
-            const saved = follower.saveState(compression);
-            follower.location.setPos(9, 9);
-            follower.location.setFloor(createMap('F9'));
-            follower.location.mover.setFaceDir(FaceDirection.Down);
-            follower.rendering.setAlpha(1);
-            follower.loadState(saved, compression);
-
-            expect(follower.location.x).toBe(2);
-            expect(follower.location.y).toBe(3);
-            expect(follower.location.floorId).toBe('F1');
-            expect(follower.location.getCurrentFaceDirection()).toBe(
-                FaceDirection.Up
-            );
-            expect(follower.rendering.alpha).toBe(0.5);
         }
     });
 });

@@ -282,6 +282,8 @@ export interface IMapImageData {
     readonly x: number;
     /** 纵坐标 */
     readonly y: number;
+    /** 是否隐藏该楼层贴图，默认 false */
+    readonly disabled?: boolean;
 }
 
 export interface IMapRawData {

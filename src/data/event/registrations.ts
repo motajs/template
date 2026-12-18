@@ -2,12 +2,19 @@ import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { ICoreState } from '@user/data-state';
 import {
     EventCloseDoor,
+    EventHideBgFgMap,
+    EventHideBlock,
+    EventHideFloorImg,
     EventJumpBlock,
     EventMoveBlock,
     EventOpenDoor,
     EventRemoveBlock,
     EventSetBgFgBlock,
     EventSetBlock,
+    EventSetBlockOpacity,
+    EventShowBgFgMap,
+    EventShowBlock,
+    EventShowFloorImg,
     EventTurnBlock
 } from './map';
 import {
@@ -23,9 +30,13 @@ import {
 import {
     EventBattle,
     EventDisableShop,
+    EventForbidSave,
+    EventHideStatusBar,
     EventSetEnemy,
+    EventSetFloor,
     EventSetGlobalFlag,
-    EventSetGlobalValue
+    EventSetGlobalValue,
+    EventShowStatusBar
 } from './gameplay';
 import {
     EventInsertEvent,
@@ -50,6 +61,13 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventTurnBlock(),
         new EventOpenDoor(),
         new EventCloseDoor(),
+        new EventSetBlockOpacity(),
+        new EventShowBlock(),
+        new EventHideBlock(),
+        new EventShowBgFgMap(),
+        new EventHideBgFgMap(),
+        new EventShowFloorImg(),
+        new EventHideFloorImg(),
 
         // 玩家控制
         new EventMoveHero(),
@@ -61,10 +79,14 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventLoadEquip(),
         new EventUnloadEquip(),
 
-        // 怪物与全局状态
+        // 怪物、楼层与全局状态
         new EventSetEnemy(),
+        new EventSetFloor(),
         new EventSetGlobalValue(),
         new EventSetGlobalFlag(),
+        new EventShowStatusBar(),
+        new EventHideStatusBar(),
+        new EventForbidSave(),
 
         // 事件与异步控制
         new EventInsertEvents(),
