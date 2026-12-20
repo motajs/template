@@ -1,151 +1,259 @@
-import { IRenderTreeRoot, RenderItem } from '@motajs/render';
-import { IWeather, IWeatherController, IWeatherInstance } from './types';
+import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
 import { logger } from '@motajs/common';
-import { isNil } from 'lodash-es';
-import { IExcitable } from '@motajs/animate';
+import { IMapRenderer, ITextureManager } from '@user/client-base';
+import { clamp, isNil } from 'lodash-es';
+import {
+    CloudWeather,
+    FogWeather,
+    RainWeather,
+    SnowWeather,
+    SunWeather
+} from './presets';
+import {
+    IWeather,
+    IWeatherController,
+    IWeatherControllerSave,
+    IWeatherState,
+    WeatherFactory
+} from './types';
 
-type WeatherConstructor = new () => IWeather;
+interface IActiveWeatherEntry {
+    /** 后处理天气实例 */
+    readonly weather: IWeather;
+    /** 天气状态元数据 */
+    state: IWeatherState;
+}
 
-// todo: refactor?
+/** 未指定默认优先级时的兜底优先级 */
+const DEFAULT_WEATHER_PRIORITY = 100;
+
+/**
+ * 各类天气在 MapRenderer 后处理链中的默认优先级（数值越大越先执行）：
+ * 氛围/云雾/光照先作用于地图，降水（雨丝/雪花）后叠加于其上避免被雾效模糊。
+ */
+const DEFAULT_PRESET_PRIORITIES: Readonly<Record<string, number>> = {
+    fog: 130,
+    cloud: 120,
+    sun: 110,
+    rain: 100,
+    snow: 90
+};
 
 export class WeatherController
     implements IWeatherController, IExcitable<number>
 {
-    /** 暴露到全局的控制器 */
-    static extern: Map<string, IWeatherController> = new Map();
-    /** 注册的天气 */
-    static weathers: Map<string, WeatherConstructor> = new Map();
+    /** 已注册的天气工厂映射 */
+    private static readonly registry: Map<string, WeatherFactory> = new Map<
+        string,
+        WeatherFactory
+    >([
+        ['rain', materials => new RainWeather(materials)],
+        ['snow', materials => new SnowWeather(materials)],
+        ['fog', materials => new FogWeather(materials)],
+        ['cloud', materials => new CloudWeather(materials)],
+        ['sun', materials => new SunWeather(materials)]
+    ]);
 
-    /** 暴露至全局的 id */
-    private externId?: string;
-    /** 天气元素纵深 */
-    private zIndex: number = 100;
+    /** 已注册天气的默认优先级表 */
+    private static readonly defaultPriorities: Map<string, number> = new Map(
+        Object.entries(DEFAULT_PRESET_PRIORITIES)
+    );
 
-    readonly active: Set<IWeatherInstance> = new Set();
+    /** 当前活跃天气表（按名称索引，支持多层叠加） */
+    private readonly activeMap: Map<string, IActiveWeatherEntry> = new Map();
+    /** 激励源绑定控制器 */
+    private excitationController: IExcitableController<number> | null = null;
 
-    container: RenderItem | null = null;
+    constructor(
+        private readonly renderer: IMapRenderer,
+        excitation: IExcitation<number>,
+        private readonly materials: ITextureManager
+    ) {
+        this.excitationController = excitation.add(this);
+    }
 
-    constructor(readonly renderer: IRenderTreeRoot) {
-        renderer.delegateExcitable(this);
+    /**
+     * 注册自定义天气工厂，支持覆盖内置预设或扩展新天气
+     * @param id 天气名称
+     * @param factory 天气构造工厂
+     * @param defaultPriority 可选默认后处理优先级（数值越大越先执行）
+     */
+    static register(
+        id: string,
+        factory: WeatherFactory,
+        defaultPriority?: number
+    ): void {
+        WeatherController.registry.set(id, factory);
+        if (!isNil(defaultPriority)) {
+            WeatherController.defaultPriorities.set(id, defaultPriority);
+        }
+    }
+
+    /**
+     * 检查指定名称的天气是否已注册
+     * @param id 天气名称
+     */
+    static has(id: string): boolean {
+        return WeatherController.registry.has(id);
+    }
+
+    private resolvePriority(name: string, priority?: number): number {
+        if (!isNil(priority)) return priority;
+        return (
+            WeatherController.defaultPriorities.get(name) ??
+            DEFAULT_WEATHER_PRIORITY
+        );
+    }
+
+    private disposeEntry(entry: IActiveWeatherEntry): void {
+        this.renderer.removePostEffect(entry.weather);
+        if (this.renderer.gl) {
+            entry.weather.destroy(this.renderer.gl);
+        }
     }
 
     excited(payload: number): void {
-        this.active.forEach(v => v.weather.tick(payload));
+        if (this.activeMap.size === 0) return;
+        for (const entry of this.activeMap.values()) {
+            entry.weather.tick(payload);
+        }
+        this.renderer.requestUpdate();
     }
 
-    /**
-     * 设置天气元素纵深，第一个天气会被设置为 `zIndex`，之后依次是 `zIndex+1` `zIndex+2` ...
-     * @param zIndex 第一个天气的纵深
-     */
-    setZIndex(zIndex: number) {
-        this.zIndex = zIndex;
-        let n = zIndex;
-        this.active.forEach(v => {
-            v.setZIndex(n);
-            n++;
+    addWeather(
+        name: string,
+        level: number = 5,
+        keep: boolean = false,
+        priority?: number
+    ): void {
+        if (!name || name === 'none') return;
+
+        const clampedLevel = clamp(level, 1, 10);
+        const resolvedPriority = this.resolvePriority(name, priority);
+
+        // 同名天气已在运行：原地调整等级、保持标记与优先级，不重建着色器
+        const existing = this.activeMap.get(name);
+        if (existing) {
+            existing.weather.setLevel(clampedLevel);
+            if (existing.state.priority !== resolvedPriority) {
+                this.renderer.setPostEffectPriority(
+                    existing.weather,
+                    resolvedPriority
+                );
+            }
+            existing.state = {
+                name,
+                level: clampedLevel,
+                keep,
+                priority: resolvedPriority
+            };
+            this.renderer.requestUpdate();
+            return;
+        }
+
+        const factory = WeatherController.registry.get(name);
+        if (!factory) {
+            logger.warn(25, name);
+            return;
+        }
+
+        const weather = factory(this.materials);
+        weather.setLevel(clampedLevel);
+        this.renderer.addPostEffect(weather, resolvedPriority);
+        this.activeMap.set(name, {
+            weather,
+            state: {
+                name,
+                level: clampedLevel,
+                keep,
+                priority: resolvedPriority
+            }
         });
     }
 
-    bind(container: RenderItem): void {
-        if (this.container) {
-            logger.warn(65);
+    setWeather(
+        name: string | null,
+        level: number = 5,
+        keep: boolean = false,
+        priority?: number
+    ): void {
+        if (!name || name === 'none') {
+            this.clearWeather();
             return;
         }
-        this.container = container;
-    }
 
-    private getWeatherObject<R extends RenderItem, T extends IWeather<R>>(
-        weather: string | T
-    ): T | null {
-        if (typeof weather === 'string') {
-            const Weather = WeatherController.weathers.get(weather);
-            if (!Weather) {
-                logger.warn(25, weather);
-                return null;
-            }
-            return new Weather() as T;
-        } else {
-            return weather;
+        // 先移除其他不同名天气，若目标天气已在运行则原地保留避免重新编译着色器
+        for (const [key, entry] of [...this.activeMap]) {
+            if (key === name) continue;
+            this.activeMap.delete(key);
+            this.disposeEntry(entry);
         }
+
+        this.addWeather(name, level, keep, priority);
     }
 
-    activate(weather: string, level?: number): IWeatherInstance | null;
-    activate<R extends RenderItem, T extends IWeather<R>>(
-        weather: T,
-        level?: number
-    ): IWeatherInstance<R, T> | null;
-    activate<R extends RenderItem, T extends IWeather<R>>(
-        weather: string | T,
-        level: number = 5
-    ): IWeatherInstance<R, T> | null {
-        const obj = this.getWeatherObject<R, T>(weather);
-        if (!obj || !this.container) return null;
-        const element = obj.create(level);
-        element.size(this.container.width, this.container.height);
-        const instance = new WeatherInstance(obj, element);
-        instance.setZIndex(this.zIndex + this.active.size);
-        this.active.add(instance);
-        this.container.appendChild(element);
-        return instance;
+    removeWeather(name: string): void {
+        const entry = this.activeMap.get(name);
+        if (!entry) return;
+        this.activeMap.delete(name);
+        this.disposeEntry(entry);
     }
 
-    deactivate(instance: IWeatherInstance): void {
-        this.container?.removeChild(instance.element);
-        instance.weather.destroy();
-        this.active.delete(instance);
+    hasWeather(name: string): boolean {
+        return this.activeMap.has(name);
+    }
+
+    getActiveWeather(): Readonly<IWeatherState> | null {
+        for (const entry of this.activeMap.values()) {
+            return entry.state;
+        }
+        return null;
+    }
+
+    getActiveWeathers(): readonly IWeatherState[] {
+        const list: IWeatherState[] = [];
+        for (const entry of this.activeMap.values()) {
+            list.push(entry.state);
+        }
+        return list;
     }
 
     clearWeather(): void {
-        this.active.forEach(v => {
-            v.weather.destroy();
-        });
-        this.active.clear();
-    }
-
-    /**
-     * 将此控制器暴露至全局，允许使用 {@link WeatherController.get} 获取到实例
-     * @param id 暴露给全局的 id
-     */
-    extern(id: string) {
-        WeatherController.extern.set(id, this);
-        this.externId = id;
-    }
-
-    destroy() {
-        this.clearWeather();
-        if (!isNil(this.externId)) {
-            WeatherController.extern.delete(this.externId);
+        if (this.activeMap.size === 0) return;
+        const entries = [...this.activeMap.values()];
+        this.activeMap.clear();
+        for (const entry of entries) {
+            this.disposeEntry(entry);
         }
     }
 
-    /**
-     * 获取暴露至全局的控制器
-     * @param id 控制器暴露至全局的 id
-     */
-    static get(id: string): IWeatherController | null {
-        return this.extern.get(id) ?? null;
+    onFloorChange(): void {
+        for (const [key, entry] of [...this.activeMap]) {
+            if (entry.state.keep) continue;
+            this.activeMap.delete(key);
+            this.disposeEntry(entry);
+        }
     }
 
-    /**
-     * 注册一个天气
-     * @param id 天气的名称
-     * @param weather 天气的构造器
-     */
-    static register(id: string, weather: WeatherConstructor) {
-        this.weathers.set(id, weather);
+    saveState(): IWeatherControllerSave {
+        return {
+            weathers: this.getActiveWeathers().map(s => ({ ...s }))
+        };
     }
-}
 
-export class WeatherInstance<
-    R extends RenderItem = RenderItem,
-    T extends IWeather<R> = IWeather<R>
-> implements IWeatherInstance<R, T> {
-    constructor(
-        readonly weather: T,
-        readonly element: R
-    ) {}
+    loadState(save: IWeatherControllerSave): void {
+        this.clearWeather();
+        if (!save || !Array.isArray(save.weathers)) return;
+        for (const item of save.weathers) {
+            this.addWeather(item.name, item.level, item.keep, item.priority);
+        }
+    }
 
-    setZIndex(zIndex: number): void {
-        this.element.setZIndex(zIndex);
+    destroy(): void {
+        this.clearWeather();
+        if (this.excitationController) {
+            this.excitationController.revoke();
+            this.excitationController = null;
+        }
     }
 }

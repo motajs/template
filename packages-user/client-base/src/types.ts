@@ -17,6 +17,7 @@ import {
 } from './map';
 import { IClientHotkey } from './hotkey';
 import { App } from 'vue';
+import { IAnimationManager } from './animation';
 import { ITextboxManager } from './components';
 import { ISettingSystem } from './setting';
 
@@ -53,6 +54,8 @@ export interface IClientBase extends ICoreState {
     readonly heroRenderer: IMapHeroRenderer;
     /** 主地图文字管理器（用于地图显伤等地图附着文字） */
     readonly mainMapTextManager: IMapTextManager;
+    /** 动画资源与播放管理器（支持跟随勇士、地图与非地图屏幕层） */
+    readonly animationManager: IAnimationManager;
     /** 主场景的 UI 控制器，管理游戏主场景的 UI 显示 */
     readonly sceneController: IUIController<IGameUIPropsBase>;
     /** 主界面的 UI 控制器，管理游戏主界面的 UI 显示 */

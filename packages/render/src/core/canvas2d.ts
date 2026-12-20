@@ -40,29 +40,33 @@ export class MotaOffscreenCanvas2D {
             return;
         }
         this.scale = scale;
-        let ratio = this.highResolution ? devicePixelRatio : 1;
-        ratio *= this.scale;
-        this.canvas.width = this.width * ratio;
-        this.canvas.height = this.height * ratio;
-        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        this.ctx.scale(ratio, ratio);
-        this.ctx.imageSmoothingEnabled = this.antiAliasing;
+        this.applySize(this.width, this.height);
     }
 
     /**
      * 设置画布的大小
      */
     size(width: number, height: number) {
+        this.applySize(width, height);
+    }
+
+    /**
+     * 更新离屏画布的实际像素尺寸，并按实际像素与逻辑尺寸的比值设置缩放，
+     * 避免非整数缩放时画布宽度被截断导致右侧或底部内容被裁剪
+     */
+    private applySize(width: number, height: number) {
         const w = Math.max(width, 1);
         const h = Math.max(height, 1);
-        let ratio = this.highResolution ? devicePixelRatio : 1;
-        ratio *= this.scale;
-        this.canvas.width = w * ratio;
-        this.canvas.height = h * ratio;
+        const baseRatio = this.highResolution ? devicePixelRatio : 1;
+        const ratio = baseRatio * this.scale;
+        const pixelWidth = Math.max(1, Math.round(w * ratio));
+        const pixelHeight = Math.max(1, Math.round(h * ratio));
+        this.canvas.width = pixelWidth;
+        this.canvas.height = pixelHeight;
         this.width = w;
         this.height = h;
         this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        this.ctx.scale(ratio, ratio);
+        this.ctx.scale(pixelWidth / w, pixelHeight / h);
         this.ctx.imageSmoothingEnabled = this.antiAliasing;
     }
 

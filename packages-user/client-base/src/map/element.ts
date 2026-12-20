@@ -50,8 +50,8 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
         if (!this.renderer || width <= 0 || height <= 0) return;
         const ratio = this.highResolution ? devicePixelRatio : 1;
         const scale = ratio * this.scale;
-        const w = Math.max(1, Math.floor(width * scale));
-        const h = Math.max(1, Math.floor(height * scale));
+        const w = Math.max(1, Math.round(width * scale));
+        const h = Math.max(1, Math.round(height * scale));
         this.renderer.setRenderSize(width, height);
         this.renderer.setCanvasSize(w, h);
         this.renderer.setViewport(0, 0, w, h);
@@ -84,7 +84,22 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
         if (!this.renderer) return;
         this.renderer.clear(true, true);
         const map = this.renderer.render();
-        canvas.ctx.drawImage(map.canvas, 0, 0, canvas.width, canvas.height);
+        const ctx = canvas.ctx;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (canvas === this.cache) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(
+                map.canvas,
+                0,
+                0,
+                canvas.canvas.width,
+                canvas.canvas.height
+            );
+        } else {
+            ctx.drawImage(map.canvas, 0, 0, this.width, this.height);
+        }
+        ctx.restore();
 
         // 将 WebGL2 NDC 下的地图视角矩阵换算为 Canvas2D 像素坐标系下的等价变换
         const { renderWidth, renderHeight } = this.renderer;

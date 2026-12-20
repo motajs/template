@@ -55,6 +55,10 @@ export class Animated<T>
                     const next = this.gen.next();
                     if (next.done) {
                         pass = i;
+                        this.gen = null;
+                        // 生成器结束时可能已归零离屏画布尺寸，必须立即清空 current 避免同帧绘制报错
+                        this.current = null;
+                        this.update();
                         this.forEachHook(hook => hook.onAnimationEnd?.());
                         break;
                     }
@@ -72,6 +76,8 @@ export class Animated<T>
 
     protected onDisconnected(prevRoot: IRenderTreeRoot): void {
         prevRoot.removeExcitable(this.delegation);
+        this.gen = null;
+        this.current = null;
     }
 
     protected getDefaultCache(): boolean {
@@ -87,6 +93,16 @@ export class Animated<T>
         if (!this.current) return;
         const { source, rect: r } = this.current;
         const { width, height } = this;
+        if (
+            source.width <= 0 ||
+            source.height <= 0 ||
+            r.w <= 0 ||
+            r.h <= 0 ||
+            width <= 0 ||
+            height <= 0
+        ) {
+            return;
+        }
         ctx.drawImage(source, r.x, r.y, r.w, r.h, 0, 0, width, height);
     }
 
@@ -102,6 +118,7 @@ export class Animated<T>
             this.update();
             return;
         }
+        this.current = null;
         if (this.cycled) {
             this.gen = this.animater.cycled(this.texture, this.param as T);
             this.lastFrameTime = this.currentTime;
@@ -151,6 +168,35 @@ export class Animated<T>
     setCycled(cycled: boolean): void {
         this.cycled = cycled;
         this.generate();
+    }
+
+    protected handleProps(
+        key: string,
+        _prevValue: any,
+        nextValue: any
+    ): boolean {
+        switch (key) {
+            case 'texture':
+                this.setTexture(nextValue ?? null);
+                return true;
+            case 'animater':
+                this.setAnimater(nextValue ?? null);
+                return true;
+            case 'param':
+                this.setParam(nextValue);
+                return true;
+            case 'interval':
+                this.setInterval(nextValue ?? 50);
+                return true;
+            case 'paused':
+                if (nextValue) this.pause();
+                else this.resume();
+                return true;
+            case 'cycled':
+                this.setCycled(Boolean(nextValue));
+                return true;
+        }
+        return false;
     }
 }
 

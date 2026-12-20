@@ -25,7 +25,6 @@ export class MapViewportEventController
 {
     offsetX: number = 0;
     offsetY: number = 0;
-    locked: boolean = false;
 
     /** 激励源绑定控制器 */
     private excitationController: IExcitableController<number> | null = null;
@@ -104,10 +103,6 @@ export class MapViewportEventController
         });
     }
 
-    setLocked(locked: boolean): void {
-        this.locked = locked;
-    }
-
     stopViewport(): void {
         if (!this.task) return;
         const task = this.task;
@@ -117,7 +112,6 @@ export class MapViewportEventController
 
     reset(): void {
         this.stopViewport();
-        this.locked = false;
         this.applyOffset(0, 0);
     }
 

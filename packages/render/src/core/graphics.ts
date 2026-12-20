@@ -216,6 +216,7 @@ export abstract class GraphicItemBase
      * 检查渲染模式，参考 {@link GraphicPropsBase} 中的 fill stroke strokeAndFill 属性
      */
     private checkMode(mode: GraphicModeProp, value: boolean) {
+        const beforeStroke = this.mode !== GraphicMode.Fill;
         switch (mode) {
             case GraphicModeProp.Fill:
                 this.propFill = value;
@@ -248,6 +249,10 @@ export abstract class GraphicItemBase
                     this.mode = GraphicMode.Fill;
                 }
             }
+        }
+        const nowStroke = this.mode !== GraphicMode.Fill;
+        if (nowStroke !== beforeStroke) {
+            this.pathDirty = true;
         }
         this.update();
     }
@@ -298,8 +303,11 @@ export abstract class GraphicItemBase
                 return true;
             case 'lineWidth':
                 if (!this.assertType(nextValue, 'number', key)) return false;
-                this.lineWidth = nextValue;
-                this.update();
+                if (this.lineWidth !== nextValue) {
+                    this.lineWidth = nextValue;
+                    this.pathDirty = true;
+                    this.update();
+                }
                 return true;
             case 'lineDash':
                 if (!this.assertType(nextValue, Array, key)) return false;

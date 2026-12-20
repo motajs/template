@@ -572,6 +572,11 @@ export interface IMapRenderer extends IExcitable<number> {
     configRendering(config: Partial<IMapRenderConfig>): void;
 
     /**
+     * 申请在下一渲染周期重绘地图画面
+     */
+    requestUpdate(): void;
+
+    /**
      * 设置渲染的宽高，单位像素
      * @param width 渲染的像素宽度
      * @param height 渲染的像素高度

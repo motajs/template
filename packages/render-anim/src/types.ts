@@ -62,6 +62,14 @@ export interface IAnimationFrame {
 export interface IAnimationParsedData {
     /** 合成帧使用的纹理 */
     readonly texture: ITexture;
+    /** 统一帧画布宽度（整段动画所有帧的联合包围盒宽度） */
+    readonly width: number;
+    /** 统一帧画布高度（整段动画所有帧的联合包围盒高度） */
+    readonly height: number;
+    /** 统一帧原点横坐标（相对帧画布左上角） */
+    readonly originX: number;
+    /** 统一帧原点纵坐标（相对帧画布左上角） */
+    readonly originY: number;
     /** 位图列表 */
     readonly bitmaps: readonly IAnimationBitmap[];
     /** 帧列表 */

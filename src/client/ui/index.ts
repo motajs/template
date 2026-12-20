@@ -5,6 +5,7 @@ export * from './choices';
 export * from './enemyOne';
 export * from './equipbox';
 export * from './hotkey';
+export * from './imageOverlay';
 export * from './load';
 export * from './main';
 export * from './menu';

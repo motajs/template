@@ -7,6 +7,7 @@ import {
     IPluginBase
 } from '@user/data-state';
 import { DefineComponent, DefineSetupFnComponent } from 'vue';
+import { IWeatherController } from './render';
 
 //#region 插件系统
 
@@ -95,6 +96,9 @@ export interface IClientCoreConfig extends ICoreStateConfig {
 }
 
 export interface IClientCore extends IClientBase {
+    /** 地图后处理天气控制器 */
+    readonly weather: IWeatherController;
+
     /**
      * 根据 id 获取已加装的渲染端插件
      * @param id 插件的标识符

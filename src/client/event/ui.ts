@@ -30,6 +30,7 @@ import {
     WaitInputType
 } from '../ui/waitInput';
 import {
+    IImageOverlayController,
     IMapViewportEventController,
     IScreenEffectController
 } from '../effect';
@@ -653,13 +654,17 @@ export class EventRestart implements BuiltInFunction<
     constructor(
         private readonly state: IClientCore,
         private readonly screenEffect: IScreenEffectController,
-        private readonly viewportController: IMapViewportEventController
+        private readonly viewportController: IMapViewportEventController,
+        private readonly imageOverlay: IImageOverlayController
     ) {}
 
     async func() {
         await this.state.eventSystem.abortAll();
         this.screenEffect.reset();
         this.viewportController.reset();
+        this.imageOverlay.reset();
+        this.state.animationManager.stopAll();
+        this.state.weather.clearWeather();
         this.state.mainUIController.closeAll();
         this.state.sceneController.closeAll();
         const reseter = getStateReseter(this.state);
@@ -711,7 +716,8 @@ export class EventWin implements BuiltInFunction<
     constructor(
         private readonly state: IClientCore,
         private readonly screenEffect: IScreenEffectController,
-        private readonly viewportController: IMapViewportEventController
+        private readonly viewportController: IMapViewportEventController,
+        private readonly imageOverlay: IImageOverlayController
     ) {}
 
     async func(param: IWinEventParam) {
@@ -733,6 +739,9 @@ export class EventWin implements BuiltInFunction<
         await this.state.eventSystem.abortAll();
         this.screenEffect.reset();
         this.viewportController.reset();
+        this.imageOverlay.reset();
+        this.state.animationManager.stopAll();
+        this.state.weather.clearWeather();
         this.state.mainUIController.closeAll();
         this.state.sceneController.closeAll();
         const reseter = getStateReseter(this.state);
@@ -750,7 +759,8 @@ export class EventLose implements BuiltInFunction<
     constructor(
         private readonly state: IClientCore,
         private readonly screenEffect: IScreenEffectController,
-        private readonly viewportController: IMapViewportEventController
+        private readonly viewportController: IMapViewportEventController,
+        private readonly imageOverlay: IImageOverlayController
     ) {}
 
     async func(param: ILoseEventParam) {
@@ -765,6 +775,9 @@ export class EventLose implements BuiltInFunction<
         await this.state.eventSystem.abortAll();
         this.screenEffect.reset();
         this.viewportController.reset();
+        this.imageOverlay.reset();
+        this.state.animationManager.stopAll();
+        this.state.weather.clearWeather();
         this.state.mainUIController.closeAll();
         this.state.sceneController.closeAll();
         const reseter = getStateReseter(this.state);

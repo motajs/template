@@ -792,6 +792,12 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         }
     }
 
+    getHeroVisualPos(): { readonly x: number; readonly y: number } | null {
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return null;
+        return { x: heroEntity.block.x, y: heroEntity.block.y };
+    }
+
     destroy(): void {
         if (this.excitationController) {
             this.excitationController.revoke();

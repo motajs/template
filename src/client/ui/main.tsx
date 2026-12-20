@@ -1,4 +1,5 @@
 import {
+    AnimationLayer,
     IGameUIPropsBase,
     MapText,
     Tip,
@@ -51,6 +52,7 @@ import { openViewMap } from './viewmap';
 import { openReplay, openSettings } from './menu';
 import { openStatistics } from './statistics';
 import { getConfirm } from './choices';
+import { ImageOverlayLayer } from './imageOverlay';
 import { GameTitleUI } from './title';
 
 /** 菜单弹窗定位 */
@@ -91,6 +93,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         MAIN_CLIENT_PLUGIN_ID
     );
     const screenEffect = mainClientPlugin?.plugin.screenEffect ?? null;
+    const imageOverlay = mainClientPlugin?.plugin.imageOverlay ?? null;
     /** 提示组件引用 */
     const tipRef = ref<TipExpose>();
 
@@ -400,7 +403,37 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         manager={state.mainMapTextManager}
                         renderer={mainMapRenderer}
                     />
+                    {imageOverlay ? (
+                        <ImageOverlayLayer
+                            controller={imageOverlay}
+                            materials={state.materials}
+                            onMap
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={2}
+                        />
+                    ) : null}
+                    <AnimationLayer
+                        manager={state.animationManager}
+                        onMap
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={4}
+                    />
                 </map-render>
+                {imageOverlay ? (
+                    <ImageOverlayLayer
+                        controller={imageOverlay}
+                        materials={state.materials}
+                        onMap={false}
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={5}
+                    />
+                ) : null}
+                <AnimationLayer
+                    manager={state.animationManager}
+                    onMap={false}
+                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    zIndex={6}
+                />
                 <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
                     {state.mainTextboxManager.ui.render()}
                 </container>

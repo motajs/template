@@ -25,8 +25,12 @@ export class RenderAnimater implements ITextureAnimater<IAnimationParsedData> {
         data: IAnimationParsedData,
         frame: IAnimationFrame
     ): void {
-        // 复用同一块画布，逐帧重设尺寸会重置变换矩阵并清空上一帧内容
-        canvas.size(frame.width, frame.height);
+        // 复用同一块画布：尺寸一致时仅清空内容避免反复重建底层像素缓冲，尺寸不同时重设尺寸
+        if (canvas.width !== frame.width || canvas.height !== frame.height) {
+            canvas.size(frame.width, frame.height);
+        } else {
+            canvas.clear();
+        }
         const ctx = canvas.ctx;
         frame.objects.forEach(object => {
             const bitmap = data.bitmaps[object.index];
@@ -70,8 +74,8 @@ export class RenderAnimater implements ITextureAnimater<IAnimationParsedData> {
         data: IAnimationParsedData,
         cycled: boolean
     ): Generator<ITextureRenderable, void> {
+        if (!data || data.frames.length === 0) return;
         const frames = data.frames;
-        if (frames.length === 0) return;
         // 每个序列只创建一块画布，像素素材关闭高清与抗锯齿以避免逐帧缩放模糊
         const canvas = new MotaOffscreenCanvas2D();
         canvas.setHD(false);

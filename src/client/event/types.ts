@@ -1,7 +1,15 @@
 import { AudioLocationArray } from '@motajs/audio';
 import { ElementAnchor, ElementLocator } from '@motajs/render';
+import { AnimationTarget } from '@user/client-base';
 import { ChoiceItem, ChoiceKey } from '../ui/choices';
-import { VibrateDirection } from '../effect';
+import {
+    IImageOverlayCrop,
+    IMoveImageOptions,
+    IRotateImageOptions,
+    IScaleImageOptions,
+    IShowImageOptions,
+    VibrateDirection
+} from '../effect';
 
 //#region 对话与提示
 
@@ -289,9 +297,19 @@ export interface ISetViewportEventParam {
     readonly async?: boolean;
 }
 
-export interface ILockViewportEventParam {
-    /** 是否锁定视口 */
-    readonly locked: boolean;
+export interface ISetWeatherEventParam {
+    /** 天气名称（'rain' / 'snow' / 'fog' / 'cloud' / 'sun'），空字符串、'none' 或 null 表示关闭天气 */
+    readonly name: string | null;
+    /** 天气强度等级（1 到 10），默认 5 */
+    readonly level?: number;
+    /** 切换楼层时是否保持当前天气，默认 false */
+    readonly keep?: boolean;
+    /** 是否叠加到现有天气之上而非替换，默认 false */
+    readonly append?: boolean;
+    /** 为 true 时仅移除 `name` 对应的天气层，不影响其他叠加天气 */
+    readonly remove?: boolean;
+    /** 后处理执行优先级（数值越大越先执行），缺省使用预设默认值 */
+    readonly priority?: number;
 }
 
 //#endregion
@@ -324,6 +342,85 @@ export interface ISetHeroOpacityEventParam {
 export interface ISetHeroIconEventParam {
     /** 勇士贴图别名，传空字符串恢复默认贴图 */
     readonly icon: string;
+}
+
+//#endregion
+
+//#region 图片 / 立绘覆盖层
+
+export interface IShowImageEventParam extends IShowImageOptions {
+    /** 可选源图裁剪矩形 */
+    readonly crop?: IImageOverlayCrop;
+    /** 是否在后台异步执行淡入 */
+    readonly async?: boolean;
+}
+
+export interface IHideImageEventParam {
+    /** 图片唯一编号，缺省隐藏全部图片 */
+    readonly code?: number | string;
+    /** 淡出时长（毫秒），默认 0 */
+    readonly time?: number;
+    /** 是否在后台异步执行淡出 */
+    readonly async?: boolean;
+}
+
+export interface IMoveImageEventParam extends IMoveImageOptions {
+    /** 图片唯一编号 */
+    readonly code: number | string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface IRotateImageEventParam extends IRotateImageOptions {
+    /** 图片唯一编号 */
+    readonly code: number | string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+export interface IScaleImageEventParam extends IScaleImageOptions {
+    /** 图片唯一编号 */
+    readonly code: number | string;
+    /** 是否在后台异步执行 */
+    readonly async?: boolean;
+}
+
+//#endregion
+
+//#region 动画播放
+
+export interface IAnimateEventParam {
+    /** 已注册的动画名称 */
+    readonly name: string;
+    /** 挂载目标：跟随勇士 / 地图坐标 / 非地图屏幕层（优先于 onMap） */
+    readonly target?: AnimationTarget;
+    /** 简写开关：false 等价于 target = Screen，默认 true（Map） */
+    readonly onMap?: boolean;
+    /** 目标横坐标（Map 下默认格子坐标，pixel 为 true 时为像素；Screen 下为像素；Hero 下为附加像素偏移） */
+    readonly x?: number;
+    /** 目标纵坐标 */
+    readonly y?: number;
+    /** Map 模式下坐标单位是否为像素，默认 false */
+    readonly pixel?: boolean;
+    /** 旋转角度（角度制），默认 0 */
+    readonly angle?: number;
+    /** 整体缩放倍率，默认 1 */
+    readonly ratio?: number;
+    /** 是否循环播放直至 stopAnimate 或切层清空，默认 false */
+    readonly keep?: boolean;
+    /** 自定义实例 id，供 stopAnimate 按 id 停止 */
+    readonly id?: string;
+    /** 帧间隔（毫秒），默认 50 */
+    readonly interval?: number;
+    /** 绘制层级，默认 0 */
+    readonly zIndex?: number;
+    /** 是否在后台异步播放（不阻塞后续事件），默认 false */
+    readonly async?: boolean;
+}
+
+export interface IStopAnimateEventParam {
+    /** 要停止的动画实例 id，缺省停止全部动画 */
+    readonly id?: string;
 }
 
 //#endregion

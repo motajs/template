@@ -143,6 +143,11 @@ export interface IMapHeroRenderer extends ISaveableContent<IMapHeroRendererSave>
     setFollowerAlpha(identifier: string, alpha: number): void;
 
     /**
+     * 获取勇士当前的实时视觉网格坐标（含移动中的小数插值），未绑定图层时返回 null
+     */
+    getHeroVisualPos(): { readonly x: number; readonly y: number } | null;
+
+    /**
      * 摧毁这个勇士渲染器，释放相关资源
      */
     destroy(): void;

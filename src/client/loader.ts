@@ -1,4 +1,5 @@
 import { ILoadTaskProcessor, LoadDataType } from '@motajs/loader';
+import { parseRenderAnimation } from '@motajs/render-anim';
 import { AutotileType, IIndexedIdentifier } from '@user/client-base';
 import {
     ClientAudioType,
@@ -73,6 +74,8 @@ export class ClientLoaderHook implements IClientLoaderHook {
     private readonly bitmaps: Map<string, ImageBitmap> = new Map();
     /** 已加载的音频二进制文件 */
     private readonly sounds: Map<string, Uint8Array> = new Map();
+    /** 已加载的动画二进制文件 */
+    private readonly animations: Map<string, Uint8Array> = new Map();
     /** 所捕获的 bgm 列表 */
     private readonly bgms: Map<string, string> = new Map();
     /** 等待全部资源加载任务完成的 Promise */
@@ -131,6 +134,25 @@ export class ClientLoaderHook implements IClientLoaderHook {
                         });
                     tasks.push(task);
                 }
+            }
+        }
+
+        const animList = loader.getConfig<string[]>('animation-list');
+        if (Array.isArray(animList)) {
+            for (const name of animList) {
+                if (this.animations.has(name)) continue;
+                const url = `content/${client.content.animationDir}/${name}.animate`;
+                const task = loader
+                    .addCustomContent<Uint8Array, LoadDataType.Uint8Array>({
+                        identifier: `animation:${name}`,
+                        url,
+                        dataType: LoadDataType.Uint8Array,
+                        processor: uint8Processor
+                    })
+                    .then(data => {
+                        this.animations.set(name, data);
+                    });
+                tasks.push(task);
             }
         }
 
@@ -235,6 +257,20 @@ export class ClientLoaderHook implements IClientLoaderHook {
         for (const [id, data] of this.sounds) {
             soundTasks.push(state.soundPlayer.add(id, data));
         }
-        await Promise.all(soundTasks);
+
+        const animTasks: Promise<void>[] = [];
+        for (const [name, bytes] of this.animations) {
+            const copy = new Uint8Array(bytes.byteLength);
+            copy.set(bytes);
+            animTasks.push(
+                parseRenderAnimation(copy.buffer).then(parsed => {
+                    if (parsed) {
+                        state.animationManager.registerAnimation(name, parsed);
+                    }
+                })
+            );
+        }
+
+        await Promise.all([...soundTasks, ...animTasks]);
     }
 }

@@ -1,4 +1,5 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
+import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import {
     IMapViewportEventController,
@@ -6,10 +7,10 @@ import {
     VibrateDirection
 } from '../effect';
 import {
-    ILockViewportEventParam,
     IScreenFlashEventParam,
     ISetCurtainEventParam,
     ISetViewportEventParam,
+    ISetWeatherEventParam,
     IVibrateEventParam
 } from './types';
 
@@ -114,17 +115,35 @@ export class EventSetViewport implements BuiltInFunction<
     }
 }
 
-export class EventLockViewport implements BuiltInFunction<
-    ILockViewportEventParam,
+export class EventSetWeather implements BuiltInFunction<
+    ISetWeatherEventParam,
     IBlockEventEnv
 > {
-    name: string = 'lockViewport';
+    name: string = 'setWeather';
 
-    constructor(
-        private readonly viewportController: IMapViewportEventController
-    ) {}
+    constructor(private readonly state: IClientCore) {}
 
-    func(param: ILockViewportEventParam) {
-        this.viewportController.setLocked(param.locked);
+    func(param: ISetWeatherEventParam) {
+        if (param.remove) {
+            if (param.name) {
+                this.state.weather.removeWeather(param.name);
+            }
+            return;
+        }
+        if (param.append && param.name) {
+            this.state.weather.addWeather(
+                param.name,
+                param.level,
+                param.keep,
+                param.priority
+            );
+            return;
+        }
+        this.state.weather.setWeather(
+            param.name,
+            param.level,
+            param.keep,
+            param.priority
+        );
     }
 }

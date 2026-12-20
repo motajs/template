@@ -1,5 +1,6 @@
 import { IClientCore } from '@user/client-modules';
 import {
+    IImageOverlayController,
     IMapViewportEventController,
     IScreenEffectController
 } from '../effect';
@@ -38,10 +39,10 @@ import {
     EventStopSound
 } from './audio';
 import {
-    EventLockViewport,
     EventScreenFlash,
     EventSetCurtain,
     EventSetViewport,
+    EventSetWeather,
     EventVibrate
 } from './effect';
 import {
@@ -52,6 +53,14 @@ import {
     EventShowHero,
     EventUnfollow
 } from './hero';
+import { EventAnimate, EventStopAnimate } from './animation';
+import {
+    EventHideImage,
+    EventMoveImage,
+    EventRotateImage,
+    EventScaleImage,
+    EventShowImage
+} from './image';
 import { IEventTextStyle } from './types';
 
 /**
@@ -59,11 +68,13 @@ import { IEventTextStyle } from './types';
  * @param state 渲染端主对象
  * @param screenEffect 画面特效控制器
  * @param viewportController 地图视口控制器
+ * @param imageOverlay 图片覆盖层控制器
  */
 export function registerClientEvents(
     state: IClientCore,
     screenEffect: IScreenEffectController,
-    viewportController: IMapViewportEventController
+    viewportController: IMapViewportEventController,
+    imageOverlay: IImageOverlayController
 ): void {
     const textStyle: IEventTextStyle = {};
 
@@ -89,10 +100,10 @@ export function registerClientEvents(
         new EventCallSave(state),
         new EventCallLoad(state),
         new EventAutoSave(state),
-        new EventRestart(state, screenEffect, viewportController),
+        new EventRestart(state, screenEffect, viewportController, imageOverlay),
         new EventOpenShop(state),
-        new EventWin(state, screenEffect, viewportController),
-        new EventLose(state, screenEffect, viewportController),
+        new EventWin(state, screenEffect, viewportController, imageOverlay),
+        new EventLose(state, screenEffect, viewportController, imageOverlay),
         new EventExit(state),
 
         // 音频控制
@@ -111,7 +122,7 @@ export function registerClientEvents(
         new EventScreenFlash(screenEffect),
         new EventVibrate(screenEffect),
         new EventSetViewport(viewportController),
-        new EventLockViewport(viewportController),
+        new EventSetWeather(state),
 
         // 勇士渲染与跟随者
         new EventFollow(state),
@@ -119,6 +130,17 @@ export function registerClientEvents(
         new EventShowHero(state),
         new EventHideHero(state),
         new EventSetHeroOpacity(state),
-        new EventSetHeroIcon(state)
+        new EventSetHeroIcon(state),
+
+        // 图片 / 立绘覆盖层
+        new EventShowImage(state, imageOverlay),
+        new EventHideImage(state, imageOverlay),
+        new EventMoveImage(state, imageOverlay),
+        new EventRotateImage(state, imageOverlay),
+        new EventScaleImage(state, imageOverlay),
+
+        // 动画播放
+        new EventAnimate(state),
+        new EventStopAnimate(state)
     ]);
 }

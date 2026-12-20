@@ -488,22 +488,17 @@ function toObject(
 }
 
 /**
- * 把 raw 帧转换为运行时帧，并按对象包围盒计算帧尺寸与原点
+ * 把 raw 帧转换为运行时帧，并应用整段动画统一的画布尺寸与原点
  * @param frame 原始帧
- * @param bitmaps 已转换的位图列表
- * @param ratio 动画整体缩放系数
+ * @param objects 已转换的对象列表
+ * @param box 整段动画统一的轴对齐包围盒
  * @returns 运行时帧
  */
 function toFrame(
     frame: IRawAnimationFrame,
-    bitmaps: readonly IAnimationBitmap[],
-    ratio: number
+    objects: readonly IAnimationObject[],
+    box: IFrameBox
 ): IAnimationFrame {
-    const objects = (frame.objects ?? []).map(object =>
-        toObject(object, ratio)
-    );
-    // 帧尺寸与原点由对象包围盒推导，运行时不需要再计算
-    const box = computeFrameBox(objects, bitmaps);
     return {
         width: box.width,
         height: box.height,
@@ -515,52 +510,56 @@ function toFrame(
 }
 
 /**
- * 计算旋转后所有对象的轴对齐包围盒，得到帧尺寸与帧原点
- * @param objects 运行时对象列表
+ * 计算整段动画所有帧旋转后对象的联合轴对齐包围盒，得到统一的帧尺寸与帧原点，
+ * 使动画可直接接入固定尺寸的 `<animated>` 节点而不发生帧间拉伸或抖动
+ * @param frameObjects 每帧的运行时对象列表
  * @param bitmaps 位图列表
- * @returns 帧的轴对齐包围盒
+ * @returns 统一的轴对齐包围盒
  */
-function computeFrameBox(
-    objects: readonly IAnimationObject[],
+function computeAnimationBox(
+    frameObjects: readonly (readonly IAnimationObject[])[],
     bitmaps: readonly IAnimationBitmap[]
 ): IFrameBox {
-    // 空帧给 1x1，保证画布尺寸至少为 1
-    if (objects.length === 0) {
-        return { width: 1, height: 1, originX: 0, originY: 0 };
-    }
+    let initialized = false;
     let minX = 0;
     let maxX = 0;
     let minY = 0;
     let maxY = 0;
-    objects.forEach((object, position) => {
-        const bitmap = bitmaps[object.index];
-        const w = (bitmap.width * object.scale) / 100;
-        const h = (bitmap.height * object.scale) / 100;
-        // 旋转 θ 后轴对齐包围盒的半宽 / 半高分别为 |w/2·cosθ| + |h/2·sinθ| 与 |w/2·sinθ| + |h/2·cosθ|
-        const angle = (object.rotate * Math.PI) / 180;
-        const hx =
-            (w / 2) * Math.abs(Math.cos(angle)) +
-            (h / 2) * Math.abs(Math.sin(angle));
-        const hy =
-            (w / 2) * Math.abs(Math.sin(angle)) +
-            (h / 2) * Math.abs(Math.cos(angle));
-        const left = object.x - hx;
-        const right = object.x + hx;
-        const top = object.y - hy;
-        const bottom = object.y + hy;
-        // 以第一个对象初始化包围盒，避免使用 ±Infinity 之类的哨兵值
-        if (position === 0) {
-            minX = left;
-            maxX = right;
-            minY = top;
-            maxY = bottom;
-        } else {
-            minX = Math.min(minX, left);
-            maxX = Math.max(maxX, right);
-            minY = Math.min(minY, top);
-            maxY = Math.max(maxY, bottom);
+    for (const objects of frameObjects) {
+        for (const object of objects) {
+            const bitmap = bitmaps[object.index];
+            const w = (bitmap.width * object.scale) / 100;
+            const h = (bitmap.height * object.scale) / 100;
+            // 旋转 θ 后轴对齐包围盒的半宽 / 半高分别为 |w/2·cosθ| + |h/2·sinθ| 与 |w/2·sinθ| + |h/2·cosθ|
+            const angle = (object.rotate * Math.PI) / 180;
+            const hx =
+                (w / 2) * Math.abs(Math.cos(angle)) +
+                (h / 2) * Math.abs(Math.sin(angle));
+            const hy =
+                (w / 2) * Math.abs(Math.sin(angle)) +
+                (h / 2) * Math.abs(Math.cos(angle));
+            const left = object.x - hx;
+            const right = object.x + hx;
+            const top = object.y - hy;
+            const bottom = object.y + hy;
+            if (!initialized) {
+                initialized = true;
+                minX = left;
+                maxX = right;
+                minY = top;
+                maxY = bottom;
+            } else {
+                minX = Math.min(minX, left);
+                maxX = Math.max(maxX, right);
+                minY = Math.min(minY, top);
+                maxY = Math.max(maxY, bottom);
+            }
         }
-    });
+    }
+    // 全部为空帧时给 1x1，保证画布尺寸至少为 1
+    if (!initialized) {
+        return { width: 1, height: 1, originX: 0, originY: 0 };
+    }
     return {
         width: Math.max(1, Math.ceil(maxX - minX)),
         height: Math.max(1, Math.ceil(maxY - minY)),
@@ -638,8 +637,21 @@ export async function parseRenderAnimation(
         width: bitmap.width,
         height: bitmap.height
     }));
-    const frames: IAnimationFrame[] = meta.frame.map(frame =>
-        toFrame(frame, bitmaps, meta.ratio)
+    const frameObjects = meta.frame.map(frame =>
+        (frame.objects ?? []).map(object => toObject(object, meta.ratio))
     );
-    return { texture, bitmaps, frames, blend: toBlendMode(meta.blend) };
+    const box = computeAnimationBox(frameObjects, bitmaps);
+    const frames: IAnimationFrame[] = meta.frame.map((frame, index) =>
+        toFrame(frame, frameObjects[index], box)
+    );
+    return {
+        texture,
+        width: box.width,
+        height: box.height,
+        originX: box.originX,
+        originY: box.originY,
+        bitmaps,
+        frames,
+        blend: toBlendMode(meta.blend)
+    };
 }

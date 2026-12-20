@@ -10,6 +10,8 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
 
     onSetFloor(map: IGameMap | null): void {
         const state = this.state;
+        state.animationManager.clearOnFloorChange();
+        state.weather.onFloorChange();
         state.mainMapRenderer.setGameMap(map);
         state.doorRenderer.bindLayer(map ? map.eventLayer : null);
         if (!map) return;

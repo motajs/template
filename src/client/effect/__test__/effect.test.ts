@@ -16,7 +16,6 @@ import {
     VibrateDirection
 } from '../index';
 import {
-    EventLockViewport,
     EventScreenFlash,
     EventSetCurtain,
     EventSetViewport,
@@ -159,7 +158,7 @@ describe('ScreenEffectController', () => {
 });
 
 describe('MapViewportEventController and client effect built-ins', () => {
-    // 验证 setViewport 按格子/像素/相对模式正确换算 WebGL2 NDC 平移并支持 lockViewport
+    // 验证 setViewport 按格子/像素/相对模式正确换算 WebGL2 NDC 平移并支持 reset
     it('applies exact WebGL2 NDC translation for grid, pixel, and relative setViewport', async () => {
         const excitation = createMockExcitation();
         const renderer = createMockRenderer(416, 416, 32, 32);
@@ -181,17 +180,14 @@ describe('MapViewportEventController and client effect built-ins', () => {
         expect(viewport.offsetX).toBeCloseTo(96);
         expect(viewport.offsetY).toBeCloseTo(64);
 
-        viewport.setLocked(true);
-        expect(viewport.locked).toBe(true);
         viewport.reset();
-        expect(viewport.locked).toBe(false);
         expect(viewport.offsetX).toBe(0);
         expect(viewport.offsetY).toBe(0);
 
         viewport.destroy();
     });
 
-    // 验证 setCurtain/screenFlash/vibrate/setViewport/lockViewport 事件支持异步登记与 stopAsync 取消
+    // 验证 setCurtain/screenFlash/vibrate/setViewport 事件支持异步登记与 stopAsync 取消
     it('tracks async client effect built-ins and cancels them via stopAsync', async () => {
         const excitation = createMockExcitation();
         const renderer = createMockRenderer();
@@ -208,7 +204,6 @@ describe('MapViewportEventController and client effect built-ins', () => {
             new EventScreenFlash(screenEffect),
             new EventVibrate(screenEffect),
             new EventSetViewport(viewport),
-            new EventLockViewport(viewport),
             new EventWaitAsync(),
             new EventStopAsync()
         ]);
@@ -248,13 +243,6 @@ describe('MapViewportEventController and client effect built-ins', () => {
                     builtIn: true,
                     async: true,
                     parameters: { x: 2, y: 2, time: 500, async: true }
-                },
-                {
-                    type: StatementType.Call,
-                    functionName: 'lockViewport',
-                    builtIn: true,
-                    async: true,
-                    parameters: { locked: true }
                 }
             ],
             {},
@@ -262,7 +250,6 @@ describe('MapViewportEventController and client effect built-ins', () => {
         );
 
         expect(system.asyncManager.size()).toBe(4);
-        expect(viewport.locked).toBe(true);
 
         await system.executor.interpreter.exec(
             [

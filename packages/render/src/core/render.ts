@@ -280,8 +280,9 @@ export class MotaRenderer
 
     onResize(scale: number): void {
         this.target.setScale(scale);
-        const width = this.target.width * scale;
-        const height = this.target.height * scale;
+        const baseRatio = this.target.highResolution ? devicePixelRatio : 1;
+        const width = this.target.canvas.width / baseRatio;
+        const height = this.target.canvas.height / baseRatio;
         this.target.canvas.style.width = `${width}px`;
         this.target.canvas.style.height = `${height}px`;
         super.onResize(scale);

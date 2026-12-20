@@ -17,7 +17,9 @@ import {
     MAIN_CLIENT_PLUGIN_ID
 } from './constant';
 import {
+    IImageOverlayController,
     IMapViewportEventController,
+    ImageOverlayController,
     IScreenEffectController,
     MapViewportEventController,
     ScreenEffectController
@@ -37,6 +39,8 @@ export interface IMainClientPlugin extends IClientPluginDefine {
     readonly screenEffect: IScreenEffectController;
     /** 地图视口控制器 */
     readonly viewportController: IMapViewportEventController;
+    /** 图片 / 立绘覆盖层控制器 */
+    readonly imageOverlay: IImageOverlayController;
 }
 
 export class MainClientPlugin implements IMainClientPlugin {
@@ -46,6 +50,7 @@ export class MainClientPlugin implements IMainClientPlugin {
 
     screenEffect!: IScreenEffectController;
     viewportController!: IMapViewportEventController;
+    imageOverlay!: IImageOverlayController;
 
     /** 加载器钩子 */
     private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
@@ -93,7 +98,17 @@ export class MainClientPlugin implements IMainClientPlugin {
             state.mainMapRenderer,
             state.rafExcitation
         );
-        registerClientEvents(state, this.screenEffect, this.viewportController);
+        this.imageOverlay = new ImageOverlayController(
+            state.rafExcitation,
+            state.materials
+        );
+        state.addSaveableContent('image-overlay', this.imageOverlay);
+        registerClientEvents(
+            state,
+            this.screenEffect,
+            this.viewportController,
+            this.imageOverlay
+        );
         state.mainUIController.setBackground(MainBackgroundUI, {});
     }
 

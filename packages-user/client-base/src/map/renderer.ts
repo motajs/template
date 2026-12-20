@@ -315,6 +315,11 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     addPostEffect(effect: IMapRendererPostEffect, priority: number): void {
+        if (this.effectPriority.has(effect)) {
+            this.setPostEffectPriority(effect, priority);
+            return;
+        }
+        effect.init(this.gl, this.contextData);
         this.postEffects.push(effect);
         this.effectPriority.set(effect, priority);
         this.sortPostEffect();
@@ -324,7 +329,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     removePostEffect(effect: IMapRendererPostEffect): void {
         const index = this.postEffects.indexOf(effect);
         if (index === -1) return;
-        this.postEffects.splice(index);
+        this.postEffects.splice(index, 1);
         this.effectPriority.delete(effect);
         this.sortPostEffect();
         this.updateRequired = true;

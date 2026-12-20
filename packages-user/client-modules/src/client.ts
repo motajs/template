@@ -21,6 +21,8 @@ import {
 } from '@motajs/audio';
 import { IRenderItem, IRenderTreeRoot, MotaRenderer } from '@motajs/render';
 import {
+    AnimationManager,
+    IAnimationManager,
     ITextureManager,
     TextureManager,
     ISaveSystem,
@@ -53,6 +55,7 @@ import {
 } from '@motajs/animate';
 import { IUIController, UIController } from '@motajs/system';
 import { createUIPropsBase } from './ui/func';
+import { IWeatherController, WeatherController } from './render';
 import { App, markRaw } from 'vue';
 import { createRendererFor } from '@motajs/render-vue';
 
@@ -71,6 +74,7 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly doorRenderer: IMapDoorRenderer;
     readonly heroRenderer: IMapHeroRenderer;
     readonly mainMapTextManager: IMapTextManager;
+    readonly animationManager: IAnimationManager;
     readonly sceneController: IUIController<IGameUIPropsBase>;
     readonly mainUIController: IUIController<IGameUIPropsBase>;
     readonly hotkey: IClientHotkey;
@@ -80,7 +84,8 @@ export class ClientCore extends CoreState implements IClientCore {
 
     readonly isPC: boolean;
 
-    // Layer 5 渲染顶层 - 目前没东西
+    // Layer 5 渲染顶层
+    readonly weather: IWeatherController;
 
     /** 已注册的渲染端插件 */
     private readonly clientPlugins: Map<string, IClientPlugin> = new Map();
@@ -139,6 +144,15 @@ export class ClientCore extends CoreState implements IClientCore {
         this.mainMapTextManager = markRaw(
             new MapTextManager(this.mainMapRenderer)
         );
+        this.animationManager = markRaw(
+            new AnimationManager(
+                this.soundPlayer,
+                this.heroRenderer,
+                this.mainMapRenderer,
+                this.rafExcitation,
+                () => this.hero.location ?? null
+            )
+        );
         this.sceneController = new UIController<IGameUIPropsBase>();
         this.mainUIController = new UIController<IGameUIPropsBase>();
         const pbCreator = createUIPropsBase(this);
@@ -168,6 +182,14 @@ export class ClientCore extends CoreState implements IClientCore {
 
         this.mainTextboxManager = new TextboxManager(this.materials);
         this.mainSettings = new SettingSystem();
+        this.weather = markRaw(
+            new WeatherController(
+                this.mainMapRenderer,
+                this.rafExcitation,
+                this.materials
+            )
+        );
+        this.addSaveableContent('weather', this.weather);
 
         // TODO: 真实判断
         this.isPC = true;

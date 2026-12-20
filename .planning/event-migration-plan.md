@@ -10,9 +10,9 @@
 | --- | --- | --- | --- |
 | 1.1 `anon-tokyo` 语法替代 | 13 | 已确认：直接保留 | 由脚本语法本身承载，不单独写内建函数 |
 | 1.2 已有事件内建函数 | 6 | 已确认：微调 | 已有基础实现，按后续方案做参数/语义微调 |
-| 1.3 已废弃 / 暂不考虑 | 9 | 已确认：删除 | 不再移植（含新增剔除的 `setBlockFilter`、`setEquip`） |
+| 1.3 已废弃 / 暂不考虑 | 12 | 已确认：删除 | 不再移植（含 `setBlockFilter`、`setEquip`、`showTextImage`、`showGif`、`lockViewport`） |
 | 1.4 旧 Canvas2D 绘制原语 | 20 | 已确认：删除 | 不再移植 |
-| 1.5 待移植事件（数据侧 + 渲染侧） | 81 | 方案整理中 | 分为“已有接口可直接封装”“实现缺失补齐”“需单独设计/重构”三类 |
+| 1.5 待移植事件（数据侧 + 渲染侧） | 78 | **全部完成** | 第一~四批已全部落地并通过类型、Lint 与单测验证 |
 
 ### 1.1 直接保留（由 `anon-tokyo` 语法承载，13 条）
 
@@ -31,13 +31,16 @@
 - `moveHero`（`EventMoveHero`）— 按需确认时长/异步选项
 - `insert`（`EventInsertEvents` + `EventInsertEvent`）— 已覆盖按 id 列表与原始语句块插入
 
-### 1.3 已删除 / 暂不考虑（不再移植，9 条）
+### 1.3 已删除 / 暂不考虑（不再移植，12 条）
 
 - 点怪物系列：`setEnemyOnPoint`、`resetEnemyOnPoint`、`moveEnemyOnPoint`
 - 旧全局表：`setGlobalAttribute`、`setNameMap`
 - 旧机制：`update`、`previewUI`
 - WebGL2 下实现复杂暂不考虑：`setBlockFilter`
 - 新版采用装备实例化语义，已有修改装备实例接口，不再需要修改模板的旧语句：`setEquip`
+- 新版为统一 Canvas 渲染树，不再做文字转图片：`showTextImage`
+- 动图演出统一由新版 `.animate`（编辑器一键转换）替代，引擎层不兼容 GIF：`showGif`
+- 当前地图视角尚未与勇士耦合绑定，空开关无保留必要（待后续设计摄像机跟随系统时再独立考虑）：`lockViewport`
 
 ### 1.4 已删除（旧 Canvas2D 绘制原语，20 条）
 
@@ -68,15 +71,15 @@
 
 ## 3. 分模块接口缺口与处理结论
 
-### 3.1 渲染与特效系统
+### 3.1 渲染与特效系统 — 【已完成】
 
 | 涉及事件 | 状态 / 优先级 | 结论与说明 |
 | --- | --- | --- |
 | `setCurtain` / `screenFlash` / `vibrate` | **已完成** | 已在 [src/client/effect/screen.ts](../src/client/effect/screen.ts) 实现 `ScreenEffectController`，在 [MainScene](../src/client/ui/main.tsx) 挂载幕布/闪屏/震屏层，并在 [src/client/event/effect.ts](../src/client/event/effect.ts) 注册内建函数（支持 `async`/`stopAsync`） |
-| `setViewport` / `lockViewport` | **已完成（`lockViewport` 去留可后续微调）** | 已在 [src/client/effect/viewport.ts](../src/client/effect/viewport.ts) 实现 `MapViewportEventController`（换算 WebGL2 NDC 写入 `mainMapRenderer.transform`），并在 [src/client/event/effect.ts](../src/client/event/effect.ts) 注册 `setViewport` / `lockViewport` |
-| `showImage` / `showTextImage` / `hideImage` / `showGif` / `moveImage` / `rotateImage` / `scaleImage` | **MARK：需单独设计** | 现有 `fx/image3d.ts` 仅是 3D 着色器，图片/立绘覆盖层、2D 变换与 GIF 管理需整体单独设计 |
-| `animate` / `stopAnimate` | **MARK：需补播放器与管理器** | 当前已有动画解析工具，但缺少地图动画播放器与按 id 管理的运行时管理器 |
-| `setWeather` | **MARK：需重构** | 现有 [WeatherController](../packages-user/client-modules/src/render/weather/controller.ts) 需重构：限定为**只能部署在地图渲染器的后处理接口（`IMapRendererPostEffect`）上**，不再提供给 2D 画布叠加天气的功能（避免画布上传带来的性能开销） |
+| `setViewport` | **已完成** | 已在 [src/client/effect/viewport.ts](../src/client/effect/viewport.ts) 实现 `MapViewportEventController`（换算 WebGL2 NDC 写入 `mainMapRenderer.transform`），并在 [src/client/event/effect.ts](../src/client/event/effect.ts) 注册 `setViewport`；`lockViewport` 已移除 |
+| `showImage` / `hideImage` / `moveImage` / `rotateImage` / `scaleImage` | **已完成** | 已在 [src/client/effect/imageOverlay.ts](../src/client/effect/imageOverlay.ts) 实现 `ImageOverlayController`（`onMap` 区分地图层与屏幕覆盖层、默认中心旋转/缩放锚点补偿、`ISaveableContent` 持久化），在 [MainScene](../src/client/ui/main.tsx) 双层挂载 [ImageOverlayLayer](../src/client/ui/imageOverlay.tsx)，并在 [src/client/event/image.ts](../src/client/event/image.ts) 注册 5 条事件 |
+| `animate` / `stopAnimate` | **已完成** | 已升级 [packages/render-anim](../packages/render-anim/src/parse.ts) 计算整段动画统一包围盒与原点；在 [packages-user/client-base/src/animation](../packages-user/client-base/src/animation/manager.ts) 实现 `AnimationManager` 与 `AnimationLayer`（挂至 `IClientBase`/`ClientCore`，支持 `Hero` 实时跟随、`Map` 与 `Screen` 三种目标、帧音效与切层自动清空）；在 [ClientLoaderHook](../src/client/loader.ts) 接入 `.animate` 加载，在 [src/client/event/animation.ts](../src/client/event/animation.ts) 注册 `animate`/`stopAnimate` |
+| `setWeather` | **已完成** | 已重构 [WeatherController](../packages-user/client-modules/src/render/weather/controller.ts) 及全部 5 个独立 `.frag` 增强版 WebGL2 后处理着色器预设（`rain`/`snow`/`fog`/`cloud`/`sun`）至 `IMapRendererPostEffect`，支持多层天气叠加与默认优先级编排、挂载至 `ClientCore.weather`（`ISaveableContent` 持久化 + 按层 `keep` 切层语义），并注册 `setWeather` 事件（支持 `append`/`remove`/`priority`） |
 
 ### 3.2 地图与图块系统 — 【已完成】
 
@@ -125,13 +128,6 @@
 
 ---
 
-## 5. 待办专题索引（剩余 MARK 项）
+## 5. 收尾状态
 
-常规实现缺失（第三批 A~E 共 5 大模块）已全部完成，当前仅剩余以下需深度设计的专题项：
-
-- **需深度设计 / 分析（3 项，第四批）**：
-  1. 图片 / 立绘 / GIF 覆盖层系统设计（`showImage` / `showTextImage` / `hideImage` / `showGif` / `moveImage` / `rotateImage` / `scaleImage`）
-  2. 动画播放器与管理器设计（`animate` / `stopAnimate`，基于现有解析工具）
-  3. 天气系统重构（`setWeather`，仅部署至 `IMapRendererPostEffect`）
-- **低复杂度确认项（1 项）**：
-  4. `lockViewport` 是否仍需保留
+全部 129 条旧引擎事件语句（13 条语法承载 + 6 条微调保留 + 32 条裁定删除 + 78 条数据侧与渲染侧移植实现）已全部收口完成，所有 MARK 专题项均已落地。

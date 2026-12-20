@@ -172,8 +172,13 @@ function makeData(
     frames: IAnimationFrame[],
     bitmaps: IAnimationBitmap[] = [{ x: 0, y: 0, width: 32, height: 16 }]
 ): IAnimationParsedData {
+    const first = frames[0];
     return {
         texture,
+        width: first ? first.width : 1,
+        height: first ? first.height : 1,
+        originX: first ? first.originX : 0,
+        originY: first ? first.originY : 0,
         bitmaps,
         frames,
         blend: AnimationBlendMode.Normal
