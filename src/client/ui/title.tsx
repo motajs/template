@@ -29,6 +29,8 @@ import { adjustCover } from '@user/client-base';
 import { cosh, CurveMode, linear } from '@motajs/animate';
 import { sleep } from '@motajs/common';
 import { ICoreStateCoreConfig } from '@user/data-state';
+import { runCommonEvent } from '@/data/event';
+import { tryRunFirstArrive } from '@/data/hero';
 
 /** 标题图 */
 export const TITLE_BACKGROUND_IMAGE = 'bg.jpg';
@@ -255,6 +257,25 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         }
         props.controller.close(props.instance);
         props.controller.open(MainSceneUI, {});
+
+        // 依次执行开局事件与所选难度的附加事件
+        const startEventId = coreConfig?.init.startEvent ?? '';
+        if (startEventId) {
+            await runCommonEvent(props.state, startEventId, { hard: hardName });
+        }
+        if (hardName && coreConfig) {
+            const level = coreConfig.levelChoose.find(v => v.name === hardName);
+            if (level?.event) {
+                await runCommonEvent(props.state, level.event, {
+                    hard: hardName
+                });
+            }
+        }
+        await tryRunFirstArrive(
+            props.state,
+            props.state.eventSystem,
+            props.state.hero.location.floorId
+        );
     };
 
     /**

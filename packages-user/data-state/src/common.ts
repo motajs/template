@@ -21,6 +21,10 @@ export interface ICoreStateContentConfig {
     readonly mapsDir: string;
     /** 需要加载的地图列表文件的文件路径 */
     readonly mapListDir: string;
+    /** 事件分组文件夹路径 */
+    readonly eventsDir?: string;
+    /** 需要加载的事件分组列表文件路径 */
+    readonly eventListDir?: string;
     /** 怪物数据文件路径 */
     readonly enemyDir: string;
     /** 道具数据文件路径 */

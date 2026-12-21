@@ -28,6 +28,8 @@
     "content": {
         "mapsDir": "maps",
         "mapListDir": "maps/.list.jsonc",
+        "eventsDir": "events",
+        "eventListDir": "events/.list.jsonc",
         "enemyDir": "enemy.jsonc",
         "itemDir": "item.jsonc",
         "itemEffectDir": "item.js",

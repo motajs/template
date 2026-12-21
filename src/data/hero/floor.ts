@@ -1,0 +1,202 @@
+import { IHeroChangeFloorInfo, IMapLayer, IStateBase } from '@user/data-base';
+import { EventTrigger } from '@user/data-common';
+import {
+    BlockEventType,
+    IBlockEventEnv,
+    IGameEventSystem,
+    IStateSystem
+} from '@user/data-system';
+
+/** 切层触发源位置（用于收集 OnBeforeChangeFloor / OnAfterChangeFloor） */
+export interface IChangeFloorTriggerSource {
+    /** 触发切层的来源楼层 id */
+    readonly floorId: string;
+    /** 触发格横坐标 */
+    readonly x: number;
+    /** 触发格纵坐标 */
+    readonly y: number;
+}
+
+/**
+ * 在目标图层中查找首个指定图块 id 对应的坐标（用于楼梯落点定位）
+ */
+function findTileLocation(
+    state: IStateBase,
+    layer: IMapLayer | null,
+    tileId: string
+): { readonly x: number; readonly y: number } | null {
+    if (!layer) return null;
+    const num = state.tileStore.num(tileId);
+    if (num === undefined) return null;
+
+    const data = layer.getMapData();
+    const width = layer.width;
+    for (let i = 0; i < data.length; i++) {
+        if (data[i] !== num) continue;
+        return {
+            x: i % width,
+            y: Math.floor(i / width)
+        };
+    }
+    return null;
+}
+
+/**
+ * 执行带事件触发的楼层切换：`OnBeforeChangeFloor` -> `hero.changeFloor` -> `OnAfterChangeFloor`
+ * @param state 数据层状态对象
+ * @param eventSystem 游戏事件系统
+ * @param info 目标切层信息
+ * @param triggerSource 可选的触发源坐标，提供时会收集并执行该位置的切层前后事件
+ * @returns 是否成功完成楼层切换
+ */
+export async function changeFloorWithEvents(
+    state: IStateBase,
+    eventSystem: IGameEventSystem,
+    info: IHeroChangeFloorInfo,
+    triggerSource?: IChangeFloorTriggerSource
+): Promise<boolean> {
+    const sourceMap = triggerSource
+        ? state.maps.getMap(triggerSource.floorId)
+        : null;
+    const sourceLayer = sourceMap?.eventLayer ?? null;
+
+    if (sourceLayer && triggerSource) {
+        const beforeEvents = eventSystem.collectEvent(
+            sourceLayer,
+            EventTrigger.OnBeforeChangeFloor,
+            triggerSource.x,
+            triggerSource.y
+        );
+        if (beforeEvents.length > 0) {
+            const results = await eventSystem.executor.execute<unknown[]>(
+                beforeEvents,
+                { custom: {} }
+            );
+            if (Array.isArray(results) && results.some(v => v === false)) {
+                return false;
+            }
+        }
+    }
+
+    const afterEvents =
+        sourceLayer && triggerSource
+            ? eventSystem.collectEvent(
+                  sourceLayer,
+                  EventTrigger.OnAfterChangeFloor,
+                  triggerSource.x,
+                  triggerSource.y
+              )
+            : [];
+
+    await state.hero.changeFloor(info);
+
+    if (afterEvents.length > 0) {
+        await eventSystem.executor.execute<void>(afterEvents, { custom: {} });
+    }
+    await tryRunFirstArrive(state, eventSystem, info.target.floorId);
+    return true;
+}
+
+/**
+ * 若指定楼层定义了 `firstArrive` 事件且尚未触发过，则标记已访问并执行该事件
+ * @param state 数据层状态对象
+ * @param eventSystem 游戏事件系统
+ * @param floorId 目标楼层 id
+ * @returns 是否实际执行了首次到达事件
+ */
+export async function tryRunFirstArrive(
+    state: IStateBase,
+    eventSystem: IGameEventSystem,
+    floorId: string | undefined
+): Promise<boolean> {
+    if (!floorId) return false;
+    const raw = state.mapStore.getMap(floorId);
+    const eventId = raw?.firstArrive;
+    if (!eventId) return false;
+
+    const flagKey = `firstArrive:${floorId}`;
+    if (state.flags.getFieldValueDefaults<boolean>(flagKey, false)) {
+        return false;
+    }
+    state.flags.setFieldValue(flagKey, true);
+
+    if (!state.eventStore.getEvent(eventId)) return false;
+    const map = state.maps.getMap(floorId);
+    const layer = map?.eventLayer ?? null;
+    const env: IBlockEventEnv = {
+        state,
+        type: BlockEventType.PointEvent,
+        trigger: EventTrigger.None,
+        system: eventSystem,
+        heroLocator: state.hero.location,
+        heroFloor: state.hero.location.floorId,
+        triggerLocator: {
+            x: state.hero.location.x,
+            y: state.hero.location.y
+        },
+        tile: null,
+        layer,
+        map
+    };
+    await eventSystem.executor.execute<void>([{ id: eventId, env }], {
+        custom: { floorId }
+    });
+    return true;
+}
+
+/**
+ * 尝试通过楼梯图块（`upFloor` / `downFloor`）按楼层列表顺序切换楼层
+ * @param state 执行层状态对象
+ * @param x 楼梯横坐标
+ * @param y 楼梯纵坐标
+ * @param floorId 当前楼层 id
+ * @returns 是否触发了楼梯切层
+ */
+export async function tryUseStair(
+    state: IStateSystem,
+    x: number,
+    y: number,
+    floorId: string
+): Promise<boolean> {
+    const map = state.maps.getMap(floorId);
+    const layer = map?.eventLayer;
+    if (!layer || !layer.inMap(x, y)) return false;
+
+    const block = layer.getBlock(x, y);
+    if (block <= 0) return false;
+    const tileId = state.tileStore.numberToId(block) ?? '';
+    if (tileId !== 'upFloor' && tileId !== 'downFloor') return false;
+
+    const delta = tileId === 'upFloor' ? 1 : -1;
+    const oppositeStair = tileId === 'upFloor' ? 'downFloor' : 'upFloor';
+
+    const list = state.maps.maps;
+    const index = list.indexOf(floorId);
+    if (index === -1) return false;
+    const targetFloorId = list[index + delta];
+    if (!targetFloorId) return false;
+
+    const targetMap = state.maps.getMap(targetFloorId);
+    if (!targetMap) return false;
+
+    const landing = findTileLocation(
+        state,
+        targetMap.eventLayer,
+        oppositeStair
+    );
+    const tx = landing ? landing.x : Math.min(x, targetMap.width - 1);
+    const ty = landing ? landing.y : Math.min(y, targetMap.height - 1);
+    const face = state.hero.location.mover.faceDirection;
+
+    return changeFloorWithEvents(
+        state,
+        state.eventSystem,
+        {
+            target: targetMap,
+            x: tx,
+            y: ty,
+            face
+        },
+        { floorId, x, y }
+    );
+}

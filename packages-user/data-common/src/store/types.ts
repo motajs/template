@@ -323,6 +323,8 @@ export interface IMapRawData {
     readonly color?: string;
     /** 楼层天气配置 */
     readonly weather?: readonly [string, number];
+    /** 首次到达本楼层时触发的事件 id */
+    readonly firstArrive?: string;
     /** 地图数组 */
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */

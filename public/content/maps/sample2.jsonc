@@ -50,5 +50,13 @@
     "layerAlias": {
         "0": "event"
     },
-    "events": {}
+    "events": {
+        "0": {
+            "132": { "0": "sample2:npc_2_5" },
+            "139": { "0": "sample2:npc_9_5" },
+            "261": { "0": "sample2:npc_1_10" },
+            "266": { "0": "sample2:changeFloor_6_10" },
+            "319": { "0": "sample2:changeFloor_7_12" }
+        }
+    }
 }

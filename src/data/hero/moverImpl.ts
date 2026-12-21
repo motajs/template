@@ -7,6 +7,8 @@ import {
 import { EventTrigger, TileType } from '@user/data-common';
 import { IGameEventExecutor, IStateSystem } from '@user/data-system';
 import { DefaultPassPredicate, DefaultPassPredicateImpl } from './predicate';
+import { isDoorTileId, openDoorWithEvents } from './door';
+import { tryUseStair } from './floor';
 import { pickupItem } from './item';
 import { isNil } from 'lodash-es';
 
@@ -69,8 +71,51 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     }
 
     async enter(handler: IHeroMoveTopHandler): Promise<void> {
+        if (
+            handler.currLoc.x === handler.nextLoc.x &&
+            handler.currLoc.y === handler.nextLoc.y
+        ) {
+            return;
+        }
         const { x, y } = handler.nextLoc;
         await this.commonTrigger(EventTrigger.OnEnter, handler, x, y);
+
+        if (isNil(handler.floorId)) return;
+        const heroLoc = this.state.hero.location;
+        if (
+            heroLoc.floorId !== handler.floorId ||
+            heroLoc.x !== x ||
+            heroLoc.y !== y
+        ) {
+            return;
+        }
+        const map = this.maps.getMap(handler.floorId);
+        if (!map || !map.eventLayer) return;
+
+        const block = map.eventLayer.getBlock(x, y);
+        if (block <= 0) return;
+        const tileType = this.state.tileStore.getType(block);
+        if (tileType === TileType.Item) {
+            await pickupItem(this.state, x, y, block, 1, false);
+            return;
+        }
+        await tryUseStair(this.state, x, y, handler.floorId);
+    }
+
+    async leave(handler: IHeroMoveTopHandler): Promise<void> {
+        if (
+            handler.currLoc.x === handler.nextLoc.x &&
+            handler.currLoc.y === handler.nextLoc.y
+        ) {
+            return;
+        }
+        const { x, y } = handler.currLoc;
+        return this.commonTrigger(EventTrigger.OnLeave, handler, x, y);
+    }
+
+    async hit(handler: IHeroMoveTopHandler): Promise<void> {
+        const { x, y } = handler.nextLoc;
+        await this.commonTrigger(EventTrigger.OnTouch, handler, x, y);
 
         if (isNil(handler.floorId)) return;
         if (this.state.hero.location.floorId !== handler.floorId) return;
@@ -79,18 +124,27 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
 
         const block = map.eventLayer.getBlock(x, y);
         if (block <= 0) return;
-        if (this.state.tileStore.getType(block) !== TileType.Item) return;
-        await pickupItem(this.state, x, y, block, 1, false);
-    }
 
-    async leave(handler: IHeroMoveTopHandler): Promise<void> {
-        const { x, y } = handler.currLoc;
-        return this.commonTrigger(EventTrigger.OnLeave, handler, x, y);
-    }
+        const tileType = this.state.tileStore.getType(block);
+        if (tileType === TileType.Enemy) {
+            if (!this.state.enemyContext || !this.state.combat) return;
+            const view = this.state.enemyContext.getEnemyByLoc(x, y);
+            if (!view) return;
+            await this.state.combat.battle(view, false);
+            return;
+        }
 
-    async hit(handler: IHeroMoveTopHandler): Promise<void> {
-        const { x, y } = handler.nextLoc;
-        return this.commonTrigger(EventTrigger.OnTouch, handler, x, y);
+        const tileId = this.state.tileStore.numberToId(block) ?? '';
+        if (isDoorTileId(tileId)) {
+            await openDoorWithEvents(
+                this.state,
+                this.state.eventSystem,
+                map.eventLayer,
+                x,
+                y,
+                true
+            );
+        }
     }
 
     /**

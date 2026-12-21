@@ -55,9 +55,14 @@ export class EventInsertEvent implements BuiltInFunction<
     name: string = 'insertEvent';
 
     async func(param: IInsertEventEventParam, env: IBlockEventEnv) {
-        if (param.length === 0) return;
+        const statements = Array.isArray(param) ? param : param.statements;
+        if (!statements || statements.length === 0) return;
 
-        await env.system.executor.interpreter.exec(param, { custom: {} }, env);
+        await env.system.executor.interpreter.exec(
+            statements,
+            { custom: {} },
+            env
+        );
     }
 }
 

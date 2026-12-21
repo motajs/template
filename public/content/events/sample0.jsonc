@@ -1,0 +1,745 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "sample0:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "样板提示",
+                    "text": "首次到达某层可以触发 firstArrive 事件，该事件可类似于RMXP中的“自动执行脚本”。\n\n本事件支持一切的事件类型，常常用来触发对话，例如："
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "勇士",
+                    "text": "我是谁？我从哪来？我又要到哪去？"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "仙子",
+                    "icon": "fairy",
+                    "text": "你问我...？我也不知道啊..."
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "本层主要对道具、门、怪物等进行介绍，有关事件的各种信息在下一层会有更为详细的说明。"
+                }
+            }
+        ]
+    },
+    "sample0:npc_2_10": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "少女",
+                    "icon": "npc0",
+                    "text": "这些是路障、楼梯、传送门。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "少女",
+                    "icon": "npc0",
+                    "text": "血网的伤害数值、中毒后每步伤害数值、衰弱时攻防下降的数值，都在全塔属性（快捷键B）的全局数值（values）内定义。\n\n路障同样会尽量被自动寻路绕过。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "少女",
+                    "icon": "npc0",
+                    "text": "楼梯和传送门需要在地图选点（快捷键X）的“楼层转换”中定义目标楼层和位置，可参见样板里已有的写法。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 2,
+                    "y": 10,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_2_8": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "这些都是各种各样的怪物，所有怪物的数据都在配置目录的 enemy.jsonc 中设置。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "这批怪物分别为：\n[icon=greenSlime]普通、[icon=bat]先攻、[icon=bluePriest]魔攻、[icon=rock]坚固、[icon=swordsman]2连击、[icon=vampire]多连击、[icon=redKnight]破甲、[icon=ghostSoldier]反击、[icon=slimeman]净化。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "打败怪物后可触发 OnAfterBattle 事件。\n\n有关事件的各种信息在下一层会有更为详细的说明。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 2,
+                    "y": 8,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_2_5": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "模仿、吸血、中毒、衰弱、诅咒。\n\n请注意吸血怪需要设置value为吸血数值，可参见样板中黑暗大法师的写法。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 2,
+                    "y": 5,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_2_3": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "领域、夹击。\n请注意领域怪需要设置value为伤害数值，可参见样板中初级巫师的写法。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "wizard",
+                    "text": "当领域、阻击、激光和夹击同时发生时，先计算领域、阻击、激光（同时计算），再计算夹击。\n自动寻路同样会尽量绕过这些区域。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 2,
+                    "y": 3,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_9_11": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "trader",
+                    "text": "这些是门，需要对应的钥匙打开。\n机关门必须使用特殊的开法。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "trader",
+                    "text": "开门后可触发 OnAfterOpenDoor 事件。\n\n有关事件的各种信息在下一层会有更为详细的说明。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 9,
+                    "y": 11,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_10_9": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "man",
+                    "text": "这些是部分本样板支持的道具。\n道具分为即捡即用、永久、消耗、装备四类。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "icon": "man",
+                    "text": "Pick 为即捡即用类道具，例如宝石、血瓶等。\nConstant 为永久道具，例如怪物手册、楼层传送器、幸运金币等。\nConsumable 为消耗类道具，例如破墙镐、炸弹、中心对称飞行器等。\nEquipment 为装备，例如剑盾等。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "man",
+                    "text": "有关道具效果，定义在 item.jsonc 与 src/content/item.ts 中。\n目前大多数道具已有默认行为，如有自定义的需求请修改对应道具定义。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "老人",
+                    "icon": "man",
+                    "text": "拾取道具结束后可触发 OnAfterGetItem 事件。\n\n有关事件的各种信息在下一层会有更为详细的说明。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 10,
+                    "y": 9,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:npc_12_10": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "仙子",
+                    "icon": "fairy",
+                    "text": "只有楼上启用事件后，才能看到我并可以和我对话来触发事件。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "removeBlock",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "x": 12,
+                    "y": 10,
+                    "clearEvent": true
+                }
+            }
+        ]
+    },
+    "sample0:afterBattle_2_6": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "icon": "ghostSoldier",
+                    "text": "不可能，你怎么可能打败我！\n（一个打败怪物触发的事件）"
+                }
+            }
+        ]
+    },
+    "sample0:afterBattle_0_9": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "这是一个高度为 48 个像素而非 32 个像素的敌人。\n高敌人的素材存放在素材目录的 enemy48 贴图中。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_9_1": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "技能的支持需要依赖状态栏的“魔力”以及脚本编辑的“按键处理”，详见帮助文档“个性化”一节。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_12_2": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "跳跃靴和支援怪的跳跃音效是用脚本额外添加的，\n如果想为任意跳跃指令添加音效，请查阅帮助文档中的“脚本 - 复写函数”章节。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_8_3": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "炸弹是只能炸面前的怪物还是四个甚至八个方向的怪物，\n由其道具属性中的“使用效果”决定。\n不能被炸的怪物请直接在该怪物的特殊属性中勾选“不可炸”，\n可参见样板里黑衣魔王和黑暗大法师的写法。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_10_3": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "“上楼”和“下楼”的目标层由地图列表顺序所决定。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_12_3": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "如果想制作类似于生命魔杖等可以被批量使用的道具，请参照生命魔杖道具属性中 useEvent 的写法。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "其基本原理就是使用输入弹窗让玩家输入想要使用的物品数量，再判断输入是否合法，如果合法就扣减相应数量的物品并结算物品效果。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_8_4": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "剑盾的道具类别设为 Equipment 才可以装备，\n如果设为 Pick 则会直接增加属性。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "可以在装备栏界面穿戴或卸下装备。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_9_4": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "装备的种类由核心配置中的“装备孔”决定。\n每件装备的槽位对应装备孔索引，例如默认情况下 0 代表武器。\n同时，只有第一个装备孔中的装备，其“普攻动画”属性才会生效。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_10_4": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "每层楼的 canFlyTo 配置决定了该楼层能否被飞到。\n\n勇士在不能被飞出的楼层也无法使用楼层传送器。"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "飞行的楼层顺序由楼层列表所决定。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_11_4": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "破墙镐是破面前的墙壁还是四个方向的墙壁，由其道具属性中的“使用效果”决定。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_12_4": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "如果想制作一个可以以特定方式移除特定图块的道具，可以参照破冰镐道具属性中 useEffect 和 canUse 的写法。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_11_8": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "铁门钥匙（以及绿钥匙）会被放入道具栏中。\n碰到绿门时仍然会自动使用钥匙开门。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_12_8": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "该道具默认是大黄门钥匙，如需改为钥匙盒直接修改其道具类别为 Pick 即可。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_8_7": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "如需修改消耗品的效果，请修改道具属性或核心数值配置。\n如果需要按区域调整宝石与血瓶倍率，请修改对应楼层的 ratio 属性。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_11_7": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "与大黄门钥匙类似的是，如果将黄宝石的道具类别设为 Pick ，那么黄宝石将在被拾取时直接触发效果与 useEvent。"
+                }
+            }
+        ]
+    },
+    "sample0:afterGetItem_12_7": {
+        "trigger": "OnAfterGetItem",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "由于吸血、夹击、净化等属性值的存在，玩家可能希望自动寻路时能尽量绕开血瓶和绿宝石。"
+                }
+            }
+        ]
+    },
+    "sample0:afterOpenDoor_11_12": {
+        "trigger": "OnAfterOpenDoor",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "你打开了一扇绿门，触发了一个 OnAfterOpenDoor 事件。"
+                }
+            }
+        ]
+    },
+    "sample0:afterOpenDoor_10_6": {
+        "trigger": "OnAfterOpenDoor",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "这是一扇高度为 48 个像素而非 32 个像素的门。\n高门和高NPC的素材存放在素材目录的 npc48 贴图中。"
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample1",
+                    "x": 4,
+                    "y": 12
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_0_11": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 0,
+                    "y": 12
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_0_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 0,
+                    "y": 11
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_3_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 6,
+                    "y": 1,
+                    "direction": 2
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_4_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 0,
+                    "y": 9,
+                    "direction": 1
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_5_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 6,
+                    "y": 10
+                }
+            }
+        ]
+    },
+    "sample0:changeFloor_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 10,
+                    "y": 10,
+                    "direction": 1
+                }
+            }
+        ]
+    }
+}

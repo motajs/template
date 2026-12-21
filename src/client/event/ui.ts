@@ -22,7 +22,7 @@ import { ChoiceKey, getChoice, getConfirm } from '../ui/choices';
 import { getInput, getInputNumber } from '../ui/inputBox';
 import { isSaveForbidden, saveLoad, saveSave } from '../ui/save';
 import { showScrollText } from '../ui/scrollText';
-import { showTextbox } from '../ui/textbox';
+import { clearTextboxQueue, showTextbox } from '../ui/textbox';
 import { GameTitleUI } from '../ui/title';
 import {
     IWaitInputResult,
@@ -660,6 +660,7 @@ export class EventRestart implements BuiltInFunction<
 
     async func() {
         await this.state.eventSystem.abortAll();
+        clearTextboxQueue(this.state);
         this.screenEffect.reset();
         this.viewportController.reset();
         this.imageOverlay.reset();
@@ -737,6 +738,7 @@ export class EventWin implements BuiltInFunction<
         if (param.noexit) return;
 
         await this.state.eventSystem.abortAll();
+        clearTextboxQueue(this.state);
         this.screenEffect.reset();
         this.viewportController.reset();
         this.imageOverlay.reset();
@@ -773,6 +775,7 @@ export class EventLose implements BuiltInFunction<
         });
 
         await this.state.eventSystem.abortAll();
+        clearTextboxQueue(this.state);
         this.screenEffect.reset();
         this.viewportController.reset();
         this.imageOverlay.reset();

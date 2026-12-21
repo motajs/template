@@ -152,6 +152,8 @@ export interface IGameEventExecutor extends IHookable<IGameEventExecutorHooks> {
     readonly reduce: EventReduceMode;
     /** 事件解释器 */
     readonly interpreter: AnonTokyoInterpreter;
+    /** 当前是否存在正在执行中的事件 */
+    readonly executing: boolean;
 
     /**
      * 设置执行器的执行模式

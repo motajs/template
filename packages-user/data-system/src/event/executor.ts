@@ -26,6 +26,12 @@ export class EventExecutor
 
     /** 中止代次，调用 abortAll 时自增，用于终止进行中的事件序列 */
     private abortEpoch: number = 0;
+    /** 当前活跃的事件执行深度（用于支持嵌套事件执行并准确反映执行态） */
+    private activeCount: number = 0;
+
+    get executing(): boolean {
+        return this.activeCount > 0;
+    }
 
     constructor(
         readonly interpreter: AnonTokyoInterpreter,
@@ -74,7 +80,17 @@ export class EventExecutor
     }
 
     @shouldReplay('Executing event should be replayed.')
-    async execute<R = void>(
+    execute<R = void>(
+        events: IGameEventInvocation[],
+        param: IBlockEventParam
+    ): Promise<R> {
+        this.activeCount++;
+        return this.runExecute<R>(events, param).finally(() => {
+            this.activeCount = Math.max(0, this.activeCount - 1);
+        });
+    }
+
+    private async runExecute<R>(
         events: IGameEventInvocation[],
         param: IBlockEventParam
     ): Promise<R> {

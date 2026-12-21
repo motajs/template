@@ -52,7 +52,9 @@ export class EventSetEnemy implements BuiltInFunction<
     name: string = 'setEnemy';
 
     func(param: ISetEnemyEventParam, env: IBlockEventEnv) {
+        let modifiedCode: number | null = null;
         env.state.enemyManager.modifyPrefabAttribute(param.enemy, prefab => {
+            modifiedCode = prefab.code;
             if (param.attr) {
                 for (const key of Object.keys(
                     param.attr
@@ -74,6 +76,24 @@ export class EventSetEnemy implements BuiltInFunction<
             }
             return prefab;
         });
+
+        // 同步刷新当前楼层已实例化的同类怪物，避免修改模板后本层怪物仍保留旧属性
+        if (isNil(modifiedCode)) return;
+        const context = (env.state as Partial<ICoreState>).enemyContext;
+        if (!context) return;
+
+        const targets: { readonly x: number; readonly y: number }[] = [];
+        for (const [loc, view] of context.iterateEnemy()) {
+            if (view.getBaseEnemy().code === modifiedCode) {
+                targets.push({ x: loc.x, y: loc.y });
+            }
+        }
+        for (const loc of targets) {
+            const fresh = env.state.enemyManager.createEnemy(modifiedCode);
+            if (fresh) {
+                context.setEnemyAt(loc, fresh);
+            }
+        }
     }
 }
 

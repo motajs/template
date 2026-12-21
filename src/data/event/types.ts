@@ -43,6 +43,8 @@ export interface IMoveBlockEventParam {
     readonly steps: readonly ObjectMoveStep[];
     /** 是否保留图块的图块事件 */
     readonly keepEvent?: boolean;
+    /** 移动结束后是否保留图块在终点，默认 true；false 时移动完直接移除不覆盖终点图块 */
+    readonly keep?: boolean;
     /** 是否仅在目标位置安全时转回静态图块 */
     readonly safe?: boolean;
     /** 可选每步移动时长（毫秒） */
@@ -68,6 +70,8 @@ export interface IJumpBlockEventParam {
     readonly time?: number;
     /** 是否保留图块的图块事件 */
     readonly keepEvent?: boolean;
+    /** 移动结束后是否保留图块在终点，默认 true；false 时移动完直接移除不覆盖终点图块 */
+    readonly keep?: boolean;
     /** 是否仅在目标位置安全时转回静态图块 */
     readonly safe?: boolean;
     /** 可选目标楼层 id */
@@ -83,6 +87,8 @@ export interface IRemoveBlockEventParam {
     readonly y: number;
     /** 是否一并删除动态图块 */
     readonly dynamic?: boolean;
+    /** 是否同时清除该坐标的点事件 */
+    readonly clearEvent?: boolean;
     /** 可选目标楼层 id */
     readonly floorId?: string;
     /** 可选目标图层别名，默认使用事件层 */
@@ -312,7 +318,9 @@ export interface IInsertEventsEventParam {
     readonly ids: readonly string[];
 }
 
-export type IInsertEventEventParam = Statement[];
+export type IInsertEventEventParam =
+    | Statement[]
+    | { readonly statements: Statement[] };
 
 export interface ITriggerEventParam {
     /** 目标横坐标 */

@@ -10,6 +10,7 @@
     "defaultGround": "ground",
     "ratio": 1,
     "bgm": "bgm.opus",
+    "firstArrive": "sample0:firstArrive",
     "images": [],
     "width": 13,
     "map": {
@@ -22,7 +23,7 @@
             138, 142, 199, 40, 0, 36, 36, 36, 226, 36, 36, 127, 131, 143, 141,
             150, 40, 0, 36, 71, 72, 73, 74, 75, 40, 40, 212, 40, 40, 40, 0, 36,
             65, 66, 67, 68, 70, 0, 0, 189, 0, 0, 0, 89, 36, 36, 36, 208, 36, 36,
-            39, 39, 220, 39, 39, 39, 0, 0, 0, 0, 0, 52, 211, 5, 42, 43, 44, 45,
+            39, 39, 220, 39, 39, 39, 0, 0, 0, 0, 0, 52, 0, 5, 42, 43, 44, 45,
             39, 39, 37, 37, 209, 37, 37, 37, 6, 54, 55, 56, 57, 58, 59, 37, 48,
             49, 50, 51, 53
         ]
@@ -30,5 +31,41 @@
     "layerAlias": {
         "0": "event"
     },
-    "events": {}
+    "events": {
+        "0": {
+            "6": { "0": "sample0:changeFloor_6_0" },
+            "22": { "0": "sample0:afterGetItem_9_1" },
+            "38": { "0": "sample0:afterGetItem_12_2" },
+            "41": { "0": "sample0:npc_2_3" },
+            "47": { "0": "sample0:afterGetItem_8_3" },
+            "49": { "0": "sample0:afterGetItem_10_3" },
+            "51": { "0": "sample0:afterGetItem_12_3" },
+            "60": { "0": "sample0:afterGetItem_8_4" },
+            "61": { "0": "sample0:afterGetItem_9_4" },
+            "62": { "0": "sample0:afterGetItem_10_4" },
+            "63": { "0": "sample0:afterGetItem_11_4" },
+            "64": { "0": "sample0:afterGetItem_12_4" },
+            "67": { "0": "sample0:npc_2_5" },
+            "80": { "0": "sample0:afterBattle_2_6" },
+            "88": { "0": "sample0:afterOpenDoor_10_6" },
+            "99": { "0": "sample0:afterGetItem_8_7" },
+            "102": { "0": "sample0:afterGetItem_11_7" },
+            "103": { "0": "sample0:afterGetItem_12_7" },
+            "106": { "0": "sample0:npc_2_8" },
+            "115": { "0": "sample0:afterGetItem_11_8" },
+            "116": { "0": "sample0:afterGetItem_12_8" },
+            "117": { "0": "sample0:afterBattle_0_9" },
+            "127": { "0": "sample0:npc_10_9" },
+            "132": { "0": "sample0:npc_2_10" },
+            "142": { "0": "sample0:npc_12_10" },
+            "143": { "0": "sample0:changeFloor_0_11" },
+            "152": { "0": "sample0:npc_9_11" },
+            "156": { "0": "sample0:changeFloor_0_12" },
+            "159": { "0": "sample0:changeFloor_3_12" },
+            "160": { "0": "sample0:changeFloor_4_12" },
+            "161": { "0": "sample0:changeFloor_5_12" },
+            "162": { "0": "sample0:changeFloor_6_12" },
+            "167": { "0": "sample0:afterOpenDoor_11_12" }
+        }
+    }
 }

@@ -1,0 +1,78 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "sample2:npc_1_10": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "大怪物当前暂未接入专属逻辑，后续版本会继续补充。"
+                }
+            }
+        ]
+    },
+    "sample2:npc_2_5": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "大怪物当前暂未接入专属逻辑，后续版本会继续补充。"
+                }
+            }
+        ]
+    },
+    "sample2:npc_9_5": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "text": "大怪物当前暂未接入专属逻辑，后续版本会继续补充。"
+                }
+            }
+        ]
+    },
+    "sample2:changeFloor_6_10": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample1",
+                    "x": 5,
+                    "y": 5
+                }
+            }
+        ]
+    },
+    "sample2:changeFloor_7_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample2",
+                    "x": 6,
+                    "y": 10
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,8 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "game-start": {
+        "trigger": "None",
+        "statements": []
+    }
+}

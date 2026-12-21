@@ -11,6 +11,7 @@ import {
     IUnloadEquipEventParam,
     IUseItemEventParam
 } from './types';
+import { changeFloorWithEvents } from '../hero/floor';
 import { runEventTask } from './utils';
 
 export class EventMoveHero implements BuiltInFunction<
@@ -124,12 +125,25 @@ export class EventChangeFloor implements BuiltInFunction<
 
         const face =
             param.direction ?? env.state.hero.location.mover.faceDirection;
-        await env.state.hero.changeFloor({
-            target,
-            x: param.x,
-            y: param.y,
-            face
-        });
+        const triggerSource =
+            env.map && env.triggerLocator
+                ? {
+                      floorId: env.map.floorId,
+                      x: env.triggerLocator.x,
+                      y: env.triggerLocator.y
+                  }
+                : undefined;
+        await changeFloorWithEvents(
+            env.state,
+            env.system,
+            {
+                target,
+                x: param.x,
+                y: param.y,
+                face
+            },
+            triggerSource
+        );
     }
 }
 

@@ -16,6 +16,7 @@ import {
 } from './types';
 import { isNil } from 'lodash-es';
 import { logger } from '@motajs/common';
+import { openDoorWithEvents } from '../hero/door';
 import {
     getPossibleLayer,
     runEventTask,
@@ -85,8 +86,10 @@ export class EventMoveBlock implements BuiltInFunction<
         const controller = dynamic.mover.start();
         if (!controller) return;
 
-        const task = controller.onEnd.then(() => {
-            if (param.safe) {
+        const task = controller.onEnd.then(async () => {
+            if (param.keep === false) {
+                await layer.deleteDynamic(dynamic);
+            } else if (param.safe) {
                 layer.transferToStaticIfSafe(dynamic, keepEvent);
             } else {
                 layer.transferToStatic(dynamic, keepEvent);
@@ -118,8 +121,10 @@ export class EventJumpBlock implements BuiltInFunction<
         const controller = dynamic.mover.start();
         if (!controller) return;
 
-        const task = controller.onEnd.then(() => {
-            if (param.safe) {
+        const task = controller.onEnd.then(async () => {
+            if (param.keep === false) {
+                await layer.deleteDynamic(dynamic);
+            } else if (param.safe) {
                 layer.transferToStaticIfSafe(dynamic, keepEvent);
             } else {
                 layer.transferToStatic(dynamic, keepEvent);
@@ -146,6 +151,9 @@ export class EventRemoveBlock implements BuiltInFunction<
         }
 
         layer.removeBlock(param.x, param.y);
+        if (param.clearEvent) {
+            layer.event(param.x, param.y)?.clear();
+        }
     }
 }
 
@@ -173,7 +181,18 @@ export class EventOpenDoor implements BuiltInFunction<
         const layer = getPossibleLayer(env, param.floorId);
         if (!layer || !layer.inMap(param.x, param.y)) return;
 
-        return runEventTask(env, layer.openDoor(param.x, param.y), param.async);
+        return runEventTask(
+            env,
+            openDoorWithEvents(
+                env.state,
+                env.system,
+                layer,
+                param.x,
+                param.y,
+                false
+            ).then(() => void 0),
+            param.async
+        );
     }
 }
 
