@@ -244,7 +244,7 @@ export class CombatFlow<TEnemy, THero>
 
         const view = this.context.getViewByComputed(enemy);
         // 如果能查询到怪物视图，直接走 battle 流程
-        if (view) return this.battle(view);
+        if (view) return this.battle(view, force);
         else {
             // 否则走单独的流程
             const handler = this.createHandler(enemy, null, force);

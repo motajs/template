@@ -512,6 +512,14 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         }
     }
 
+    stopAnimate(): void {
+        for (const v of this.entities) {
+            v.animating = false;
+            v.animateFrame = 0;
+            v.block.useSpecifiedFrame(0);
+        }
+    }
+
     async move(direction: FaceDirection, time: number): Promise<void> {
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;

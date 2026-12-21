@@ -148,6 +148,11 @@ export interface IMapHeroRenderer extends ISaveableContent<IMapHeroRendererSave>
     getHeroVisualPos(): { readonly x: number; readonly y: number } | null;
 
     /**
+     * 暂停勇士及跟随者的行走帧动画并恢复至站立帧（不中断已有位移动画）
+     */
+    stopAnimate(): void;
+
+    /**
      * 摧毁这个勇士渲染器，释放相关资源
      */
     destroy(): void;
@@ -186,6 +191,27 @@ export interface IMapDoorRenderer {
 
     /**
      * 摧毁这个门动画渲染器，释放相关资源
+     */
+    destroy(): void;
+}
+
+export interface IMapDynamicTileRenderer {
+    /** 当前绑定的地图图层 */
+    readonly layer: IMapLayer | null;
+
+    /**
+     * 切换当前绑定的地图图层，自动解绑旧图层钩子并绑定新图层钩子
+     * @param layer 目标图层，`null` 表示仅解绑
+     */
+    bindLayer(layer: IMapLayer | null): void;
+
+    /**
+     * 判断当前是否存在正在执行移动动画的动态图块
+     */
+    isMoving(): boolean;
+
+    /**
+     * 摧毁这个动态图块渲染器，释放相关资源
      */
     destroy(): void;
 }

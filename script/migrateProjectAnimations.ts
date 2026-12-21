@@ -192,8 +192,8 @@ function convertLegacyAnimationToV2(raw: ILegacyAnimationJson): Buffer {
         for (const obj of frameObjs) {
             const mappedIdx = indexMap.get(obj[0]);
             if (mappedIdx === undefined) continue;
-            const x = obj[1] / legacyRatio;
-            const y = obj[2] / legacyRatio;
+            const x = obj[1];
+            const y = obj[2];
             const scale = Math.max(1, obj[3] ?? 100);
             const opacity = Math.min(255, Math.max(0, obj[4] ?? 255));
             const tuple: number[] = [mappedIdx, x, y, scale, opacity];
@@ -214,7 +214,7 @@ function convertLegacyAnimationToV2(raw: ILegacyAnimationJson): Buffer {
     });
 
     const meta: IV2Meta = {
-        ratio: 1 / legacyRatio,
+        ratio: legacyRatio,
         blend: raw.blend === 1 ? 1 : 0,
         bitmaps: packed.bitmaps,
         frame: v2Frames

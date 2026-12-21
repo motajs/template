@@ -11,6 +11,7 @@ import { ISaveSystem } from './save';
 import { ITextureManager } from './material';
 import {
     IMapDoorRenderer,
+    IMapDynamicTileRenderer,
     IMapHeroRenderer,
     IMapRenderer,
     IMapTextManager
@@ -50,6 +51,8 @@ export interface IClientBase extends ICoreState {
     readonly expandMapRenderer: IMapRenderer;
     /** 主地图门渲染器 */
     readonly doorRenderer: IMapDoorRenderer;
+    /** 主地图动态图块渲染器 */
+    readonly dynamicTileRenderer: IMapDynamicTileRenderer;
     /** 主地图勇士渲染器 */
     readonly heroRenderer: IMapHeroRenderer;
     /** 主地图文字管理器（用于地图显伤等地图附着文字） */

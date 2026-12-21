@@ -1,4 +1,6 @@
 import { IClientCore } from '@user/client-modules';
+import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
+import { ClientCombatHooks, ClientMapDamageHooks } from './combat';
 import { ClientFloorChangeHooks } from './floor';
 import { ClientHeroItemHooks } from './item';
 import { ClientMapDamageDisplay } from './damage';
@@ -10,16 +12,40 @@ import { ClientMapDamageDisplay } from './damage';
  */
 export function initializeClientHooks(state: IClientCore): () => void {
     // 切层钩子需先于显伤注册，确保主地图渲染器先完成分块重建，再刷新地图显伤
-    const floorHook = state.hero.location.addHook(
-        new ClientFloorChangeHooks(state)
-    );
+    const floorHooks = new ClientFloorChangeHooks(state);
+    floorHooks.init();
+    const floorHook = state.hero.location.addHook(floorHooks);
     const itemHook = state.hero.items.addHook(new ClientHeroItemHooks(state));
+    const combatHook = state.combat.addHook(new ClientCombatHooks(state));
+    const dataPlugin =
+        state.getDataPlugin<IDataMainPlugin>(MAIN_DATA_PLUGIN_ID);
+    const mapDamageHook = dataPlugin
+        ? dataPlugin.plugin.mapDamageTrigger.addHook(
+              new ClientMapDamageHooks(state)
+          )
+        : null;
     const damageDisplay = new ClientMapDamageDisplay(state);
     damageDisplay.init();
+    // 任意匹配的地图事件开始执行时，将勇士行走动画重置为站立帧，避免事件阻塞期间原地踏步
+    const executorHook = state.eventSystem.executor.addHook({
+        onBeforeExecuteEvent(events) {
+            const hasExecutable = events.some(inv => {
+                const ev = state.eventStore.getEvent(inv.id);
+                return !!ev && ev.trigger === inv.env.trigger;
+            });
+            if (hasExecutable) {
+                state.heroRenderer.stopAnimate();
+            }
+        }
+    });
 
     return () => {
         floorHook.unload();
+        floorHooks.destroy();
         itemHook.unload();
+        combatHook.unload();
+        mapDamageHook?.unload();
+        executorHook.unload();
         damageDisplay.destroy();
     };
 }

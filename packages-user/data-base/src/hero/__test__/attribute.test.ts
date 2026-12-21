@@ -133,10 +133,20 @@ describe('HeroAttribute base and final values', () => {
     // 验证无修饰器时基础属性变化同步反映到最终属性（#06-05-1）
     it('reflects base-only changes without any modifier', () => {
         const attribute = createAttribute();
+        const updates: [string, unknown][] = [];
+        attribute.addHook({
+            onUpdateAttribute: (name, value) => {
+                updates.push([String(name), value]);
+            }
+        });
         attribute.set('hp', 40);
         attribute.add('hp', 5);
 
         expect(attribute.getFinalAttribute('hp')).toBe(45);
+        expect(updates).toEqual([
+            ['hp', 40],
+            ['hp', 45]
+        ]);
     });
 
     // 验证未挂载修饰器时 getModifiers 返回空且 getModifierIndex 返回 -1

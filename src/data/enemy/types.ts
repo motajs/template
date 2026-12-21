@@ -1,3 +1,6 @@
+import { IHookable, IHookBase, ITileLocator } from '@motajs/common';
+import { IMapDamageInfo } from '@user/data-system';
+
 export const enum MapDamageType {
     /** 未知伤害 */
     Unknown,
@@ -11,9 +14,23 @@ export const enum MapDamageType {
     Between
 }
 
+export interface IMapDamageTriggerHooks extends IHookBase {
+    /**
+     * 当勇士触发地图伤害时调用（位于扣血与位移效果执行之前）
+     * @param damage 本次触发的合并地图伤害信息
+     * @param location 勇士当前位置
+     */
+    onTriggerMapDamage?(
+        damage: Readonly<IMapDamageInfo>,
+        location: Readonly<ITileLocator>
+    ): void;
+}
+
 export interface IEnemyInitializationReturns {
     /** 虚弱处理对象 */
     readonly weak: ICombatWeakHandler;
+    /** 地图伤害触发事件源 */
+    readonly mapDamageTrigger: IHookable<IMapDamageTriggerHooks>;
 }
 
 export interface ICombatWeakHandler {

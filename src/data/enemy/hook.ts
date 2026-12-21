@@ -1,5 +1,6 @@
-import { IHookController } from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
+    HeroMoveCode,
     IGameMap,
     IHeroAttributeHooks,
     IHeroLocation,
@@ -27,7 +28,11 @@ import {
     IPathfindingSystem,
     IPathfindingSystemHooks
 } from '@user/data-system';
-import { ICombatWeakHandler, MapDamageType } from './types';
+import {
+    ICombatWeakHandler,
+    IMapDamageTriggerHooks,
+    MapDamageType
+} from './types';
 import { isNil } from 'lodash-es';
 import { ISpecial19Value } from './special';
 
@@ -39,8 +44,19 @@ const mapDamageTypeString: Record<number, string> = {
     [MapDamageType.Unknown]: '地图'
 };
 
-export class EnemyMoveHooks implements IObjectMoverHooks<IHeroLocation> {
-    constructor(readonly state: ICoreState) {}
+export class EnemyMoveHooks
+    extends Hookable<IMapDamageTriggerHooks>
+    implements IObjectMoverHooks<IHeroLocation>
+{
+    constructor(readonly state: ICoreState) {
+        super();
+    }
+
+    protected createController(
+        hook: Partial<IMapDamageTriggerHooks>
+    ): IHookController<IMapDamageTriggerHooks> {
+        return new HookController(this, hook);
+    }
 
     /**
      * 处理中毒效果
@@ -74,21 +90,31 @@ export class EnemyMoveHooks implements IObjectMoverHooks<IHeroLocation> {
     /**
      * 处理地图伤害
      * @param location 勇士位置对象
+     * @param mover 勇士移动器
      */
-    private async handleMapDamage(location: IHeroLocation) {
+    private async handleMapDamage(
+        location: IHeroLocation,
+        mover: IHeroMover<IHeroLocation>
+    ) {
         if (isNil(location.floorId)) return;
+        const config = mover.getConfig();
+        // 忽略地形时跳过地图伤害与位移效果
+        if (config.ignoreTerrain) return;
 
         const context = this.state.enemyContext;
         const mapDamage = context.getMapDamage();
         if (!mapDamage) return;
         const damage = mapDamage.getReducedDamage(location);
         if (!damage) return;
+        this.forEachHook(hook => hook.onTriggerMapDamage?.(damage, location));
         const hero = this.state.hero.getModifiableAttribute();
-        // 首先掉血
-        hero.add('hp', -damage.damage);
-        this.state.emitTip(
-            `玩家受到${mapDamageTypeString[damage.type]}伤害${damage.damage}点`
-        );
+        // 首先掉血（纯捕捉等 0 伤效果不弹出扣血提示）
+        if (damage.damage > 0) {
+            hero.add('hp', -damage.damage);
+            this.state.emitTip(
+                `玩家受到${mapDamageTypeString[damage.type]}伤害${damage.damage}点`
+            );
+        }
 
         // 获取朝向处理工具，用于处理位移技能
         const handler = this.state.faceManager.get(FaceGroup.Dir8);
@@ -99,45 +125,50 @@ export class EnemyMoveHooks implements IObjectMoverHooks<IHeroLocation> {
         const event = map.eventLayer;
         if (!event) return;
 
-        const movings: Promise<unknown>[] = [];
+        const repulseMoves: Promise<unknown>[] = [];
 
-        // 阻击效果
+        // 阻击效果：怪物向远离勇士方向后退一格，仅当目标格在地图内且事件层为空时后退
         for (const repulse of damage.extra.repulse) {
+            if (event.getBlock(repulse.x, repulse.y) <= 0) continue;
             const dx = location.x - repulse.x;
             const dy = location.y - repulse.y;
+            const targetX = repulse.x - dx;
+            const targetY = repulse.y - dy;
+            if (!event.inMap(targetX, targetY)) continue;
+            if (event.getBlock(targetX, targetY) !== 0) continue;
             const dir = handler.dirOf(-dx, -dy);
-            const next = event.getTile(
-                location.x + dx * 2,
-                location.y + dy * 2
-            );
-            // 身后有东西就无法后退无法后退
-            if (next) continue;
-            movings.push(
+            repulseMoves.push(
                 event.moveBlock(repulse.x, repulse.y, dir, 1, 200, true)
             );
         }
 
-        // 捕捉效果
+        if (repulseMoves.length > 0) {
+            await Promise.all(repulseMoves);
+        }
+
+        // 捕捉效果：按顺序拉近并强制战斗，避免多只捕捉怪并发交错结算
         for (const cat of damage.extra.catch) {
             const view = context.getEnemyByLocator(cat);
             if (!view) continue;
-            const computed = view.getComputedEnemy();
+            const heroTileOccupied =
+                event.getBlock(location.x, location.y) !== 0;
+            if (heroTileOccupied) {
+                await this.state.combat.battle(view, true);
+                continue;
+            }
             const dx = location.x - cat.x;
             const dy = location.y - cat.y;
             const dir = handler.dirOf(dx, dy);
-            const moving = event
-                .moveBlock(cat.x, cat.y, dir, 1, 200, true)
-                .then(() => {
-                    return this.state.combat.battleComputed(computed);
-                });
-            movings.push(moving);
+            await event.moveBlock(cat.x, cat.y, dir, 1, 200, true);
+            const movedView = context.getEnemyByLoc(location.x, location.y);
+            if (movedView) {
+                await this.state.combat.battle(movedView, true);
+            }
         }
-
-        await Promise.all(movings);
     }
 
     async onStepEnd(
-        _code: number,
+        code: number,
         step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation,
         mover: IObjectMover<IHeroLocation>
@@ -146,11 +177,14 @@ export class EnemyMoveHooks implements IObjectMoverHooks<IHeroLocation> {
         if (tile.state !== this.state) return;
         // 检查移动器是否为勇士移动器
         if (mover !== this.state.hero.location.mover) return;
+        // 仅在实际迈步成功时结算中毒与地图伤害，撞墙或撞怪停在原地时不重复触发
+        if (code !== HeroMoveCode.Step) return;
 
+        const heroMover = mover as IHeroMover<IHeroLocation>;
         // 处理中毒
-        this.handlePoison(step, mover as IHeroMover<IHeroLocation>);
+        this.handlePoison(step, heroMover);
 
-        await this.handleMapDamage(tile);
+        await this.handleMapDamage(tile, heroMover);
     }
 }
 
@@ -213,6 +247,7 @@ export class EnemyCombatHooks
         // 需要填写负数才能使勇士属性降低
         this.weakAtkModifier.setValue(-value);
         this.weakDefModifier.setValue(-value);
+        this.state.flags.setFieldValue('weak', value > 0);
     }
 
     getWeakValue(): number {
@@ -267,9 +302,11 @@ export class EnemyCombatHooks
 
         // 处理重生属性
         if (info.handler.enemy.hasSpecial(21)) {
-            const field = this.state.flags.getFieldValueDefaults<
-                Map<string, [number, number, number][]>
-            >('rebirth', new Map());
+            const field = this.state.flags
+                .getOrInsert<
+                    Map<string, [number, number, number][]>
+                >('rebirth', new Map())
+                .get();
 
             // 如果战斗不发生在任何地图，或者不存在坐标，那么不计入重生
             if (isNil(info.handler.context.floor) || !info.handler.locator) {
@@ -395,7 +432,7 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
         });
     }
 
-    onSetFloor(map: IGameMap | null): void {
+    onSetFloor(map: IGameMap | null, silent: boolean = false): void {
         if (this.layerHook) {
             this.layerHook.unload();
             this.layerHook = null;
@@ -408,8 +445,10 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
         // 判断状态对象
         if (map.state !== this.state) return;
 
-        // 处理重生，需在扫描怪物上下文前执行以纳入重生怪物
-        this.handleRebirth(map);
+        // 处理重生，需在扫描怪物上下文前执行以纳入重生怪物；读档或重置引起的静默切层不触发重生
+        if (!silent) {
+            this.handleRebirth(map);
+        }
 
         // 同步当前楼层怪物到上下文并监听后续图块变更
         this.syncMap(map);

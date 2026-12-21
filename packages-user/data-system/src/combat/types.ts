@@ -964,9 +964,11 @@ export interface ICombatFlow<TEnemy, THero>
     /**
      * 与指定怪物战斗
      * @param enemy 计算后怪物对象
+     * @param force 是否为强制战斗，默认为 `false`。强制战斗下，不再有战败保护
      */
     battleComputed(
-        enemy: IReadonlyEnemy<TEnemy>
+        enemy: IReadonlyEnemy<TEnemy>,
+        force?: boolean
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null>;
 
     /**

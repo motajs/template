@@ -724,7 +724,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
 
         this.moving = true;
         const moving = this.moveProgress(queue, controller);
-        moving.then(() => {
+        moving.finally(() => {
             this.moving = false;
             controller.done = true;
             resolve();

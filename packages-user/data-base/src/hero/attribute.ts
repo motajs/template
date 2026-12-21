@@ -66,7 +66,9 @@ export class HeroAttribute<THero>
         const modifierList = this.modifier.get(name);
         if (!modifierList) {
             // 无修饰器时 final 与 base 保持同值
-            this.finalAttribute[name] = this.attribute[name];
+            const value = this.attribute[name];
+            this.finalAttribute[name] = value;
+            this.forEachHook(hook => hook.onUpdateAttribute?.(name, value));
             return;
         }
 
