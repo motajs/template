@@ -58,7 +58,13 @@ const confirmBoxProps = {
         'color',
         'border',
         'freshScope',
-        'state'
+        'state',
+        'loc',
+        'anc',
+        'x',
+        'y',
+        'width',
+        'height'
     ],
     emits: ['no', 'yes']
 } satisfies SetupComponentOptions<
@@ -170,7 +176,7 @@ export const ConfirmBox = defineComponent<
     key.implement('@common/select-right', () => void (selected.value = false));
 
     return () => (
-        <container loc={loc.value}>
+        <container loc={loc.value} anc={props.anc}>
             <Background
                 loc={[0, 0, width.value, height.value]}
                 winskin={props.winskin}
@@ -282,7 +288,13 @@ const choicesProps = {
         'pad',
         'interval',
         'selected',
-        'freshScope'
+        'freshScope',
+        'loc',
+        'anc',
+        'x',
+        'y',
+        'width',
+        'height'
     ],
     emits: ['choose']
 } satisfies SetupComponentOptions<
@@ -368,7 +380,7 @@ export const Choices = defineComponent<
     /** 正文内容的顶部纵坐标 */
     const contentY = computed(() => {
         if (hasTitle.value) {
-            return pad.value * 2 + titleHeight.value;
+            return pad.value + titleHeight.value + pad.value / 2;
         } else {
             return pad.value;
         }
@@ -392,8 +404,12 @@ export const Choices = defineComponent<
         }
         return y;
     });
-    /** 选择项的最大高度 */
-    const choicesMaxHeight = computed(
+    /** 不显示分页栏时，选择项区域可用的最大高度 */
+    const choicesSinglePageMaxHeight = computed(
+        () => maxHeight.value - choicesY.value - pad.value
+    );
+    /** 显示分页栏时，选择项区域可用的最大高度 */
+    const choicesPagedMaxHeight = computed(
         () =>
             maxHeight.value -
             choicesY.value -
@@ -402,9 +418,16 @@ export const Choices = defineComponent<
             8
     );
     /** 每页的选择项数量 */
-    const choiceCountPerPage = computed(() =>
-        Math.max(Math.floor(choicesMaxHeight.value / choiceHeight.value), 1)
-    );
+    const choiceCountPerPage = computed(() => {
+        const totalHeight = props.choices.length * choiceHeight.value;
+        if (totalHeight <= choicesSinglePageMaxHeight.value) {
+            return Math.max(props.choices.length, 1);
+        }
+        return Math.max(
+            Math.floor(choicesPagedMaxHeight.value / choiceHeight.value),
+            1
+        );
+    });
     /** 页码数 */
     const pages = computed(() =>
         Math.ceil(props.choices.length / choiceCountPerPage.value)
@@ -538,9 +561,9 @@ export const Choices = defineComponent<
     }
 
     return () => (
-        <container loc={boxLoc.value} nocache>
+        <container loc={boxLoc.value} anc={props.anc} nocache>
             <Background
-                loc={[0, 0, props.width, boxHeight.value]}
+                loc={[0, 0, width.value, boxHeight.value]}
                 winskin={props.winskin}
                 color={props.color ?? '#333'}
                 border={props.border}

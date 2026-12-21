@@ -1126,14 +1126,16 @@ export class TextContentParser {
                 if (!manager) break;
                 const data = manager.tile(node.icon);
                 if (!data) break;
-                const { width, height } = data.texture;
+                const frameWidth =
+                    data.offset > 0 ? data.offset : data.texture.width;
+                const height = data.texture.height;
                 const scale = node.fontSize / height;
                 const block: ITextContentIconBlock = {
                     type: TextContentType.Icon,
                     raw: node.raw,
                     icon: node.icon,
                     renderable: data,
-                    width: width * scale,
+                    width: frameWidth * scale,
                     height: height * scale
                 };
                 return block;

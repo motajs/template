@@ -220,10 +220,24 @@ export const TextContent = defineComponent<
                 }
                 case TextContentType.Icon: {
                     const { renderable: r, x: dx, y: dy, width, height } = data;
-                    const w = r.offset;
-                    const h = data.height;
-                    const source = r.texture.source;
-                    ctx.drawImage(source, 0, 0, w, h, dx, dy, width, height);
+                    const frameWidth =
+                        r.offset > 0 ? r.offset : r.texture.width;
+                    const frame = r.defaultFrame < 0 ? 0 : r.defaultFrame;
+                    const frameRenderable = r.texture.render();
+                    const sx = frameRenderable.rect.x + frameWidth * frame;
+                    const sy = frameRenderable.rect.y;
+                    const sh = frameRenderable.rect.h;
+                    ctx.drawImage(
+                        frameRenderable.source,
+                        sx,
+                        sy,
+                        frameWidth,
+                        sh,
+                        dx,
+                        dy,
+                        width,
+                        height
+                    );
                     break;
                 }
             }
@@ -326,6 +340,7 @@ const textboxOptions = {
         'typer',
         'icon',
         'loc',
+        'anc',
         'x',
         'y',
         'width',
@@ -434,7 +449,7 @@ export const Textbox = defineComponent<
     });
 
     return () => (
-        <container loc={loc.value} nocache>
+        <container loc={loc.value} anc={props.anc} nocache>
             <container
                 hidden={!hasTitle.value}
                 zIndex={10}

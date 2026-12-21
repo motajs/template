@@ -3,7 +3,11 @@ import { SetupComponentOptions } from '@motajs/system';
 import { computed, defineComponent, inject, markRaw } from 'vue';
 import { IMaterialFramedData, ITextureManager } from '../material';
 import { isNil } from 'lodash-es';
-import { ElementLocator, ITexture, TextureRowAnimater } from '@motajs/render';
+import {
+    ElementLocator,
+    ITexture,
+    TextureColumnAnimater
+} from '@motajs/render';
 
 export interface IIconProps extends DefaultProps {
     /** 当前显示的图标 */
@@ -33,7 +37,7 @@ const iconProps = {
 } satisfies SetupComponentOptions<IIconProps>;
 
 export const Icon = defineComponent<IIconProps>(props => {
-    const animater = markRaw(new TextureRowAnimater());
+    const animater = markRaw(new TextureColumnAnimater());
     const defaultMaterials = inject<ITextureManager | null>(
         '@default/materials',
         null
@@ -106,6 +110,8 @@ export const Icon = defineComponent<IIconProps>(props => {
                     texture={texture.value}
                     animater={animater}
                     param={data.value?.frames}
+                    interval={400}
+                    cycled
                     loc={innerLoc.value}
                     anc={[0.5, 0.5]}
                     anti={antiAliasing.value}

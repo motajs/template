@@ -13,7 +13,7 @@ export class TextureRowAnimater implements ITextureAnimater<number> {
         for (let i = 0; i < frames; i++) {
             const renderable: ITextureRenderable = {
                 source: texture.source,
-                rect: texture.clampRect({ x: i * w + ox, y: oy, w, h })
+                rect: texture.clampRect({ x: ox, y: i * h + oy, w, h })
             };
             yield renderable;
         }
@@ -29,7 +29,7 @@ export class TextureRowAnimater implements ITextureAnimater<number> {
         while (true) {
             const renderable: ITextureRenderable = {
                 source: texture.source,
-                rect: texture.clampRect({ x: i * w + ox, y: oy, w, h })
+                rect: texture.clampRect({ x: ox, y: i * h + oy, w, h })
             };
             yield renderable;
             i++;

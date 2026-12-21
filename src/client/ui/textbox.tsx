@@ -3,6 +3,7 @@ import { DefaultProps } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
 import { IClientCore } from '@user/client-modules';
 import {
+    IClientBase,
     IGameUIPropsBase,
     TextboxProps,
     TextContentTyper,
@@ -66,6 +67,49 @@ let modalCodeCounter = 100;
 /** 当前要求隐藏 mainUIController 暗色背景的遮罩引用计数 */
 let hiddenBackCount = 0;
 
+interface ITextboxQueueState {
+    /** 串行队列尾部的 Promise */
+    tail: Promise<void>;
+    /** 当前挂起（含正在展示与排队等待）的模态文本框数量 */
+    pending: number;
+    /** 队列代次，调用 clearTextboxQueue 时递增，丢弃尚未打开的排队弹窗 */
+    epoch: number;
+}
+
+/** 按客户端实例隔离的模态文本框串行队列 */
+const textboxQueues = new WeakMap<IClientBase, ITextboxQueueState>();
+
+function getTextboxQueue(state: IClientBase): ITextboxQueueState {
+    const existing = textboxQueues.get(state);
+    if (existing) return existing;
+    const created: ITextboxQueueState = {
+        tail: Promise.resolve(),
+        pending: 0,
+        epoch: 0
+    };
+    textboxQueues.set(state, created);
+    return created;
+}
+
+/**
+ * 判断当前是否存在正在显示或排队等待显示的模态文本框
+ * @param state 客户端状态对象
+ */
+export function hasActiveTextbox(state: IClientBase): boolean {
+    const queue = textboxQueues.get(state);
+    return !!queue && queue.pending > 0;
+}
+
+/**
+ * 清空指定客户端上尚未打开的模态文本框队列（用于重开/胜利/失败回标题时防止残余弹窗弹出）
+ * @param state 客户端状态对象
+ */
+export function clearTextboxQueue(state: IClientBase): void {
+    const queue = textboxQueues.get(state);
+    if (!queue) return;
+    queue.epoch++;
+}
+
 /**
  * 模态文本框的输入拦截遮罩，挂载在 mainUIController 上：
  * 与其余 UI 共享同一套 Vue 挂载生命周期与 useKey 按键作用域栈，避免跨控制器栈错位。
@@ -118,12 +162,9 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
 export const TextboxMaskUI = new GameUI('textbox-mask', TextboxMask);
 
 /**
- * 通过 state.mainTextboxManager 以阻塞模态方式展示一个文本框，
- * 打字进行中确认会立即显示全文，打字结束后确认或点击任意位置关闭并兑现 Promise。
- * @param state 客户端核心状态对象
- * @param options 文本框展示配置
+ * 打开单个模态文本框并等待其关闭（内部实现，调用方需通过 `showTextbox` 串行队列进入）
  */
-export function showTextbox(
+function openModalTextbox(
     state: IClientCore,
     options: IShowTextboxOptions
 ): Promise<void> {
@@ -131,9 +172,14 @@ export function showTextbox(
         code: explicitCode,
         hideBackground,
         autoCloseTime,
+        loc,
+        anc,
         ...rest
     } = options;
     const code = explicitCode ?? modalCodeCounter++;
+
+    // 弹出对话框时将勇士切回站立帧，避免移动途中触发事件导致原地持续踏步
+    state.heroRenderer?.stopAnimate();
 
     // 若外部复用同一 code，先移除旧实例以确保使用最新参数重建
     if (explicitCode !== void 0) {
@@ -151,8 +197,6 @@ export function showTextbox(
     );
 
     const textboxProps: TextboxProps = {
-        loc: DEFAULT_BOX_LOC,
-        anc: DEFAULT_BOX_ANC,
         winskin: 'winskin.png',
         titleFont: DEFAULT_TITLE_FONT,
         titleFill: 'gold',
@@ -160,6 +204,8 @@ export function showTextbox(
         padding: 12,
         materials: state.materials,
         ...rest,
+        loc: loc ?? DEFAULT_BOX_LOC,
+        anc: anc ?? DEFAULT_BOX_ANC,
         typer
     };
 
@@ -230,4 +276,31 @@ export function showTextbox(
             scheduleAutoClose();
         }
     });
+}
+
+/**
+ * 通过 state.mainTextboxManager 以串行阻塞模态方式展示一个文本框：
+ * 若已有模态文本框打开，新调用会排队等待前一个关闭后再依次展示，避免多个弹窗重叠；
+ * 打字进行中确认会立即显示全文，打字结束后确认或点击任意位置关闭并兑现 Promise。
+ * @param state 客户端核心状态对象
+ * @param options 文本框展示配置
+ */
+export function showTextbox(
+    state: IClientCore,
+    options: IShowTextboxOptions
+): Promise<void> {
+    const queue = getTextboxQueue(state);
+    const epoch = queue.epoch;
+    queue.pending++;
+
+    const task = queue.tail.then(async () => {
+        if (queue.epoch !== epoch) return;
+        await openModalTextbox(state, options);
+    });
+
+    const settled = task.finally(() => {
+        queue.pending = Math.max(0, queue.pending - 1);
+    });
+    queue.tail = settled.catch(() => void 0);
+    return settled;
 }

@@ -60,7 +60,7 @@ export const CENTER_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT];
 //#region 通用配置
 
 /** 弹框的宽度，使用在内置 UI 与组件中，包括确认框、选择框、等待框等 */
-export const POP_BOX_WIDTH = MAP_WIDTH / 2;
+export const POP_BOX_WIDTH = 280;
 /** 默认字体 */
 export const DEFAULT_FONT = new Font('Verdana', 16);
 /** 显伤字体 */

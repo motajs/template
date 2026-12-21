@@ -165,6 +165,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                 case 'exp':
                     exp.value = value as number;
                     break;
+                case 'level':
+                    lv.value = value as number;
+                    break;
             }
         }
     };
@@ -209,23 +212,23 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     // Flag 需要每个 Flag 写一个专门的监听钩子，如下面三个示例
 
     /** 中毒属性监听钩子 */
-    const poisonHook: IFlagCommonFieldHooks<boolean> = {
+    const poisonHook: IFlagCommonFieldHooks<unknown> = {
         onSetValue(value) {
-            poison.value = value;
+            poison.value = Boolean(value);
         }
     };
 
     /** 衰弱属性监听钩子 */
-    const weakHook: IFlagCommonFieldHooks<boolean> = {
+    const weakHook: IFlagCommonFieldHooks<unknown> = {
         onSetValue(value) {
-            weak.value = value;
+            weak.value = Boolean(value);
         }
     };
 
     /** 诅咒属性监听钩子 */
-    const curseHook: IFlagCommonFieldHooks<boolean> = {
+    const curseHook: IFlagCommonFieldHooks<unknown> = {
         onSetValue(value) {
-            curse.value = value;
+            curse.value = Boolean(value);
         }
     };
 
@@ -234,15 +237,36 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         onInsertField(key, field) {
             switch (key) {
                 case 'poison':
+                    poison.value = Boolean(field.get());
                     field.addHook(poisonHook);
                     break;
                 case 'weak':
+                    weak.value = Boolean(field.get());
                     field.addHook(weakHook);
                     break;
                 case 'curse':
+                    curse.value = Boolean(field.get());
                     field.addHook(curseHook);
                     break;
             }
+        },
+        onDeleteField(key) {
+            switch (key) {
+                case 'poison':
+                    poison.value = false;
+                    break;
+                case 'weak':
+                    weak.value = false;
+                    break;
+                case 'curse':
+                    curse.value = false;
+                    break;
+            }
+        },
+        onClearFields() {
+            poison.value = false;
+            weak.value = false;
+            curse.value = false;
         }
     };
 
@@ -269,6 +293,21 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         hero.addHook(heroAttrHook);
         p.state.hero.items.addHook(heroItemsHook);
         p.state.flags.addHook(flagHook);
+        const poisonField = p.state.flags.getField('poison');
+        if (poisonField) {
+            poison.value = Boolean(poisonField.get());
+            poisonField.addHook(poisonHook);
+        }
+        const weakField = p.state.flags.getField('weak');
+        if (weakField) {
+            weak.value = Boolean(weakField.get());
+            weakField.addHook(weakHook);
+        }
+        const curseField = p.state.flags.getField('curse');
+        if (curseField) {
+            curse.value = Boolean(curseField.get());
+            curseField.addHook(curseHook);
+        }
         p.state.hero.location.addHook(locationHook);
         p.state.replaySystem.addHook(replayHook);
     });
