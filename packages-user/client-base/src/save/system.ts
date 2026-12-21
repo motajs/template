@@ -163,7 +163,7 @@ export class SaveSystem implements ISaveSystem {
         const data = state.saveState(this.commonSaveLevel);
         const table = this.db.table<ISaveRecord, number>('saves');
         await table.put({ id, compression: this.commonSaveLevel, data });
-        await this.setGlobal('lastSlot', id);
+        await this.setLastSlot(id);
         performance.mark('save-mark-end');
         const dt = performance.measure('save-mark', {
             start: 'save-mark-start',
@@ -206,7 +206,7 @@ export class SaveSystem implements ISaveSystem {
         await table.clear();
         this.undoStack.length = 0;
         this.redoStack.length = 0;
-        await this.setGlobal('lastSlot', 0);
+        await this.setLastSlot(0);
     }
 
     async *iterateSaves(
@@ -239,6 +239,10 @@ export class SaveSystem implements ISaveSystem {
     async getLastSlot(): Promise<number> {
         const value = await this.getGlobal<number | undefined>('lastSlot');
         return value ?? 0;
+    }
+
+    async setLastSlot(id: number): Promise<void> {
+        await this.setGlobal('lastSlot', id);
     }
 
     async getGlobal<T>(key: string): Promise<T | null> {

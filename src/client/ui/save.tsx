@@ -355,12 +355,15 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         onMounted(async () => {
             const lastSlot = await props.state.save.getLastSlot();
             selected.value = getPosIndex(lastSlot);
-            if (lastSlot >= 0) {
-                pageRef.value?.changePage(
-                    Math.floor(lastSlot / (grid.value.count - 1))
-                );
+            const targetPage =
+                lastSlot >= 0
+                    ? Math.floor(lastSlot / Math.max(1, grid.value.count - 1))
+                    : 0;
+            if (targetPage !== now.value && pageRef.value) {
+                pageRef.value.changePage(targetPage);
+            } else {
+                updateDataList(now.value);
             }
-            updateDataList(now.value);
         });
 
         //#region 逻辑操作
@@ -620,6 +623,7 @@ function selectSaveInternal(
             const validation = validateDelete(index, exist);
             if (validation.valid) {
                 pb.state.save.deleteSave(index);
+                pb.state.emitTip('删除存档成功！');
             } else {
                 pb.state.emitTip(validation.message);
             }
@@ -708,6 +712,7 @@ export async function saveSave(
         return false;
     }
     await state.save.save(index, state);
+    state.emitTip('存档成功！');
     return true;
 }
 
@@ -776,7 +781,9 @@ export async function saveLoad(
     if (index === -2) return false;
     const data = await state.save.load(index);
     if (!data) return false;
+    await state.save.setLastSlot(index);
     await applySaveToState(state, data);
+    state.emitTip('读档成功！');
     return true;
 }
 

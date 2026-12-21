@@ -217,8 +217,8 @@ export const Page = defineComponent<
         const target = clamp(page, 0, props.pages - 1);
         if (nowPage.value !== target) {
             nowPage.value = target;
-            emit('pageChange', target);
             emit('update:page', target);
+            emit('pageChange', target);
         }
     };
 

@@ -171,13 +171,13 @@ export class CoreStateReseter implements ICoreStateReseter {
         state.hero.location.mover.setMoveDir(FaceDirection.Down);
         state.hero.location.setPos(heroInit.x, heroInit.y);
 
-        // 6. 清空录像记录
+        // 6. 清空录像记录（预留与 ReplaySystem 默认一致的初始容量，避免首次写入立即扩容）
         state.replaySystem.loadState(
             {
                 length: 0,
                 commandWidth: ReplayCommandWidth.Uint8,
-                commandArray: new ArrayBuffer(0),
-                paramArray: new ArrayBuffer(0)
+                commandArray: new ArrayBuffer(1000 * 2),
+                paramArray: new ArrayBuffer(10000)
             },
             SaveCompression.NoCompression
         );

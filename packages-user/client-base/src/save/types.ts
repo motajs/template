@@ -146,6 +146,12 @@ export interface ISaveSystem {
     getLastSlot(): Promise<number>;
 
     /**
+     * 设置最后一次存读档共用的全局存档栏位指针（自动存档为 -1，普通存档从 0 开始）
+     * @param id 存档栏位 id
+     */
+    setLastSlot(id: number): Promise<void>;
+
+    /**
      * 获取指定键值对应的全局存储
      * @param key 全局键值
      */

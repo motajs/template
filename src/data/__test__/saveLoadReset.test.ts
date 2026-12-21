@@ -12,6 +12,8 @@ import {
     IMapRawData,
     ITileRawData,
     ItemCategory,
+    ReplayCode,
+    ReplayCommandWidth,
     SaveCompression,
     TileType
 } from '@user/data-common';
@@ -303,6 +305,27 @@ describe('CoreStateReseter (config-driven reset)', () => {
         expect(
             state.enemyContext.getEnemyByLoc(1, 0)?.getBaseEnemy().code
         ).toBe(201);
+
+        // 重置后继续录制指令不应触发 ReplayArray 扩容爆栈
+        state.replaySystem.record(ReplayCode.Up);
+        expect(state.replaySystem.array.length).toBe(1);
+    });
+
+    // 验证读取空缓冲区(0字节)录像存档后继续录制指令可正常扩容而不爆栈
+    it('expands cleanly when recording into a zero-byte replay buffer', () => {
+        const { state } = createConfiguredState();
+        state.replaySystem.loadState(
+            {
+                length: 0,
+                commandWidth: ReplayCommandWidth.Uint8,
+                commandArray: new ArrayBuffer(0),
+                paramArray: new ArrayBuffer(0)
+            },
+            SaveCompression.NoCompression
+        );
+        state.replaySystem.record(ReplayCode.Teleport, 3, 4);
+        expect(state.replaySystem.array.length).toBe(1);
+        expect(state.replaySystem.array.get(0).params).toEqual([3, 4]);
     });
 
     // 验证存在 floorAreas 配置时重置器按分区激活初始楼层所在区域

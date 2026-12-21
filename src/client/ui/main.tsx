@@ -284,6 +284,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         await applySaveToState(state, data);
+        state.emitTip('撤回成功！');
     };
 
     const redoAutosave = async () => {
@@ -296,6 +297,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         await applySaveToState(state, data);
+        state.emitTip('重做成功！');
     };
 
     const clickMap = async (ev: IActionEvent) => {

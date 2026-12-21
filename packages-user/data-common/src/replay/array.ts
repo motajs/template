@@ -165,21 +165,28 @@ export class ReplayArray implements IReplayArray {
                 logger.warn(150, 'command', this.commandMax.toString());
             } else {
                 const nextSize = Math.min(
-                    Math.ceil(commandLength * this.commandExpand),
+                    Math.max(
+                        Math.ceil(commandLength * this.commandExpand),
+                        this.length + 16
+                    ),
                     this.commandMax
                 );
-                const origin = this.commandArray;
-                this.commandBuffer = new ArrayBuffer(nextSize * commandSize);
-                this.commandView = new DataView(this.commandBuffer);
-                this.commandArray = new Uint8Array(this.commandBuffer);
-                this.commandArray.set(origin);
+                if (nextSize > commandLength) {
+                    const origin = this.commandArray;
+                    this.commandBuffer = new ArrayBuffer(
+                        nextSize * commandSize
+                    );
+                    this.commandView = new DataView(this.commandBuffer);
+                    this.commandArray = new Uint8Array(this.commandBuffer);
+                    this.commandArray.set(origin);
 
-                const originIndex = this.indexArray;
-                this.indexBuffer = new ArrayBuffer(nextSize * 4);
-                this.indexArray = new Uint32Array(this.indexBuffer);
-                this.indexArray.set(originIndex);
+                    const originIndex = this.indexArray;
+                    this.indexBuffer = new ArrayBuffer(nextSize * 4);
+                    this.indexArray = new Uint32Array(this.indexBuffer);
+                    this.indexArray.set(originIndex);
 
-                expanded = true;
+                    expanded = true;
+                }
             }
         }
 
@@ -188,16 +195,23 @@ export class ReplayArray implements IReplayArray {
                 logger.warn(150, 'param', this.paramMax.toString());
             } else {
                 const nextSize = Math.min(
-                    Math.ceil(this.paramBuffer.byteLength * this.paramExpand),
+                    Math.max(
+                        Math.ceil(
+                            this.paramBuffer.byteLength * this.paramExpand
+                        ),
+                        this.paramUsed + paramLength + 64
+                    ),
                     this.paramMax
                 );
-                const origin = this.paramArray;
-                this.paramBuffer = new ArrayBuffer(nextSize);
-                this.paramView = new DataView(this.paramBuffer);
-                this.paramArray = new Uint8Array(this.paramBuffer);
-                this.paramArray.set(origin);
+                if (nextSize > this.paramBuffer.byteLength) {
+                    const origin = this.paramArray;
+                    this.paramBuffer = new ArrayBuffer(nextSize);
+                    this.paramView = new DataView(this.paramBuffer);
+                    this.paramArray = new Uint8Array(this.paramBuffer);
+                    this.paramArray.set(origin);
 
-                expanded = true;
+                    expanded = true;
+                }
             }
         }
 

@@ -2,19 +2,28 @@ import { describe, expect, it, vi } from 'vitest';
 import { SaveCompression } from '@user/data-common';
 import { SaveSystem } from '../system';
 
-/** 构造模拟 IndexedDB table，仅支持 get/put 供 SaveSystem 单元测试使用 */
+/** 构造模拟 IndexedDB table，支持 saves 与 global 两张表供 SaveSystem 单元测试使用 */
 function createMockDb(initialRecords: Map<number, unknown> = new Map()) {
     const store = new Map<number, unknown>(initialRecords);
+    const globalStore = new Map<string, { key: string; value: unknown }>();
     const get = vi.fn(async (id: number) => store.get(id));
     const put = vi.fn(async (record: { id: number }) => {
         store.set(record.id, record);
     });
+    const globalGet = vi.fn(async (key: string) => globalStore.get(key));
+    const globalPut = vi.fn(async (record: { key: string; value: unknown }) => {
+        globalStore.set(record.key, record);
+    });
     return {
         store,
+        globalStore,
         get,
         put,
         db: {
-            table: () => ({ get, put })
+            table: (name: string) =>
+                name === 'global'
+                    ? { get: globalGet, put: globalPut }
+                    : { get, put }
         }
     };
 }
@@ -62,5 +71,20 @@ describe('SaveSystem autosave slot (-1)', () => {
 
         const afterClear = await system.load(-1);
         expect(afterClear?.data.get('tag')).toBe('from-db');
+    });
+
+    // 验证 setLastSlot / getLastSlot 可正确更新并读取存读档共用的全局栏位指针（含自动存档 -1）
+    it('updates and reads shared lastSlot pointer including autosave slot', async () => {
+        const mock = createMockDb();
+        const system = new SaveSystem();
+        system.db = mock.db as never;
+
+        expect(await system.getLastSlot()).toBe(0);
+
+        await system.setLastSlot(4);
+        expect(await system.getLastSlot()).toBe(4);
+
+        await system.setLastSlot(-1);
+        expect(await system.getLastSlot()).toBe(-1);
     });
 });

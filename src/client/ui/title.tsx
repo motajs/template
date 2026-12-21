@@ -5,7 +5,7 @@ import {
     transitionedColor
 } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent, onMounted, onUnmounted, ref } from 'vue';
+import { defineComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { HALF_HEIGHT, HALF_WIDTH, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import {
     getStateReseter,
@@ -227,6 +227,8 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         if (success) {
             props.controller.close(props.instance);
             props.controller.open(MainSceneUI, {});
+            await nextTick();
+            props.state.emitTip('读档成功！');
         }
     };
 
