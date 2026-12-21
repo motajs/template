@@ -150,6 +150,11 @@ export class SaveSystem implements ISaveSystem {
         }
     }
 
+    clearAutosaveStack(): void {
+        this.undoStack.length = 0;
+        this.redoStack.length = 0;
+    }
+
     async save(
         id: number,
         state: ISaveableContent<ReadonlyMap<string, unknown>>
@@ -175,6 +180,11 @@ export class SaveSystem implements ISaveSystem {
     async load(
         id: number
     ): Promise<ISaveRead<ReadonlyMap<string, unknown>> | null> {
+        // 自动存档优先读取当前局内存撤回栈顶，确保未落盘或刚触发的自动存档在存档界面立即可见
+        if (id === -1 && this.undoStack.length > 0) {
+            const top = this.undoStack[this.undoStack.length - 1];
+            return { compression: top.compression, data: top.data };
+        }
         const table = this.db.table<ISaveRecord, number>('saves');
         const record = await table.get(id);
         if (!record) return null;

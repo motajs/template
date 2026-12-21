@@ -25,10 +25,13 @@ import {
     MapState
 } from '@user/data-base';
 import { IHeroAttr, ISaveRead } from '@user/data-common';
+import { IClientCore } from '@user/client-modules';
 import { ICoreStateSaveMetadata } from '@user/data-state';
 import {
     HALF_HEIGHT,
     HALF_WIDTH,
+    IMainClientPlugin,
+    MAIN_CLIENT_PLUGIN_ID,
     MAP_BLOCK_HEIGHT,
     MAP_BLOCK_WIDTH,
     MAP_WIDTH,
@@ -37,6 +40,7 @@ import {
 import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
 import { getConfirm } from './choices';
+import { clearTextboxQueue } from './textbox';
 import { clamp, isNil } from 'lodash-es';
 
 /** 存档缩略图尺寸 */
@@ -230,6 +234,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             shallowReactive({});
         const previewMaps = markRaw(new MapState(props.state));
         const refCache = new Map<string, Map<number, Uint32Array>>();
+        let previewVersion = 0;
 
         const [loc, width, height] = lwh(props);
 
@@ -293,7 +298,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             ) as ICoreStateSaveMetadata;
             if (!heroSave || !mapSave || !metaSave) return null;
             const realFloorId = heroSave.location.floorId;
-            const previewFloorId = `__save_preview_${posIndex}`;
+            const previewFloorId = `__save_preview_${previewVersion}_${posIndex}`;
             if (isNil(realFloorId)) return null;
             const raw = props.state.mapStore.getMap(realFloorId);
             if (!raw) return null;
@@ -338,6 +343,8 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             const before = page;
             const data = await Promise.all(promises);
             if (now.value !== before) return;
+            previewVersion++;
+            previewMaps.clear();
             props.state.replaySystem.disable();
             data.forEach((v, i) => {
                 saveData[i] = buildPreview(i, v);
@@ -705,6 +712,45 @@ export async function saveSave(
 }
 
 /**
+ * 将读取到的存档完整应用到当前客户端运行态：
+ * 先中止进行中的事件、清理弹窗队列与临时动画/画面特效，再兜底清理旧存档中缺失的可存档渲染模块，最后执行全量 loadState。
+ * @param state 客户端基础状态对象
+ * @param saveRead 读取到的存档内容与压缩等级
+ */
+export async function applySaveToState(
+    state: IClientBase,
+    saveRead: ISaveRead<ReadonlyMap<string, unknown>>
+): Promise<void> {
+    await state.eventSystem.abortAll();
+    clearTextboxQueue(state);
+    state.animationManager.stopAll();
+    state.heroRenderer.stopAnimate();
+
+    if ('getClientPlugin' in state) {
+        const core = state as IClientCore;
+        const mainClient = core.getClientPlugin<IMainClientPlugin>(
+            MAIN_CLIENT_PLUGIN_ID
+        );
+        mainClient?.plugin.screenEffect.reset();
+        mainClient?.plugin.viewportController.reset();
+        if (!saveRead.data.has('image-overlay')) {
+            mainClient?.plugin.imageOverlay.reset();
+        }
+        if (!saveRead.data.has('weather')) {
+            core.weather.clearWeather();
+        }
+    }
+    if (!saveRead.data.has('hero-render')) {
+        state.heroRenderer.setAlpha(1);
+        state.heroRenderer.setVisible(true);
+        state.heroRenderer.setIcon('');
+        state.heroRenderer.removeAllFollowers();
+    }
+
+    state.loadState(saveRead.data, saveRead.compression);
+}
+
+/**
  * 打开读档界面并读取指定存档。如果用户手动关闭了存档界面，返回 -2，否则返回用户选择的存档索引。
  * 自动存档的索引为 -1，其余存档从 0 开始计数。参数参考 {@link ISaveProps}，事件不可自定义。
  * @param controller 在哪个控制器上打开
@@ -730,7 +776,7 @@ export async function saveLoad(
     if (index === -2) return false;
     const data = await state.save.load(index);
     if (!data) return false;
-    state.loadState(data.data, data.compression);
+    await applySaveToState(state, data);
     return true;
 }
 

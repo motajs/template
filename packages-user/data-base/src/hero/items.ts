@@ -232,8 +232,24 @@ export class HeroItems<THero>
         state: IHeroItemsSave<THero>,
         compression: SaveCompression
     ): void {
+        const prevCounts = new Map<number, number>();
+        for (const [num, item] of this.items) {
+            prevCounts.set(num, item.count);
+        }
+
         this.items.clear();
         this.loadMap(this.items, state.items);
         this.equipment.loadState(state.equipStore, compression);
+
+        const affected = new Set<number>(prevCounts.keys());
+        for (const num of this.items.keys()) {
+            affected.add(num);
+        }
+        for (const num of affected) {
+            const prev = prevCounts.get(num) ?? 0;
+            const curr = this.items.get(num)?.count ?? 0;
+            if (curr === prev) continue;
+            this.forEachHook(hook => hook.onItemCountChange?.(num, curr, prev));
+        }
     }
 }

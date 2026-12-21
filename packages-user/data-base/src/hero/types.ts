@@ -297,8 +297,9 @@ export interface IHeroLocationHooks extends IHookBase {
     /**
      * 当设置勇士所处楼层时触发
      * @param map 设置为的楼层对象，`null` 表示不处于任何楼层
+     * @param silent 是否为读档或状态重置引起的静默切换（用于跳过重生、切层音效等游玩期副作用）
      */
-    onSetFloor?(map: IGameMap | null): void;
+    onSetFloor?(map: IGameMap | null, silent?: boolean): void;
 }
 
 export interface IHeroLocationSave {
@@ -328,8 +329,9 @@ export interface IHeroLocation
     /**
      * 设置勇士所在的楼层，注意此方法会引起数据变化，但是不会产生楼层切换动画
      * @param map 目标楼层对象
+     * @param silent 是否为读档或状态重置引起的静默切换
      */
-    setFloor(map: IGameMap | null): void;
+    setFloor(map: IGameMap | null, silent?: boolean): void;
 }
 
 //#endregion

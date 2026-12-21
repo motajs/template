@@ -43,11 +43,12 @@ import {
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
 import { pickNextItem } from '@/data/hero';
+import { hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
 import { EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
-import { isSaveForbidden, saveLoad, saveSave } from './save';
+import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
 import { openViewMap } from './viewmap';
 import { openReplay, openSettings } from './menu';
 import { openStatistics } from './statistics';
@@ -198,6 +199,15 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         return latestDir;
     };
 
+    /** 判断当前是否应锁定玩家主动操作（动态图块移动中、事件执行中或存在模态文本框） */
+    const isActionLocked = (): boolean => {
+        return (
+            state.dynamicTileRenderer.isMoving() ||
+            state.eventSystem.executor.executing ||
+            hasActiveTextbox(state)
+        );
+    };
+
     const moverHook = state.hero.location.mover.addHook({
         onStepStart: async (code, _step, _tile, mover) => {
             if (code === HeroMoveCode.Step) {
@@ -210,6 +220,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         onBeforeMoveEnd: async (_tile, _mover, controller) => {
             if (controller !== keyMoveController) return;
             if (state.mainUIController.active.value) return;
+            if (isActionLocked()) return;
             const nextDir = getLastHeldMoveDir();
             if (nextDir === null) return;
             controller.push({
@@ -237,6 +248,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     //#region 移动与地图点击交互
 
     const moveHero = async (dir: FaceDirection) => {
+        if (isActionLocked()) return;
         const activeDir = getLastHeldMoveDir() ?? dir;
         const mover = state.hero.location.mover;
         // 正在由方向键连续移动时交由 onBeforeMoveEnd 在当前步结束瞬间决定是否追加下一步
@@ -249,38 +261,45 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         await state.pathfinding.interrupt();
-        if (mover.moving) return;
+        if (mover.moving || isActionLocked()) return;
         keyMoveController = mover.clear().step(activeDir, 1).start();
     };
 
     const turnHero = () => {
         const mover = state.hero.location.mover;
-        if (mover.moving) return;
+        if (mover.moving || isActionLocked()) return;
         const dir4 = state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
         if (!dir4) return;
         const next = dir4.next(dir4.degrade(mover.faceDirection));
         mover.setFaceDir(next);
     };
 
-    const undoAutosave = () => {
+    const undoAutosave = async () => {
+        if (state.hero.location.mover.moving || isActionLocked()) {
+            return;
+        }
         const data = state.save.undoAutosave(state);
         if (!data) {
             state.emitTip('没有可撤回的自动存档！');
             return;
         }
-        state.loadState(data.data, data.compression);
+        await applySaveToState(state, data);
     };
 
-    const redoAutosave = () => {
+    const redoAutosave = async () => {
+        if (state.hero.location.mover.moving || isActionLocked()) {
+            return;
+        }
         const data = state.save.redoAutosave(state);
         if (!data) {
             state.emitTip('没有可重做的自动存档！');
             return;
         }
-        state.loadState(data.data, data.compression);
+        await applySaveToState(state, data);
     };
 
     const clickMap = async (ev: IActionEvent) => {
+        if (isActionLocked()) return;
         const [tx, ty] = mainMapRenderer.transform.untransformed(
             ev.offsetX,
             ev.offsetY
@@ -294,6 +313,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             await keyMoveController.stop();
         }
         await state.pathfinding.interrupt();
+        if (isActionLocked()) return;
         state.pathfinding.moveTo({ x, y });
     };
 
@@ -307,9 +327,14 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@game/down', () => void moveHero(FaceDirection.Down));
     key.implement('@game/left', () => void moveHero(FaceDirection.Left));
     key.implement('@game/turn', turnHero);
-    key.implement('@game/undo', undoAutosave);
-    key.implement('@game/redo', redoAutosave);
-    key.implement('@game/get-next', () => void pickNextItem(state));
+    key.implement('@game/undo', () => void undoAutosave());
+    key.implement('@game/redo', () => void redoAutosave());
+    key.implement('@game/get-next', () => {
+        if (state.hero.location.mover.moving || isActionLocked()) {
+            return;
+        }
+        void pickNextItem(state);
+    });
 
     key.implement('@ui/book', () => {
         state.mainUIController.open(BookUI, {});

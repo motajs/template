@@ -24,24 +24,11 @@ import {
 import { MainCombatScript } from './script';
 
 /**
- * 初始化怪物相关内容
+ * 根据已加载的怪物配置重建全部怪物模板并建立存档对比基准
  * @param state 数据端主对象
- * @param config 数据端配置
  */
-export function initializeEnemy(
-    state: ICoreState
-): IEnemyInitializationReturns {
-    // 怪物管理器初始化
-    const comparer = new MainEnemyComparer();
-    state.enemyManager.attachEnemyComparer(comparer);
-
-    // 特殊属性定义注册
-    const specials = createSpecials(state);
-    for (const [code, cons] of specials) {
-        state.enemyManager.registerSpecial(code, cons);
-    }
-
-    // 根据原始怪物配置注册怪物模板并建立存档对比基准
+export function buildEnemyPrefabsFromConfig(state: ICoreState): void {
+    state.enemyManager.clearPrefabs();
     const rawEnemies =
         state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
     const reference = new Map<number, IReadonlyEnemy<IEnemyAttr>>();
@@ -64,6 +51,28 @@ export function initializeEnemy(
         reference.set(raw.num, enemy);
     }
     state.enemyManager.compareWith(reference);
+}
+
+/**
+ * 初始化怪物相关内容
+ * @param state 数据端主对象
+ * @param config 数据端配置
+ */
+export function initializeEnemy(
+    state: ICoreState
+): IEnemyInitializationReturns {
+    // 怪物管理器初始化
+    const comparer = new MainEnemyComparer();
+    state.enemyManager.attachEnemyComparer(comparer);
+
+    // 特殊属性定义注册
+    const specials = createSpecials(state);
+    for (const [code, cons] of specials) {
+        state.enemyManager.registerSpecial(code, cons);
+    }
+
+    // 根据原始怪物配置注册怪物模板并建立存档对比基准
+    buildEnemyPrefabsFromConfig(state);
 
     // 初始化怪物上下文
     const ctx = state.enemyContext;
@@ -84,16 +93,20 @@ export function initializeEnemy(
     // 注册怪物最终效果
     ctx.registerFinalEffect(new MainEnemyFinalEffect());
 
-    // 添加默认战前战后脚本
-    state.combat.addCombatScript(new MainCombatScript());
+    // 绑定战斗流程所需的勇士、怪物上下文与伤害系统，并添加默认战前战后脚本
+    state.combat.bindHero(state.hero.getModifiableAttribute());
+    state.combat.bindContext(ctx);
+    state.combat.bindDamage(damageSystem);
+    state.combat.addCombatScript(new MainCombatScript(state));
 
     // 注册相关的钩子
-    state.hero.location.mover.addHook(new EnemyMoveHooks(state));
+    const moveHook = new EnemyMoveHooks(state);
+    state.hero.location.mover.addHook(moveHook);
     state.pathfinding.addHook(new EnemyPathfindingHooks(state));
     const combatHook = new EnemyCombatHooks(state);
     state.combat.addHook(combatHook);
     state.hero.location.addHook(new EnemyChangeFloorHooks(state));
     state.hero.attribute.addHook(new EnemyHeroAttributeHooks(state));
 
-    return { weak: combatHook };
+    return { weak: combatHook, mapDamageTrigger: moveHook };
 }

@@ -132,8 +132,8 @@ export class HeroState<THero>
     ): void {
         // 属性原地读档：不替换实例，使装备与战斗侧持有的引用跨读档始终有效
         this.attribute.loadState(state.attribute, compression);
-        this.location.loadState(state.location, compression);
         this.items.loadState(state.items, compression);
         this.equip.loadState(state.equip, compression);
+        this.location.loadState(state.location, compression);
     }
 }

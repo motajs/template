@@ -219,6 +219,11 @@ export interface IEnemyManager<TAttr> extends ISaveableContent<
     reusePrefab(source: number | string, reuse: number | string): void;
 
     /**
+     * 清空全部怪物模板、复用映射与参考快照，用于从配置重建怪物模板表（保留特殊属性注册与比较器）
+     */
+    clearPrefabs(): void;
+
+    /**
      * 设置参考快照，后续对模板的修改将与此比较以确定是否脏。
      * 非首次调用时会发出警告，但仍执行覆盖
      * @param reference code -> 参考怪物的 Map

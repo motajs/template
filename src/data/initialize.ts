@@ -3,26 +3,33 @@ import {
     Dir8FaceHandler,
     FaceDirection,
     FaceGroup,
+    FunctionGameEvent,
+    GameEvent,
     IEnemyAttr,
     IEnemyRawData,
     IFacedTileLocator,
     IHeroAttr,
     IItemEffect,
     IItemRawData,
-    ITileRawData
+    ITileRawData,
+    parseEventTrigger
 } from '@user/data-common';
 import { IHeroAttribute } from '@user/data-base';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
+import { customEvents } from '@/content/event';
 import * as itemEffects from '@/content/item';
-import { ICombatWeakHandler, initializeEnemy } from './enemy';
+import {
+    ICombatWeakHandler,
+    IMapDamageTriggerHooks,
+    initializeEnemy
+} from './enemy';
 import { initializeReplay } from './replay';
 import { registerCoreDataEvents } from './event';
-import { logger } from '@motajs/common';
+import { IHookable, logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
 import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks, initializeLoaderHooks } from './hook';
-import { attachMapData } from './map';
 import { CoreStateReseter, ICoreStateReseter } from './misc';
 import { MAIN_DATA_PLUGIN_ID } from './constant';
 import { isNil } from 'lodash-es';
@@ -41,6 +48,7 @@ export class MainDataPlugin implements IDataMainPlugin {
     readonly dataDeps: string[] = [];
 
     weak!: ICombatWeakHandler;
+    mapDamageTrigger!: IHookable<IMapDamageTriggerHooks>;
     reseter!: ICoreStateReseter;
 
     /** 加载器钩子 */
@@ -73,11 +81,11 @@ export class MainDataPlugin implements IDataMainPlugin {
         registerCoreDataEvents(state);
         this.reseter = new CoreStateReseter(state);
 
-        // 存档初始化
-        state.addSaveableContent('@system/hero', state.hero);
+        // 存档初始化：确保标志、地图与怪物原型先于勇士位置恢复，使切层钩子能看到完整状态
         state.addSaveableContent('@system/flags', state.flags);
         state.addSaveableContent('@system/maps', state.maps);
         state.addSaveableContent('@system/enemy', state.enemyManager);
+        state.addSaveableContent('@system/hero', state.hero);
         state.addSaveableContent('@system/replay', state.replaySystem);
         state.addSaveableContent('@system/metadata', state.meta);
     }
@@ -122,18 +130,27 @@ export class MainDataPlugin implements IDataMainPlugin {
             }
         }
 
-        // 注册并初始化所有楼层地图
+        // 注册并初始化所有楼层地图与事件
         await this.loaderHook.waitLoaded();
-        const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
-        state.maps.setMapList(mapList);
+        const interpreter = state.eventSystem.executor.interpreter;
+        for (const group of this.loaderHook.getLoadedEvents()) {
+            for (const [id, raw] of Object.entries(group)) {
+                const event = new GameEvent(interpreter, raw.statements);
+                event.setTrigger(parseEventTrigger(raw.trigger));
+                state.eventStore.addEvent(id, event);
+            }
+        }
+        for (const [id, def] of Object.entries(customEvents)) {
+            const event = new FunctionGameEvent(
+                interpreter,
+                def.handler,
+                parseEventTrigger(def.trigger)
+            );
+            state.eventStore.addEvent(id, event);
+        }
+
         for (const map of this.loaderHook.getLoadedMaps()) {
             state.mapStore.addMap(map);
-            const gameMap = state.maps.fromRaw(map);
-            if (!gameMap) continue;
-            attachMapData(gameMap, map);
-        }
-        if (coreConfig.floorAreas.length > 0) {
-            state.maps.setArea(new Set([coreConfig.floorAreas]));
         }
 
         const dir = state.faceManager.get(this.heroFace);
@@ -149,22 +166,17 @@ export class MainDataPlugin implements IDataMainPlugin {
         };
         state.hero.createLocation(location, dir);
 
-        // 初始化全局配置标志位
-        for (const [key, value] of Object.entries(coreConfig.flag)) {
-            state.flags.setFieldValue(key, value);
-        }
-
-        // 依赖勇士属性与位置的系统初始化（需在绑定初始楼层前完成，以便切层钩子生效）
+        // 依赖勇士属性与位置的系统初始化（需在进入初始楼层前完成，以便切层钩子生效）
         state.pathfinding.useMover(state.hero.location.mover);
         const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);
         state.hero.location.mover.useTopImplementation(heroMoveTopImpl);
         const enemyReturns = initializeEnemy(state);
         this.weak = enemyReturns.weak;
+        this.mapDamageTrigger = enemyReturns.mapDamageTrigger;
         initializeHooks(state);
 
-        const initFloor = state.maps.getMap(coreConfig.init.hero.floorId);
-        state.hero.location.setFloor(initFloor);
-        this.reseter.captureInitial();
+        // 统一通过配置驱动的重置器计算初始楼层、怪物基准、标志位、商店与勇士状态
+        this.reseter.reset();
     }
 
     /**

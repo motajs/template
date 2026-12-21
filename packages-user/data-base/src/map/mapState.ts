@@ -239,6 +239,14 @@ export class MapState implements IMapState {
         return this.mapData;
     }
 
+    clear(): void {
+        this.mapData.clear();
+        this.maps.length = 0;
+        this.compared = false;
+        this.areaList.clear();
+        this.lastFloorId = null;
+    }
+
     //#endregion
 
     //#region 存档对比
@@ -274,7 +282,18 @@ export class MapState implements IMapState {
             return;
         }
         for (const [id, cur] of this.mapData) {
-            cur.setActiveStatus(state.floors.has(id));
+            const active = state.floors.has(id);
+            cur.setActiveStatus(active);
+            // 读档后变为未激活的楼层若有残留脏修改，将其图层还原至参考基准
+            if (!active && cur.dirty()) {
+                for (const layer of cur.layerList) {
+                    layer.loadState(
+                        { width: layer.width, height: layer.height },
+                        compression
+                    );
+                }
+                cur.markDirty(false);
+            }
         }
         for (const [id, save] of state.floors) {
             const cur = this.mapData.get(id);

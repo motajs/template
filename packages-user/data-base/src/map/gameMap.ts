@@ -251,8 +251,15 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
         this.setRatio(save.ratio);
         for (const layer of this.layerList) {
             const layerSave = save.layers.get(layer.zIndex);
-            if (!layerSave) continue;
-            layer.loadState(layerSave, compression);
+            // 存档时未修改的图层会被省略，读档时需用空增量将其还原至参考基准
+            if (layerSave) {
+                layer.loadState(layerSave, compression);
+            } else {
+                layer.loadState(
+                    { width: layer.width, height: layer.height },
+                    compression
+                );
+            }
         }
         if (save.attached) {
             for (const [key, content] of this.saveableAttachedData) {

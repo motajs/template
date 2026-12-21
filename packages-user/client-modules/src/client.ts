@@ -39,10 +39,12 @@ import {
 } from '@user/client-base';
 import {
     IMapDoorRenderer,
+    IMapDynamicTileRenderer,
     IMapHeroRenderer,
     IMapRenderer,
     IMapTextManager,
     MapDoorRenderer,
+    MapDynamicTileRenderer,
     MapHeroRenderer,
     MapRenderer,
     MapTextManager
@@ -72,6 +74,7 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly mainMapRenderer: IMapRenderer;
     readonly expandMapRenderer: IMapRenderer;
     readonly doorRenderer: IMapDoorRenderer;
+    readonly dynamicTileRenderer: IMapDynamicTileRenderer;
     readonly heroRenderer: IMapHeroRenderer;
     readonly mainMapTextManager: IMapTextManager;
     readonly animationManager: IAnimationManager;
@@ -132,6 +135,13 @@ export class ClientCore extends CoreState implements IClientCore {
         this.mainMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
         this.expandMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
         this.doorRenderer = markRaw(new MapDoorRenderer(this.mainMapRenderer));
+        this.dynamicTileRenderer = markRaw(
+            new MapDynamicTileRenderer(
+                this.mainMapRenderer,
+                this.rafExcitation,
+                this.roleFace
+            )
+        );
         this.heroRenderer = markRaw(
             new MapHeroRenderer(
                 this.mainMapRenderer,
@@ -140,7 +150,6 @@ export class ClientCore extends CoreState implements IClientCore {
                 this.roleFace
             )
         );
-        this.addSaveableContent('hero-render', this.heroRenderer);
         this.mainMapTextManager = markRaw(
             new MapTextManager(this.mainMapRenderer)
         );
@@ -189,7 +198,6 @@ export class ClientCore extends CoreState implements IClientCore {
                 this.materials
             )
         );
-        this.addSaveableContent('weather', this.weather);
 
         // TODO: 真实判断
         this.isPC = true;
@@ -236,6 +244,9 @@ export class ClientCore extends CoreState implements IClientCore {
      */
     awake(): void {
         super.awake();
+        // 渲染端内置存档项须在数据端（尤其是 @system/hero 切层）之后加载，避免切层清理刚恢复的天气与跟随者
+        this.addSaveableContent('hero-render', this.heroRenderer);
+        this.addSaveableContent('weather', this.weather);
         const result = this.orderedClientPlugins;
         if (result.cyclic.size > 0) {
             logger.error(76, [...result.cyclic].join(', '));

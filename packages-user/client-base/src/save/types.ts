@@ -90,6 +90,11 @@ export interface ISaveSystem {
     saveAutosaveToDB(): Promise<void>;
 
     /**
+     * 清空内存中的自动存档撤回栈与重做栈（不影响 IndexedDB 中的持久存档）
+     */
+    clearAutosaveStack(): void;
+
+    /**
      * 将状态对象存入存档
      * @param id 存档 id，用于建立存档索引及查询
      * @param state 状态对象

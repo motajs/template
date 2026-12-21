@@ -91,6 +91,14 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         this.reuseByCode.set(num, prefab.code);
     }
 
+    clearPrefabs(): void {
+        this.prefabByCode.clear();
+        this.reuseByCode.clear();
+        this.dirtySet.clear();
+        this.referenceByCode.clear();
+        this.hasReference = false;
+    }
+
     compareWith(reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>): void {
         const isSubsequentCall = this.hasReference;
         if (isSubsequentCall) {
@@ -146,6 +154,18 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         state: IEnemyManagerSaveState<TEnemy>,
         compression: SaveCompression
     ): void {
+        // 先将当前脏但存档未修改的模板还原回参考快照，避免旧局 setEnemy 改动残留
+        if (this.hasReference) {
+            for (const code of [...this.dirtySet]) {
+                if (state.modified.has(code)) continue;
+                const ref = this.referenceByCode.get(code);
+                const prefab = this.prefabByCode.get(code);
+                if (ref && prefab) {
+                    prefab.copyFrom(ref);
+                }
+                this.dirtySet.delete(code);
+            }
+        }
         for (const [code, enemyState] of state.modified) {
             const prefab = this.prefabByCode.get(code);
             if (!prefab) {

@@ -1,15 +1,27 @@
-import { ISaveRead, IStateReseter, SaveCompression } from '@user/data-common';
-import { ICoreState } from '@user/data-state';
+import {
+    FaceDirection,
+    ISaveRead,
+    IStateReseter,
+    ReplayCommandWidth,
+    SaveCompression
+} from '@user/data-common';
+import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
+import { buildEnemyPrefabsFromConfig } from '../enemy';
+import { attachMapData } from '../map';
+import { IShopPlugin } from '../plugin/shop';
 
 export interface ICoreStateReseter extends IStateReseter {
     /**
-     * 捕获当前游戏状态作为初始状态快照，在数据端加载初始化完成后调用
+     * 注册重置钩子（例如渲染端用于清理幕布、图片覆盖层、天气、跟随者与撤回栈）
+     * @param hook 重置回调
+     * @returns 用于注销该钩子的清理函数
      */
-    captureInitial(): void;
+    addResetHook(hook: () => void): () => void;
 
     /**
-     * 将游戏状态重置为初始状态或指定存档数据
-     * @param save 可选，存档数据映射；不传时重置为初始状态
+     * 将游戏状态重置为初始状态或指定存档数据：
+     * 不传 `save` 时直接从已加载的配置文件与原始 Store 现算全部初始运行态，不依赖开局快照。
+     * @param save 可选，存档数据映射；不传时从配置现算重置
      * @param compression 存档压缩等级，传入 `save` 时生效，默认为 `SaveCompression.HighCompression`
      */
     reset(
@@ -18,23 +30,168 @@ export interface ICoreStateReseter extends IStateReseter {
     ): void;
 
     /**
-     * 使用完整的 {@link ISaveRead} 对象重置游戏状态；不传时重置为初始状态
+     * 使用完整的 {@link ISaveRead} 对象重置游戏状态；不传时从配置现算初始状态
      * @param save 可选，包含数据与压缩等级的存档读取结果
      */
     resetFromSave(save?: ISaveRead<ReadonlyMap<string, unknown>> | null): void;
 }
 
+/**
+ * 从 `mapStore` 和 `map-list` 原始配置重建全部楼层状态并建立 `compareWith` 压缩基准
+ */
+function rebuildMapsFromConfig(
+    state: ICoreState,
+    coreConfig: ICoreStateCoreConfig
+): void {
+    const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
+    state.maps.clear();
+    state.maps.setMapList(mapList);
+
+    const refMaps = new Map<string, Map<number, Uint32Array>>();
+    for (const floorId of mapList) {
+        const raw = state.mapStore.getMap(floorId);
+        if (!raw) continue;
+        const gameMap = state.maps.fromRaw(raw);
+        if (!gameMap) continue;
+        attachMapData(gameMap, raw);
+
+        const layerRefs = new Map<number, Uint32Array>();
+        for (const [zStr, arr] of Object.entries(raw.map)) {
+            layerRefs.set(Number(zStr), new Uint32Array(arr));
+        }
+        refMaps.set(floorId, layerRefs);
+    }
+
+    state.maps.compareWith(refMaps);
+
+    if (coreConfig.floorAreas.length > 0) {
+        state.maps.setArea(new Set([coreConfig.floorAreas]));
+        state.maps.useAutoActivitor(true);
+        state.maps.activeArea(coreConfig.init.hero.floorId);
+    } else {
+        state.maps.useAutoActivitor(false);
+        for (const [, gameMap] of state.maps.iterateAllMaps()) {
+            gameMap.setActiveStatus(true);
+        }
+    }
+}
+
+/**
+ * 从 `coreConfig.init.shop` 重建商店初始状态
+ */
+function rebuildShopsFromConfig(
+    state: ICoreState,
+    coreConfig: ICoreStateCoreConfig
+): void {
+    const shopPlugin = state.getDataPlugin<IShopPlugin>('data-shop-plugin');
+    if (!shopPlugin) return;
+    const manager = shopPlugin.plugin.manager;
+    const existingIds = [...manager.iterateShops()].map(([id]) => id);
+    for (const id of existingIds) {
+        manager.removeShop(id);
+    }
+    const initShops = coreConfig.init.shop ?? [];
+    for (const conf of initShops) {
+        const shop = shopPlugin.plugin.createShopState(conf.id);
+        if (conf.enabled) {
+            shop.enable();
+        } else {
+            shop.disable();
+        }
+        for (const [itemNum, count] of conf.items) {
+            shop.addItem(itemNum, count);
+        }
+        manager.addShop(shop);
+    }
+}
+
 export class CoreStateReseter implements ICoreStateReseter {
-    /** 初始状态快照，使用无压缩等级以加快重置速度 */
-    private initialSave: ISaveRead<ReadonlyMap<string, unknown>> | null = null;
+    /** 外部挂载的重置钩子（例如渲染端清理临时视觉与撤回栈） */
+    private readonly resetHooks: Set<() => void> = new Set();
 
     constructor(private readonly state: ICoreState) {}
 
-    captureInitial(): void {
-        this.initialSave = {
-            compression: SaveCompression.NoCompression,
-            data: this.state.saveState(SaveCompression.NoCompression)
+    addResetHook(hook: () => void): () => void {
+        this.resetHooks.add(hook);
+        return () => {
+            this.resetHooks.delete(hook);
         };
+    }
+
+    /**
+     * 直接依据已加载的核心配置与原始 Store 现算全部单局初始运行态
+     */
+    private resetFromConfig(): void {
+        const state = this.state;
+        const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
+        if (!coreConfig) return;
+
+        state.replaySystem.array.clearDisableFlag();
+        state.replaySystem.disable();
+
+        // 1. 重建全部楼层、参考基准与激活状态
+        rebuildMapsFromConfig(state, coreConfig);
+
+        // 2. 重建全部怪物原型与参考基准
+        buildEnemyPrefabsFromConfig(state);
+
+        // 3. 重置全局标志位为配置初始值
+        state.flags.loadState(
+            { fields: new Map(Object.entries(coreConfig.flag)) },
+            SaveCompression.NoCompression
+        );
+
+        // 4. 重置商店状态
+        rebuildShopsFromConfig(state, coreConfig);
+
+        // 5. 重置勇士属性、背包、装备槽与坐标朝向（保持对象引用不变，所有钩子继续有效）
+        const heroInit = coreConfig.init.hero;
+        state.hero.getModifiableAttribute().loadState(
+            {
+                values: structuredClone(heroInit.attribute),
+                modifiers: []
+            },
+            SaveCompression.NoCompression
+        );
+        state.hero.items.loadState(
+            {
+                items: [],
+                equipStore: { equipments: [] }
+            },
+            SaveCompression.NoCompression
+        );
+        state.hero.equip.loadState(
+            {
+                equipped: new Map(),
+                slots: [...heroInit.equipSlots]
+            },
+            SaveCompression.NoCompression
+        );
+        state.hero.location.mover.setFaceDir(FaceDirection.Down);
+        state.hero.location.mover.setMoveDir(FaceDirection.Down);
+        state.hero.location.setPos(heroInit.x, heroInit.y);
+
+        // 6. 清空录像记录
+        state.replaySystem.loadState(
+            {
+                length: 0,
+                commandWidth: ReplayCommandWidth.Uint8,
+                commandArray: new ArrayBuffer(0),
+                paramArray: new ArrayBuffer(0)
+            },
+            SaveCompression.NoCompression
+        );
+
+        // 7. 触发外部/渲染端重置钩子（重置外观、跟随者、幕布、覆盖层、天气、撤回栈等）
+        for (const hook of this.resetHooks) {
+            hook();
+        }
+
+        // 8. 最后切入初始楼层，统一驱动怪物上下文、主地图渲染器、显伤与 BGM 更新
+        const initFloor = state.maps.getMap(heroInit.floorId);
+        state.hero.location.setFloor(initFloor, true);
+
+        state.replaySystem.revert();
     }
 
     reset(
@@ -45,9 +202,7 @@ export class CoreStateReseter implements ICoreStateReseter {
             this.state.loadState(save, compression);
             return;
         }
-        if (!this.initialSave) return;
-        const cloned = structuredClone(this.initialSave.data);
-        this.state.loadState(cloned, this.initialSave.compression);
+        this.resetFromConfig();
     }
 
     resetFromSave(save?: ISaveRead<ReadonlyMap<string, unknown>> | null): void {

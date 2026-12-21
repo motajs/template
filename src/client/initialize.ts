@@ -31,8 +31,10 @@ import {
     initializeHotkey,
     initializeSettings
 } from './misc';
+import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { initializeClientHooks } from './hook';
 import { MainBackgroundUI } from './ui/background';
+import { clearTextboxQueue } from './ui/textbox';
 
 export interface IMainClientPlugin extends IClientPluginDefine {
     /** 画面特效控制器（幕布、闪屏与震屏） */
@@ -154,11 +156,33 @@ export class MainClientPlugin implements IMainClientPlugin {
         state.mainMapRenderer.useAsset(state.materials.trackedAsset);
         state.expandMapRenderer.useAsset(state.materials.trackedAsset);
 
-        // 绑定主地图、门渲染器与渲染端钩子，先注册切层钩子再绑定勇士渲染器，确保切层时主地图先于勇士覆盖层更新
+        // 绑定主地图、门/动态图块渲染器与渲染端钩子，先注册切层钩子再绑定勇士渲染器，确保切层时主地图先于勇士覆盖层更新
         const initFloor = state.hero.location.map;
+        const initEventLayer = initFloor ? initFloor.eventLayer : null;
         state.mainMapRenderer.setGameMap(initFloor);
-        state.doorRenderer.bindLayer(initFloor ? initFloor.eventLayer : null);
+        state.doorRenderer.bindLayer(initEventLayer);
+        state.dynamicTileRenderer.bindLayer(initEventLayer);
         initializeClientHooks(state);
         state.heroRenderer.bindHero(state.hero.location);
+
+        // 注册渲染端状态重置钩子：从头开始游戏时同步清理外观、跟随者、特效、天气、弹窗队列与自动存档撤回栈
+        const dataPlugin =
+            state.getDataPlugin<IDataMainPlugin>(MAIN_DATA_PLUGIN_ID);
+        if (dataPlugin) {
+            dataPlugin.plugin.reseter.addResetHook(() => {
+                state.heroRenderer.stopAnimate();
+                state.heroRenderer.setAlpha(1);
+                state.heroRenderer.setVisible(true);
+                state.heroRenderer.setIcon('');
+                state.heroRenderer.removeAllFollowers();
+                this.imageOverlay.reset();
+                this.screenEffect.reset();
+                this.viewportController.reset();
+                state.weather.clearWeather();
+                state.animationManager.stopAll();
+                clearTextboxQueue(state);
+                state.save.clearAutosaveStack();
+            });
+        }
     }
 }

@@ -915,6 +915,8 @@ export class MapLayer
     private loadNoCompression(save: IMapLayerSave): void {
         if (save.fullMap) {
             this.setMapRef(new Uint32Array(save.fullMap));
+        } else if (this.refArray) {
+            this.setMapRef(new Uint32Array(this.refArray));
         }
         if (save.staticBlocks) {
             this.loadStaticTiles(

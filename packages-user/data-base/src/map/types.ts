@@ -933,6 +933,11 @@ export interface IMapState
     iterateAllMaps(): Iterable<[string, IGameMap]>;
 
     /**
+     * 清空已注册的全部楼层、有序列表与参考基准标记，用于从配置重建地图状态
+     */
+    clear(): void;
+
+    /**
      * 设置参考基准，存档时会根据参考基准进行必要的压缩处理，仅可调用一次，多次调用无效
      * @param ref 外层键表示楼层 id，内层键表示图层纵深，值表示图层完整图块数据
      */
