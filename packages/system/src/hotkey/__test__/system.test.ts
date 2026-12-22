@@ -1323,3 +1323,80 @@ describe('HotkeySystem', () => {
         expect(info.context.meta).toBe(false);
     });
 });
+
+describe('HotkeySystem holding cleanup', () => {
+    // 验证窗口失焦或页面隐藏时自动清空按住状态，防止卡键
+    it('clears holding keys on window blur and document visibilitychange', () => {
+        const windowListeners = new Map<string, Set<() => void>>();
+        const docListeners = new Map<string, Set<() => void>>();
+        const targetListeners = new Map<string, Set<(ev: unknown) => void>>();
+
+        let hidden = false;
+        vi.stubGlobal('window', {
+            addEventListener: (type: string, fn: () => void) => {
+                let set = windowListeners.get(type);
+                if (!set) {
+                    set = new Set();
+                    windowListeners.set(type, set);
+                }
+                set.add(fn);
+            },
+            removeEventListener: (type: string, fn: () => void) => {
+                windowListeners.get(type)?.delete(fn);
+            }
+        });
+        vi.stubGlobal('document', {
+            get hidden() {
+                return hidden;
+            },
+            addEventListener: (type: string, fn: () => void) => {
+                let set = docListeners.get(type);
+                if (!set) {
+                    set = new Set();
+                    docListeners.set(type, set);
+                }
+                set.add(fn);
+            },
+            removeEventListener: (type: string, fn: () => void) => {
+                docListeners.get(type)?.delete(fn);
+            }
+        });
+
+        const fakeTarget = {
+            addEventListener: (type: string, fn: (ev: unknown) => void) => {
+                let set = targetListeners.get(type);
+                if (!set) {
+                    set = new Set();
+                    targetListeners.set(type, set);
+                }
+                set.add(fn);
+            },
+            removeEventListener: (type: string, fn: (ev: unknown) => void) => {
+                targetListeners.get(type)?.delete(fn);
+            }
+        } as unknown as HTMLElement;
+
+        const system = new HotkeySystem();
+        system.enterScope();
+        system.listen(fakeTarget);
+
+        system.down(KeyCode.UpArrow);
+        expect(system.holding).toContain(KeyCode.UpArrow);
+
+        windowListeners.get('blur')?.forEach(fn => fn());
+        expect(system.holding).toEqual([]);
+
+        system.down(KeyCode.LeftArrow);
+        expect(system.holding).toContain(KeyCode.LeftArrow);
+
+        hidden = true;
+        docListeners.get('visibilitychange')?.forEach(fn => fn());
+        expect(system.holding).toEqual([]);
+
+        system.listen(null);
+        expect(windowListeners.get('blur')?.size ?? 0).toBe(0);
+        expect(docListeners.get('visibilitychange')?.size ?? 0).toBe(0);
+
+        vi.unstubAllGlobals();
+    });
+});

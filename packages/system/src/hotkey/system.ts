@@ -62,6 +62,10 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
     private keyDownListener: (ev: KeyboardEvent) => void;
     /** 键盘抬起监听器 */
     private keyUpListener: (ev: KeyboardEvent) => void;
+    /** 窗口失焦清理监听器 */
+    private blurListener: () => void;
+    /** 页面不可见清理监听器 */
+    private visibilityListener: () => void;
 
     constructor() {
         const keyDown = (event: KeyboardEvent) => {
@@ -79,6 +83,24 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
         };
         this.keyDownListener = keyDown;
         this.keyUpListener = keyUp;
+        this.blurListener = () => {
+            this.clearHolding();
+        };
+        this.visibilityListener = () => {
+            if (typeof document !== 'undefined' && document.hidden) {
+                this.clearHolding();
+            }
+        };
+    }
+
+    /**
+     * 清空当前所有按住状态的按键与待触发命令（用于窗口失焦或页面隐藏时防卡键）
+     */
+    private clearHolding(): void {
+        this.holding.length = 0;
+        this.holdingSet.clear();
+        this.holdingCmds.clear();
+        this.waitTimeout.clear();
     }
 
     /**
@@ -500,11 +522,30 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
         if (this.listening) {
             this.listening.removeEventListener('keydown', this.keyDownListener);
             this.listening.removeEventListener('keyup', this.keyUpListener);
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('blur', this.blurListener);
+            }
+            if (typeof document !== 'undefined') {
+                document.removeEventListener(
+                    'visibilitychange',
+                    this.visibilityListener
+                );
+            }
+            this.clearHolding();
         }
 
         if (target) {
             target.addEventListener('keydown', this.keyDownListener);
             target.addEventListener('keyup', this.keyUpListener);
+            if (typeof window !== 'undefined') {
+                window.addEventListener('blur', this.blurListener);
+            }
+            if (typeof document !== 'undefined') {
+                document.addEventListener(
+                    'visibilitychange',
+                    this.visibilityListener
+                );
+            }
         }
 
         this.listening = target;

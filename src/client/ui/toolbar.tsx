@@ -24,7 +24,8 @@ import {
 import { linear } from '@motajs/animate';
 import { Progress } from '@user/client-base';
 import { KeyCode, SetupComponentOptions } from '@motajs/system';
-import { isSaveForbidden, saveSave, saveLoad } from './save';
+import { applySaveToState, isSaveForbidden, saveSave, saveLoad } from './save';
+import { hasActiveTextbox } from './textbox';
 import {
     FULL_LOC,
     HALF_HEIGHT,
@@ -44,7 +45,7 @@ import {
 } from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { BookUI } from './book';
-import { EquipBoxUI } from './equipbox';
+import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
 
 /** 状态栏的高度 */
@@ -186,7 +187,9 @@ export const PlayingToolbar = defineComponent<
             heroState: props.state.hero
         });
     };
-    const fly = () => core.useFly(true);
+    const fly = () => {
+        props.state.emitTip('楼层传送功能尚未接入！');
+    };
     const save = () => {
         if (isSaveForbidden(props.state)) {
             props.state.emitTip('当前禁止存档！');
@@ -200,10 +203,12 @@ export const PlayingToolbar = defineComponent<
     const equip = () => {
         props.state.mainUIController.open(EquipBoxUI, {
             heroState: props.state.hero,
-            attributes: []
+            attributes: DEFAULT_EQUIP_ATTRIBUTES
         });
     };
-    const shop = () => core.openQuickShop(true);
+    const shop = () => {
+        props.state.emitTip('快捷商店功能尚未接入！');
+    };
     const key = async () => {
         const result = await getVirtualKeyOnce(
             props.state.mainUIController,
@@ -213,21 +218,34 @@ export const PlayingToolbar = defineComponent<
         if (!result) return;
         emitVirtualKey(props.state.hotkey.system, result);
     };
-    const undo = () => {
+    const isActionLocked = () => {
+        const s = props.state;
+        return (
+            s.hero.location.mover.moving ||
+            s.dynamicTileRenderer.isMoving() ||
+            s.eventSystem.executor.executing ||
+            hasActiveTextbox(s)
+        );
+    };
+    const undo = async () => {
+        if (isActionLocked()) return;
         const data = props.state.save.undoAutosave(props.state);
         if (!data) {
             props.state.emitTip('没有可撤回的自动存档！');
             return;
         }
-        props.state.loadState(data.data, data.compression);
+        await applySaveToState(props.state, data);
+        props.state.emitTip('撤回成功！');
     };
-    const redo = () => {
+    const redo = async () => {
+        if (isActionLocked()) return;
         const data = props.state.save.redoAutosave(props.state);
         if (!data) {
             props.state.emitTip('没有可重做的自动存档！');
             return;
         }
-        props.state.loadState(data.data, data.compression);
+        await applySaveToState(props.state, data);
+        props.state.emitTip('重做成功！');
     };
     const numpad = () => emit('numpad');
     const view = () => {
@@ -409,13 +427,15 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
     });
 
     const materials = props.state.materials;
-    const bookIcon = materials.getImageByAlias('icon-book');
-    const saveIcon = materials.getImageByAlias('icon-save');
+    const bookIcon = materials.getImageByAlias('icon-book.png');
+    const saveIcon = materials.getImageByAlias('icon-save.png');
     const font1 = Font.defaults({ size: 16 });
     const font2 = new Font('Verdana', 12);
 
     const speedText = computed(() => `${speed.value}速`);
-    const progress = computed(() => played.value / total.value);
+    const progress = computed(() =>
+        total.value > 0 ? played.value / total.value : 0
+    );
     const progressText1 = computed(() => `${played.value}/${total.value}`);
     const progressText2 = computed(
         () => `${(progress.value * 100).toFixed(2)}%`
@@ -471,10 +491,13 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
     const view = () => {
         openViewMap(props.state.mainUIController, FULL_LOC);
     };
-    const rewind = () => core.rewindReplay();
+    const rewind = () => {
+        props.state.emitTip('录像回退功能尚未接入！');
+    };
     const step = () => {
         if (!props.sandbox?.pausing) {
             props.state.emitTip('请先暂停录像播放再进行单步播放！');
+            return;
         }
         props.sandbox?.step();
     };
@@ -538,7 +561,7 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
             <text
                 text={progressText2.value}
                 loc={[STATUS_BAR_WIDTH - PROGRESS_PAD, PROGRESS_TEXT_Y]}
-                anc={[0, 1]}
+                anc={[1, 1]}
                 font={font2}
             />
             <Progress

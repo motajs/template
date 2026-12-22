@@ -396,7 +396,7 @@ export class MotaRenderer
                 ev.stopPropagation();
                 ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchend',
@@ -405,13 +405,13 @@ export class MotaRenderer
                     this.captureEvent(ActionType.Up, v);
                     this.captureEvent(ActionType.Click, v);
                 });
-                [...ev.touches].forEach(v => {
+                [...ev.changedTouches].forEach(v => {
                     this.touchInfo.delete(v.identifier);
                 });
                 ev.stopPropagation();
                 ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchcancel',
@@ -419,13 +419,13 @@ export class MotaRenderer
                 this.createTouchAction(ev, ActionType.Up).forEach(v => {
                     this.captureEvent(ActionType.Up, v);
                 });
-                [...ev.touches].forEach(v => {
+                [...ev.changedTouches].forEach(v => {
                     this.touchInfo.delete(v.identifier);
                 });
                 ev.stopPropagation();
                 ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchmove',
@@ -450,7 +450,7 @@ export class MotaRenderer
                 ev.stopPropagation();
                 ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
     }
 
@@ -548,7 +548,7 @@ export class MotaRenderer
         return {
             identifier: id,
             target: target,
-            touch: false,
+            touch: true,
             type: MouseType.Left,
             buttons: MouseType.Left,
             altKey: event.altKey,

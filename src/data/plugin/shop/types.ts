@@ -1,5 +1,5 @@
 import { IHeroState } from '@user/data-base';
-import { ISaveableContent } from '@user/data-common';
+import { IHeroAttr, ISaveableContent } from '@user/data-common';
 import { ICoreStateExtended, IDataPluginDefine } from '@user/data-state';
 
 export interface IShopPlugin extends IDataPluginDefine {
@@ -159,7 +159,7 @@ export interface IShopSystem extends ICoreStateExtended {
     /** 当前使用的商店管理器 */
     readonly manager: IShopManager | null;
     /** 当前绑定的勇士状态对象 */
-    readonly hero: IHeroState<IShopHeroAttr> | null;
+    readonly hero: IHeroState<IHeroAttr> | null;
 
     /**
      * 绑定商店管理器
@@ -171,7 +171,7 @@ export interface IShopSystem extends ICoreStateExtended {
      * 绑定系统使用的勇士状态对象
      * @param hero 勇士状态对象
      */
-    bindHero(hero: IHeroState<IShopHeroAttr> | null): void;
+    bindHero(hero: IHeroState<IHeroAttr> | null): void;
 
     /**
      * 打开指定商店，仅数据端操作，不会打开商店 UI

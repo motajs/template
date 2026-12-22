@@ -172,6 +172,13 @@ export interface IItemEffect<THero, State = unknown, Attr = unknown> {
      * @param state 当前的数据端对象，即 `CoreState` 对象
      */
     canUse?(item: IItemRawData<THero>, state: State): boolean;
+
+    /**
+     * 获取动态道具说明文本，优先于 `item.jsonc` 中的静态 `text` 字段
+     * @param item 当前道具数据
+     * @param state 当前的数据端对象，即 `CoreState` 对象
+     */
+    getText?(item: IItemRawData<THero>, state: State): string;
 }
 
 export interface IItemEquipData<THero> {

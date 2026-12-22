@@ -54,7 +54,7 @@ export class ShopManager implements IShopManager {
 
     hasShop(shop: string | IShopState): boolean {
         const id = this.getShopId(shop);
-        return isNil(id) || this.shops.has(id);
+        return !isNil(id) && this.shops.has(id);
     }
 
     iterateShops(): Iterable<[string, IShopState]> {

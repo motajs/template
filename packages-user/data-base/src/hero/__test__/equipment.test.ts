@@ -218,6 +218,46 @@ describe('HeroEquipment slots', () => {
             EquipStatus.CannotEquip
         );
     });
+
+    // 验证仅声明名称槽的装备也允许按对应数字索引检查与装备（供装备栏与录像回放使用）
+    it('matches named-slot equipment when addressed by numeric slot index', () => {
+        const env = createEnv();
+        registerItem(env, createItem(10, 'sword', ['武器'], [['atk', 10]]));
+        env.equipment.setSlots(['武器', '盾牌']);
+        const uid = env.store.add(10);
+
+        expect(env.equipment.canEquipTo(uid, 0)).toBe(EquipStatus.CanEquip);
+        expect(env.equipment.canEquipTo(uid, 1)).toBe(EquipStatus.CannotEquip);
+
+        env.equipment.equip(uid, 0);
+        expect(env.equipment.getEquipped(0)).toBe(uid);
+        expect(env.attribute.getFinalAttribute('atk')).toBe(20);
+        expect(env.replaySystem.array.commands).toEqual([
+            [ReplayCode.Equip, [uid, 0, true]]
+        ]);
+    });
+
+    // 验证按名称槽判定时仅检查传入名称对应的槽位是否为空，不受其他支持的空槽影响
+    it('checks emptiness only on slots matching the requested slot name', () => {
+        const env = createEnv();
+        registerItem(
+            env,
+            createItem(10, 'versatile', ['weapon', 'armor'], [['atk', 5]])
+        );
+        registerItem(env, createItem(11, 'plate', ['armor'], [['def', 8]]));
+        env.equipment.setSlots(['weapon', 'armor']);
+        const versatile = env.store.add(10);
+        const plate = env.store.add(11);
+
+        env.equipment.equip(plate, 'armor');
+
+        expect(env.equipment.canEquipTo(versatile, 'weapon')).toBe(
+            EquipStatus.CanEquip
+        );
+        expect(env.equipment.canEquipTo(versatile, 'armor')).toBe(
+            EquipStatus.NeedReplace
+        );
+    });
 });
 
 describe('HeroEquipment equip and unequip', () => {
@@ -414,7 +454,7 @@ describe('HeroEquipment replay isolation on load', () => {
         env.equipment.equip(uid, 0);
         expect(env.replaySystem.array.commands).toEqual([
             [ReplayCode.Unequip, [0]],
-            [ReplayCode.Equip, [uid]]
+            [ReplayCode.Equip, [uid, 0, true]]
         ]);
     });
 });

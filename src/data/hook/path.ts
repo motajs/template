@@ -1,9 +1,21 @@
+import { IGameMap, IHeroLocationHooks } from '@user/data-base';
 import { ICoreState } from '@user/data-state';
 import {
     IPathfindingResult,
     IPathfindingSystem,
     IPathfindingSystemHooks
 } from '@user/data-system';
+
+/**
+ * 寻路楼层同步钩子：切层、读档与重置时实时把寻路器的目标图层切到当前楼层事件层
+ */
+export class PathfindingFloorHooks implements IHeroLocationHooks {
+    constructor(readonly state: ICoreState) {}
+
+    onSetFloor(map: IGameMap | null): void {
+        this.state.pathfinding.finder.useMapLayer(map ? map.eventLayer : null);
+    }
+}
 
 export class MainPathfindingSystemHooks implements IPathfindingSystemHooks {
     constructor(readonly state: ICoreState) {}

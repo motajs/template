@@ -1,6 +1,7 @@
 import { IHeroItemsHooks } from '@user/data-base';
 import { ItemCategory } from '@user/data-common';
 import { IClientCore } from '@user/client-modules';
+import { resolveItemText } from '@/data/misc';
 import { showTextbox } from '../ui/textbox';
 
 /** 宝石类道具 id，用于匹配拾取音效 */
@@ -68,7 +69,7 @@ export class ClientHeroItemHooks implements IHeroItemsHooks {
         if (seen.includes(id)) return;
         seenField.set([...seen, id]);
 
-        const desc = raw.text || '该道具暂无描述';
+        const desc = resolveItemText(raw, state) || '该道具暂无描述';
         const note = resolveItemUsageNote(id, raw.category);
         const text = note ? `${desc}\n${note}` : desc;
         void showTextbox(state, {

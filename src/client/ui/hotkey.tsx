@@ -9,6 +9,7 @@ import {
 import { ElementLocator, Font } from '@motajs/render';
 import { computed, defineComponent, onUnmounted, ref, shallowRef } from 'vue';
 import { IGameUIPropsBase, ListPage, Scroll, useKey } from '@user/client-base';
+import { SaveCompression } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
 
 /** 界面左侧与顶部的内边距 */
@@ -183,6 +184,10 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
         const combination = heldKeys.value.filter(key => key !== code);
         combination.push(code);
         command.setKeyCombination(selectedIndex.value, combination);
+        props.state.save.setGlobal(
+            '@system/hotkey',
+            props.state.hotkey.saveState(SaveCompression.NoCompression)
+        );
         refreshCombinations();
         cancelCapture();
     };

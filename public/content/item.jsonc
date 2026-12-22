@@ -48,21 +48,21 @@
         "num": 71,
         "category": 3,
         "name": "红宝石",
-        "text": "攻击+${core.values.redGem}",
+        "text": "拾取后提升攻击力",
         "hideInToolbox": false
     },
     {
         "num": 72,
         "category": 3,
         "name": "蓝宝石",
-        "text": "，防御+${core.values.blueGem}",
+        "text": "拾取后提升防御力",
         "hideInToolbox": false
     },
     {
         "num": 73,
         "category": 3,
         "name": "绿宝石",
-        "text": "，护盾+${core.values.greenGem}",
+        "text": "拾取后提升护盾",
         "hideInToolbox": false
     },
     {
@@ -76,28 +76,28 @@
         "num": 75,
         "category": 3,
         "name": "红血瓶",
-        "text": "，生命+${core.values.redPotion}",
+        "text": "拾取后恢复少量生命值",
         "hideInToolbox": false
     },
     {
         "num": 76,
         "category": 3,
         "name": "蓝血瓶",
-        "text": "，生命+${core.values.bluePotion}",
+        "text": "拾取后恢复中量生命值",
         "hideInToolbox": false
     },
     {
         "num": 77,
         "category": 3,
         "name": "绿血瓶",
-        "text": "，生命+${core.values.greenPotion}",
+        "text": "拾取后恢复大量生命值",
         "hideInToolbox": false
     },
     {
         "num": 78,
         "category": 3,
         "name": "黄血瓶",
-        "text": "，生命+${core.values.yellowPotion}",
+        "text": "拾取后恢复较多生命值",
         "hideInToolbox": false
     },
     {
@@ -335,15 +335,31 @@
         "num": 112,
         "category": 4,
         "name": "破旧的剑",
-        "text": "可装备道具，记得至少留一个可装备道具，不然会构建失败。",
-        "hideInToolbox": false
+        "text": "可装备道具，增加 10 点攻击。",
+        "hideInToolbox": false,
+        "equip": {
+            "slots": ["武器"],
+            "animate": "sword",
+            "value": { "atk": 10 },
+            "percentage": {},
+            "loadEvent": null,
+            "unloadEvent": null
+        }
     },
     {
         "num": 113,
         "category": 4,
         "name": "破旧的盾",
-        "text": "可装备道具，记得至少留一个可装备道具，不然会构建失败。",
-        "hideInToolbox": false
+        "text": "可装备道具，增加 10 点防御。",
+        "hideInToolbox": false,
+        "equip": {
+            "slots": ["盾牌"],
+            "animate": "hand",
+            "value": { "def": 10 },
+            "percentage": {},
+            "loadEvent": null,
+            "unloadEvent": null
+        }
     },
     {
         "num": 114,

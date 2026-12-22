@@ -1,5 +1,4 @@
 import {
-    IShopHeroAttr,
     IShopManager,
     IShopState,
     IShopSystem,
@@ -7,13 +6,13 @@ import {
 } from './types';
 import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
-import { shouldReplay } from '@user/data-common';
+import { IHeroAttr, shouldReplay } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IHeroState } from '@user/data-base';
 
 export class ShopSystem implements IShopSystem {
     manager: IShopManager | null = null;
-    hero: IHeroState<IShopHeroAttr> | null = null;
+    hero: IHeroState<IHeroAttr> | null = null;
 
     private current: IShopState | null = null;
 
@@ -24,7 +23,7 @@ export class ShopSystem implements IShopSystem {
         this.manager = manager;
     }
 
-    bindHero(hero: IHeroState<IShopHeroAttr> | null): void {
+    bindHero(hero: IHeroState<IHeroAttr> | null): void {
         this.closeShop();
         this.hero = hero;
     }
@@ -61,7 +60,7 @@ export class ShopSystem implements IShopSystem {
         const shop = this.current;
         const hero = this.hero.getModifiableAttribute();
 
-        const currCount = shop.getCount(count);
+        const currCount = shop.getCount(num);
         if (currCount < count) return ShopTradeResult.ShopLack;
 
         const [buyPrice] = shop.getPrice(num);
@@ -76,6 +75,7 @@ export class ShopSystem implements IShopSystem {
 
         hero.add('money', -need);
         shop.addItem(num, -count);
+        this.hero.items.addItem(num, count);
         return ShopTradeResult.Success;
     }
 
@@ -108,6 +108,7 @@ export class ShopSystem implements IShopSystem {
         const need = sellPrice * count;
         hero.add('money', need);
         shop.addItem(num, count);
+        pack.addItem(num, -count);
         return ShopTradeResult.Success;
     }
 }

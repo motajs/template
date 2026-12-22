@@ -41,7 +41,6 @@ describe('ReplaySystem save and load round trips', () => {
 
         const snapshot = system.saveState();
         system.record(4, 2);
-        system.replaying = true;
         system.loadState(snapshot);
 
         expect(system.array.length).toBe(1);

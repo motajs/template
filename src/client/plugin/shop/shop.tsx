@@ -1,12 +1,27 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, markRaw, onMounted, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    markRaw,
+    onMounted,
+    onUnmounted,
+    ref
+} from 'vue';
 import { Font } from '@motajs/render';
-import { Scroll, TextContent, Icon, TextContentTyper } from '@user/client-base';
+import {
+    Scroll,
+    TextContent,
+    Icon,
+    TextContentTyper,
+    useKey
+} from '@user/client-base';
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { IGameUIPropsBase } from '@user/client-base';
 import { IShopState, IShopSystem } from '@/data/plugin/shop';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH, RENDER_WIDTH } from '@/client';
+import { resolveItemText } from '@/data/misc';
+import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { formatNumber } from '@/client/misc';
 import { DefaultProps } from '@motajs/render-vue';
 
 export interface IShopProps extends IGameUIPropsBase, DefaultProps {
@@ -56,7 +71,7 @@ const LIST_WIDTH = 250;
 /** 左侧商店列表的顶部纵坐标 */
 const LIST_TOP = MODE_BAR_HEIGHT + 4;
 /** 左侧商店列表的高度，底部为退出按钮留出空间 */
-const LIST_HEIGHT = RENDER_WIDTH - LIST_TOP - 16;
+const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 16;
 /** 商店列表中每一行的高度 */
 const ROW_HEIGHT = 40;
 /** 行内图标的尺寸 */
@@ -64,7 +79,7 @@ const ROW_ICON_SIZE = 28;
 /** 右侧信息区域的起始横坐标 */
 const INFO_LEFT = LIST_WIDTH;
 /** 右侧信息区域的宽度 */
-const INFO_WIDTH = RENDER_WIDTH - INFO_LEFT;
+const INFO_WIDTH = MAIN_WIDTH - INFO_LEFT;
 /** 道具名称的纵坐标 */
 const NAME_TOP = MODE_BAR_HEIGHT + 10;
 /** 道具描述区域的顶部纵坐标 */
@@ -96,8 +111,9 @@ export const Shop = defineComponent<IShopProps>(props => {
     /** 勇士状态对象 */
     const hero = props.heroState;
 
-    // 打开数据端当前商店，使其成为购买 / 售出交易的作用对象
+    // 打开数据端当前商店，使其成为购买 / 售出交易的作用对象，卸载时关闭
     onMounted(() => props.shopSystem.openShop(shop));
+    onUnmounted(() => props.shopSystem.closeShop());
 
     /** 当前的购买 / 售出模式 */
     const mode = ref<'buy' | 'sell'>('buy');
@@ -132,7 +148,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                 num,
                 id: id ?? '',
                 name: data.name,
-                text: data.text,
+                text: resolveItemText(data, props.state),
                 stock: shop.getCount(num),
                 owned: hero.items.itemCount(num),
                 buyPrice: price[0],
@@ -226,6 +242,9 @@ export const Shop = defineComponent<IShopProps>(props => {
     /** 关闭当前商店界面 */
     const exit = () => props.controller.close(props.instance);
 
+    const key = useKey(props.state.hotkey.system)!;
+    key.implement('@common/exit', exit);
+
     return () => {
         const entry = current.value;
         let total = 0;
@@ -296,7 +315,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                                     fillStyle="#eeeeee"
                                 />
                                 <text
-                                    text={core.formatBigNumber(item.stock)}
+                                    text={formatNumber(item.stock)}
                                     loc={[LIST_WIDTH - 10, ROW_HEIGHT / 2]}
                                     anc={[1, 0.5]}
                                     font={textFont}
@@ -343,9 +362,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#dddddd"
                     />
                     <text
-                        text={
-                            entry ? core.formatBigNumber(entry.buyPrice) : '-'
-                        }
+                        text={entry ? formatNumber(entry.buyPrice) : '-'}
                         loc={[INFO_WIDTH - 14, 10]}
                         anc={[1, 0.5]}
                         font={textFont}
@@ -359,9 +376,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#dddddd"
                     />
                     <text
-                        text={
-                            entry ? core.formatBigNumber(entry.sellPrice) : '-'
-                        }
+                        text={entry ? formatNumber(entry.sellPrice) : '-'}
                         loc={[INFO_WIDTH - 14, 30]}
                         anc={[1, 0.5]}
                         font={textFont}
@@ -375,7 +390,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#dddddd"
                     />
                     <text
-                        text={entry ? core.formatBigNumber(entry.stock) : '-'}
+                        text={entry ? formatNumber(entry.stock) : '-'}
                         loc={[INFO_WIDTH - 14, 50]}
                         anc={[1, 0.5]}
                         font={textFont}
@@ -389,7 +404,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#dddddd"
                     />
                     <text
-                        text={entry ? core.formatBigNumber(entry.owned) : '-'}
+                        text={entry ? formatNumber(entry.owned) : '-'}
                         loc={[INFO_WIDTH - 14, 70]}
                         anc={[1, 0.5]}
                         font={textFont}
@@ -403,7 +418,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#dddddd"
                     />
                     <text
-                        text={core.formatBigNumber(total)}
+                        text={formatNumber(total)}
                         loc={[INFO_WIDTH - 14, 90]}
                         anc={[1, 0.5]}
                         font={textFont}

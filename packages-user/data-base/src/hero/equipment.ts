@@ -38,12 +38,14 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
 
         if (!slots) return EquipStatus.CannotEquip;
 
-        // 如果装备压根不支持这个槽位
-        if (!slots.includes(slot)) {
-            return EquipStatus.CannotEquip;
-        }
-
         if (typeof slot === 'number') {
+            if (slot < 0 || slot >= this.slots.length) {
+                return EquipStatus.CannotEquip;
+            }
+            const slotName = this.slots[slot];
+            if (!slots.includes(slot) && !slots.includes(slotName)) {
+                return EquipStatus.CannotEquip;
+            }
             // 如果传入的 slot 是指定索引
             if (!this.equips.has(slot)) {
                 return EquipStatus.CanEquip;
@@ -51,15 +53,18 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
                 return EquipStatus.NeedReplace;
             }
         } else {
+            // 如果装备压根不支持这个槽位
+            if (!slots.includes(slot)) {
+                return EquipStatus.CannotEquip;
+            }
             // 如果传入的 slot 是槽位名称，那么要对每个槽位都判断
             let hasEmpty = false;
             let hasSlot = false;
             this.slots.forEach((name, index) => {
-                if (slots.includes(name) && !this.equips.has(index)) {
+                if (name !== slot) return;
+                hasSlot = true;
+                if (!this.equips.has(index)) {
                     hasEmpty = true;
-                }
-                if (name === slot) {
-                    hasSlot = true;
                 }
             });
             if (hasSlot) {
@@ -194,9 +199,9 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         this.equips.set(available, uid);
         this.loadEquipEffect(state);
 
-        // 最后恢复录像记录并记录录像
+        // 最后恢复录像记录并记录录像（参数格式与 ReplayEquip 对齐：[uid, slot, autoUnload]）
         replay.revert();
-        replay.array.add(ReplayCode.Equip, [uid]);
+        replay.array.add(ReplayCode.Equip, [uid, available, autoUnload]);
 
         return curr;
     }

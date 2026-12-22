@@ -289,8 +289,12 @@ export class ReplaySandbox
     }
 
     async stop(): Promise<void> {
-        if (this.pausing || this.ended || !this.playing) return;
-        await this.pause();
+        if (this.ended || !this.playing) return;
+        if (!this.pausing) {
+            await this.pause();
+        }
+        this.ended = true;
+        this.playing = false;
         this.forEachHook(hook => hook.onStopReplay?.());
     }
 

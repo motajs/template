@@ -22,6 +22,8 @@ export class DataShopPlugin implements IShopPlugin {
         this.state = state;
         this.shop = new ShopSystem(state);
         this.manager = new ShopManager(state);
+        this.shop.bindManager(this.manager);
+        this.shop.bindHero(state.hero);
 
         state.addSaveableContent('@plugin/shop', this.manager);
     }

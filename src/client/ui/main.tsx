@@ -46,7 +46,7 @@ import { pickNextItem } from '@/data/hero';
 import { hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
-import { EquipBoxUI } from './equipbox';
+import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
 import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
 import { openViewMap } from './viewmap';
@@ -365,7 +365,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@ui/command', () => {
         state.mainUIController.open(EquipBoxUI, {
             heroState: state.hero,
-            attributes: []
+            attributes: DEFAULT_EQUIP_ATTRIBUTES
         });
     });
     key.implement('@ui/replay', () => {
@@ -504,7 +504,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             />
             <RightStatusBar
                 loc={[RIGHT_STATUS_POS, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
-                hidden={hideStatus.value && ENABLE_RIGHT_STATUS_BAR}
+                hidden={!ENABLE_RIGHT_STATUS_BAR || hideStatus.value}
                 state={props.state}
             ></RightStatusBar>
             <container

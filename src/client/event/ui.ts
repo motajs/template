@@ -7,6 +7,7 @@ import { ReplayCode, ReplayCommandResult } from '@user/data-common';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { watch } from 'vue';
+import { formatText } from '@/data/misc';
 import { consumePassiveReplay } from '@/data/replay';
 import { IShopPlugin } from '@/data/plugin/shop';
 import { IClientShopPlugin } from '../plugin/shop';
@@ -113,7 +114,7 @@ export class EventTip implements BuiltInFunction<
                 iconNum = num;
             }
         }
-        this.state.emitTip(param.text, iconNum);
+        this.state.emitTip(formatText(param.text, this.state), iconNum);
     }
 }
 
@@ -141,8 +142,8 @@ export class EventText implements BuiltInFunction<
 
         await showTextbox(this.state, {
             ...this.textStyle,
-            text: param.text,
-            title: param.title,
+            text: formatText(param.text, this.state),
+            title: param.title ? formatText(param.title, this.state) : void 0,
             icon: iconNum,
             code: param.code,
             hideBackground: param.hideBackground,
@@ -176,8 +177,8 @@ export class EventAutoText implements BuiltInFunction<
 
         await showTextbox(this.state, {
             ...this.textStyle,
-            text: param.text,
-            title: param.title,
+            text: formatText(param.text, this.state),
+            title: param.title ? formatText(param.title, this.state) : void 0,
             icon: iconNum,
             code: param.code,
             hideBackground: param.hideBackground,
@@ -271,7 +272,7 @@ export class EventScrollText implements BuiltInFunction<
 
         await showScrollText(
             this.state.mainUIController,
-            param.text,
+            formatText(param.text, this.state),
             param.speed ?? 50,
             param.pad
         );
@@ -316,14 +317,20 @@ export class EventChoices implements BuiltInFunction<
             return passive.value;
         }
 
+        const formattedChoices = param.choices.map(
+            ([key, label]) =>
+                [key, formatText(label, this.state)] as [ChoiceKey, string]
+        );
         const selected = await getChoice(
             this.state.mainUIController,
-            param.choices,
+            formattedChoices,
             MODAL_LOC,
             MODAL_ANC,
             {
-                text: param.text,
-                title: param.title,
+                text: param.text ? formatText(param.text, this.state) : void 0,
+                title: param.title
+                    ? formatText(param.title, this.state)
+                    : void 0,
                 selected: param.selected
             }
         );
@@ -367,13 +374,17 @@ export class EventConfirm implements BuiltInFunction<
 
         const confirmed = await getConfirm(
             this.state.mainUIController,
-            param.text,
+            formatText(param.text, this.state),
             MODAL_LOC,
             MODAL_ANC,
             {
                 defaultYes: param.defaultYes,
-                yesText: param.yesText,
+                yesText: param.yesText
+                    ? formatText(param.yesText, this.state)
+                    : void 0,
                 noText: param.noText
+                    ? formatText(param.noText, this.state)
+                    : void 0
             }
         );
         this.state.replaySystem.record(ReplayCode.Confirm, confirmed);
@@ -416,12 +427,14 @@ export class EventInput implements BuiltInFunction<
 
         const value = await getInputNumber(
             this.state.mainUIController,
-            param.text,
+            formatText(param.text, this.state),
             INPUT_LOC,
             POP_BOX_WIDTH,
             {
                 input: {
-                    placeholder: param.placeholder,
+                    placeholder: param.placeholder
+                        ? formatText(param.placeholder, this.state)
+                        : void 0,
                     value: param.defaultValue
                 }
             }
@@ -467,12 +480,14 @@ export class EventInput2 implements BuiltInFunction<
 
         const value = await getInput(
             this.state.mainUIController,
-            param.text,
+            formatText(param.text, this.state),
             INPUT_LOC,
             POP_BOX_WIDTH,
             {
                 input: {
-                    placeholder: param.placeholder,
+                    placeholder: param.placeholder
+                        ? formatText(param.placeholder, this.state)
+                        : void 0,
                     value: param.defaultValue
                 }
             }
@@ -752,6 +767,39 @@ export class EventWin implements BuiltInFunction<
     }
 }
 
+/**
+ * 执行游戏失败结算流程（标记 `flags.lose`、弹窗提示、中止事件、清理渲染态并重置返回标题）
+ */
+export async function triggerGameLose(
+    state: IClientCore,
+    screenEffect: IScreenEffectController,
+    viewportController: IMapViewportEventController,
+    imageOverlay: IImageOverlayController,
+    reason?: string
+): Promise<void> {
+    state.flags.setFieldValue('lose', true);
+    state.hero?.location?.mover?.clear();
+    if (isReplaying(state)) return;
+
+    await showTextbox(state, {
+        title: '游戏结束',
+        text: reason ? formatText(reason, state) : '你失败了！'
+    });
+
+    await state.eventSystem.abortAll();
+    clearTextboxQueue(state);
+    screenEffect.reset();
+    viewportController.reset();
+    imageOverlay.reset();
+    state.animationManager.stopAll();
+    state.weather.clearWeather();
+    state.mainUIController.closeAll();
+    state.sceneController.closeAll();
+    const reseter = getStateReseter(state);
+    reseter?.reset();
+    state.sceneController.open(GameTitleUI, {});
+}
+
 export class EventLose implements BuiltInFunction<
     ILoseEventParam,
     IBlockEventEnv
@@ -766,26 +814,13 @@ export class EventLose implements BuiltInFunction<
     ) {}
 
     async func(param: ILoseEventParam) {
-        this.state.flags.setFieldValue('lose', true);
-        if (isReplaying(this.state)) return;
-
-        await showTextbox(this.state, {
-            title: '游戏结束',
-            text: param.reason ?? '你失败了！'
-        });
-
-        await this.state.eventSystem.abortAll();
-        clearTextboxQueue(this.state);
-        this.screenEffect.reset();
-        this.viewportController.reset();
-        this.imageOverlay.reset();
-        this.state.animationManager.stopAll();
-        this.state.weather.clearWeather();
-        this.state.mainUIController.closeAll();
-        this.state.sceneController.closeAll();
-        const reseter = getStateReseter(this.state);
-        reseter?.reset();
-        this.state.sceneController.open(GameTitleUI, {});
+        await triggerGameLose(
+            this.state,
+            this.screenEffect,
+            this.viewportController,
+            this.imageOverlay,
+            param.reason
+        );
     }
 }
 

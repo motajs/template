@@ -22,7 +22,6 @@ export class ReplaySystem
     extends Hookable<IReplaySystemHooks>
     implements IReplaySystem
 {
-    replaying: boolean = false;
     sandbox: IReplaySandbox | null = null;
     readonly array: IReplayArray;
 
@@ -30,6 +29,12 @@ export class ReplaySystem
     private readonly commands: Map<number, IReplayCommand> = new Map();
     /** 从回放中存档读取到的回放步索引 */
     private savedReplayIndex: number | undefined = void 0;
+
+    get replaying(): boolean {
+        return Boolean(
+            this.sandbox && this.sandbox.playing && !this.sandbox.ended
+        );
+    }
 
     get replayIndex(): number | undefined {
         if (this.sandbox && !this.sandbox.ended) {
@@ -79,6 +84,9 @@ export class ReplaySystem
     createReplaySandbox(
         config: Readonly<IReplaySandboxConfig>
     ): IReplaySandbox {
+        if (this.sandbox) {
+            this.releaseSandbox();
+        }
         config.reseter.reset(config.save);
         const sandbox = new ReplaySandbox(
             config.route,
@@ -86,14 +94,24 @@ export class ReplaySystem
             config.startIndex ?? 0
         );
         this.sandbox = sandbox;
+        sandbox.addHook({
+            onStopReplay: () => {
+                if (this.sandbox === sandbox) {
+                    this.releaseSandbox();
+                }
+            }
+        });
         this.forEachHook(hook => hook.onCreateSandbox?.(sandbox));
         return sandbox;
     }
 
     releaseSandbox(): void {
-        this.sandbox?.stop();
+        const sandbox = this.sandbox;
+        if (!sandbox) return;
         this.sandbox = null;
         this.savedReplayIndex = void 0;
+        void sandbox.stop();
+        this.forEachHook(hook => hook.onReleaseSandbox?.());
     }
 
     disable(): void {

@@ -8,7 +8,7 @@ import {
     MainHeroStateHooks
 } from './hero';
 import { MainMotaDataLoaderHooks } from './loader';
-import { MainPathfindingSystemHooks } from './path';
+import { MainPathfindingSystemHooks, PathfindingFloorHooks } from './path';
 
 /**
  * 初始化数据端加载器钩子（需在 load 之前调用）
@@ -28,6 +28,11 @@ export function initializeHooks(state: ICoreState) {
     state.hero.addHook(new MainHeroStateHooks(state));
     state.hero.attribute.addHook(new MainHeroAttributeHooks(state));
     state.hero.location.addHook(new MainHeroLocationHooks(state));
+    state.hero.location.addHook(new PathfindingFloorHooks(state));
     state.hero.location.mover.addHook(new MainHeroMoverHooks(state));
     state.pathfinding.addHook(new MainPathfindingSystemHooks(state));
+    const currentFloor = state.hero.location.map;
+    if (currentFloor) {
+        state.pathfinding.finder.useMapLayer(currentFloor.eventLayer);
+    }
 }

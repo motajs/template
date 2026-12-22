@@ -14,7 +14,11 @@ import {
     ITileRawData,
     parseEventTrigger
 } from '@user/data-common';
-import { IHeroAttribute } from '@user/data-base';
+import {
+    IHeroAttribute,
+    PercentageModifier,
+    ValueModifier
+} from '@user/data-base';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { customEvents } from '@/content/event';
 import * as itemEffects from '@/content/item';
@@ -159,6 +163,14 @@ export class MainDataPlugin implements IDataMainPlugin {
             return;
         }
         state.hero.createAttribute(coreConfig.init.hero.attribute);
+        state.hero.registerModifier(
+            '@system/value',
+            () => new ValueModifier(0) as never
+        );
+        state.hero.registerModifier(
+            '@system/percentage',
+            () => new PercentageModifier(0) as never
+        );
         const location: IFacedTileLocator = {
             x: coreConfig.init.hero.x,
             y: coreConfig.init.hero.y,
@@ -167,6 +179,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.hero.createLocation(location, dir);
 
         // 依赖勇士属性与位置的系统初始化（需在进入初始楼层前完成，以便切层钩子生效）
+        state.pathfinding.finder.useFaceHandler(dir);
         state.pathfinding.useMover(state.hero.location.mover);
         const heroMoveTopImpl = new DefaultHeroMoveTopImpl(state);
         state.hero.location.mover.useTopImplementation(heroMoveTopImpl);

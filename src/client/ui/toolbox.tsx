@@ -15,7 +15,8 @@ import { IHeroItemState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { formatNumber } from '@/client/misc';
-import { EquipBoxUI } from './equipbox';
+import { resolveItemText } from '@/data/misc';
+import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 
 interface IHeroAttrItem {
     /** 勇士属性的键名 */
@@ -103,7 +104,10 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
     /** 可消耗道具列表 */
     const consItems = computed(() => collect(true));
     /** 跳到装备栏时传递的属性列表 */
-    const attributes = props.attributes ?? [];
+    const attributes =
+        props.attributes && props.attributes.length > 0
+            ? props.attributes
+            : DEFAULT_EQUIP_ATTRIBUTES;
 
     /** 当前列选中的道具状态，未选中时为 null */
     const selectedItem = computed<IHeroItemState<IHeroAttr> | null>(() => {
@@ -382,7 +386,11 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                     loc={[INFO_LEFT, DESC_TOP, COLUMN_WIDTH, DESC_HEIGHT]}
                 >
                     <TextContent
-                        text={current ? current.raw.text : ''}
+                        text={
+                            current
+                                ? resolveItemText(current.raw, props.state)
+                                : ''
+                        }
                         width={COLUMN_WIDTH - 16}
                         loc={[8, 4, COLUMN_WIDTH - 16, DESC_HEIGHT - 8]}
                         typer={typer}

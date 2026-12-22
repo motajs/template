@@ -577,12 +577,6 @@ export class TextContentTyper
     }
 }
 
-const enum ExpStringType {
-    Quote,
-    DoubleQuote,
-    Backquote
-}
-
 const defaultsBreak = ' -,.)]}?!;:%&*#@/\\=+~，。）】？！；：';
 const defaultsIgnoreStart =
     '）)】》＞﹞>)]»›〕〉}］」｝〗』，。？！：；·…,.?!:;、……~&@#～＆＠＃';
@@ -889,63 +883,13 @@ export class TextContentParser {
         this.data = [];
         this.guessGain = 0.9;
 
-        let inExpression = false;
-        let inExpString = false;
-        let stringType: ExpStringType = ExpStringType.Quote;
-        let expDepth = 0;
-        let expStart = 0;
-
         for (let pointer = 0; pointer < text.length; pointer++) {
             const char = text[pointer];
-
-            if (inExpression) {
-                if (inExpString) {
-                    if (
-                        char === '"' &&
-                        stringType === ExpStringType.DoubleQuote
-                    ) {
-                        inExpString = false;
-                    } else if (
-                        char === "'" &&
-                        stringType === ExpStringType.Quote
-                    ) {
-                        inExpString = false;
-                    } else if (
-                        char === '`' &&
-                        stringType === ExpStringType.Backquote
-                    ) {
-                        inExpString = false;
-                    }
-                } else {
-                    if (char === '{') {
-                        expDepth++;
-                    } else if (char === '}') {
-                        if (expDepth === 0) {
-                            const exp = this.text.slice(expStart, pointer);
-                            this.resolved += core.calValue(exp);
-                            inExpression = false;
-                        } else {
-                            expDepth--;
-                        }
-                    } else if (char === '"') {
-                        inExpString = true;
-                        stringType = ExpStringType.DoubleQuote;
-                    } else if (char === "'") {
-                        inExpString = true;
-                        stringType = ExpStringType.Quote;
-                    } else if (char === '`') {
-                        inExpString = true;
-                        stringType = ExpStringType.Backquote;
-                    }
-                }
-                continue;
-            }
 
             if (char === '\\') {
                 const next = text[pointer + 1];
                 switch (next) {
-                    case '\\':
-                    case '$': {
+                    case '\\': {
                         this.resolved += next;
                         pointer++;
                         break;
@@ -1004,15 +948,6 @@ export class TextContentParser {
                 }
                 pointer = end;
                 continue;
-            } else if (char === '$') {
-                // 表达式
-                const next = text[pointer + 1];
-                if (next === '{') {
-                    pointer++;
-                    inExpression = true;
-                    expStart = pointer + 1;
-                    continue;
-                }
             } else if (char === '\n') {
                 // 在这里预先将换行处理为多个 node，会比在分行时再处理更方便
                 this.addTextNode(pointer + 1, true);

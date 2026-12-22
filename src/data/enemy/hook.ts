@@ -206,7 +206,7 @@ export class EnemyPathfindingHooks implements IPathfindingSystemHooks {
 
         const hero = this.state.hero.getModifiableAttribute();
         // 勇士减少步数乘以单步中毒的伤害。
-        hero.add('hp', -path.path.length);
+        hero.add('hp', -path.path.length * poison);
     }
 
     onAfterTeleportTo(
@@ -226,32 +226,91 @@ export class EnemyPathfindingHooks implements IPathfindingSystemHooks {
 export class EnemyCombatHooks
     implements ICombatFlowHooks<IEnemyAttr, IHeroAttr>, ICombatWeakHandler
 {
-    /** 当前的虚弱值 */
-    private weakValue: number = 0;
-    /** 攻击虚弱修饰器 */
+    /** 攻击虚弱修饰器（不进属性存档，由 flags.weakValue 统一驱动挂载与卸载） */
     private readonly weakAtkModifier: IHeroModifier<number, number, number>;
-    /** 防御虚弱修饰器 */
+    /** 防御虚弱修饰器（不进属性存档，由 flags.weakValue 统一驱动挂载与卸载） */
     private readonly weakDefModifier: IHeroModifier<number, number, number>;
 
     constructor(readonly state: ICoreState) {
-        const hero = state.hero.getModifiableAttribute();
-        // 初始化虚弱属性的修饰器，并添加到勇士修饰器中
         this.weakAtkModifier = new PercentageModifier(0);
         this.weakDefModifier = new PercentageModifier(0);
-        hero.addModifier('atk', this.weakAtkModifier);
-        hero.addModifier('def', this.weakDefModifier);
+
+        // 切层、读档与配置重置最终都会触发 onSetFloor，在此统一按 flags.weakValue 同步修饰器挂载
+        state.hero.location.addHook({
+            onSetFloor: () => {
+                this.syncWeakModifiers();
+            }
+        });
+        state.flags.addHook({
+            onClearFields: () => {
+                this.syncWeakModifiers();
+            },
+            onDeleteField: key => {
+                if (key === 'weakValue') {
+                    this.syncWeakModifiers();
+                }
+            },
+            onInsertField: (key, field) => {
+                if (key !== 'weakValue') return;
+                field.addHook({
+                    onSetValue: () => {
+                        this.syncWeakModifiers();
+                    }
+                });
+                this.syncWeakModifiers();
+            }
+        });
+        const existingField = state.flags.getField<number>('weakValue');
+        if (existingField) {
+            existingField.addHook({
+                onSetValue: () => {
+                    this.syncWeakModifiers();
+                }
+            });
+        }
+        this.syncWeakModifiers();
+    }
+
+    /**
+     * 按当前 `flags.weakValue` 同步虚弱修饰器的挂载状态与数值
+     */
+    private syncWeakModifiers(): void {
+        const value = this.getWeakValue();
+        const hero = this.state.hero.getModifiableAttribute();
+        if (!hero) return;
+
+        if (value > 0) {
+            if (this.weakAtkModifier.owner !== hero) {
+                hero.addModifier('atk', this.weakAtkModifier, false);
+            }
+            if (this.weakDefModifier.owner !== hero) {
+                hero.addModifier('def', this.weakDefModifier, false);
+            }
+            // 需要填写负数才能使勇士属性降低
+            this.weakAtkModifier.setValue(-value);
+            this.weakDefModifier.setValue(-value);
+        } else {
+            if (this.weakAtkModifier.owner === hero) {
+                hero.deleteModifier('atk', this.weakAtkModifier);
+            }
+            if (this.weakDefModifier.owner === hero) {
+                hero.deleteModifier('def', this.weakDefModifier);
+            }
+            this.weakAtkModifier.setValue(0);
+            this.weakDefModifier.setValue(0);
+        }
     }
 
     setWeakValue(value: number): void {
-        this.weakValue = value;
-        // 需要填写负数才能使勇士属性降低
-        this.weakAtkModifier.setValue(-value);
-        this.weakDefModifier.setValue(-value);
-        this.state.flags.setFieldValue('weak', value > 0);
+        const next = Math.max(0, value);
+        this.state.flags.setFieldValue('weakValue', next);
+        this.state.flags.setFieldValue('weak', next > 0);
+        this.syncWeakModifiers();
     }
 
     getWeakValue(): number {
-        return this.weakValue;
+        const raw = this.state.flags.getFieldValue<number>('weakValue');
+        return typeof raw === 'number' && raw > 0 ? raw : 0;
     }
 
     async onAfterCombat(
@@ -274,7 +333,7 @@ export class EnemyCombatHooks
         // 处理虚弱属性
         const weak = info.handler.enemy.getSpecial<number>(11);
         if (weak) {
-            const max = Math.max(this.weakValue, weak.value);
+            const max = Math.max(this.getWeakValue(), weak.value);
             this.setWeakValue(max);
         }
 

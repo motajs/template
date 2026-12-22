@@ -24,7 +24,7 @@ import {
     MapViewportEventController,
     ScreenEffectController
 } from './effect';
-import { registerClientEvents } from './event';
+import { registerClientEvents, triggerGameLose } from './event';
 import { ClientLoaderHook, IClientLoaderHook } from './loader';
 import {
     GLOBAL_SETTINGS_KEY,
@@ -34,6 +34,7 @@ import {
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { initializeClientHooks } from './hook';
 import { MainBackgroundUI } from './ui/background';
+import { MainSceneUI } from './ui/main';
 import { clearTextboxQueue } from './ui/textbox';
 
 export interface IMainClientPlugin extends IClientPluginDefine {
@@ -164,6 +165,36 @@ export class MainClientPlugin implements IMainClientPlugin {
         state.dynamicTileRenderer.bindLayer(initEventLayer);
         initializeClientHooks(state);
         state.heroRenderer.bindHero(state.hero.location);
+
+        // 全局死亡判定：任意扣血导致生命值 <= 0 且本微任务末仍 <= 0 时自动触发失败结算
+        let deathCheckScheduled = false;
+        state.hero.attribute.addHook({
+            onUpdateAttribute: (name, value) => {
+                if (name !== 'hp' || (value as number) > 0) return;
+                if (deathCheckScheduled) return;
+                if (state.flags.getFieldValueDefaults('lose', false)) return;
+                const inMainScene = state.sceneController.stack.some(
+                    ins => ins.ui === MainSceneUI
+                );
+                if (!inMainScene) return;
+                deathCheckScheduled = true;
+                queueMicrotask(() => {
+                    deathCheckScheduled = false;
+                    if (state.flags.getFieldValueDefaults('lose', false)) {
+                        return;
+                    }
+                    if (state.hero.attribute.getFinalAttribute('hp') > 0) {
+                        return;
+                    }
+                    void triggerGameLose(
+                        state,
+                        this.screenEffect,
+                        this.viewportController,
+                        this.imageOverlay
+                    );
+                });
+            }
+        });
 
         // 注册渲染端状态重置钩子：从头开始游戏时同步清理外观、跟随者、特效、天气、弹窗队列与自动存档撤回栈
         const dataPlugin =

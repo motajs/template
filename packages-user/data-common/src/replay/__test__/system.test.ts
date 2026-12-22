@@ -182,3 +182,86 @@ describe('ReplaySystem disable and revert', () => {
         expect(system.array.get(1).command).toBe(3);
     });
 });
+
+describe('ReplaySystem replaying state and sandbox lifecycle', () => {
+    // 验证 replaying 属性随沙箱播放状态实时变化并在播完或释放后复位，同时触发 onReleaseSandbox 钩子
+    it('reflects live sandbox playback state and fires onReleaseSandbox', async () => {
+        const system = new ReplaySystem();
+        const { reseter } = createReseter();
+        let releaseStep: (() => void) | null = null;
+        system.registerCommand(1, {
+            type: ReplayCommandType.Active,
+            execute: () =>
+                new Promise<ReplayCommandResult>(resolve => {
+                    releaseStep = () => resolve(ReplayCommandResult.Success);
+                })
+        });
+        system.record(1);
+
+        const releaseHook = vi.fn();
+        system.addHook({ onReleaseSandbox: releaseHook });
+
+        expect(system.replaying).toBe(false);
+        const sandbox = system.createReplaySandbox({
+            route: system.array,
+            reseter
+        });
+        expect(system.replaying).toBe(false);
+
+        const stopped = new Promise<void>(resolve => {
+            sandbox.addHook({ onStopReplay: resolve });
+        });
+        sandbox.play();
+        await Promise.resolve();
+        expect(system.replaying).toBe(true);
+
+        releaseStep!();
+        await stopped;
+
+        expect(system.replaying).toBe(false);
+        expect(system.sandbox).toBeNull();
+        expect(releaseHook).toHaveBeenCalledTimes(1);
+    });
+
+    // 验证暂停状态下调用 stop 能够正常停止并触发 onStopReplay 与自动释放沙箱
+    it('stops cleanly while paused and releases the sandbox', async () => {
+        const system = new ReplaySystem();
+        const { reseter } = createReseter();
+        let releaseFirst: (() => void) | null = null;
+        system.registerCommand(1, {
+            type: ReplayCommandType.Active,
+            execute: () =>
+                new Promise<ReplayCommandResult>(resolve => {
+                    if (!releaseFirst) {
+                        releaseFirst = () =>
+                            resolve(ReplayCommandResult.Success);
+                    } else {
+                        resolve(ReplayCommandResult.Success);
+                    }
+                })
+        });
+        system.record(1);
+        system.record(1);
+
+        const sandbox = system.createReplaySandbox({
+            route: system.array,
+            reseter
+        });
+        const stopHook = vi.fn();
+        sandbox.addHook({ onStopReplay: stopHook });
+
+        sandbox.play();
+        await Promise.resolve();
+        const pausePromise = sandbox.pause();
+        releaseFirst!();
+        await pausePromise;
+
+        expect(sandbox.pausing).toBe(true);
+        await sandbox.stop();
+
+        expect(sandbox.ended).toBe(true);
+        expect(system.replaying).toBe(false);
+        expect(system.sandbox).toBeNull();
+        expect(stopHook).toHaveBeenCalledTimes(1);
+    });
+});

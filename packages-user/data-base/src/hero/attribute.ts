@@ -337,6 +337,10 @@ export class HeroAttribute<THero>
         // attribute 是内部对象，不必保证同引用，只要内部不会出现引用问题即可
         this.attribute = structuredClone(state.values);
 
+        // 先解绑旧修饰器的 owner 引用，避免外部持有的非存档修饰器再次 addModifier 时误报冲突
+        for (const modifier of this.modifierName.keys()) {
+            modifier.bindAttribute(null);
+        }
         this.modifier.clear();
         this.modifierName.clear();
         this.modifierNosave.clear();

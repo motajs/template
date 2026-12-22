@@ -11,9 +11,10 @@ import {
     Background
 } from '@user/client-base';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { sleep } from '@motajs/common';
 import { xywh } from '@motajs/render-vue';
 import { IClientCore } from '@user/client-modules';
+import { ReplayCode, ReplayCommandResult } from '@user/data-common';
+import { consumePassiveReplay } from '@/data/replay';
 
 export interface ConfirmBoxProps extends IGameUIPropsBase, TextContentProps {
     /** 确认框的提示文本内容 */
@@ -732,36 +733,8 @@ export function getChoice<T extends ChoiceKey = ChoiceKey>(
     });
 }
 
-function getChoiceRoute(defaults: number) {
-    const route = core.status.replay.toReplay[0];
-    if (!route.startsWith('choices:')) {
-        return defaults;
-    } else {
-        return Number(route.slice(8));
-    }
-}
-
-// TODO: 录像需要接入新的录像系统
-
 /**
- * 弹出一个确认框，然后将确认结果返回，与 getConfirm 不同的是内置录像支持，如果这个选择框需要进录像，
- * 需要使用此方法。例如给玩家弹出一个确认框，并获取玩家是否确认：
- * ```ts
- * const confirm = await routedConfirm(
- *   // 在哪个 UI 控制器上打开，对于一般 UI 组件来说，直接填写 props.controller 即可
- *   props.controller,
- *   // 确认内容
- *   '确认要 xxx 吗？',
- *   // 确认框的位置，高度参数由组件内部计算得出，指定无效
- *   [240, 240, 240, 0],
- *   // 确认框的锚点
- *   [0.5, 0.5],
- *   // 可以给选择框传入其他的 props，例如指定字体，此项可选
- *   { font: new Font('Verdana', 20) }
- * );
- * // 之后，就可以直接判断 confirm 来执行不同的操作了
- * if (confirm) { ... }
- * ```
+ * 弹出一个确认框并将结果接入新版被动录像系统（回放时消费被动确认步，游玩时录制 `ReplayCode.Confirm`）。
  * @param controller UI 控制器
  * @param text 确认文本内容
  * @param loc 确认框的位置
@@ -774,53 +747,38 @@ export async function routedConfirm(
     loc: ElementLocator,
     anc: ElementAnchor,
     props?: Partial<ConfirmBoxProps>
-) {
-    if (core.isReplaying()) {
-        const confirm = getChoiceRoute(1) === 0;
-        const timeout = core.control.__replay_getTimeout();
-        core.status.route.push(`choices:${confirm ? 0 : 1}`);
-        core.status.replay.toReplay.shift();
-        if (timeout === 0) return confirm;
-        const instance = controller.open(ConfirmBoxUI, {
-            ...(props ?? {}),
-            text,
-            loc,
-            anc,
-            defaultYes: confirm
-        });
-        await sleep(core.control.__replay_getTimeout());
-        controller.close(instance);
-        return confirm;
-    } else {
-        const confirm = await getConfirm(controller, text, loc, anc, props);
-        core.status.route.push(`choices:${confirm ? 0 : 1}`);
-        return confirm;
+): Promise<boolean> {
+    const state =
+        props?.state ?? controller.createPropsBase(null as never).state;
+    const passive = await consumePassiveReplay<boolean>(
+        state.replaySystem,
+        ReplayCode.Confirm,
+        params => {
+            const raw = params[0];
+            if (typeof raw !== 'boolean') {
+                return {
+                    status: ReplayCommandResult.Failed,
+                    value: false
+                };
+            }
+            return { status: ReplayCommandResult.Success, value: raw };
+        }
+    );
+    if (passive.replaying) {
+        return passive.value ?? false;
     }
+
+    const confirm = await getConfirm(controller, text, loc, anc, props);
+    state.replaySystem.record(ReplayCode.Confirm, confirm);
+    return confirm;
 }
 
 /**
- * 弹出一个选择框，然后将选择结果返回，与 getChoice 不同的是内置录像支持，如果这个选择框需要进录像，
- * 需要使用此方法。例如给玩家弹出一个选择框，并获取玩家选择了哪个：
- * ```ts
- * const choice = await routedChoice(
- *   // 在哪个 UI 控制器上打开，对于一般 UI 组件来说，直接填写 props.controller 即可
- *   props.controller,
- *   // 选项内容，参考 Choices 的注释
- *   [[0, '选项1'], [1, '选项2'], [2, '选项3']],
- *   // 选择框的位置，高度参数由组件内部计算得出，指定无效
- *   [240, 240, 240, 0],
- *   // 选择框的锚点
- *   [0.5, 0.5],
- *   // 可以给选择框传入其他的 props，例如指定标题，此项可选
- *   { title: '选项标题' }
- * );
- * // 之后，就可以直接判断 choice 来执行不同的操作了
- * if (choice === 0) { ... }
- * ```
+ * 弹出一个选择框并将结果接入新版被动录像系统（回放时消费被动选择步，游玩时录制 `ReplayCode.Choice`）。
  * @param controller UI 控制器
  * @param choices 选择框的选项
  * @param loc 选择框的位置
- * @param anc 选择框的宽度
+ * @param anc 选择框的锚点
  * @param props 额外的 props，参考 {@link ChoicesProps}
  */
 export async function routedChoices<T extends ChoiceKey>(
@@ -830,28 +788,31 @@ export async function routedChoices<T extends ChoiceKey>(
     anc: ElementAnchor,
     props?: Partial<ChoicesProps>
 ): Promise<T> {
-    if (core.isReplaying()) {
-        const selected = getChoiceRoute(0);
-        const timeout = core.control.__replay_getTimeout();
-        core.status.route.push(`choices:${selected}`);
-        core.status.replay.toReplay.shift();
-        if (timeout === 0) return choices[selected][0];
-        const instance = controller.open(ChoicesUI, {
-            ...(props ?? {}),
-            choices,
-            loc,
-            anc,
-            selected
-        });
-        await sleep(core.control.__replay_getTimeout());
-        controller.close(instance);
-        return choices[selected][0];
-    } else {
-        const choice = await getChoice(controller, choices, loc, anc, props);
-        const index = choices.findIndex(v => v[0] === choice);
-        core.status.route.push(`choices:${index}`);
-        return choice;
+    const state = controller.createPropsBase(null as never).state;
+    const passive = await consumePassiveReplay<T | undefined>(
+        state.replaySystem,
+        ReplayCode.Choice,
+        params => {
+            const raw = params[0];
+            const valid =
+                (typeof raw === 'string' || typeof raw === 'number') &&
+                choices.some(item => item[0] === raw);
+            if (!valid) {
+                return {
+                    status: ReplayCommandResult.Failed,
+                    value: void 0
+                };
+            }
+            return { status: ReplayCommandResult.Success, value: raw as T };
+        }
+    );
+    if (passive.replaying) {
+        return passive.value ?? choices[0][0];
     }
+
+    const choice = await getChoice(controller, choices, loc, anc, props);
+    state.replaySystem.record(ReplayCode.Choice, choice);
+    return choice;
 }
 
 /** @see {@link ConfirmBox} */

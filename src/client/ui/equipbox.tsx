@@ -14,20 +14,29 @@ import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { IGameUIPropsBase } from '@user/client-base';
+import { resolveItemText } from '@/data/misc';
 import { ToolBoxUI } from './toolbox';
 
-interface IHeroAttrItem {
+export interface IHeroAttrItem {
     /** 勇士属性的键名 */
     readonly id: keyof IHeroAttr;
     /** 该属性在状态区域显示的中文名 */
     readonly name: string;
 }
 
+/** 装备界面默认展示的勇士属性列表 */
+export const DEFAULT_EQUIP_ATTRIBUTES: readonly IHeroAttrItem[] = [
+    { id: 'hp', name: '生命' },
+    { id: 'atk', name: '攻击' },
+    { id: 'def', name: '防御' },
+    { id: 'mdef', name: '护盾' }
+];
+
 export interface EquipBoxProps extends IGameUIPropsBase {
     /** 勇士状态对象 */
     heroState: IHeroState<IHeroAttr>;
     /** 状态区域要列举的属性，按数组顺序自上而下展示 */
-    attributes: readonly IHeroAttrItem[];
+    attributes?: readonly IHeroAttrItem[];
 }
 
 /** 装备界面组件的 props 声明 */
@@ -333,6 +342,11 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
     return () => {
         const equip = selectedEquip.value;
         const d = diff.value;
+        const attributes = props.attributes ?? DEFAULT_EQUIP_ATTRIBUTES;
+        const slotText = equip?.item.equip?.slots?.length
+            ? equip.item.equip.slots.join(' / ')
+            : '无';
+        const equipDesc = equip ? resolveItemText(equip.item, props.state) : '';
         const dragLoc: ElementLocator = [
             dragX.value - DRAG_ICON_SIZE / 2,
             dragY.value - DRAG_ICON_SIZE / 2,
@@ -361,7 +375,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                 />
                 <Scroll noscroll loc={STATUS_SCROLL_LOC}>
                     {/* 每行属性名、数值与增减值，直接作为 Scroll 子项 */}
-                    {props.attributes.map((attr, i) => {
+                    {attributes.map((attr, i) => {
                         const value = hero.attribute.getFinalAttribute(attr.id);
                         let delta = 0;
                         if (d) {
@@ -424,11 +438,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     hidden={!equip}
                 />
                 <text
-                    text={
-                        equip
-                            ? `装备孔：${equip.item.equip!.slots.join(' / ')}`
-                            : ''
-                    }
+                    text={equip ? `装备孔：${slotText}` : ''}
                     loc={[RIGHT_LEFT + 8, DESC_TOP + 36]}
                     anc={[0, 0]}
                     font={labelFont}
@@ -437,7 +447,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                 />
                 <Scroll noscroll loc={DESC_SCROLL_LOC}>
                     <TextContent
-                        text={equip ? equip.item.text : ''}
+                        text={equipDesc}
                         width={RIGHT_WIDTH - 16}
                         loc={[8, 4, RIGHT_WIDTH - 16, DESC_HEIGHT - 60]}
                         typer={typer}
