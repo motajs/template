@@ -1,5 +1,6 @@
 import {
     AnimationLayer,
+    IClientBase,
     IGameUIPropsBase,
     MapText,
     Tip,
@@ -10,8 +11,8 @@ import { IClientCore } from '@user/client-modules';
 import { defineComponent, inject, onMounted, onUnmounted, ref } from 'vue';
 import {
     FaceDirection,
-    FaceGroup,
     IMoverController,
+    IReplaySandbox,
     ObjectMoveType
 } from '@user/data-common';
 import {
@@ -47,7 +48,15 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
-import { pickNextItem } from '@/data/hero';
+import { pickNextItem, turnHeroDirection } from '@/data/hero';
+import {
+    rewindReplay,
+    stepReplayForward,
+    stepReplaySpeedDown,
+    stepReplaySpeedUp,
+    stopReplay,
+    toggleReplayPlayPause
+} from '../misc';
 import { clearTextboxQueue, hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
@@ -88,6 +97,64 @@ interface MainSceneProps extends IGameUIPropsBase, DefaultProps {}
 const mainSceneProps = {
     props: ['controller', 'instance', 'state']
 } satisfies SetupComponentOptions<MainSceneProps>;
+
+interface ReplayHotkeyScopeProps {
+    state: IClientBase;
+}
+
+const replayHotkeyScopeProps = {
+    props: ['state']
+} satisfies SetupComponentOptions<ReplayHotkeyScopeProps>;
+
+/**
+ * 录像回放专属按键作用域组件：在存在活跃回放沙箱期间接管主场景按键，
+ * 提供播放/暂停、停止、加减速、单步、回退以及只读/安全界面快捷入口
+ */
+const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
+    const state = props.state;
+    const replayKey = useKey(state.hotkey.system, true)!;
+    replayKey.implement('@replay/play-pause', () => {
+        toggleReplayPlayPause(state);
+    });
+    replayKey.implement('@replay/stop', () => {
+        void stopReplay(state);
+    });
+    replayKey.implement('@replay/speed-up', () => {
+        stepReplaySpeedUp(state);
+    });
+    replayKey.implement('@replay/speed-down', () => {
+        stepReplaySpeedDown(state);
+    });
+    replayKey.implement('@replay/step', () => {
+        stepReplayForward(state);
+    });
+    replayKey.implement('@replay/rewind', () => {
+        void rewindReplay(state, 1);
+    });
+    replayKey.implement('@ui/book', () => {
+        state.soundPlayer.play('open_ui.opus');
+        state.mainUIController.open(BookUI, {});
+    });
+    replayKey.implement('@ui/save', () => {
+        if (isSaveForbidden(state)) {
+            state.soundPlayer.play('error.opus');
+            state.emitTip('当前禁止存档！');
+            return;
+        }
+        state.soundPlayer.play('open_ui.opus');
+        saveSave(state.mainUIController, FULL_LOC);
+    });
+    replayKey.implement('@ui/view-map', () => {
+        state.soundPlayer.play('open_ui.opus');
+        openViewMap(state.mainUIController, FULL_LOC);
+    });
+    replayKey.implement('@ui/statistics', () => {
+        state.soundPlayer.play('open_ui.opus');
+        void openStatistics(state.mainUIController, state);
+    });
+
+    return () => <container noevent />;
+}, replayHotkeyScopeProps);
 
 const MainScene = defineComponent<MainSceneProps>(props => {
     /** 主地图渲染器 */
@@ -153,6 +220,18 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const tipHook = state.addHook({
         onTip: (tip, icon) => {
             tipRef.value?.drawTip(tip, icon);
+        }
+    });
+
+    const activeSandbox = ref<IReplaySandbox | null>(
+        state.replaySystem.sandbox
+    );
+    const replayScopeHook = state.replaySystem.addHook({
+        onCreateSandbox: sandbox => {
+            activeSandbox.value = sandbox;
+        },
+        onReleaseSandbox: () => {
+            activeSandbox.value = null;
         }
     });
 
@@ -315,6 +394,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         flagHook.unload();
         tipHook.unload();
+        replayScopeHook.unload();
         moverHook.unload();
         lightMoveHook.unload();
         lightFloorHook.unload();
@@ -343,12 +423,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     };
 
     const turnHero = () => {
-        const mover = state.hero.location.mover;
-        if (mover.moving || isActionLocked()) return;
-        const dir4 = state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
-        if (!dir4) return;
-        const next = dir4.next(dir4.degrade(mover.faceDirection));
-        mover.setFaceDir(next);
+        if (isActionLocked()) return;
+        turnHeroDirection(state);
     };
 
     const undoAutosave = async () => {
@@ -382,6 +458,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     };
 
     const clickMap = async (ev: IActionEvent) => {
+        // 回放模式下点击主地图切换播放 / 暂停，不触发寻路移动
+        if (state.replaySystem.sandbox) {
+            toggleReplayPlayPause(state);
+            return;
+        }
         if (isActionLocked()) return;
         const offsetX = viewportController ? viewportController.offsetX : 0;
         const offsetY = viewportController ? viewportController.offsetY : 0;
@@ -718,6 +799,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 hidden={!ENABLE_RIGHT_STATUS_BAR || hideStatus.value}
                 state={props.state}
             ></RightStatusBar>
+            {activeSandbox.value ? <ReplayHotkeyScope state={state} /> : null}
             <container
                 loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
                 hidden={!props.state.mainUIController.active.value}

@@ -317,10 +317,7 @@ describe('consumePassiveReplay helper', () => {
         expect(choiceResult).toEqual({ replaying: true, value: 'opt-1' });
         expect(failedResult).toEqual({ replaying: true, value: undefined });
         expect(mismatchResult).toEqual({ replaying: true, value: undefined });
-        expect(order).toEqual([
-            'consume:opt-1',
-            `onStep:${ReplayCode.Choice}`,
-            `onStep:${ReplayCode.Up}`
-        ]);
+        // 被动步校验失败后外层主动步被标记失败，不再触发外层 onStep
+        expect(order).toEqual(['consume:opt-1', `onStep:${ReplayCode.Choice}`]);
     });
 });

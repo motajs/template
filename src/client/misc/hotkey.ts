@@ -364,6 +364,31 @@ export function initializeHotkey(state: IClientCore) {
 
     //#endregion
 
+    //#region 录像回放
+
+    hotkey.setGroup('replay', '录像回放', [
+        system.addCommand('@replay/play-pause', '播放/暂停', {
+            defaults: [[KeyCode.Space], [KeyCode.Enter]]
+        }),
+        system.addCommand('@replay/stop', '停止回放', {
+            defaults: [[KeyCode.Escape]]
+        }),
+        system.addCommand('@replay/speed-up', '加速播放', {
+            defaults: [[KeyCode.RightArrow]]
+        }),
+        system.addCommand('@replay/speed-down', '减速播放', {
+            defaults: [[KeyCode.LeftArrow]]
+        }),
+        system.addCommand('@replay/step', '单步前进', {
+            defaults: [[KeyCode.DownArrow], [KeyCode.KeyC]]
+        }),
+        system.addCommand('@replay/rewind', '回退一步', {
+            defaults: [[KeyCode.UpArrow], [KeyCode.KeyA]]
+        })
+    ]);
+
+    //#endregion
+
     //#region 输入框
 
     hotkey.setGroup('@ui/input', '输入框', [

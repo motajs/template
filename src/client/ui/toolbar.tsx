@@ -43,12 +43,19 @@ import {
     IReplaySandboxHooks,
     IReplaySystem
 } from '@user/data-common';
-import { isNil } from 'lodash-es';
 import { BookUI } from './book';
 import { openQuickShop } from '../plugin/shop';
 import { openFlyUI } from './viewmap';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
+import {
+    rewindReplay,
+    stepReplayForward,
+    stepReplaySpeedDown,
+    stepReplaySpeedUp,
+    stopReplay,
+    toggleReplayPlayPause
+} from '../misc';
 
 /** 状态栏的高度 */
 export const TOOLBAR_HEIGHT = 113;
@@ -388,12 +395,22 @@ const replayingProps = {
 } satisfies SetupComponentOptions<ReplayingProps>;
 
 export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
-    const playing = ref(!props.sandbox?.pausing);
+    const playing = ref(
+        Boolean(
+            props.sandbox && props.sandbox.playing && !props.sandbox.pausing
+        )
+    );
     const speed = ref(props.sandbox?.speed ?? 1);
     const played = ref(props.sandbox?.getReplayed() ?? 0);
     const total = ref(props.sandbox?.route.length ?? 0);
 
     const sandboxHook: IReplaySandboxHooks = {
+        onStartReplay() {
+            playing.value = true;
+        },
+        onStopReplay() {
+            playing.value = false;
+        },
         onPauseReplay() {
             playing.value = false;
         },
@@ -411,7 +428,9 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
     watch(
         () => props.sandbox,
         (sandbox, prev) => {
-            playing.value = sandbox?.playing ?? false;
+            playing.value = Boolean(
+                sandbox && sandbox.playing && !sandbox.pausing
+            );
             speed.value = sandbox?.speed ?? 1;
             played.value = sandbox?.getReplayed() ?? 0;
             total.value = sandbox?.route.length ?? 0;
@@ -444,41 +463,19 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
     );
 
     const play = () => {
-        if (!props.sandbox) return;
-        if (props.sandbox.playing) {
-            props.sandbox.resume();
-        } else {
-            props.sandbox.play();
-        }
+        toggleReplayPlayPause(props.state);
     };
     const pause = () => {
         props.sandbox?.pause();
     };
     const stop = () => {
-        props.sandbox?.stop();
-        props.replaySystem?.releaseSandbox();
+        stopReplay(props.state);
     };
     const speedDown = () => {
-        if (!props.sandbox) return;
-        const speedArray = [0.2, 0.5, 1, 2, 3, 6, 12, 24];
-        const curr = props.sandbox.speed;
-        const index = speedArray.findIndex(v => v >= curr);
-        const next = speedArray[index - 1];
-        if (!isNil(next)) {
-            props.sandbox.setSpeed(next);
-        }
-        props.state.emitTip(`当前播放速度：${props.sandbox.speed}`);
+        stepReplaySpeedDown(props.state);
     };
     const speedUp = () => {
-        if (!props.sandbox) return;
-        const speedArray = [0.2, 0.5, 1, 2, 3, 6, 12, 24];
-        const curr = props.sandbox.speed;
-        const index = speedArray.findIndex(v => v >= curr);
-        const next = speedArray[index + 1];
-        if (!isNil(next)) {
-            props.sandbox.setSpeed(next);
-        }
-        props.state.emitTip(`当前播放速度：${props.sandbox.speed}`);
+        stepReplaySpeedUp(props.state);
     };
     const book = () => {
         props.state.mainUIController.open(BookUI, {});
@@ -494,14 +491,10 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
         openViewMap(props.state.mainUIController, FULL_LOC);
     };
     const rewind = () => {
-        props.state.emitTip('录像回退功能尚未接入！');
+        rewindReplay(props.state, 1);
     };
     const step = () => {
-        if (!props.sandbox?.pausing) {
-            props.state.emitTip('请先暂停录像播放再进行单步播放！');
-            return;
-        }
-        props.sandbox?.step();
+        stepReplayForward(props.state);
     };
 
     return () => (

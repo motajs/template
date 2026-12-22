@@ -5,6 +5,7 @@ import {
     IGameEventInvocation
 } from '@user/data-system';
 import { EventTrigger, IGameEventStore } from '@user/data-common';
+import { ICoreState } from '@user/data-state';
 import {
     IInsertEventEventParam,
     IInsertEventsEventParam,
@@ -94,7 +95,18 @@ export class EventSleep implements BuiltInFunction<
     name: string = 'sleep';
 
     func(param: ISleepEventParam, env: IBlockEventEnv) {
-        const duration = Math.max(0, param.time);
+        // 验证模式下跳过延时等待
+        if ((env.state as Partial<ICoreState>).verifyMode) {
+            return;
+        }
+        const rawDuration = Math.max(0, param.time);
+        const sandbox = env.state.replaySystem?.sandbox;
+        const speed =
+            sandbox && sandbox.playing && sandbox.speed > 0 ? sandbox.speed : 1;
+        const duration = rawDuration / speed;
+        if (duration <= 0) {
+            return;
+        }
         let timer: ReturnType<typeof setTimeout> | null = null;
         let finish: (() => void) | null = null;
 

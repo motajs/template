@@ -1,4 +1,5 @@
 import { IClientCore } from '@user/client-modules';
+import { HEADLESS_UI_EVENT_NAMES } from '@/data/event';
 import {
     IImageOverlayController,
     IMapViewportEventController,
@@ -78,6 +79,13 @@ export function registerClientEvents(
     imageOverlay: IImageOverlayController
 ): void {
     const textStyle: IEventTextStyle = {};
+
+    // 卸载数据端默认的无头实现，由渲染端完整 UI 版本接管
+    for (const name of HEADLESS_UI_EVENT_NAMES) {
+        if (state.eventSystem.hasBuiltIn(name)) {
+            state.eventSystem.unregisterBuiltIn(name);
+        }
+    }
 
     state.eventSystem.registerBuiltIns([
         // 对话与提示

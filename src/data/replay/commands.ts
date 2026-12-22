@@ -1,3 +1,4 @@
+import { HeroMoveCode } from '@user/data-base';
 import {
     FaceDirection,
     IReplayStepHandler,
@@ -8,8 +9,12 @@ import {
 } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { logger } from '@motajs/common';
-import { executeEventById, flyToFloor, pickNextItem } from '../hero';
-import { IShopPlugin, ShopTradeResult } from '../plugin/shop';
+import { flyToFloor, pickNextItem, turnHeroDirection } from '../hero';
+import {
+    IShopPlugin,
+    ShopTradeResult,
+    triggerQuickShopEvent
+} from '../plugin/shop';
 import { ICoreState } from '@user/data-state';
 
 //#region 指令基类
@@ -99,19 +104,35 @@ export class ReplayMove extends BaseReplayCommand implements IReplayCommand {
             logger.error(2003);
             return ReplayCommandResult.Failed;
         }
+        let firstCode: number | null = null;
+        const stepHook = mover.addHook({
+            onStepStart: async code => {
+                if (firstCode === null) {
+                    firstCode = code;
+                }
+            }
+        });
         mover.step(this.direction);
-
-        return ReplayCommandResult.Success;
-    }
-
-    async finalize(): Promise<ReplayCommandResult> {
-        const mover = this.state.hero.location.mover;
         const controller = mover.start();
         if (!controller) {
+            stepHook.unload();
             logger.error(2004);
             return ReplayCommandResult.Failed;
         }
         await controller.onEnd;
+        stepHook.unload();
+
+        if (
+            firstCode === HeroMoveCode.CannotMove ||
+            firstCode === HeroMoveCode.Stop
+        ) {
+            const strictVerify = Boolean(
+                (this.state as Partial<ICoreState>).verifyMode
+            );
+            return strictVerify
+                ? ReplayCommandResult.Failed
+                : ReplayCommandResult.Ignored;
+        }
         return ReplayCommandResult.Success;
     }
 }
@@ -227,7 +248,7 @@ export class ReplayUnequip extends BaseReplayCommand implements IReplayCommand {
 
 //#endregion
 
-//#region 轻按拾取指令
+//#region 轻按拾取与原地转向指令
 
 export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
     readonly type: ReplayCommandType = ReplayCommandType.Active;
@@ -237,8 +258,27 @@ export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
 
     async wrappedExecute(): Promise<ReplayCommandResult> {
         // Parameter: []
-        const picked = await pickNextItem(this.state, true);
+        const picked = await pickNextItem(this.state);
         if (!picked) {
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
+    }
+}
+
+export class ReplayTurn extends BaseReplayCommand implements IReplayCommand {
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'turn';
+    protected readonly paramTypes: readonly string[] = ['number'];
+
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
+        // Parameter: [number direction]
+        const direction = step.params[0] as FaceDirection;
+        const turned = turnHeroDirection(this.state, direction);
+        if (turned === null) {
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
@@ -260,9 +300,7 @@ export class ReplayFly extends BaseReplayCommand implements IReplayCommand {
     ): Promise<ReplayCommandResult> {
         // Parameter: [string floorId]
         const floorId = step.params[0] as string;
-        const result = await flyToFloor(this.state, floorId, {
-            fromReplay: true
-        });
+        const result = await flyToFloor(this.state, floorId);
         if (!result.ok) {
             return ReplayCommandResult.Failed;
         }
@@ -299,9 +337,7 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
         const shopState = plugin.plugin.manager.getShop(shopId);
         if (!shopState) return ReplayCommandResult.Failed;
 
-        const replay = this.state.replaySystem;
         const prev = plugin.plugin.shop.getCurrentShop();
-        replay.disable();
         plugin.plugin.shop.openShop(shopState);
         const result = plugin.plugin.shop.buyItem(itemNum, count);
         if (prev) {
@@ -309,7 +345,6 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
         } else {
             plugin.plugin.shop.closeShop();
         }
-        replay.revert();
         return result === ShopTradeResult.Success
             ? ReplayCommandResult.Success
             : ReplayCommandResult.Failed;
@@ -344,9 +379,7 @@ export class ReplayShopSell
         const shopState = plugin.plugin.manager.getShop(shopId);
         if (!shopState) return ReplayCommandResult.Failed;
 
-        const replay = this.state.replaySystem;
         const prev = plugin.plugin.shop.getCurrentShop();
-        replay.disable();
         plugin.plugin.shop.openShop(shopState);
         const result = plugin.plugin.shop.sellItem(itemNum, count);
         if (prev) {
@@ -354,7 +387,6 @@ export class ReplayShopSell
         } else {
             plugin.plugin.shop.closeShop();
         }
-        replay.revert();
         return result === ShopTradeResult.Success
             ? ReplayCommandResult.Success
             : ReplayCommandResult.Failed;
@@ -375,7 +407,7 @@ export class ReplayQuickShop
     ): Promise<ReplayCommandResult> {
         // Parameter: [string eventId]
         const eventId = step.params[0] as string;
-        const ok = await executeEventById(this.state, eventId);
+        const ok = await triggerQuickShopEvent(this.state, eventId);
         return ok ? ReplayCommandResult.Success : ReplayCommandResult.Failed;
     }
 }

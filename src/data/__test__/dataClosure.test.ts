@@ -503,7 +503,7 @@ describe('DATA-01 closure', () => {
         });
 
         await expect(sandbox.step()).resolves.toBe(false);
-        expect(sandbox.getReplayed()).toBe(2);
+        expect(sandbox.getReplayed()).toBe(0);
         expect(laterExecuted).toBe(false);
     });
 });

@@ -153,6 +153,12 @@ export interface IMapHeroRenderer extends ISaveableContent<IMapHeroRendererSave>
     stopAnimate(): void;
 
     /**
+     * 设置是否跳过移动与跳跃过渡动画（供录像回退补跑等场景直接同步落位）
+     * @param skip 为 true 时立即同步落位
+     */
+    setSkipAnimate(skip: boolean): void;
+
+    /**
      * 摧毁这个勇士渲染器，释放相关资源
      */
     destroy(): void;
@@ -190,6 +196,12 @@ export interface IMapDoorRenderer {
     setAnimateInterval(interval: number): void;
 
     /**
+     * 设置是否跳过开关门帧动画等待（供录像回退补跑等场景直接完成）
+     * @param skip 为 true 时立即跳过等待
+     */
+    setSkipAnimate(skip: boolean): void;
+
+    /**
      * 摧毁这个门动画渲染器，释放相关资源
      */
     destroy(): void;
@@ -209,6 +221,12 @@ export interface IMapDynamicTileRenderer {
      * 判断当前是否存在正在执行移动动画的动态图块
      */
     isMoving(): boolean;
+
+    /**
+     * 设置是否跳过动态图块位移动画（供录像回退补跑等场景直接同步落位）
+     * @param skip 为 true 时立即同步落位
+     */
+    setSkipAnimate(skip: boolean): void;
 
     /**
      * 摧毁这个动态图块渲染器，释放相关资源

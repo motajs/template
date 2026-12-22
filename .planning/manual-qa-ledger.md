@@ -157,4 +157,26 @@
 - [ ] **灯光视野遮罩（`drawLight`）**：调用 `drawLight` 确认主地图覆盖暗幕且以勇士为中心随移动实时开出径向光圈，传 `clear: true` 后清除。
   - 涉及：[packages-user/client-base/src/map/renderer.ts](../packages-user/client-base/src/map/renderer.ts)、[src/client/hook/floor.ts](../src/client/hook/floor.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
 
+---
+
+## 批次 录像系统深度能力：二次录制、回放作用域、倍速时钟、分层回退与无头验证
+
+> 自动化覆盖：已通过 `replayDeep.test.ts`、`replayClient.test.ts`、`sandbox.test.ts`、`replayPlayback.test.ts`、`nodeTracer.test.ts` 等全量单测；以下列出需进浏览器端到端实测的项。
+
+### 1. 二次录制一致性与路线折叠
+- [ ] **移动接被动交互 + 中途停放续玩**：走过去触发带选择框/确认框的 NPC，再轻按拾取、原地转向（`Z`）、楼传、商店交易；从头回放到中途点停止并继续手操，再重新从头回放确认全部步骤（含被动选项、转向、轻按、楼传、商店）100% 一致。
+- [ ] **接续播放录像中途存档**：优化前半段路线后使用「接续播放剩余录像」在中途存档；分别实测「普通读档手操」（不应混入未播未来步、且保住优化前缀）与「播放存档剩余录像」（无缝续播剩余尾段）。
+- [ ] **撞墙不录 & 路线折叠开关**：对着墙按方向键确认不污染录像；在「系统设置 -> 录像路线折叠」打开开关后，实测空地左右来回空走被折叠，而踩道具/扣血/触发事件后的折返不被误折。
+  - 涉及：[packages-user/data-common/src/replay/system.ts](../packages-user/data-common/src/replay/system.ts)、[packages-user/data-base/src/hero/mover.ts](../packages-user/data-base/src/hero/mover.ts)、[src/data/replay/commands.ts](../src/data/replay/commands.ts)、[src/data/replay/passive.ts](../src/data/replay/passive.ts)、[src/data/replay/folding.ts](../src/data/replay/folding.ts)
+
+### 2. 回放专属快捷键与统一倍速时钟
+- [ ] **回放独立按键作用域**：进入录像回放后实测 `Space/Enter`（播放/暂停）、`Esc`（停止）、`Left/Right`（减/加速）、`Down/Up`（单步/回退）、点击主地图（切换播放/暂停），以及期间打开 `X` 怪物手册 / `S` 存档 / 浏览地图后关闭仍回到回放控制；在按键设置中可自定义 `@replay` 分组键位。
+- [ ] **统一倍速时钟联动**：回放期调高/调低倍速（`0.2x ~ 24x`），确认勇士行走、开门动画、阻击/捕捉动态图块位移、战斗/地图特效与事件 `sleep` 全部同步变速，停止回放后立即恢复 1x。
+  - 涉及：[packages-user/client-modules/src/client.ts](../packages-user/client-modules/src/client.ts)、[packages-user/client-base/src/map/extension/door.ts](../packages-user/client-base/src/map/extension/door.ts)、[src/client/misc/hotkey.ts](../src/client/misc/hotkey.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)、[src/client/ui/toolbar.tsx](../src/client/ui/toolbar.tsx)
+
+### 3. 录像回退（分层快照栈）与独立无头验证
+- [ ] **录像回退（工具栏按钮 / `Up` / `A`）**：回放数十步后连续点回退（及先暂停再回退），确认近期微调回退瞬间响应、长距离回退也能准确恢复到目标步并停在暂停态，之后继续播放或停止接手操均衔接无误。
+- [ ] **独立无头录像验证**：在录像菜单分别点「验证当前录像」与「导入录像验证」，确认进度条实时刷新、展开「Tip 日志」能看到行为记录、完成后展示终态楼层/坐标/属性摘要与耗时，且主游戏状态完全不受影响。
+  - 涉及：[src/client/misc/replayRewind.ts](../src/client/misc/replayRewind.ts)、[src/data/replay/verify.ts](../src/data/replay/verify.ts)、[src/client/ui/replayVerify.tsx](../src/client/ui/replayVerify.tsx)、[src/client/ui/menu.tsx](../src/client/ui/menu.tsx)
+
 

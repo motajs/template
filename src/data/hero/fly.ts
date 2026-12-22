@@ -12,6 +12,16 @@ export interface IFlyCheckResult {
     readonly reason?: string;
 }
 
+/** 楼层传送调用选项 */
+export interface IFlyToFloorOptions {
+    /** 为 true 时跳过录像记录，默认 false */
+    readonly noRoute?: boolean;
+    /** 是否校验目标楼层已到访过，默认 true */
+    readonly checkVisited?: boolean;
+    /** 是否要求持有楼层传送器道具，默认 true */
+    readonly requireItem?: boolean;
+}
+
 /** 构造已访问楼层标志键 */
 function visitedFlagKey(floorId: string): string {
     return `visited:${floorId}`;
@@ -271,11 +281,7 @@ export function getViewableFloors(state: IStateSystem): [string, string][] {
 export async function flyToFloor(
     state: IStateSystem,
     targetFloorId: string,
-    options?: {
-        readonly fromReplay?: boolean;
-        readonly checkVisited?: boolean;
-        readonly requireItem?: boolean;
-    }
+    options?: IFlyToFloorOptions
 ): Promise<IFlyCheckResult> {
     const fromCheck = checkCanFlyFrom(state, options?.requireItem ?? true);
     if (!fromCheck.ok) return fromCheck;
@@ -303,7 +309,7 @@ export async function flyToFloor(
         );
     }
 
-    if (!options?.fromReplay) {
+    if (!options?.noRoute) {
         state.replaySystem.record(ReplayCode.Fly, targetFloorId);
     }
 

@@ -1,5 +1,7 @@
-import { ISaveableContent } from '@user/data-common';
+import { ISaveableContent, ReplayCode } from '@user/data-common';
 import { ICoreState, QuickShopTargetType } from '@user/data-state';
+import { IStateSystem } from '@user/data-system';
+import { executeEventById } from '../../hero/floor';
 import { getMapAttachedData } from '../../map';
 
 export { QuickShopTargetType };
@@ -55,6 +57,25 @@ export function canUseQuickShop(state: ICoreState): boolean {
         return false;
     }
     return true;
+}
+
+/**
+ * 通过快捷商店触发公共事件商店：校验当前楼层允许使用且目标事件存在，记录录像后执行事件
+ * @param state 数据端系统状态
+ * @param eventId 目标公共事件 id
+ */
+export async function triggerQuickShopEvent(
+    state: IStateSystem,
+    eventId: string
+): Promise<boolean> {
+    if (!canUseQuickShop(state as ICoreState)) {
+        return false;
+    }
+    if (!state.eventStore.getEvent(eventId)) {
+        return false;
+    }
+    state.replaySystem.record(ReplayCode.QuickShop, eventId);
+    return executeEventById(state, eventId);
 }
 
 export class QuickShopRegistry implements IQuickShopRegistry {

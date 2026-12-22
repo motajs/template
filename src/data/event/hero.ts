@@ -173,11 +173,14 @@ export class EventLoadEquip implements BuiltInFunction<
             }
         }
         if (isNil(uid)) return undefined;
-        return env.state.hero.equip.equip(
+        env.state.replaySystem.disable();
+        const result = env.state.hero.equip.equip(
             uid,
             param.slot,
             param.autoUnload ?? true
         );
+        env.state.replaySystem.revert();
+        return result;
     }
 }
 
@@ -188,6 +191,9 @@ export class EventUnloadEquip implements BuiltInFunction<
     name: string = 'unloadEquip';
 
     func(param: IUnloadEquipEventParam, env: IBlockEventEnv) {
-        return env.state.hero.equip.unequip(param.slot);
+        env.state.replaySystem.disable();
+        const result = env.state.hero.equip.unequip(param.slot);
+        env.state.replaySystem.revert();
+        return result;
     }
 }

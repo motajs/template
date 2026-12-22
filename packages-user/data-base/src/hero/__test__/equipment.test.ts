@@ -75,6 +75,7 @@ interface ReplayArrayStub {
 /** 录像系统桩，用禁用计数复现录像数组在禁用窗口内丢弃指令的行为 */
 interface ReplaySystemStub {
     array: ReplayArrayStub;
+    record: (code: ReplayCode, ...params: unknown[]) => void;
     disable: ReturnType<typeof vi.fn>;
     revert: ReturnType<typeof vi.fn>;
 }
@@ -90,13 +91,16 @@ function createReplaySystem(): ReplaySystemStub {
         },
         commands
     };
+    const record = (code: ReplayCode, ...params: unknown[]) => {
+        array.add(code, params);
+    };
     const disable = vi.fn(() => {
         disabled++;
     });
     const revert = vi.fn(() => {
         if (disabled > 0) disabled--;
     });
-    return { array, disable, revert };
+    return { array, record, disable, revert };
 }
 
 /** 构造一份合成的勇士基础属性 */

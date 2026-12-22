@@ -94,6 +94,10 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     private excitationController: IExcitableController<number> | null = null;
     /** 最近一次激励时间戳 */
     private lastTimestamp: number = 0;
+    /** 最近一次移动结束时间戳，用于原子单步连走时保持行走帧相位 */
+    private lastMoveEndTime: number = -1;
+    /** 是否跳过移动/跳跃动画直接落位 */
+    private skipAnimate: boolean = false;
     /** 勇士不透明度，切层重建时保留 */
     private heroAlpha: number = 1;
     /** 勇士是否可见，切层重建时保留 */
@@ -327,7 +331,11 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
                 if (dt >= v.animateInterval) {
                     this.advanceAnimateFrame(v, time);
                 }
-            } else if (!v.animating && v.animateFrame !== 0) {
+            } else if (
+                !v.animating &&
+                v.animateFrame !== 0 &&
+                time > this.lastMoveEndTime
+            ) {
                 v.animateFrame = 0;
                 v.block.useSpecifiedFrame(0);
             }
@@ -500,8 +508,21 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
 
     async waitMoveEnd(): Promise<void> {
         await Promise.all(this.entities.map(v => v.promise));
+        this.lastMoveEndTime = this.lastTimestamp;
         for (const v of this.entities) {
-            this.endEntityMoving(v);
+            v.moving = false;
+            v.animating = false;
+            if (this.skipAnimate) {
+                v.animateFrame = 0;
+                v.block.useSpecifiedFrame(0);
+            }
+        }
+    }
+
+    setSkipAnimate(skip: boolean): void {
+        this.skipAnimate = skip;
+        if (skip) {
+            this.stopMove();
         }
     }
 
@@ -523,10 +544,15 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     async move(direction: FaceDirection, time: number): Promise<void> {
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;
-        this.moveEntity(heroEntity, direction, time);
+        const effectiveTime = this.skipAnimate ? 0 : time;
+        this.moveEntity(heroEntity, direction, effectiveTime);
         for (let i = 1; i < this.entities.length; i++) {
             const last = this.entities[i - 1];
-            this.moveEntity(this.entities[i], last.nextDirection, time);
+            this.moveEntity(
+                this.entities[i],
+                last.nextDirection,
+                effectiveTime
+            );
         }
         await Promise.all(this.entities.map(v => v.promise));
     }
@@ -539,17 +565,19 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     ): Promise<void> {
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;
+        const effectiveTime = this.skipAnimate ? 0 : time;
+        const followerTime = this.skipAnimate ? 0 : DEFAULT_TIME;
         // 首先要把所有的跟随者移动到勇士所在位置
         for (let i = 1; i < this.entities.length; i++) {
             // 对于每一个跟随者，需要向前遍历每一个跟随者，然后朝向移动，这样就可以聚集在一起了
             const now = this.entities[i];
             for (let j = i - 1; j >= 0; j--) {
                 const last = this.entities[j];
-                this.moveEntity(now, last.nextDirection, DEFAULT_TIME);
+                this.moveEntity(now, last.nextDirection, followerTime);
             }
         }
         for (const v of this.entities) {
-            this.jumpEntity(v, x, y, time);
+            this.jumpEntity(v, x, y, effectiveTime);
         }
         if (waitFollower) {
             await Promise.all(this.entities.map(v => v.promise));

@@ -10,6 +10,7 @@ import { ILayerLocation } from '@user/data-base';
 import { HotkeySettingsUI } from '../ui/hotkey';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
+import { setReplayRewindMaxSize } from './replayRewind';
 
 /** 全局设置项持久化键名 */
 export const GLOBAL_SETTINGS_KEY = '@system/settings';
@@ -49,6 +50,8 @@ export const SETTING_CLICK_TELEPORT = 'control.clickTeleport';
 export const SETTING_HOTKEY_PAGE = 'control.hotkey';
 /** 自动存档撤回上限设置项 id */
 export const SETTING_AUTOSAVE_LIMIT = 'system.autosaveLimit';
+/** 录像路线折叠开关设置项 id */
+export const SETTING_ROUTE_FOLDING = 'system.routeFolding';
 
 /** 启用血瓶绕路时，给加血消耗/拾取道具格赋予的额外寻路代价 */
 const POTION_DETOUR_COST = 1000;
@@ -366,6 +369,20 @@ export function initializeSettings(state: IClientCore): void {
         onUpdateValue: value => {
             const clamped = Math.max(10, Math.min(200, Math.round(value)));
             state.save.config({ autosaveStackSize: clamped });
+            setReplayRewindMaxSize(state, clamped);
+            persistSettings(state);
+        }
+    });
+
+    const routeFolding = defineBooleanSetting({
+        id: SETTING_ROUTE_FOLDING,
+        name: '录像路线折叠',
+        description: '开启后自动折叠相邻且无任何副作用的来回空走录像步',
+        defaultValue: false
+    });
+    routeFolding.addHook({
+        onUpdateValue: value => {
+            state.flags.setFieldValue('enableRouteFolding', value);
             persistSettings(state);
         }
     });
@@ -395,5 +412,5 @@ export function initializeSettings(state: IClientCore): void {
         displayExtraDamage,
         displayItemDetail
     ]);
-    settings.setGroup('system', '系统设置', [autosaveLimit]);
+    settings.setGroup('system', '系统设置', [autosaveLimit, routeFolding]);
 }

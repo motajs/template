@@ -100,6 +100,7 @@ export class CoreState
     readonly loader: IMotaDataLoader;
     readonly loadManager: ILoadManager;
     readonly meta: ISaveableContent<ICoreStateSaveMetadata>;
+    readonly verifyMode: boolean;
 
     /** 可存档对象映射 */
     private readonly saveables: Map<string, ISaveableContent<any>> = new Map();
@@ -118,6 +119,7 @@ export class CoreState
 
     constructor(config: Readonly<ICoreStateConfig>) {
         super();
+        this.verifyMode = Boolean(config.verifyMode);
         // L0 定义
         this.roleFace = new RoleFaceBinder();
         this.faceManager = new FaceManager();

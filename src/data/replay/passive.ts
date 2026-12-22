@@ -10,6 +10,8 @@ export interface IPassiveReplayHandleResult<T> {
     readonly status: ReplayCommandResult;
     /** 消费回调产出的结果值 */
     readonly value: T;
+    /** 若需覆写二次录制写入的参数，可显式提供；缺省时按实际消费的参数重录 */
+    readonly recordParams?: readonly ReplayParamValue[];
 }
 
 export type PassiveReplayConsumer<T> = (
@@ -24,8 +26,8 @@ export interface IPassiveReplayConsumeResult<T> {
 }
 
 /**
- * 若当前正在回放，则校验下一步被动录像指令码并交由消费回调处理，
- * 待回调完成后再按返回状态推进回放游标并触发 onStep 钩子
+ * 若当前正在回放，则校验下一步被动录像指令码并交由消费回调处理；
+ * 消费成功时按业务自录原则将真实消费结果同步重录至当前录像，再推进回放游标并触发 onStep 钩子
  * @param replay 录像系统
  * @param code 预期的被动录像指令码
  * @param consumer 被动录像参数消费回调
@@ -48,6 +50,13 @@ export async function consumePassiveReplay<T>(
         return { replaying: true, value: void 0 };
     }
     const result = await consumer(handler.step.params);
+    if (
+        result.status === ReplayCommandResult.Success &&
+        sandbox.route !== replay.array
+    ) {
+        const params = result.recordParams ?? handler.step.params;
+        replay.record(code, ...params);
+    }
     await handler.next(result.status);
     if (result.status === ReplayCommandResult.Failed) {
         return { replaying: true, value: void 0 };

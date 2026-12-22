@@ -239,7 +239,7 @@ export async function pickNextItem(
         const target = canPickNextAt(state, dir);
         if (!target) continue;
         if (!noRoute) {
-            state.replaySystem.array.add(ReplayCode.Pick, []);
+            state.replaySystem.record(ReplayCode.Pick);
         }
         return pickupItem(state, target.x, target.y, target.num, 1, true);
     }

@@ -79,8 +79,10 @@ function createFakeState() {
     const tileStore = new TileStore();
     const itemStore = new ItemStore<IHeroAttr>(tileStore);
     const flags = new FlagSystem();
+    const add = vi.fn();
     const replaySystem = {
-        array: { add: vi.fn() },
+        array: { add },
+        record: (code: number, ...params: unknown[]) => add(code, params),
         disable: vi.fn(),
         revert: vi.fn(),
         replaying: false

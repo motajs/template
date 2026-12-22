@@ -10,6 +10,7 @@ import {
     ReplayShopBuy,
     ReplayShopSell,
     ReplayTeleport,
+    ReplayTurn,
     ReplayUnequip,
     ReplayUseItem
 } from './commands';
@@ -34,6 +35,7 @@ export function initializeReplay(state: ICoreState) {
     const shopBuy = new ReplayShopBuy(state);
     const shopSell = new ReplayShopSell(state);
     const quickShop = new ReplayQuickShop(state);
+    const turn = new ReplayTurn(state);
     const passive = new ReplayPassiveCommand();
 
     replay.registerCommand(ReplayCode.Up, up);
@@ -49,6 +51,7 @@ export function initializeReplay(state: ICoreState) {
     replay.registerCommand(ReplayCode.ShopBuy, shopBuy);
     replay.registerCommand(ReplayCode.ShopSell, shopSell);
     replay.registerCommand(ReplayCode.QuickShop, quickShop);
+    replay.registerCommand(ReplayCode.Turn, turn);
 
     // 被动交互指令统一交由对应交互流程通过 sandbox.getPassive() 消费
     replay.registerCommand(ReplayCode.Choice, passive);

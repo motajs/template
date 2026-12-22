@@ -478,7 +478,9 @@ describe('replay playback error codes 2001-2008', () => {
 
         (mover as unknown as { moving: boolean }).moving = false;
         vi.spyOn(mover, 'start').mockReturnValueOnce(null);
-        await expect(move.finalize()).resolves.toBe(ReplayCommandResult.Failed);
+        await expect(move.execute(step(ReplayCode.Up, []))).resolves.toBe(
+            ReplayCommandResult.Failed
+        );
         expect(error).toHaveBeenCalledWith(2004);
     });
 

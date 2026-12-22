@@ -174,29 +174,9 @@ export class HeroMover<T extends IHeroLocation>
             type === ObjectMoveType.DirFace ||
             type === ObjectMoveType.Special
         ) {
-            // 录像记录
-            const replay = this.state.replaySystem;
-            switch (handler.direction) {
-                case FaceDirection.Up:
-                    replay.array.add(ReplayCode.Up, []);
-                    break;
-                case FaceDirection.Right:
-                    replay.array.add(ReplayCode.Right, []);
-                    break;
-                case FaceDirection.Left:
-                    replay.array.add(ReplayCode.Left, []);
-                    break;
-                case FaceDirection.Down:
-                    replay.array.add(ReplayCode.Down, []);
-                    break;
-                default:
-                    logger.warn(176);
-                    break;
-            }
-
-            // 移动判断
+            let code: number;
             if (this.ignoreTerrain) {
-                return HeroMoveCode.Step;
+                code = HeroMoveCode.Step;
             } else {
                 const passHandler: IPassCheckHandler = {
                     currLoc: handler.currLoc,
@@ -209,18 +189,47 @@ export class HeroMover<T extends IHeroLocation>
                 const canPass = predicate.canPass(passHandler);
                 if (canPass) {
                     const hit = predicate.shouldHit(passHandler);
-                    if (hit) return HeroMoveCode.Hit;
-                    else return HeroMoveCode.Step;
+                    code = hit ? HeroMoveCode.Hit : HeroMoveCode.Step;
                 } else {
-                    return HeroMoveCode.CannotMove;
+                    code = HeroMoveCode.CannotMove;
                 }
             }
+
+            // 方向非法时保持告警 176；仅在实际迈步或发生撞击交互时记录录像，纯撞墙不记入录像
+            const replay = this.state.replaySystem;
+            const isValidDir =
+                handler.direction === FaceDirection.Up ||
+                handler.direction === FaceDirection.Right ||
+                handler.direction === FaceDirection.Left ||
+                handler.direction === FaceDirection.Down;
+            if (!isValidDir) {
+                logger.warn(176);
+            } else if (
+                code === HeroMoveCode.Step ||
+                code === HeroMoveCode.Hit
+            ) {
+                switch (handler.direction) {
+                    case FaceDirection.Up:
+                        replay.record(ReplayCode.Up);
+                        break;
+                    case FaceDirection.Right:
+                        replay.record(ReplayCode.Right);
+                        break;
+                    case FaceDirection.Left:
+                        replay.record(ReplayCode.Left);
+                        break;
+                    case FaceDirection.Down:
+                        replay.record(ReplayCode.Down);
+                        break;
+                }
+            }
+
+            return code;
         }
 
         // 瞬移录像记录
         if (type === ObjectMoveType.Teleport) {
-            const replay = this.state.replaySystem;
-            replay.array.add(ReplayCode.Teleport, [step.x, step.y]);
+            this.state.replaySystem.record(ReplayCode.Teleport, step.x, step.y);
         }
 
         // 跳跃和瞬移

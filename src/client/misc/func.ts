@@ -8,6 +8,7 @@ import { IHeroStateSave } from '@user/data-base';
 import {
     IHeroAttr,
     IReplayArray,
+    IReplayArraySnapshot,
     IReplaySystemSave,
     ISaveableContent,
     ISaveRead,
@@ -351,7 +352,7 @@ export function getStateReseter(state: IClientBase): ICoreStateReseter | null {
  * 根据录像存档快照克隆一份独立的 {@link IReplayArray}
  * @param source 录像存档数据
  */
-export function cloneReplayArray(source: IReplaySystemSave): IReplayArray {
+export function cloneReplayArray(source: IReplayArraySnapshot): IReplayArray {
     const route = new ReplayArray({
         initCommandLength: Math.max(source.length, 16),
         initParamLength: Math.max(source.paramArray.byteLength, 64),
@@ -532,7 +533,7 @@ export function resumeReplayBetweenSaves(
 }
 
 /**
- * 读取在录像回放过程中保存的存档，并从其记录的 `replayIndex` 位置继续播放剩余录像
+ * 读取在录像回放过程中保存的存档，并从其记录的剩余尾段（或旧版 `replayIndex`）继续播放剩余录像
  * @param state 渲染端主状态对象
  * @param slot 存档栏位，`-1` 表示自动存档，`>= 0` 表示普通存档
  */
@@ -550,8 +551,30 @@ export async function startReplayRestFromSave(
     const saveReplay = save.data.get('@system/replay') as
         | IReplaySystemSave
         | undefined;
+    if (!saveReplay) {
+        state.emitTip('该存档没有剩余录像！');
+        return false;
+    }
+
+    const saveReseter: IStateReseter = {
+        reset: () => reseter.resetFromSave(save)
+    };
+
+    // 新格式：remaining 保存严格未播放尾段，主字段保存已执行历史
+    if (saveReplay.remaining && saveReplay.remaining.length > 0) {
+        const route = cloneReplayArray(saveReplay.remaining);
+        const sandbox = state.replaySystem.createReplaySandbox({
+            route,
+            reseter: saveReseter,
+            startIndex: 0
+        });
+        sandbox.play();
+        state.emitTip('播放存档剩余录像');
+        return true;
+    }
+
+    // 兼容旧格式：单数组 + replayIndex
     if (
-        !saveReplay ||
         saveReplay.replayIndex === void 0 ||
         saveReplay.replayIndex >= saveReplay.length
     ) {
@@ -559,9 +582,6 @@ export async function startReplayRestFromSave(
         return false;
     }
     const route = cloneReplayArray(saveReplay);
-    const saveReseter: IStateReseter = {
-        reset: () => reseter.resetFromSave(save)
-    };
     const sandbox = state.replaySystem.createReplaySandbox({
         route,
         reseter: saveReseter,

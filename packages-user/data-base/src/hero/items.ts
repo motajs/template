@@ -157,8 +157,7 @@ export class HeroItems<THero>
         if (!can) return false;
 
         if (!noRoute) {
-            const replay = this.state.replaySystem;
-            replay.array.add(ReplayCode.UseItem, [raw.num]);
+            this.state.replaySystem.record(ReplayCode.UseItem, raw.num);
         }
 
         this.applyAttrEffect(raw);

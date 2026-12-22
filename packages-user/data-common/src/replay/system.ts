@@ -75,10 +75,21 @@ export class ReplaySystem
     }
 
     record(code: number, ...params: ReplayParamValue[]): void {
+        if (
+            this.sandbox &&
+            this.sandbox.playing &&
+            !this.sandbox.ended &&
+            this.sandbox.route === this.array
+        ) {
+            return;
+        }
+        const prevLength = this.array.length;
         this.array.add(code, params);
-        this.forEachHook(hook =>
-            hook.onRecordCommand?.(code, this.array.length - 1, params)
-        );
+        if (this.array.length > prevLength) {
+            this.forEachHook(hook =>
+                hook.onRecordCommand?.(code, this.array.length - 1, params)
+            );
+        }
     }
 
     createReplaySandbox(
@@ -123,22 +134,23 @@ export class ReplaySystem
     }
 
     saveState(): IReplaySystemSave {
-        if (this.sandbox && !this.sandbox.ended) {
-            const route = this.sandbox.route;
-            return {
-                length: route.length,
-                commandWidth: route.commandWidth,
-                commandArray: route.getCommandArray().slice(),
-                paramArray: route.getParamArray().slice(),
-                replayIndex: this.sandbox.getReplayed()
-            };
-        }
-        return {
+        const base: IReplaySystemSave = {
             length: this.array.length,
             commandWidth: this.array.commandWidth,
             commandArray: this.array.getCommandArray().slice(),
             paramArray: this.array.getParamArray().slice()
         };
+        if (this.sandbox && !this.sandbox.ended) {
+            const remaining = this.sandbox.getRemainingSlice();
+            if (remaining && remaining.length > 0) {
+                return {
+                    ...base,
+                    replayIndex: this.sandbox.getReplayed(),
+                    remaining
+                };
+            }
+        }
+        return base;
     }
 
     loadState(state: IReplaySystemSave): void {

@@ -85,6 +85,8 @@ export interface ICoreStateConfig {
     readonly events: Readonly<BuiltInFunction>[];
     /** 未注册事件内建函数的回退处理器，不传时默认静默忽略 */
     readonly eventFallback?: BuiltInFallback;
+    /** 是否以录像验证模式运行（构造时确定，后续不可修改） */
+    readonly verifyMode?: boolean;
 }
 
 export interface ISaveableExecutor<T> {
@@ -104,6 +106,8 @@ export interface ICoreState
     readonly loadManager: ILoadManager;
     /** 主对象的元信息存储对象 */
     readonly meta: ISaveableContent<ICoreStateSaveMetadata>;
+    /** 当前状态是否处于录像验证模式（创建时确定，不可修改） */
+    readonly verifyMode: boolean;
 
     /**
      * 根据 id 获取已加装的插件

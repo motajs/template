@@ -2,6 +2,7 @@ import { logger } from '@motajs/common';
 import {
     IReplayArray,
     IReplayArrayConfig,
+    IReplayArraySnapshot,
     IReplayReadStream,
     IReplayStepHandler,
     ReplayCommandWidth,
@@ -796,6 +797,60 @@ export class ReplayArray implements IReplayArray {
         const params = this.decodeParamList(paramStart, command.paramCount);
 
         return this.createReplayStepHandler(command.command, params, index);
+    }
+
+    peekLast(): IReplayStepHandler | null {
+        if (this.length <= 0) return null;
+        return this.get(this.length - 1);
+    }
+
+    pop(): IReplayStepHandler | null {
+        if (this.disabled > 0 || this.length <= 0) return null;
+        const lastIndex = this.length - 1;
+        const step = this.get(lastIndex);
+        const commandSize = this.getCommandSize();
+        const commandStart = lastIndex * commandSize;
+        const paramStart = this.indexArray[lastIndex];
+        const paramLength = this.paramUsed - paramStart;
+
+        this.length = lastIndex;
+        this.paramUsed = paramStart;
+
+        for (let i = 0; i < commandSize; i++) {
+            this.commandArray[commandStart + i] = 0;
+        }
+        for (let i = 0; i < paramLength; i++) {
+            this.paramArray[paramStart + i] = 0;
+        }
+
+        this.expireStreams();
+        return step;
+    }
+
+    slice(start: number = 0, end: number = this.length): IReplayArraySnapshot {
+        const from = Math.max(0, Math.min(start, this.length));
+        const to = Math.max(from, Math.min(end, this.length));
+        const count = to - from;
+        if (count === 0) {
+            return {
+                length: 0,
+                commandWidth: this.commandWidth,
+                commandArray: new ArrayBuffer(0),
+                paramArray: new ArrayBuffer(0)
+            };
+        }
+        const commandSize = this.getCommandSize();
+        const commandStart = from * commandSize;
+        const commandEnd = to * commandSize;
+        const paramStart = this.indexArray[from];
+        const paramEnd =
+            to < this.length ? this.indexArray[to] : this.paramUsed;
+        return {
+            length: count,
+            commandWidth: this.commandWidth,
+            commandArray: this.commandBuffer.slice(commandStart, commandEnd),
+            paramArray: this.paramBuffer.slice(paramStart, paramEnd)
+        };
     }
 
     createReadStream(startIndex: number = 0): Readonly<IReplayReadStream> {

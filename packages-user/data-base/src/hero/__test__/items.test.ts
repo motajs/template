@@ -60,8 +60,11 @@ interface ItemFixture {
 function createEnv(): TestEnv {
     const tileStore = new TileStore();
     const itemStore = new ItemStore<IHeroAttr>(tileStore);
-    // 录像系统桩，仅用于满足道具使用时的 array.add 记录
-    const replaySystem = { array: { add: vi.fn() } };
+    const add = vi.fn();
+    const replaySystem = {
+        array: { add },
+        record: (code: number, ...params: unknown[]) => add(code, params)
+    };
     const state = { tileStore, itemStore, replaySystem } as never;
     return {
         state,

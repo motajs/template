@@ -109,7 +109,7 @@ describe('ReplaySandbox stepping', () => {
 
         expect(executed).toEqual([1]);
         expect(error).toHaveBeenCalledWith(72, 'execute');
-        expect(sandbox.getReplayed()).toBe(2);
+        expect(sandbox.getReplayed()).toBe(0);
     });
 
     // 验证未知指令触发告警码 157 并返回 false

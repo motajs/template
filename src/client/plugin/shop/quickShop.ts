@@ -1,13 +1,12 @@
 import { IUIController } from '@motajs/system';
 import { IClientBase, IGameUIPropsBase } from '@user/client-base';
 import { ICoreState } from '@user/data-state';
-import { ReplayCode } from '@user/data-common';
-import { executeEventById } from '@/data/hero';
 import {
     canUseQuickShop,
     IQuickShopEntry,
     IShopPlugin,
-    QuickShopTargetType
+    QuickShopTargetType,
+    triggerQuickShopEvent
 } from '@/data/plugin/shop';
 import { HALF_HEIGHT, HALF_WIDTH } from '@/client/uiConstant';
 import { ChoiceItem, getChoice } from '@/client/ui/choices';
@@ -118,9 +117,6 @@ export async function openQuickShop(
         return false;
     }
 
-    if (!state.replaySystem.replaying) {
-        state.replaySystem.record(ReplayCode.QuickShop, entry.target);
-    }
-    await executeEventById(state, entry.target);
+    await triggerQuickShopEvent(state, entry.target);
     return true;
 }

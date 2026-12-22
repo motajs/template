@@ -27,6 +27,7 @@ import {
 import { registerClientEvents, triggerGameLose } from './event';
 import { ClientLoaderHook, IClientLoaderHook } from './loader';
 import {
+    attachReplayRewindController,
     GLOBAL_SETTINGS_KEY,
     initializeHotkey,
     initializeSettings
@@ -96,15 +97,39 @@ export class MainClientPlugin implements IMainClientPlugin {
         // 初始化快捷键、系统设置项、画面特效与渲染端事件
         initializeHotkey(state);
         initializeSettings(state);
-        this.screenEffect = new ScreenEffectController(state.rafExcitation);
+        this.screenEffect = new ScreenEffectController(state.gameExcitation);
         this.viewportController = new MapViewportEventController(
             state.mainMapRenderer,
-            state.rafExcitation
+            state.gameExcitation
         );
         this.imageOverlay = new ImageOverlayController(
-            state.rafExcitation,
+            state.gameExcitation,
             state.materials
         );
+
+        // 挂载回放分层快照回退控制器
+        attachReplayRewindController(state);
+
+        // 将录像沙箱的倍速联动到统一游戏动画时钟，释放沙箱时自动恢复原速
+        let activeSpeedHook: { unload(): void } | null = null;
+        state.replaySystem.addHook({
+            onCreateSandbox: sandbox => {
+                activeSpeedHook?.unload();
+                state.gameExcitation.setSpeed(
+                    sandbox.speed > 0 ? sandbox.speed : 1
+                );
+                activeSpeedHook = sandbox.addHook({
+                    onSpeedSet: speed => {
+                        state.gameExcitation.setSpeed(speed > 0 ? speed : 1);
+                    }
+                });
+            },
+            onReleaseSandbox: () => {
+                activeSpeedHook?.unload();
+                activeSpeedHook = null;
+                state.gameExcitation.setSpeed(1);
+            }
+        });
         state.addSaveableContent('image-overlay', this.imageOverlay);
         state.addSaveableContent('screen-effect', this.screenEffect);
         state.addSaveableContent('viewport', this.viewportController);

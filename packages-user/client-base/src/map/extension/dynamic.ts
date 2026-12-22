@@ -52,6 +52,8 @@ export class MapDynamicTileRenderer
     /** 动态图块到覆盖层渲染实体的映射 */
     private readonly entries: Map<IDynamicTile, IDynamicTileRenderEntry> =
         new Map();
+    /** 是否跳过动态图块位移动画直接同步落位 */
+    private skipAnimate: boolean = false;
 
     constructor(
         readonly renderer: IMapRenderer,
@@ -88,6 +90,15 @@ export class MapDynamicTileRenderer
             }
         }
         return false;
+    }
+
+    setSkipAnimate(skip: boolean): void {
+        this.skipAnimate = skip;
+        if (skip) {
+            for (const entry of this.entries.values()) {
+                entry.mover.endMoving();
+            }
+        }
     }
 
     excited(time: number): void {
@@ -197,7 +208,7 @@ export class MapDynamicTileRenderer
                 await entry.mover.lineTo(
                     tile.x + dx,
                     tile.y + dy,
-                    mover.currentSpeed
+                    this.skipAnimate ? 0 : mover.currentSpeed
                 );
                 return;
             }
@@ -217,7 +228,10 @@ export class MapDynamicTileRenderer
                 const dx = tx - entry.block.x;
                 const dy = ty - entry.block.y;
                 const fn = this.generateJumpFn(dx, dy);
-                await entry.mover.moveRelative(fn, mover.currentSpeed);
+                await entry.mover.moveRelative(
+                    fn,
+                    this.skipAnimate ? 0 : mover.currentSpeed
+                );
                 return;
             }
             case ObjectMoveType.AnimDir:

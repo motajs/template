@@ -44,8 +44,11 @@ afterAll(() => {
 
 /** 构造一个仅含图块与道具存储的公共层假对象 */
 function createState(): IDataCommon {
-    // 录像系统桩，仅用于满足移动时的 array.add 记录
-    const replaySystem = { array: { add: vi.fn() } };
+    const add = vi.fn();
+    const replaySystem = {
+        array: { add },
+        record: (code: number, ...params: unknown[]) => add(code, params)
+    };
     const tileStore = new TileStore();
     return {
         tileStore,

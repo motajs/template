@@ -47,6 +47,16 @@ import {
     EventTriggerPoint,
     EventWaitAsync
 } from './event';
+import {
+    HeadlessEventChoices,
+    HeadlessEventConfirm,
+    HeadlessEventInput,
+    HeadlessEventInput2,
+    HeadlessEventLose,
+    HeadlessEventTip,
+    HeadlessEventWait,
+    HeadlessEventWin
+} from './headlessUi';
 
 /**
  * 创建全部无高层依赖的数据端内建事件注册项
@@ -107,6 +117,14 @@ export function createEventRegistrations(): BuiltInFunction[] {
 export function registerCoreDataEvents(state: ICoreState): void {
     state.eventSystem.registerBuiltIns([
         new EventBattle(state),
-        new EventDisableShop(state)
+        new EventDisableShop(state),
+        new HeadlessEventTip(state),
+        new HeadlessEventChoices(state),
+        new HeadlessEventConfirm(state),
+        new HeadlessEventInput(state),
+        new HeadlessEventInput2(state),
+        new HeadlessEventWait(state),
+        new HeadlessEventWin(state),
+        new HeadlessEventLose(state)
     ]);
 }

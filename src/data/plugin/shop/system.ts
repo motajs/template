@@ -76,11 +76,7 @@ export class ShopSystem implements IShopSystem {
         hero.add('money', -need);
         shop.addItem(num, -count);
         this.hero.items.addItem(num, count);
-        this.state.replaySystem.array.add(ReplayCode.ShopBuy, [
-            shop.id,
-            num,
-            count
-        ]);
+        this.state.replaySystem.record(ReplayCode.ShopBuy, shop.id, num, count);
         return ShopTradeResult.Success;
     }
 
@@ -114,11 +110,12 @@ export class ShopSystem implements IShopSystem {
         hero.add('money', need);
         shop.addItem(num, count);
         pack.addItem(num, -count);
-        this.state.replaySystem.array.add(ReplayCode.ShopSell, [
+        this.state.replaySystem.record(
+            ReplayCode.ShopSell,
             shop.id,
             num,
             count
-        ]);
+        );
         return ShopTradeResult.Success;
     }
 }

@@ -201,7 +201,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
 
         // 最后恢复录像记录并记录录像（参数格式与 ReplayEquip 对齐：[uid, slot, autoUnload]）
         replay.revert();
-        replay.array.add(ReplayCode.Equip, [uid, available, autoUnload]);
+        replay.record(ReplayCode.Equip, uid, available, autoUnload);
 
         return curr;
     }
@@ -219,7 +219,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
 
         // 记录录像
         const replay = this.state.replaySystem;
-        replay.array.add(ReplayCode.Unequip, [slot]);
+        replay.record(ReplayCode.Unequip, slot);
 
         this.unloadEquipEffect(state);
         this.equips.delete(slot);

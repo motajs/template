@@ -1,6 +1,6 @@
 import { ElementAnchor, ElementLocator } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { defineComponent } from 'vue';
+import { defineComponent, nextTick } from 'vue';
 import {
     emitVirtualKey,
     getVirtualKeyOnce,
@@ -31,6 +31,7 @@ import {
     ImportLocalSaveResult,
     isSaveHeroLocationMatch,
     resumeReplayBetweenSaves,
+    selectLocalFile,
     startReplayFromBeginning,
     startReplayFromSave,
     startReplayRestFromSave,
@@ -40,6 +41,8 @@ import {
     syncUploadCurrentSave,
     SyncUploadStatus
 } from '@/client/misc';
+import { IReplaySystemSave, SaveCompression } from '@user/data-common';
+import { openReplayVerify } from './replayVerify';
 import {
     CENTER_LOC,
     FULL_LOC,
@@ -195,6 +198,8 @@ const enum ReplayChoice {
     ResumeReplay,
     ReplayRest,
     ChooseReplay,
+    VerifyCurrent,
+    VerifyFile,
     Download,
     Back
 }
@@ -206,6 +211,8 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
         [ReplayChoice.ResumeReplay, '接续播放剩余录像'],
         [ReplayChoice.ReplayRest, '播放存档剩余录像'],
         [ReplayChoice.ChooseReplay, '选择录像文件'],
+        [ReplayChoice.VerifyCurrent, '验证当前录像'],
+        [ReplayChoice.VerifyFile, '导入录像验证'],
         [ReplayChoice.Download, '下载当前录像'],
         [ReplayChoice.Back, '返回游戏']
     ];
@@ -217,16 +224,16 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
         switch (choice) {
             case ReplayChoice.Start: {
                 props.controller.closeAll();
+                await nextTick();
                 startReplayFromBeginning(props.state);
                 break;
             }
             case ReplayChoice.StartFromSave: {
                 const index = await selectExistSave(props.controller, FULL_LOC);
                 if (index === -2) break;
-                const success = await startReplayFromSave(props.state, index);
-                if (success) {
-                    props.controller.closeAll();
-                }
+                props.controller.closeAll();
+                await nextTick();
+                await startReplayFromSave(props.state, index);
                 break;
             }
             case ReplayChoice.ResumeReplay: {
@@ -261,33 +268,43 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
                     props.state.emitTip('无效的存档');
                     break;
                 }
-                const success = resumeReplayBetweenSaves(
-                    props.state,
-                    save1,
-                    save2
-                );
-                if (success) {
-                    props.controller.closeAll();
-                }
+                props.controller.closeAll();
+                await nextTick();
+                resumeReplayBetweenSaves(props.state, save1, save2);
                 break;
             }
             case ReplayChoice.ReplayRest: {
                 const index = await selectExistSave(props.controller, FULL_LOC);
                 if (index === -2) break;
-                const success = await startReplayRestFromSave(
-                    props.state,
-                    index
-                );
-                if (success) {
-                    props.controller.closeAll();
-                }
+                props.controller.closeAll();
+                await nextTick();
+                await startReplayRestFromSave(props.state, index);
                 break;
             }
             case ReplayChoice.ChooseReplay: {
-                const success = await importLocalReplay(props.state);
-                if (success) {
-                    props.controller.closeAll();
-                }
+                props.controller.closeAll();
+                await nextTick();
+                await importLocalReplay(props.state);
+                break;
+            }
+            case ReplayChoice.VerifyCurrent: {
+                const snapshot = props.state.replaySystem.saveState(
+                    SaveCompression.NoCompression
+                );
+                openReplayVerify(props.controller, snapshot, '验证当前录像');
+                break;
+            }
+            case ReplayChoice.VerifyFile: {
+                const file = await selectLocalFile('.h5route');
+                if (!file) break;
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                const decoded =
+                    props.state.cbor.fromCBOR<IReplaySystemSave>(bytes);
+                openReplayVerify(
+                    props.controller,
+                    decoded.data,
+                    `验证录像：${file.name}`
+                );
                 break;
             }
             case ReplayChoice.Download: {

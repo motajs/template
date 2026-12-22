@@ -36,7 +36,9 @@ export const enum ReplayCode {
     /** 主动：楼层传送器传送到指定楼层 */
     Fly,
     /** 主动：从快捷商店入口触发公共事件商店 */
-    QuickShop
+    QuickShop,
+    /** 主动：原地转向（改变勇士朝向） */
+    Turn
 }
 
 export const enum ReplayCommandType {
@@ -129,6 +131,30 @@ export interface IReplaySandboxHooks extends IHookBase {
     onResumeReplay?(): void;
 }
 
+export interface IReplayArraySnapshot {
+    /** 录像步数 */
+    readonly length: number;
+    /** 指令码位宽 */
+    readonly commandWidth: number;
+    /** 指令数组缓冲区 */
+    readonly commandArray: ArrayBuffer;
+    /** 参数数组缓冲区 */
+    readonly paramArray: ArrayBuffer;
+}
+
+export interface IReplayRunResult {
+    /** 是否完整执行至目标位置或录像末尾且未发生失败 */
+    readonly ok: boolean;
+    /** 执行结束时累计已完成的录像步索引 */
+    readonly replayed: number;
+    /** 录像总步数 */
+    readonly total: number;
+    /** 执行失败时对应的失败录像步，无失败时为 `null` */
+    readonly failedStep: IReplayStepHandler | null;
+    /** 是否因外部暂停或停止而提前结束 */
+    readonly interrupted: boolean;
+}
+
 export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     /** 是否处于暂停状态 */
     readonly pausing: boolean;
@@ -159,9 +185,30 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     getReplayed(): number;
 
     /**
+     * 获取当前尚未播放的剩余录像切片；若已全部播放完则返回 `null`
+     */
+    getRemainingSlice(): IReplayArraySnapshot | null;
+
+    /**
+     * 获取最近一次运行的结果摘要
+     */
+    getResult(): IReplayRunResult | null;
+
+    /**
      * 开始连续播放
      */
     play(): void;
+
+    /**
+     * 持续播放直至达到指定步数后暂停，返回本次运行的执行结果
+     * @param targetIndex 目标已播放步数
+     */
+    playTo(targetIndex: number): Promise<IReplayRunResult>;
+
+    /**
+     * 持续播放直至录像结束、失败或被外部中断，返回运行结果
+     */
+    runToEnd(): Promise<IReplayRunResult>;
 
     /**
      * 暂停播放
@@ -284,6 +331,23 @@ export interface IReplayArray {
      * @param index 步索引
      */
     get(index: number): IReplayStepHandler;
+
+    /**
+     * 读取末尾一条录像步；录像为空时返回 `null`
+     */
+    peekLast(): IReplayStepHandler | null;
+
+    /**
+     * 弹出并删除末尾一条录像步；录像为空或当前处于禁用态时返回 `null`
+     */
+    pop(): IReplayStepHandler | null;
+
+    /**
+     * 按步索引区间 `[start, end)` 直接切片导出独立的二进制快照，不修改原录像数组
+     * @param start 起始步索引（含），默认为 0
+     * @param end 结束步索引（不含），默认为当前总长度
+     */
+    slice(start?: number, end?: number): IReplayArraySnapshot;
 
     /**
      * 创建一个流式读取器，用于顺序播放
@@ -427,8 +491,10 @@ export interface IReplaySystemSave {
      * 因此本存档不承诺能被新版本读回由旧格式写出的录像。
      */
     readonly paramArray: ArrayBuffer;
-    /** 存档时若正处于录像回放中，记录当前已播放到的录像步索引 */
+    /** 存档时若正处于录像回放中，记录当前已播放到的录像步索引（兼容旧字段） */
     readonly replayIndex?: number;
+    /** 存档时若正处于录像回放中且尚有未播放尾段，记录剩余未播放录像切片 */
+    readonly remaining?: IReplayArraySnapshot;
 }
 
 export interface IReplaySystem

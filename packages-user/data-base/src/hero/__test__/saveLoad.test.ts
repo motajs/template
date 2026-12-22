@@ -78,7 +78,13 @@ function createState(): IDataCommon {
     return {
         tileStore,
         itemStore,
-        replaySystem: { array, disable: vi.fn(), revert: vi.fn() }
+        replaySystem: {
+            array,
+            record: (code: number, ...params: unknown[]) =>
+                array.add(code, params),
+            disable: vi.fn(),
+            revert: vi.fn()
+        }
     } as never;
 }
 

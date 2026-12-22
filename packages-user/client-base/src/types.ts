@@ -1,4 +1,8 @@
-import { IExcitation, IExcitationDivider } from '@motajs/animate';
+import {
+    IExcitation,
+    IExcitationDivider,
+    IExcitationVariator
+} from '@motajs/animate';
 import { IRenderItem, IRenderTreeRoot } from '@motajs/render';
 import {
     IUIController,
@@ -43,6 +47,8 @@ export interface IClientBase extends ICoreState {
     readonly renderer: IRenderTreeRoot;
     /** 用于渲染系统的 Raf 激励源 */
     readonly rafExcitation: IExcitation<number>;
+    /** 受录像倍速等驱动的统一游戏逻辑动画时钟（基于 `rafExcitation` 变速） */
+    readonly gameExcitation: IExcitationVariator;
     /** 用于渲染系统的激励源分频器 */
     readonly excitationDivider: IExcitationDivider<number>;
     /** 主地图渲染器，主要用于渲染游戏画面中的地图 */

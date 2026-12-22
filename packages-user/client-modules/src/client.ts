@@ -51,8 +51,10 @@ import {
 } from '@user/client-base';
 import {
     ExcitationDivider,
+    ExcitationVariator,
     IExcitation,
     IExcitationDivider,
+    IExcitationVariator,
     RafExcitation
 } from '@motajs/animate';
 import { IUIController, UIController } from '@motajs/system';
@@ -68,6 +70,7 @@ export class ClientCore extends CoreState implements IClientCore {
     readonly soundPlayer: ISoundPlayer;
     readonly bgmPlayer: IBGMPlayer;
     readonly rafExcitation: IExcitation<number>;
+    readonly gameExcitation: IExcitationVariator;
     readonly excitationDivider: IExcitationDivider<number>;
     readonly renderer: IRenderTreeRoot;
     readonly materials: ITextureManager;
@@ -114,6 +117,8 @@ export class ClientCore extends CoreState implements IClientCore {
         this.hotkey = markRaw(new ClientHotkey());
 
         this.rafExcitation = markRaw(new RafExcitation());
+        this.gameExcitation = markRaw(new ExcitationVariator());
+        this.gameExcitation.bindExcitation(this.rafExcitation);
         this.excitationDivider = markRaw(new ExcitationDivider<number>());
 
         this.renderer = markRaw(
@@ -134,18 +139,20 @@ export class ClientCore extends CoreState implements IClientCore {
         };
         this.mainMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
         this.expandMapRenderer = markRaw(new MapRenderer(mapRendererConfig));
-        this.doorRenderer = markRaw(new MapDoorRenderer(this.mainMapRenderer));
+        this.doorRenderer = markRaw(
+            new MapDoorRenderer(this.mainMapRenderer, null, this.gameExcitation)
+        );
         this.dynamicTileRenderer = markRaw(
             new MapDynamicTileRenderer(
                 this.mainMapRenderer,
-                this.rafExcitation,
+                this.gameExcitation,
                 this.roleFace
             )
         );
         this.heroRenderer = markRaw(
             new MapHeroRenderer(
                 this.mainMapRenderer,
-                this.rafExcitation,
+                this.gameExcitation,
                 this.faceManager,
                 this.roleFace
             )
@@ -158,7 +165,7 @@ export class ClientCore extends CoreState implements IClientCore {
                 this.soundPlayer,
                 this.heroRenderer,
                 this.mainMapRenderer,
-                this.rafExcitation,
+                this.gameExcitation,
                 () => this.hero.location ?? null
             )
         );
