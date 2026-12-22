@@ -1,7 +1,7 @@
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
 import { IMapRenderer } from '@user/client-base';
 import { clamp } from 'lodash-es';
-import { IMapViewportEventController } from './types';
+import { ICameraFollowTarget, IMapViewportEventController } from './types';
 
 interface IViewportTask {
     /** 起始水平偏移（像素） */
@@ -25,11 +25,14 @@ export class MapViewportEventController
 {
     offsetX: number = 0;
     offsetY: number = 0;
+    following: boolean = true;
 
     /** 激励源绑定控制器 */
     private excitationController: IExcitableController<number> | null = null;
     /** 当前进行中的视口平滑移动任务 */
     private task: IViewportTask | null = null;
+    /** 自动跟随目标读取函数 */
+    private followGetter: (() => ICameraFollowTarget | null) | null = null;
 
     constructor(
         private readonly renderer: IMapRenderer,
@@ -51,20 +54,68 @@ export class MapViewportEventController
         this.renderer.transform.setTranslate(ndcX, ndcY);
     }
 
+    bindFollowTarget(getter: (() => ICameraFollowTarget | null) | null): void {
+        this.followGetter = getter;
+        if (this.following) {
+            this.syncFollow();
+        }
+    }
+
+    pauseFollow(): void {
+        this.following = false;
+    }
+
+    resumeFollow(): void {
+        this.stopViewport();
+        this.following = true;
+        this.syncFollow();
+    }
+
+    syncFollow(): void {
+        if (!this.following || !this.followGetter) return;
+        const target = this.followGetter();
+        if (!target) return;
+
+        const cellW = this.renderer.cellWidth;
+        const cellH = this.renderer.cellHeight;
+        const viewW = this.renderer.renderWidth;
+        const viewH = this.renderer.renderHeight;
+        if (cellW <= 0 || cellH <= 0 || viewW <= 0 || viewH <= 0) return;
+
+        const mapPixelW = target.mapWidth * cellW;
+        const mapPixelH = target.mapHeight * cellH;
+        const maxX = Math.max(0, mapPixelW - viewW);
+        const maxY = Math.max(0, mapPixelH - viewH);
+        const targetX = clamp((target.x + 0.5) * cellW - viewW / 2, 0, maxX);
+        const targetY = clamp((target.y + 0.5) * cellH - viewH / 2, 0, maxY);
+
+        if (
+            Math.abs(targetX - this.offsetX) > 0.01 ||
+            Math.abs(targetY - this.offsetY) > 0.01
+        ) {
+            this.applyOffset(targetX, targetY);
+        }
+    }
+
     excited(payload: number): void {
         const task = this.task;
-        if (!task) return;
-        if (task.startTime < 0) {
-            task.startTime = payload;
+        if (task) {
+            if (task.startTime < 0) {
+                task.startTime = payload;
+            }
+            const elapsed = payload - task.startTime;
+            const progress = clamp(elapsed / task.duration, 0, 1);
+            const curX = task.startX + (task.targetX - task.startX) * progress;
+            const curY = task.startY + (task.targetY - task.startY) * progress;
+            this.applyOffset(curX, curY);
+            if (progress >= 1) {
+                this.task = null;
+                task.resolve();
+            }
+            return;
         }
-        const elapsed = payload - task.startTime;
-        const progress = clamp(elapsed / task.duration, 0, 1);
-        const curX = task.startX + (task.targetX - task.startX) * progress;
-        const curY = task.startY + (task.targetY - task.startY) * progress;
-        this.applyOffset(curX, curY);
-        if (progress >= 1) {
-            this.task = null;
-            task.resolve();
+        if (this.following) {
+            this.syncFollow();
         }
     }
 
@@ -75,6 +126,7 @@ export class MapViewportEventController
         relative: boolean = false,
         pixel: boolean = false
     ): Promise<void> {
+        this.following = false;
         this.stopViewport();
         const unitX = pixel ? 1 : this.renderer.cellWidth;
         const unitY = pixel ? 1 : this.renderer.cellHeight;
@@ -112,11 +164,18 @@ export class MapViewportEventController
 
     reset(): void {
         this.stopViewport();
-        this.applyOffset(0, 0);
+        this.following = true;
+        if (this.followGetter && this.followGetter()) {
+            this.syncFollow();
+        } else {
+            this.applyOffset(0, 0);
+        }
     }
 
     destroy(): void {
-        this.reset();
+        this.followGetter = null;
+        this.stopViewport();
+        this.applyOffset(0, 0);
         if (this.excitationController) {
             this.excitationController.revoke();
             this.excitationController = null;

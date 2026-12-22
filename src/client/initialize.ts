@@ -106,6 +106,27 @@ export class MainClientPlugin implements IMainClientPlugin {
             state.materials
         );
         state.addSaveableContent('image-overlay', this.imageOverlay);
+        state.addSaveableContent('bgm', {
+            saveState: () => ({
+                bgm: state.bgmPlayer.playingBGM ?? null,
+                speed: state.bgmPlayer.getSpeed()
+            }),
+            loadState: (saved: {
+                readonly bgm?: string | null;
+                readonly speed?: number;
+            }) => {
+                const speed =
+                    typeof saved?.speed === 'number' && saved.speed > 0
+                        ? saved.speed
+                        : 1;
+                state.bgmPlayer.setSpeed(speed);
+                if (saved?.bgm) {
+                    state.bgmPlayer.play(saved.bgm);
+                } else {
+                    state.bgmPlayer.stop();
+                }
+            }
+        });
         registerClientEvents(
             state,
             this.screenEffect,
@@ -152,6 +173,19 @@ export class MainClientPlugin implements IMainClientPlugin {
 
         // 设置勇士默认贴图
         state.heroRenderer.setDefaultIcon(client.heroImage);
+
+        // 绑定大地图摄像机自动跟随勇士（大地图随勇士居中平滑卷屏，事件调用 setViewport 时自动暂停）
+        this.viewportController.bindFollowTarget(() => {
+            const map = state.hero.location.map;
+            if (!map) return null;
+            const visual = state.heroRenderer.getHeroVisualPos();
+            return {
+                x: visual ? visual.x : state.hero.location.x,
+                y: visual ? visual.y : state.hero.location.y,
+                mapWidth: map.width,
+                mapHeight: map.height
+            };
+        });
 
         // 绑定主地图与辅助地图的图集数据
         state.mainMapRenderer.useAsset(state.materials.trackedAsset);

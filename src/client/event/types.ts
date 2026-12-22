@@ -248,10 +248,8 @@ export interface ISetVolumeEventParam {
 //#region 画面特效与视口
 
 export interface ISetCurtainEventParam {
-    /** 幕布颜色（CSS 颜色字符串），默认 '#000000' */
+    /** 幕布颜色（CSS 颜色字符串，如 `'rgba(0, 0, 0, 0.5)'`、`'#000000'`，空字符串表示清除幕布） */
     readonly color?: string;
-    /** 目标不透明度（0 到 1），默认 0 */
-    readonly alpha?: number;
     /** 过渡时长（毫秒），默认 0 */
     readonly time?: number;
     /** 是否在后台异步执行 */

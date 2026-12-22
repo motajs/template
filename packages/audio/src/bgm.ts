@@ -129,6 +129,8 @@ export class BGMPlayer implements IBGMPlayer {
         const source = route.source;
         if (source instanceof AudioElementSource) {
             source.setPlaybackRate(this.playbackSpeed, this.keepPitch);
+        } else if (source instanceof AudioStreamSource) {
+            source.setPlaybackRate(this.playbackSpeed);
         }
     }
 
@@ -149,7 +151,10 @@ export class BGMPlayer implements IBGMPlayer {
         const route = this.get(id);
         if (!route) return;
         const source = route.source;
-        if (source instanceof AudioElementSource) {
+        if (
+            source instanceof AudioElementSource ||
+            source instanceof AudioStreamSource
+        ) {
             source.preload();
         }
     }
@@ -274,6 +279,15 @@ export class BGMPlayer implements IBGMPlayer {
         }
         this.playingBGM = id;
         if (!this.enabled) return;
+        if (this.ac.ac.state === 'suspended' && this.ac.onUnlock) {
+            const targetId = id;
+            const targetWhen = when;
+            this.ac.onUnlock(() => {
+                if (this.enabled && this.playingBGM === targetId) {
+                    this.play(targetId, targetWhen);
+                }
+            });
+        }
         const full = this.getId(id);
         this.ac.play(full, when);
         this.playing = true;

@@ -24,8 +24,7 @@ export class EventSetCurtain implements BuiltInFunction<
 
     func(param: ISetCurtainEventParam, env: IBlockEventEnv) {
         const task = this.screenEffect.setCurtain(
-            param.color ?? '#000000',
-            param.alpha ?? 0,
+            param.color ?? '',
             param.time ?? 0
         );
         if (param.async) {

@@ -8,7 +8,9 @@ import {
 } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { logger } from '@motajs/common';
-import { pickNextItem } from '../hero';
+import { executeEventById, flyToFloor, pickNextItem } from '../hero';
+import { IShopPlugin, ShopTradeResult } from '../plugin/shop';
+import { ICoreState } from '@user/data-state';
 
 //#region 指令基类
 
@@ -240,6 +242,141 @@ export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
+    }
+}
+
+//#endregion
+
+//#region 楼层传送指令
+
+export class ReplayFly extends BaseReplayCommand implements IReplayCommand {
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'fly';
+    protected readonly paramTypes: readonly string[] = ['string'];
+
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
+        // Parameter: [string floorId]
+        const floorId = step.params[0] as string;
+        const result = await flyToFloor(this.state, floorId, {
+            fromReplay: true
+        });
+        if (!result.ok) {
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
+    }
+}
+
+//#endregion
+
+//#region 商店交易与快捷商店指令
+
+export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'shop-buy';
+    protected readonly paramTypes: readonly string[] = [
+        'string',
+        'number',
+        'number'
+    ];
+
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
+        // Parameter: [string shopId, number itemNum, number count]
+        const [shopId, itemNum, count] = step.params as [
+            string,
+            number,
+            number
+        ];
+        const core = this.state as Partial<ICoreState>;
+        const plugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
+        if (!plugin) return ReplayCommandResult.Failed;
+        const shopState = plugin.plugin.manager.getShop(shopId);
+        if (!shopState) return ReplayCommandResult.Failed;
+
+        const replay = this.state.replaySystem;
+        const prev = plugin.plugin.shop.getCurrentShop();
+        replay.disable();
+        plugin.plugin.shop.openShop(shopState);
+        const result = plugin.plugin.shop.buyItem(itemNum, count);
+        if (prev) {
+            plugin.plugin.shop.openShop(prev);
+        } else {
+            plugin.plugin.shop.closeShop();
+        }
+        replay.revert();
+        return result === ShopTradeResult.Success
+            ? ReplayCommandResult.Success
+            : ReplayCommandResult.Failed;
+    }
+}
+
+export class ReplayShopSell
+    extends BaseReplayCommand
+    implements IReplayCommand
+{
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'shop-sell';
+    protected readonly paramTypes: readonly string[] = [
+        'string',
+        'number',
+        'number'
+    ];
+
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
+        // Parameter: [string shopId, number itemNum, number count]
+        const [shopId, itemNum, count] = step.params as [
+            string,
+            number,
+            number
+        ];
+        const core = this.state as Partial<ICoreState>;
+        const plugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
+        if (!plugin) return ReplayCommandResult.Failed;
+        const shopState = plugin.plugin.manager.getShop(shopId);
+        if (!shopState) return ReplayCommandResult.Failed;
+
+        const replay = this.state.replaySystem;
+        const prev = plugin.plugin.shop.getCurrentShop();
+        replay.disable();
+        plugin.plugin.shop.openShop(shopState);
+        const result = plugin.plugin.shop.sellItem(itemNum, count);
+        if (prev) {
+            plugin.plugin.shop.openShop(prev);
+        } else {
+            plugin.plugin.shop.closeShop();
+        }
+        replay.revert();
+        return result === ShopTradeResult.Success
+            ? ReplayCommandResult.Success
+            : ReplayCommandResult.Failed;
+    }
+}
+
+export class ReplayQuickShop
+    extends BaseReplayCommand
+    implements IReplayCommand
+{
+    readonly type: ReplayCommandType = ReplayCommandType.Active;
+
+    protected readonly name: string = 'quick-shop';
+    protected readonly paramTypes: readonly string[] = ['string'];
+
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
+        // Parameter: [string eventId]
+        const eventId = step.params[0] as string;
+        const ok = await executeEventById(this.state, eventId);
+        return ok ? ReplayCommandResult.Success : ReplayCommandResult.Failed;
     }
 }
 

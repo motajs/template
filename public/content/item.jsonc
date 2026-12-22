@@ -102,72 +102,72 @@
     },
     {
         "num": 79,
-        "category": 2,
+        "category": 3,
         "name": "铁剑",
-        "text": "一把很普通的铁剑",
+        "text": "一把很普通的铁剑，攻击+10",
         "hideInToolbox": false
     },
     {
         "num": 80,
-        "category": 2,
+        "category": 3,
         "name": "铁盾",
-        "text": "一个很普通的铁盾",
+        "text": "一个很普通的铁盾，防御+10",
         "hideInToolbox": false
     },
     {
         "num": 81,
-        "category": 2,
+        "category": 3,
         "name": "银剑",
-        "text": "一把很普通的银剑",
+        "text": "一把很普通的银剑，攻击+20",
         "hideInToolbox": false
     },
     {
         "num": 82,
-        "category": 2,
+        "category": 3,
         "name": "银盾",
-        "text": "一个很普通的银盾",
+        "text": "一个很普通的银盾，防御+20",
         "hideInToolbox": false
     },
     {
         "num": 83,
-        "category": 2,
+        "category": 3,
         "name": "骑士剑",
-        "text": "一把很普通的骑士剑",
+        "text": "一把很普通的骑士剑，攻击+40",
         "hideInToolbox": false
     },
     {
         "num": 84,
-        "category": 2,
+        "category": 3,
         "name": "骑士盾",
-        "text": "一个很普通的骑士盾",
+        "text": "一个很普通的骑士盾，防御+40",
         "hideInToolbox": false
     },
     {
         "num": 85,
-        "category": 2,
+        "category": 3,
         "name": "圣剑",
-        "text": "一把很普通的圣剑",
+        "text": "一把很普通的圣剑，攻击+80",
         "hideInToolbox": false
     },
     {
         "num": 86,
-        "category": 2,
+        "category": 3,
         "name": "圣盾",
-        "text": "一个很普通的圣盾",
+        "text": "一个很普通的圣盾，防御+80",
         "hideInToolbox": false
     },
     {
         "num": 87,
-        "category": 2,
+        "category": 3,
         "name": "神圣剑",
-        "text": "一把很普通的神圣剑",
+        "text": "一把很普通的神圣剑，攻击+160",
         "hideInToolbox": false
     },
     {
         "num": 88,
-        "category": 2,
+        "category": 3,
         "name": "神圣盾",
-        "text": "一个很普通的神圣盾",
+        "text": "一个很普通的神圣盾，防御+160",
         "hideInToolbox": false
     },
     {
@@ -300,7 +300,7 @@
         "num": 107,
         "category": 2,
         "name": "钱袋",
-        "text": "",
+        "text": "打开后可以获得500金币",
         "hideInToolbox": false
     },
     {

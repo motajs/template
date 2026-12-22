@@ -51,10 +51,47 @@ export interface ICoreStateHeroInitConfig<T> {
 export interface ICoreStateShopInitConfig {
     /** 该商店的 id */
     readonly id: string;
+    /** 商店显示名称，可选 */
+    readonly name?: string;
     /** 初始状态下该商店是否启用 */
     readonly enabled: boolean;
-    /** 商店初始状态下拥有的库存 */
+    /** 商店初始状态下拥有的库存 `[itemNum, count]` */
     readonly items: [number, number][];
+    /** 商店初始价格配置 `[itemNum, buyPrice, sellPrice]`，可选 */
+    readonly prices?: [number, number, number][];
+}
+
+export const enum QuickShopTargetType {
+    /** 打开道具买卖商店 UI */
+    Shop,
+    /** 触发公共事件商店 */
+    Event
+}
+
+export interface ICoreStateQuickShopInitConfig {
+    /** 快捷商店条目 id */
+    readonly id: string;
+    /** 快捷商店列表中的显示标题 */
+    readonly title: string;
+    /** 条目类型：道具商店或公共事件商店 */
+    readonly type: QuickShopTargetType;
+    /** 目标 id：当 `type === QuickShopTargetType.Shop` 时为商店 id，当 `type === QuickShopTargetType.Event` 时为事件 id */
+    readonly target: string;
+    /** 初始是否启用 */
+    readonly enabled: boolean;
+}
+
+export interface ICoreStateLevelUpEntry {
+    /** 达到该等级所需的经验值 */
+    readonly need: number;
+    /** 该等级对应的称号文本，可选 */
+    readonly title?: string;
+    /** 升级时自动增加的勇士数值属性，可选 */
+    readonly add?: Partial<Record<SelectKey<IHeroAttr, number>, number>>;
+    /** 升级时触发的事件 id，可选 */
+    readonly event?: string;
+    /** 升级时是否扣除 `need` 对应的经验值，默认 false */
+    readonly clear?: boolean;
 }
 
 export interface ICoreStateInitConfig {
@@ -64,6 +101,8 @@ export interface ICoreStateInitConfig {
     readonly hero: ICoreStateHeroInitConfig<IHeroAttr>;
     /** 商店初始状态 */
     readonly shop: ICoreStateShopInitConfig[];
+    /** 快捷商店初始列表（可选） */
+    readonly quickShops?: ICoreStateQuickShopInitConfig[];
 }
 
 export interface ICoreStateFlagConfig {
@@ -113,6 +152,8 @@ export interface ICoreStateCoreConfig {
     readonly version: string;
     /** 标题界面可选的难度列表 */
     readonly levelChoose: ICoreStateLevelChooseConfig[];
+    /** 经验升级配置表（可选） */
+    readonly levelUp?: ICoreStateLevelUpEntry[];
     /** 地图分区配置 */
     readonly floorAreas: IMapAreaInterval[];
     /** 游戏数据配置 */

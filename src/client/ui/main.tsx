@@ -49,7 +49,8 @@ import { BookUI } from './book';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
 import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
-import { openViewMap } from './viewmap';
+import { openFlyUI, openViewMap } from './viewmap';
+import { openQuickShop } from '../plugin/shop';
 import { openReplay, openSettings } from './menu';
 import { openStatistics } from './statistics';
 import { getConfirm } from './choices';
@@ -94,6 +95,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         MAIN_CLIENT_PLUGIN_ID
     );
     const screenEffect = mainClientPlugin?.plugin.screenEffect ?? null;
+    const viewportController =
+        mainClientPlugin?.plugin.viewportController ?? null;
     const imageOverlay = mainClientPlugin?.plugin.imageOverlay ?? null;
     /** 提示组件引用 */
     const tipRef = ref<TipExpose>();
@@ -280,10 +283,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         const data = state.save.undoAutosave(state);
         if (!data) {
+            state.soundPlayer.play('error.opus');
             state.emitTip('没有可撤回的自动存档！');
             return;
         }
         await applySaveToState(state, data);
+        state.soundPlayer.play('load.opus');
         state.emitTip('撤回成功！');
     };
 
@@ -293,21 +298,21 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         const data = state.save.redoAutosave(state);
         if (!data) {
+            state.soundPlayer.play('error.opus');
             state.emitTip('没有可重做的自动存档！');
             return;
         }
         await applySaveToState(state, data);
+        state.soundPlayer.play('load.opus');
         state.emitTip('重做成功！');
     };
 
     const clickMap = async (ev: IActionEvent) => {
         if (isActionLocked()) return;
-        const [tx, ty] = mainMapRenderer.transform.untransformed(
-            ev.offsetX,
-            ev.offsetY
-        );
-        const x = Math.floor(tx / CELL_WIDTH);
-        const y = Math.floor(ty / CELL_HEIGHT);
+        const offsetX = viewportController ? viewportController.offsetX : 0;
+        const offsetY = viewportController ? viewportController.offsetY : 0;
+        const x = Math.floor((ev.offsetX + offsetX) / CELL_WIDTH);
+        const y = Math.floor((ev.offsetY + offsetY) / CELL_HEIGHT);
         const map = state.hero.location.map;
         if (!map) return;
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
@@ -339,39 +344,55 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     });
 
     key.implement('@ui/book', () => {
+        state.soundPlayer.play('open_ui.opus');
         state.mainUIController.open(BookUI, {});
     });
     key.implement('@ui/save', () => {
         if (isSaveForbidden(state)) {
+            state.soundPlayer.play('error.opus');
             state.emitTip('当前禁止存档！');
             return;
         }
+        state.soundPlayer.play('open_ui.opus');
         saveSave(state.mainUIController, FULL_LOC);
     });
     key.implement('@ui/load', () => {
+        state.soundPlayer.play('open_ui.opus');
         saveLoad(state.mainUIController, FULL_LOC);
     });
     key.implement('@ui/menu', () => {
+        state.soundPlayer.play('open_ui.opus');
         openSettings(state.mainUIController, MENU_LOC);
     });
     key.implement('@ui/view-map', () => {
+        state.soundPlayer.play('open_ui.opus');
         openViewMap(state.mainUIController, FULL_LOC);
     });
+    key.implement('@ui/fly', () => {
+        openFlyUI(state.mainUIController, state, FULL_LOC);
+    });
+    key.implement('@ui/shop', () => {
+        void openQuickShop(state.mainUIController, state);
+    });
     key.implement('@ui/toolbox', () => {
+        state.soundPlayer.play('open_ui.opus');
         state.mainUIController.open(ToolBoxUI, {
             heroState: state.hero
         });
     });
     key.implement('@ui/command', () => {
+        state.soundPlayer.play('open_ui.opus');
         state.mainUIController.open(EquipBoxUI, {
             heroState: state.hero,
             attributes: DEFAULT_EQUIP_ATTRIBUTES
         });
     });
     key.implement('@ui/replay', () => {
+        state.soundPlayer.play('open_ui.opus');
         openReplay(state.mainUIController, REPLAY_LOC);
     });
     key.implement('@ui/statistics', () => {
+        state.soundPlayer.play('open_ui.opus');
         void openStatistics(state.mainUIController, state);
     });
     key.implement('@system/restart', async () => {
@@ -472,8 +493,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         fill
                         noevent
                         fillStyle={screenEffect.curtainColor.value}
-                        alpha={screenEffect.curtainAlpha.value}
-                        hidden={screenEffect.curtainAlpha.value <= 0}
+                        hidden={!screenEffect.curtainColor.value}
                     />
                 ) : null}
                 {screenEffect ? (
@@ -488,7 +508,30 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         hidden={screenEffect.flashAlpha.value <= 0}
                     />
                 ) : null}
-                {/* <FloorChange id="floor-change" zIndex={50}></FloorChange> */}
+                {screenEffect ? (
+                    <container
+                        id="floor-change"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={50}
+                        alpha={screenEffect.floorTransitionAlpha.value}
+                        hidden={screenEffect.floorTransitionAlpha.value <= 0}
+                        noevent
+                    >
+                        <g-rect
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            fill
+                            fillStyle="#000000"
+                            noevent
+                        />
+                        <text
+                            text={screenEffect.floorTransitionTitle.value}
+                            loc={[MAP_WIDTH / 2, MAP_HEIGHT / 2]}
+                            anc={[0.5, 0.5]}
+                            fillStyle="#ffffff"
+                            noevent
+                        />
+                    </container>
+                ) : null}
                 <Tip
                     ref={tipRef}
                     id="main-tip"

@@ -40,6 +40,12 @@ export interface IAudioPcmScheduler {
     setLoop(loop: boolean): void;
 
     /**
+     * 设置播放速率倍率
+     * @param rate 播放速率倍率（正数）
+     */
+    setPlaybackRate(rate: number): void;
+
+    /**
      * 追加解码出的数据块
      * @param chunk 解码出的数据块
      */
@@ -110,6 +116,8 @@ export class AudioPcmScheduler implements IAudioPcmScheduler {
     private pendingStart: number = 0;
     /** 是否循环播放 */
     private loop: boolean = false;
+    /** 播放速率倍率 */
+    private playbackRate: number = 1;
     /** 是否已收到文件结束信号 */
     private ended: boolean = false;
     /** 当前存活的播放节点 */
@@ -130,7 +138,8 @@ export class AudioPcmScheduler implements IAudioPcmScheduler {
     get currentTime(): number {
         if (!this.playing || this.sampleRate === 0) return this.haltedTime;
         const played = Math.min(
-            this.anchorSample + (this.ac.currentTime - this.anchorTime),
+            this.anchorSample +
+                (this.ac.currentTime - this.anchorTime) * this.playbackRate,
             this.scheduledSamples / this.sampleRate
         );
         if (played < 0) return 0;
@@ -162,6 +171,16 @@ export class AudioPcmScheduler implements IAudioPcmScheduler {
 
     setLoop(loop: boolean): void {
         this.loop = loop;
+    }
+
+    setPlaybackRate(rate: number): void {
+        if (rate <= 0 || rate === this.playbackRate) return;
+        const wasPlaying = this.playing;
+        const pos = wasPlaying ? this.stop() : this.haltedTime;
+        this.playbackRate = rate;
+        if (wasPlaying) {
+            this.start(pos);
+        }
     }
 
     append(chunk: IAudioDecodedChunk): void {
@@ -268,7 +287,8 @@ export class AudioPcmScheduler implements IAudioPcmScheduler {
                 this.plannedTime
             );
             const offset = this.pendingOffset;
-            const playDuration = (end - start - offset) / this.sampleRate;
+            const playDuration =
+                (end - start - offset) / (this.sampleRate * this.playbackRate);
             if (when + playDuration <= this.ac.currentTime) {
                 this.scheduledSamples = end;
                 this.pendingOffset = 0;
@@ -276,6 +296,9 @@ export class AudioPcmScheduler implements IAudioPcmScheduler {
             }
             const node = this.ac.createBufferSource();
             node.buffer = this.buildWindow(start, end);
+            if (node.playbackRate) {
+                node.playbackRate.value = this.playbackRate;
+            }
             node.connect(this.target.input);
             const handler = () => this.handleNodeEnd(node);
             this.nodeHandlers.set(node, handler);

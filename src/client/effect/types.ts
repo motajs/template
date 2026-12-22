@@ -11,10 +11,8 @@ export const enum VibrateDirection {
 }
 
 export interface IScreenEffectController {
-    /** 当前幕布颜色 */
+    /** 当前幕布颜色（CSS 颜色字符串，空字符串表示隐藏幕布） */
     readonly curtainColor: Ref<string>;
-    /** 当前幕布不透明度（0 到 1） */
-    readonly curtainAlpha: Ref<number>;
     /** 当前闪屏颜色 */
     readonly flashColor: Ref<string>;
     /** 当前闪屏不透明度（0 到 1） */
@@ -23,14 +21,17 @@ export interface IScreenEffectController {
     readonly vibrateOffsetX: Ref<number>;
     /** 当前震屏竖直偏移（像素） */
     readonly vibrateOffsetY: Ref<number>;
+    /** 切层过渡动画显示的楼层标题 */
+    readonly floorTransitionTitle: Ref<string>;
+    /** 切层过渡动画不透明度（0 到 1） */
+    readonly floorTransitionAlpha: Ref<number>;
 
     /**
      * 设置画面色调幕布，支持按指定时长平滑过渡
-     * @param color 幕布颜色（CSS 颜色字符串）
-     * @param alpha 目标不透明度（0 到 1）
+     * @param color 幕布颜色（CSS 颜色字符串，如 `'rgba(0, 0, 0, 0.5)'`、`'#000000'`，空字符串或 `'transparent'` 表示清除幕布）
      * @param time 过渡时长（毫秒），默认 0 表示立即生效
      */
-    setCurtain(color: string, alpha: number, time?: number): Promise<void>;
+    setCurtain(color?: string, time?: number): Promise<void>;
 
     /**
      * 立即中止当前进行中的幕布过渡动画
@@ -74,6 +75,18 @@ export interface IScreenEffectController {
     stopVibrate(): void;
 
     /**
+     * 播放切层过渡黑屏与楼层标题淡入淡出动画
+     * @param title 目标楼层标题
+     * @param duration 总时长（毫秒），默认 500
+     */
+    playFloorTransition(title: string, duration?: number): Promise<void>;
+
+    /**
+     * 立即中止切层过渡动画并清零不透明度
+     */
+    stopFloorTransition(): void;
+
+    /**
      * 重置全部画面效果（清零幕布、闪屏与震动偏移）
      */
     reset(): void;
@@ -84,11 +97,46 @@ export interface IScreenEffectController {
     destroy(): void;
 }
 
+/** 大地图摄像机自动跟随目标信息 */
+export interface ICameraFollowTarget {
+    /** 目标所在格子横坐标（支持小数平滑插值） */
+    readonly x: number;
+    /** 目标所在格子纵坐标（支持小数平滑插值） */
+    readonly y: number;
+    /** 当前楼层格子宽度 */
+    readonly mapWidth: number;
+    /** 当前楼层格子高度 */
+    readonly mapHeight: number;
+}
+
 export interface IMapViewportEventController {
     /** 当前视口左上角水平偏移（像素） */
     readonly offsetX: number;
     /** 当前视口左上角竖直偏移（像素） */
     readonly offsetY: number;
+    /** 当前是否处于自动跟随勇士居中状态 */
+    readonly following: boolean;
+
+    /**
+     * 绑定大地图自动跟随的目标坐标读取函数
+     * @param getter 每帧读取目标与当前地图尺寸的回调，传 `null` 解除绑定
+     */
+    bindFollowTarget(getter: (() => ICameraFollowTarget | null) | null): void;
+
+    /**
+     * 暂停自动跟随勇士（事件主动控制视口时自动调用）
+     */
+    pauseFollow(): void;
+
+    /**
+     * 恢复自动跟随勇士并立即对齐一次视口位置
+     */
+    resumeFollow(): void;
+
+    /**
+     * 按当前跟随目标立即同步一次视口偏移
+     */
+    syncFollow(): void;
 
     /**
      * 设置地图视口位置，支持按指定时长平滑过渡

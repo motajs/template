@@ -48,3 +48,43 @@
 - [ ] **切窗/失焦防卡键**：按住方向键移动期间 `Alt+Tab` 切到其他窗口或切换浏览器标签页再切回，确认勇士停止移动、不再持续卡键。
 - [ ] **触摸端操作（可选，DevTools 模拟触屏）**：在触屏模拟模式下点击/滑动地图与按钮，确认抬手后触摸状态正常释放且不触发页面滚动。
   - 涉及：[packages/system/src/hotkey/system.ts](../packages/system/src/hotkey/system.ts)、[packages/render/src/core/render.ts](../packages/render/src/core/render.ts)
+
+---
+
+## 批次 P1：旧引擎核心玩法功能补齐
+
+> 自动化覆盖：已通过 `p1Features.test.ts` 与 `p1ClientFeatures.test.ts` 等单测；以下列出需要端到端进游戏实测的项。
+
+### 1. 升级系统与 `hpmax` / `manamax` 上限钳制
+- [ ] **血蓝上限钳制**：在 `core.jsonc` 或控制台设置 `hpmax > 0` / `manamax > 0`，吃血瓶或加魔力确认不超过上限；`hpmax <= 0` 时保持无上限。
+- [ ] **自动升级与状态栏**：在 `core.jsonc` 配置 `levelUp` 表，打怪获得经验达标时确认自动升级、属性增加、弹出升级 Tip，且状态栏正确显示等级称号与升级模式下的下一级所需经验。
+  - 涉及：[src/data/hero/levelUp.ts](../src/data/hero/levelUp.ts)、[src/client/ui/statusBar.tsx](../src/client/ui/statusBar.tsx)
+
+### 2. 楼层传送与平面楼传
+- [ ] **常规楼传（`G` 键与工具栏按钮）**：拾取楼层传送器后按 `G` 或点击工具栏楼传图标打开预览界面，方向键切换已到访楼层，按回车或点「传送至此」确认切层与落点正确；验证未到访楼层不可飞、禁止传送层及 `flyNearStair` 限制提示正确。
+- [ ] **平面楼传（`flyRecordLocation: true`）**：切层离开后再飞回，确认落回离开时的历史坐标，且在楼传预览中可用方向键平移地图预览、`PageUp/PageDown` 切换楼层。
+- [ ] **楼传录像回放**：含楼层传送的一局路线保存并回放，确认 `ReplayCode.Fly` 正常执行。
+  - 涉及：[src/data/hero/fly.ts](../src/data/hero/fly.ts)、[src/client/ui/viewmap.tsx](../src/client/ui/viewmap.tsx)、[src/data/replay/commands.ts](../src/data/replay/commands.ts)
+
+### 3. 内建经典道具效果
+- [ ] **剑盾即捡即用**：拾取铁/银/骑士/圣/神圣剑盾确认直接加攻防且地图显伤立即生效。
+- [ ] **地形/门墙/怪物道具**：依次实测大黄门钥匙（全层黄门开启）、破墙镐、破冰镐、冰冻徽章、地震卷轴、炸弹（普通怪可炸且触发战后事件、带特技 27 的不可轰炸怪无法使用）。
+- [ ] **位移/恢复/解异常/技能道具**：依次实测中心对称飞行器、上/下楼器、跳跃靴、圣水（血量翻倍）、解毒/解衰/解咒/万能药水、钱袋（+500 金币）、生命魔杖（+100 生命）、二倍斩（开/关及 5 魔力门槛、伤害翻倍与战后自动扣蓝关闭）、幸运金币（战后金币翻倍）、道具栏点用怪物手册/楼层传送器。
+  - 涉及：[src/data/hero/itemEffects.ts](../src/data/hero/itemEffects.ts)、[src/content/item.ts](../src/content/item.ts)、[public/content/item.jsonc](../public/content/item.jsonc)、[src/client/hook/item.ts](../src/client/hook/item.ts)
+
+### 4. 快捷商店（`V`）与商店交易录像
+- [ ] **快捷商店列表**：通过 `core.jsonc` 的 `init.quickShops` 或控制台注册道具商店/公共事件属性商店条目，按 `V` 或点工具栏商店按钮确认弹出列表，可分别进入道具商店 UI 或执行公共事件属性商店；禁止快捷商店楼层给出提示。
+- [ ] **商店交易录像回放**：进行道具商店买卖或快捷商店事件选项后回放录像，确认 `ShopBuy` / `ShopSell` / `QuickShop` 还原一致。
+  - 涉及：[src/data/plugin/shop/quickShop.ts](../src/data/plugin/shop/quickShop.ts)、[src/client/plugin/shop/quickShop.ts](../src/client/plugin/shop/quickShop.ts)、[src/data/misc/reseter.ts](../src/data/misc/reseter.ts)
+
+### 5. 切层视觉表现与大地图卷屏
+- [ ] **楼层天气与色调**：进入带 `weather`（如 `sample1` 的雪）或 `color` 的楼层，确认自动应用天气与画面色调；切到无天气/无色调楼层后自动清理恢复。
+- [ ] **切层过渡动画**：正常上下楼确认出现黑屏 + 居中楼层名淡入淡出；静默切层或录像回放时自动跳过。
+- [ ] **大地图跟随与视角切换**：在宽高大于 `MAP_BLOCK_WIDTH`/`MAP_BLOCK_HEIGHT` 的大地图上行走，确认摄像机随勇士平滑居中卷屏且点击寻路坐标不偏移；事件调用 `setViewport` 时暂停跟随，调用 `resetViewport` 或切层后恢复跟随。
+  - 涉及：[src/client/hook/floor.ts](../src/client/hook/floor.ts)、[src/client/effect/viewport.ts](../src/client/effect/viewport.ts)、[src/client/effect/screen.ts](../src/client/effect/screen.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
+
+### 6. 音频解锁、音效覆盖与 BGM 持久化
+- [ ] **Autoplay 自动解锁**：刷新页面直接进标题页（不提前点页面），再点击任意按钮或按键，确认受策略拦截的 `titleBGM` 立即自动恢复播放。
+- [ ] **UI 与道具音效**：确认打开界面（`open_ui`）、存读档（`save`/`load`）、取消/报错（`cancel`/`error`）、商店交易（`shop`）、破墙/破冰/炸弹/跳跃/楼传（`pickaxe`/`icePickaxe`/`bomb`/`jump`/`centerFly`）均播放对应音效。
+- [ ] **BGM 存档与流式变速**：事件切换临时 BGM 或调整 `setBgmSpeed` 后存档再读档，确认 BGM 与播放速率完整恢复。
+  - 涉及：[packages/audio/src/context.ts](../packages/audio/src/context.ts)、[packages/audio/src/bgm.ts](../packages/audio/src/bgm.ts)、[packages/audio/src/pcmScheduler.ts](../packages/audio/src/pcmScheduler.ts)、[src/client/initialize.ts](../src/client/initialize.ts)

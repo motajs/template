@@ -145,6 +145,42 @@ export async function tryRunFirstArrive(
 }
 
 /**
+ * 按事件 id 在当前勇士上下文下执行一条事件（供升级事件、道具 `useEvent`、快捷商店事件复用）
+ * @param state 执行层状态对象
+ * @param eventId 目标事件 id
+ * @param custom 可选的自定义事件参数对象
+ * @returns 事件存在并已执行返回 `true`，事件不存在返回 `false`
+ */
+export async function executeEventById(
+    state: IStateSystem,
+    eventId: string,
+    custom: Record<string, unknown> = {}
+): Promise<boolean> {
+    if (!state.eventStore.getEvent(eventId)) return false;
+    const map = state.hero.location.map;
+    const layer = map?.eventLayer ?? null;
+    const env: IBlockEventEnv = {
+        state,
+        type: BlockEventType.PointEvent,
+        trigger: EventTrigger.None,
+        system: state.eventSystem,
+        heroLocator: state.hero.location,
+        heroFloor: state.hero.location.floorId,
+        triggerLocator: {
+            x: state.hero.location.x,
+            y: state.hero.location.y
+        },
+        tile: null,
+        layer,
+        map
+    };
+    await state.eventSystem.executor.execute<void>([{ id: eventId, env }], {
+        custom
+    });
+    return true;
+}
+
+/**
  * 尝试通过楼梯图块（`upFloor` / `downFloor`）按楼层列表顺序切换楼层
  * @param state 执行层状态对象
  * @param x 楼梯横坐标

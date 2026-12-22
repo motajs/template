@@ -706,12 +706,17 @@ export async function saveSave(
         validate,
         props
     );
-    if (index === -2) return false;
+    if (index === -2) {
+        state.soundPlayer.play('cancel.opus');
+        return false;
+    }
     if (isSaveForbidden(state)) {
+        state.soundPlayer.play('error.opus');
         state.emitTip('当前禁止存档！');
         return false;
     }
     await state.save.save(index, state);
+    state.soundPlayer.play('save.opus');
     state.emitTip('存档成功！');
     return true;
 }
@@ -778,11 +783,18 @@ export async function saveLoad(
         validate,
         props
     );
-    if (index === -2) return false;
+    if (index === -2) {
+        state.soundPlayer.play('cancel.opus');
+        return false;
+    }
     const data = await state.save.load(index);
-    if (!data) return false;
+    if (!data) {
+        state.soundPlayer.play('error.opus');
+        return false;
+    }
     await state.save.setLastSlot(index);
     await applySaveToState(state, data);
+    state.soundPlayer.play('load.opus');
     state.emitTip('读档成功！');
     return true;
 }

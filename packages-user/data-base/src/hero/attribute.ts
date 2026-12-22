@@ -334,6 +334,8 @@ export class HeroAttribute<THero>
         state: IHeroAttributeSave<THero>,
         compression: SaveCompression
     ): void {
+        this.forEachHook(hook => hook.onBeforeLoadState?.());
+
         // attribute 是内部对象，不必保证同引用，只要内部不会出现引用问题即可
         this.attribute = structuredClone(state.values);
 
@@ -358,6 +360,8 @@ export class HeroAttribute<THero>
         for (const key of Object.keys(this.attribute as object)) {
             this.recalculateAttribute(key as keyof THero);
         }
+
+        this.forEachHook(hook => hook.onAfterLoadState?.());
     }
 
     //#endregion

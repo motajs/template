@@ -14,6 +14,7 @@ import { IClientConfig } from '@user/client-modules';
 import { Font, ITexture } from '@motajs/render';
 import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
 import { openViewMap } from './viewmap';
+import { getLevelName, getNextLevelUpNeed } from '@/data/hero';
 import {
     HALF_STATUS_WIDTH,
     MAIN_HEIGHT,
@@ -356,7 +357,12 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     if (list.includes('enableLv')) {
         statusInfo.push({
             icon: lvIcon,
-            value: computed(() => formatNumber(lv.value)),
+            value: computed(() => {
+                const name = getLevelName(p.state, lv.value);
+                return name === String(lv.value)
+                    ? formatNumber(lv.value)
+                    : name;
+            }),
             font: font1,
             color: '#fff'
         });
@@ -453,8 +459,11 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
             // 升级模式
             statusInfo.push({
                 icon: expIcon,
-                // TODO: getNextLevelUpNeed
-                value: computed(() => formatNumber(0)),
+                value: computed(() => {
+                    void lv.value;
+                    void exp.value;
+                    return formatNumber(getNextLevelUpNeed(p.state));
+                }),
                 font: font1,
                 color: '#fff'
             });

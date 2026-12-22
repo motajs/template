@@ -1,4 +1,10 @@
 import { ICoreState } from '@user/data-state';
+import {
+    FlyFloorRecordHooks,
+    HeroAttributeClampAndLevelHooks,
+    HeroItemUseEventHooks,
+    markFloorVisited
+} from '../hero';
 import { MainCombatFlowHooks } from './combat';
 import { MainGameEventExecutorHooks } from './event';
 import {
@@ -26,13 +32,17 @@ export function initializeHooks(state: ICoreState) {
     state.combat.addHook(new MainCombatFlowHooks(state));
     state.eventSystem.executor.addHook(new MainGameEventExecutorHooks(state));
     state.hero.addHook(new MainHeroStateHooks(state));
+    state.hero.items.addHook(new HeroItemUseEventHooks(state));
+    state.hero.attribute.addHook(new HeroAttributeClampAndLevelHooks(state));
     state.hero.attribute.addHook(new MainHeroAttributeHooks(state));
     state.hero.location.addHook(new MainHeroLocationHooks(state));
     state.hero.location.addHook(new PathfindingFloorHooks(state));
+    state.hero.location.addHook(new FlyFloorRecordHooks(state));
     state.hero.location.mover.addHook(new MainHeroMoverHooks(state));
     state.pathfinding.addHook(new MainPathfindingSystemHooks(state));
     const currentFloor = state.hero.location.map;
     if (currentFloor) {
         state.pathfinding.finder.useMapLayer(currentFloor.eventLayer);
+        markFloorVisited(state, currentFloor.floorId);
     }
 }

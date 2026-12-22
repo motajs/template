@@ -104,6 +104,17 @@ export interface IAudioStreamSource extends IAudioSource, IStreamReader {
      * @param size 每个缓存数据的时长，单位秒
      */
     setChunkSize(size: number): void;
+
+    /**
+     * 预载当前流式音频源而不自动开始播放
+     */
+    preload(): void;
+
+    /**
+     * 设置播放速率（同时影响音调）
+     * @param rate 播放速率倍率（默认 1）
+     */
+    setPlaybackRate(rate: number): void;
 }
 
 export interface IAudioElementSource extends IAudioSource {
@@ -571,6 +582,12 @@ export interface IMotaAudioContext
      * @param id 音频名称
      */
     resume(id: string): void;
+
+    /**
+     * 注册音频上下文解锁回调：若当前已解锁则立即执行，否则在首次用户交互恢复 AudioContext 后补播执行
+     * @param callback 解锁后要执行的回调
+     */
+    onUnlock?(callback: () => void): void;
 
     /**
      * 设置听者位置，x正方向水平向右，y正方向垂直于地面向上，z正方向垂直屏幕远离用户

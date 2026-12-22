@@ -2,7 +2,10 @@ import { IHeroItemsHooks } from '@user/data-base';
 import { ItemCategory } from '@user/data-common';
 import { IClientCore } from '@user/client-modules';
 import { resolveItemText } from '@/data/misc';
+import { FULL_LOC } from '../uiConstant';
+import { BookUI } from '../ui/book';
 import { showTextbox } from '../ui/textbox';
+import { openFlyUI } from '../ui/viewmap';
 
 /** 宝石类道具 id，用于匹配拾取音效 */
 const GEM_ITEM_IDS = new Set(['redGem', 'blueGem', 'greenGem', 'yellowGem']);
@@ -44,11 +47,47 @@ function resolveItemUsageNote(id: string, category: ItemCategory): string {
     return '';
 }
 
+/** 道具使用音效映射表 */
+const ITEM_USE_SOUNDS: Record<string, string> = {
+    pickaxe: 'pickaxe.opus',
+    icePickaxe: 'icePickaxe.opus',
+    bomb: 'bomb.opus',
+    centerFly: 'centerFly.opus',
+    upFly: 'centerFly.opus',
+    downFly: 'centerFly.opus',
+    jumpShoes: 'jump.opus',
+    bigKey: 'door.opus',
+    earthquake: 'bomb.opus',
+    freezeBadge: 'icePickaxe.opus',
+    superPotion: 'recovery.opus',
+    poisonWine: 'recovery.opus',
+    weakWine: 'recovery.opus',
+    curseWine: 'recovery.opus',
+    superWine: 'recovery.opus',
+    lifeWand: 'recovery.opus'
+};
+
 /**
- * 渲染端道具获得钩子：负责播放拾取音效与首次获得道具时的说明弹窗
+ * 渲染端道具获得与使用钩子：负责拾取/使用音效、首次获得说明弹窗及永久道具（手册/楼传）界面打开
  */
 export class ClientHeroItemHooks implements IHeroItemsHooks {
     constructor(readonly state: IClientCore) {}
+
+    onUseItem(num: number): void {
+        const state = this.state;
+        const id = state.tileStore.numberToId(num) ?? '';
+        const sound = ITEM_USE_SOUNDS[id];
+        if (sound) {
+            state.soundPlayer.play(sound);
+        }
+
+        if (state.replaySystem.replaying) return;
+        if (id === 'book') {
+            state.mainUIController.open(BookUI, {});
+        } else if (id === 'fly') {
+            openFlyUI(state.mainUIController, state, FULL_LOC);
+        }
+    }
 
     onAddItem(num: number): void {
         const state = this.state;

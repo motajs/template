@@ -6,7 +6,7 @@ import {
 } from './types';
 import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
-import { IHeroAttr, shouldReplay } from '@user/data-common';
+import { IHeroAttr, ReplayCode, shouldReplay } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IHeroState } from '@user/data-base';
 
@@ -76,6 +76,11 @@ export class ShopSystem implements IShopSystem {
         hero.add('money', -need);
         shop.addItem(num, -count);
         this.hero.items.addItem(num, count);
+        this.state.replaySystem.array.add(ReplayCode.ShopBuy, [
+            shop.id,
+            num,
+            count
+        ]);
         return ShopTradeResult.Success;
     }
 
@@ -109,6 +114,11 @@ export class ShopSystem implements IShopSystem {
         hero.add('money', need);
         shop.addItem(num, count);
         pack.addItem(num, -count);
+        this.state.replaySystem.array.add(ReplayCode.ShopSell, [
+            shop.id,
+            num,
+            count
+        ]);
         return ShopTradeResult.Success;
     }
 }

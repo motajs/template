@@ -78,6 +78,10 @@ export class MotaAudioContext implements IMotaAudioContext {
 
     /** 最小音量 */
     private readonly minDb = -60;
+    /** 等待 AudioContext 解锁后执行的补播回调 */
+    private readonly unlockCallbacks: Set<() => void> = new Set();
+    /** 是否已绑定用户首次交互解锁监听 */
+    private unlockBound: boolean = false;
 
     constructor() {
         this.ac = new AudioContext();
@@ -89,6 +93,60 @@ export class MotaAudioContext implements IMotaAudioContext {
             AudioCodec.Opus,
             () => new OpusCodecDecoder()
         );
+        this.bindAutoplayUnlock();
+    }
+
+    /**
+     * 监听首次用户交互事件以应对浏览器 Autoplay Policy，自动恢复 suspended 的 AudioContext 并触发补播
+     */
+    private bindAutoplayUnlock(): void {
+        if (this.unlockBound || typeof window === 'undefined') return;
+        if (this.ac.state === 'running') return;
+        this.unlockBound = true;
+        const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+        const flush = () => {
+            const callbacks = [...this.unlockCallbacks];
+            this.unlockCallbacks.clear();
+            for (const cb of callbacks) {
+                cb();
+            }
+        };
+        const cleanup = () => {
+            for (const type of events) {
+                window.removeEventListener(type, unlock, true);
+            }
+            this.unlockBound = false;
+        };
+        const unlock = () => {
+            if (this.ac.state === 'running') {
+                cleanup();
+                flush();
+                return;
+            }
+            this.ac.resume().then(
+                () => {
+                    if (this.ac.state === 'running') {
+                        cleanup();
+                        flush();
+                    }
+                },
+                () => {
+                    // 解锁失败时保留监听，等待下一次用户交互再试
+                }
+            );
+        };
+        for (const type of events) {
+            window.addEventListener(type, unlock, true);
+        }
+    }
+
+    onUnlock(callback: () => void): void {
+        if (this.ac.state === 'running') {
+            callback();
+            return;
+        }
+        this.unlockCallbacks.add(callback);
+        this.bindAutoplayUnlock();
     }
 
     /**

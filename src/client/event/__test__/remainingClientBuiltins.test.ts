@@ -204,12 +204,13 @@ describe('remaining client audio and screen/viewport effect events', () => {
         let resolveViewport!: () => void;
 
         const screenEffect: IScreenEffectController = {
-            curtainColor: { value: '#000000' } as never,
-            curtainAlpha: { value: 0 } as never,
+            curtainColor: { value: '' } as never,
             flashColor: { value: '#ffffff' } as never,
             flashAlpha: { value: 0 } as never,
             vibrateOffsetX: { value: 0 } as never,
             vibrateOffsetY: { value: 0 } as never,
+            floorTransitionTitle: { value: '' } as never,
+            floorTransitionAlpha: { value: 0 } as never,
             setCurtain: vi.fn().mockImplementation(
                 () =>
                     new Promise<void>(res => {
@@ -221,12 +222,19 @@ describe('remaining client audio and screen/viewport effect events', () => {
             stopCurtain: vi.fn().mockImplementation(() => resolveCurtain?.()),
             stopFlash: vi.fn(),
             stopVibrate: vi.fn(),
+            playFloorTransition: vi.fn().mockResolvedValue(undefined),
+            stopFloorTransition: vi.fn(),
             reset: vi.fn(),
             destroy: vi.fn()
         };
         const viewport: IMapViewportEventController = {
-            offsetX: { value: 0 } as never,
-            offsetY: { value: 0 } as never,
+            offsetX: 0,
+            offsetY: 0,
+            following: true,
+            bindFollowTarget: vi.fn(),
+            pauseFollow: vi.fn(),
+            resumeFollow: vi.fn(),
+            syncFollow: vi.fn(),
             setViewport: vi.fn().mockImplementation(
                 () =>
                     new Promise<void>(res => {
@@ -261,7 +269,7 @@ describe('remaining client audio and screen/viewport effect events', () => {
 
         // async: true 时立即返回并将任务纳入 asyncManager，stopAll 时触发 stop 回调
         new EventSetCurtain(screenEffect).func(
-            { color: '#112233', alpha: 0.8, time: 500, async: true },
+            { color: 'rgba(17, 34, 51, 0.8)', time: 500, async: true },
             env
         );
         new EventSetViewport(viewport).func(

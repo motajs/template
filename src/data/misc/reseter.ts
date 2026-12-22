@@ -101,7 +101,19 @@ function rebuildShopsFromConfig(
         for (const [itemNum, count] of conf.items) {
             shop.addItem(itemNum, count);
         }
+        if (conf.prices) {
+            for (const [itemNum, buyPrice, sellPrice] of conf.prices) {
+                shop.setPrice(itemNum, buyPrice, sellPrice);
+            }
+        }
         manager.addShop(shop);
+    }
+
+    const quickShop = shopPlugin.plugin.quickShop;
+    quickShop.clear();
+    const initQuickShops = coreConfig.init.quickShops ?? [];
+    for (const entry of initQuickShops) {
+        quickShop.register(entry);
     }
 }
 

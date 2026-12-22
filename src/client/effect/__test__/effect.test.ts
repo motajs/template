@@ -96,31 +96,32 @@ function createEventEnv(system: GameEventSystem): IBlockEventEnv {
 
 describe('ScreenEffectController', () => {
     // 验证 setCurtain 支持立即生效、按时长线性插值与 stopCurtain 中断
-    it('transitions curtain alpha over time and supports stopCurtain', async () => {
+    it('transitions curtain color over time and supports stopCurtain', async () => {
         const excitation = createMockExcitation();
         const effect = new ScreenEffectController(excitation);
 
-        await effect.setCurtain('#112233', 0.4, 0);
-        expect(effect.curtainColor.value).toBe('#112233');
-        expect(effect.curtainAlpha.value).toBeCloseTo(0.4);
+        await effect.setCurtain('rgba(17, 34, 51, 0.4)', 0);
+        expect(effect.curtainColor.value).toBe('rgba(17, 34, 51, 0.4)');
 
         let done = false;
-        const promise = effect.setCurtain('#000000', 1, 200).then(() => {
-            done = true;
-        });
+        const promise = effect
+            .setCurtain('rgba(17, 34, 51, 1)', 200)
+            .then(() => {
+                done = true;
+            });
 
         excitation.excite(1000);
-        expect(effect.curtainAlpha.value).toBeCloseTo(0.4);
+        expect(effect.curtainColor.value).toBe('rgba(17, 34, 51, 0.4)');
         excitation.excite(1100);
-        expect(effect.curtainAlpha.value).toBeCloseTo(0.7);
+        expect(effect.curtainColor.value).toBe('rgba(17, 34, 51, 0.7)');
         expect(done).toBe(false);
 
         excitation.excite(1200);
         await promise;
         expect(done).toBe(true);
-        expect(effect.curtainAlpha.value).toBeCloseTo(1);
+        expect(effect.curtainColor.value).toBe('rgba(17, 34, 51, 1)');
 
-        const canceled = effect.setCurtain('#000000', 0, 500);
+        const canceled = effect.setCurtain('', 500);
         effect.stopCurtain();
         await canceled;
 
@@ -217,8 +218,7 @@ describe('MapViewportEventController and client effect built-ins', () => {
                     builtIn: true,
                     async: true,
                     parameters: {
-                        color: '#000000',
-                        alpha: 0.5,
+                        color: 'rgba(0, 0, 0, 0.5)',
                         time: 500,
                         async: true
                     }

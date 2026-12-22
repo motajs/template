@@ -45,6 +45,8 @@ import {
 } from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { BookUI } from './book';
+import { openQuickShop } from '../plugin/shop';
+import { openFlyUI } from './viewmap';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
 
@@ -188,7 +190,7 @@ export const PlayingToolbar = defineComponent<
         });
     };
     const fly = () => {
-        props.state.emitTip('楼层传送功能尚未接入！');
+        openFlyUI(props.state.mainUIController, props.state, FULL_LOC);
     };
     const save = () => {
         if (isSaveForbidden(props.state)) {
@@ -207,7 +209,7 @@ export const PlayingToolbar = defineComponent<
         });
     };
     const shop = () => {
-        props.state.emitTip('快捷商店功能尚未接入！');
+        openQuickShop(props.state.mainUIController, props.state);
     };
     const key = async () => {
         const result = await getVirtualKeyOnce(

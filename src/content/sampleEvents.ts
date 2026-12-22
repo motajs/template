@@ -77,7 +77,6 @@ async function handleSample1Ambush(
 
     await callBuiltIn(env, 'setCurtain', {
         color: '#000000',
-        alpha: 1,
         time: 1250
     });
     await callBuiltIn(env, 'sleep', { time: 700 });

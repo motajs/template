@@ -99,6 +99,16 @@ export interface IHeroAttributeHooks<THero> extends IHookBase {
      * @param value 属性值
      */
     onUpdateAttribute?<K extends keyof THero>(name: K, value: THero[K]): void;
+
+    /**
+     * 当属性即将开始读档（`loadState`）时触发
+     */
+    onBeforeLoadState?(): void;
+
+    /**
+     * 当属性完成读档（`loadState`）并重算全部最终属性后触发
+     */
+    onAfterLoadState?(): void;
 }
 
 export interface IReadonlyHeroAttribute<THero> extends IHookable<

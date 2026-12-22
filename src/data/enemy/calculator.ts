@@ -19,7 +19,10 @@ export class MainDamageCalculator implements IDamageCalculator<
     ): IEnemyDamageInfoBase {
         const { enemy, locator, hero } = handler;
         const hp = hero.getBaseAttribute('hp');
-        const atk = hero.getFinalAttribute('atk');
+        const baseAtk = hero.getFinalAttribute('atk');
+        const doubleStrike =
+            handler.state.flags.getFieldValueDefaults<number>('skill', 0) === 1;
+        const atk = doubleStrike ? baseAtk * 2 : baseAtk;
         const def = hero.getFinalAttribute('def');
         const mdef = this.inGuard ? 0 : hero.getFinalAttribute('mdef');
         // 支援中魔防只会被计算一次，因此除了当前怪物，计算其他怪物伤害时魔防为 0

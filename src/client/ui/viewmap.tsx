@@ -20,7 +20,13 @@ import {
 import { ListSelector, MapText } from '@user/client-base';
 import { clamp, mean } from 'lodash-es';
 import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
-import { Tip, TipExpose, IGameUIPropsBase, useKey } from '@user/client-base';
+import {
+    IClientBase,
+    IGameUIPropsBase,
+    Tip,
+    TipExpose,
+    useKey
+} from '@user/client-base';
 import {
     ENABLE_RIGHT_STATUS_BAR,
     FULL_LOC,
@@ -34,6 +40,12 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { formatNumber } from '@/client/misc';
+import {
+    checkCanFlyFrom,
+    flyToFloor,
+    getFlyableFloors,
+    getViewableFloors
+} from '@/data/hero';
 import { BookUI } from './book';
 
 /** 顶部与底部渐变操作栏高度 */
@@ -65,17 +77,25 @@ const rightFont = new Font(Font.defaultFamily, 15);
 export interface ViewMapProps extends IGameUIPropsBase, BaseProps {
     loc: ElementLocator;
     floorId?: FloorIds;
+    /** 界面模式：`view` 浏览地图，`fly` 常规/平面楼层传送 */
+    mode?: 'view' | 'fly';
 }
 
 const viewMapProps = {
-    props: ['loc', 'floorId', 'controller', 'instance', 'state']
+    props: ['loc', 'floorId', 'mode', 'controller', 'instance', 'state']
 } satisfies SetupComponentOptions<ViewMapProps>;
 
 export const ViewMap = defineComponent<ViewMapProps>(props => {
     const renderer = props.state.expandMapRenderer;
+    const isFlyMode = props.mode === 'fly';
+    const isPlaneFly =
+        isFlyMode &&
+        props.state.flags.getFieldValueDefaults('flyRecordLocation', false);
 
     const viewableFloor = shallowRef<[string, string][]>(
-        [...props.state.maps.iterateActiveMaps()].map(v => [v[0], v[1].title])
+        isFlyMode
+            ? getFlyableFloors(props.state)
+            : getViewableFloors(props.state)
     );
 
     const tip = ref<TipExpose>();
@@ -92,14 +112,38 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     //#region 按键实现
 
+    const PAN_STEP = 32;
+    const panCamera = (dx: number, dy: number) => {
+        renderer.transform.translate(dx, dy);
+    };
+
     const key = useKey(props.state.hotkey.system)!;
-    key.implement('@ui/view-map-next', () => changeFloor(1));
-    key.implement('@ui/view-map-prev', () => changeFloor(-1));
-    key.implement('@ui/view-map-next-10', () => changeFloor(10));
-    key.implement('@ui/view-map-prev-10', () => changeFloor(-10));
+    if (isPlaneFly) {
+        key.implement('@ui/plane-fly-up', () => panCamera(0, PAN_STEP));
+        key.implement('@ui/plane-fly-down', () => panCamera(0, -PAN_STEP));
+        key.implement('@ui/plane-fly-left', () => panCamera(PAN_STEP, 0));
+        key.implement('@ui/plane-fly-right', () => panCamera(-PAN_STEP, 0));
+        key.implement('@ui/plane-fly-next', () => changeFloor(1));
+        key.implement('@ui/plane-fly-prev', () => changeFloor(-1));
+        key.implement('@ui/plane-fly-next-10', () => changeFloor(10));
+        key.implement('@ui/plane-fly-prev-10', () => changeFloor(-10));
+        key.implement('@common/confirm', () => void fly());
+    } else if (isFlyMode) {
+        key.implement('@ui/fly-next', () => changeFloor(1));
+        key.implement('@ui/fly-prev', () => changeFloor(-1));
+        key.implement('@ui/fly-next-10', () => changeFloor(10));
+        key.implement('@ui/fly-prev-10', () => changeFloor(-10));
+        key.implement('@common/confirm', () => void fly());
+    } else {
+        key.implement('@ui/view-map-next', () => changeFloor(1));
+        key.implement('@ui/view-map-prev', () => changeFloor(-1));
+        key.implement('@ui/view-map-next-10', () => changeFloor(10));
+        key.implement('@ui/view-map-prev-10', () => changeFloor(-10));
+        key.implement('@common/confirm', () => close());
+    }
     key.implement('@ui/view-map-book', () => openBook());
-    key.implement('@ui/view-map-fly', () => fly());
-    key.implement('@common/confirm', () => close());
+    key.implement('@ui/view-map-fly', () => void fly());
+    key.implement('@ui/view-map-reset', () => resetCamera());
     key.implement('@common/exit', () => props.controller.close(props.instance));
 
     //#region 功能函数
@@ -130,12 +174,19 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         props.controller.open(BookUI, {});
     };
 
-    const fly = () => {
-        if (props.state.hero.items.itemCount('fly') <= 0) return;
+    const fly = async () => {
         const id = now.value;
-        // TODO: 传送功能尚未接入新系统
-        const map = props.state.maps.getMap(id);
-        tip.value?.drawTip(`无法飞往${map ? map.title : id}`);
+        if (!id) return;
+        const result = await flyToFloor(props.state, id);
+        if (result.ok) {
+            props.state.soundPlayer.play('centerFly.opus');
+            props.controller.close(props.instance);
+        } else {
+            props.state.soundPlayer.play('error.opus');
+            const map = props.state.maps.getMap(id);
+            const fallback = `无法飞往${map ? map.title : id}`;
+            tip.value?.drawTip(result.reason ?? fallback);
+        }
     };
 
     const resetCamera = () => {
@@ -551,4 +602,32 @@ export function openViewMap(
         ...props,
         loc
     });
+}
+
+/**
+ * 打开楼层传送界面（复用 ViewMap 预览与平面楼传平移），入口前先校验起飞条件
+ */
+export function openFlyUI(
+    controller: IUIController<IGameUIPropsBase>,
+    state: IClientBase,
+    loc: ElementLocator
+): boolean {
+    const check = checkCanFlyFrom(state, true);
+    if (!check.ok) {
+        state.soundPlayer.play('error.opus');
+        state.emitTip(check.reason ?? '当前无法使用楼层传送器！');
+        return false;
+    }
+    const floors = getFlyableFloors(state);
+    if (floors.length === 0) {
+        state.soundPlayer.play('error.opus');
+        state.emitTip('没有可传送的楼层！');
+        return false;
+    }
+    state.soundPlayer.play('open_ui.opus');
+    controller.open(ViewMapUI, {
+        loc,
+        mode: 'fly'
+    });
+    return true;
 }

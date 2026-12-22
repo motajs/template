@@ -32,7 +32,11 @@ export const enum ReplayCode {
     /** 被动：商店购入道具 */
     ShopBuy,
     /** 被动：商店售出道具 */
-    ShopSell
+    ShopSell,
+    /** 主动：楼层传送器传送到指定楼层 */
+    Fly,
+    /** 主动：从快捷商店入口触发公共事件商店 */
+    QuickShop
 }
 
 export const enum ReplayCommandType {

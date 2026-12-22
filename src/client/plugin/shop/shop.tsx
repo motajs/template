@@ -18,7 +18,7 @@ import {
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { IGameUIPropsBase } from '@user/client-base';
-import { IShopState, IShopSystem } from '@/data/plugin/shop';
+import { IShopState, IShopSystem, ShopTradeResult } from '@/data/plugin/shop';
 import { resolveItemText } from '@/data/misc';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { formatNumber } from '@/client/misc';
@@ -230,10 +230,14 @@ export const Shop = defineComponent<IShopProps>(props => {
     /** 执行当前模式下的交易，数量为 0 时不执行 */
     const confirm = () => {
         if (selected.value < 0 || count.value === 0) return;
-        if (mode.value === 'buy') {
-            props.shopSystem.buyItem(selected.value, count.value);
+        const result =
+            mode.value === 'buy'
+                ? props.shopSystem.buyItem(selected.value, count.value)
+                : props.shopSystem.sellItem(selected.value, count.value);
+        if (result === ShopTradeResult.Success) {
+            props.state.soundPlayer.play('shop.opus');
         } else {
-            props.shopSystem.sellItem(selected.value, count.value);
+            props.state.soundPlayer.play('error.opus');
         }
         count.value = 0;
         saveCount();

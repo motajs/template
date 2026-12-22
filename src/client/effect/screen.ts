@@ -3,17 +3,74 @@ import { clamp } from 'lodash-es';
 import { Ref, ref } from 'vue';
 import { IScreenEffectController, VibrateDirection } from './types';
 
+type RgbaTuple = readonly [r: number, g: number, b: number, a: number];
+
 interface ICurtainTask {
-    /** 起始不透明度 */
-    readonly startAlpha: number;
-    /** 目标不透明度 */
-    readonly targetAlpha: number;
+    /** 起始颜色 RGBA */
+    readonly start: RgbaTuple;
+    /** 目标颜色 RGBA */
+    readonly target: RgbaTuple;
     /** 起始时间戳（毫秒），首次激励时初始化 */
     startTime: number;
     /** 持续时长（毫秒） */
     readonly duration: number;
     /** 结束回调 */
     readonly resolve: () => void;
+}
+
+/**
+ * 解析常见 CSS 颜色字符串为 `[r, g, b, a]`（支持 `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`/`rgb`/`rgba`/`transparent`/空串）
+ */
+function parseRgbaColor(raw: string): RgbaTuple | null {
+    const trimmed = raw.trim().toLowerCase();
+    if (!trimmed || trimmed === 'transparent') {
+        return [0, 0, 0, 0];
+    }
+    if (trimmed.startsWith('#')) {
+        const hex = trimmed.slice(1);
+        if (hex.length === 3 || hex.length === 4) {
+            const r = parseInt(hex[0] + hex[0], 16);
+            const g = parseInt(hex[1] + hex[1], 16);
+            const b = parseInt(hex[2] + hex[2], 16);
+            const a =
+                hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1;
+            return [r, g, b, a];
+        }
+        if (hex.length === 6 || hex.length === 8) {
+            const r = parseInt(hex.slice(0, 2), 16);
+            const g = parseInt(hex.slice(2, 4), 16);
+            const b = parseInt(hex.slice(4, 6), 16);
+            const a =
+                hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+            return [r, g, b, a];
+        }
+        return null;
+    }
+    const rgbMatch =
+        /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(
+            trimmed
+        );
+    if (rgbMatch) {
+        const r = clamp(Number(rgbMatch[1]), 0, 255);
+        const g = clamp(Number(rgbMatch[2]), 0, 255);
+        const b = clamp(Number(rgbMatch[3]), 0, 255);
+        const a =
+            rgbMatch[4] !== undefined ? clamp(Number(rgbMatch[4]), 0, 1) : 1;
+        return [r, g, b, a];
+    }
+    return null;
+}
+
+/**
+ * 将 RGBA 格式化为 CSS 颜色字符串；透明度归零时返回空字符串以隐藏幕布
+ */
+function formatRgbaColor(rgba: RgbaTuple): string {
+    if (rgba[3] <= 0) return '';
+    const r = Math.round(rgba[0]);
+    const g = Math.round(rgba[1]);
+    const b = Math.round(rgba[2]);
+    const a = Number(clamp(rgba[3], 0, 1).toFixed(4));
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 interface IFlashTask {
@@ -42,16 +99,28 @@ interface IVibrateTask {
     readonly resolve: () => void;
 }
 
+interface IFloorTransitionTask {
+    /** 起始时间戳（毫秒） */
+    startTime: number;
+    /** 总时长（毫秒） */
+    readonly duration: number;
+    /** 结束回调 */
+    readonly resolve: () => void;
+}
+
 export class ScreenEffectController
     implements IScreenEffectController, IExcitable<number>
 {
-    readonly curtainColor: Ref<string> = ref('#000000');
-    readonly curtainAlpha: Ref<number> = ref(0);
+    readonly curtainColor: Ref<string> = ref('');
     readonly flashColor: Ref<string> = ref('#ffffff');
     readonly flashAlpha: Ref<number> = ref(0);
     readonly vibrateOffsetX: Ref<number> = ref(0);
     readonly vibrateOffsetY: Ref<number> = ref(0);
+    readonly floorTransitionTitle: Ref<string> = ref('');
+    readonly floorTransitionAlpha: Ref<number> = ref(0);
 
+    /** 当前幕布 RGBA 状态（用于平滑插值起点） */
+    private curtainRgba: RgbaTuple = [0, 0, 0, 0];
     /** 激励源绑定控制器 */
     private excitationController: IExcitableController<number> | null = null;
     /** 当前进行中的幕布过渡任务 */
@@ -60,6 +129,8 @@ export class ScreenEffectController
     private flashTask: IFlashTask | null = null;
     /** 当前进行中的震屏任务 */
     private vibrateTask: IVibrateTask | null = null;
+    /** 当前进行中的切层过渡任务 */
+    private floorTransitionTask: IFloorTransitionTask | null = null;
 
     constructor(excitation: IExcitation<number>) {
         this.excitationController = excitation.add(this);
@@ -73,8 +144,14 @@ export class ScreenEffectController
         }
         const elapsed = time - task.startTime;
         const progress = clamp(elapsed / task.duration, 0, 1);
-        this.curtainAlpha.value =
-            task.startAlpha + (task.targetAlpha - task.startAlpha) * progress;
+        const cur: RgbaTuple = [
+            task.start[0] + (task.target[0] - task.start[0]) * progress,
+            task.start[1] + (task.target[1] - task.start[1]) * progress,
+            task.start[2] + (task.target[2] - task.start[2]) * progress,
+            task.start[3] + (task.target[3] - task.start[3]) * progress
+        ];
+        this.curtainRgba = cur;
+        this.curtainColor.value = formatRgbaColor(cur);
         if (progress >= 1) {
             this.curtainTask = null;
             task.resolve();
@@ -135,27 +212,65 @@ export class ScreenEffectController
         }
     }
 
+    private tickFloorTransition(time: number): void {
+        const task = this.floorTransitionTask;
+        if (!task) return;
+        if (task.startTime < 0) {
+            task.startTime = time;
+        }
+        const elapsed = time - task.startTime;
+        if (elapsed >= task.duration) {
+            this.floorTransitionAlpha.value = 0;
+            this.floorTransitionTask = null;
+            task.resolve();
+            return;
+        }
+        const ratio = elapsed / task.duration;
+        // 前 24% 淡入至不透明，中间 32% 停留展示楼层标题，后 44% 淡出
+        if (ratio < 0.24) {
+            this.floorTransitionAlpha.value = ratio / 0.24;
+        } else if (ratio < 0.56) {
+            this.floorTransitionAlpha.value = 1;
+        } else {
+            this.floorTransitionAlpha.value = 1 - (ratio - 0.56) / 0.44;
+        }
+    }
+
     excited(payload: number): void {
         this.tickCurtain(payload);
         this.tickFlash(payload);
         this.tickVibrate(payload);
+        this.tickFloorTransition(payload);
     }
 
-    setCurtain(color: string, alpha: number, time: number = 0): Promise<void> {
+    setCurtain(color: string = '', time: number = 0): Promise<void> {
         this.stopCurtain();
-        const targetAlpha = clamp(alpha, 0, 1);
-        this.curtainColor.value = color;
+        const parsed = parseRgbaColor(color);
 
-        if (time <= 0) {
-            this.curtainAlpha.value = targetAlpha;
+        if (time <= 0 || !parsed) {
+            if (parsed) {
+                this.curtainRgba = parsed;
+                this.curtainColor.value = formatRgbaColor(parsed);
+            } else {
+                this.curtainRgba = [0, 0, 0, 1];
+                this.curtainColor.value = color.trim();
+            }
             return Promise.resolve();
         }
 
-        const startAlpha = this.curtainAlpha.value;
+        // 从全透明淡入目标颜色时，沿用目标 RGB 仅渐变透明度，避免出现灰黑色过渡边
+        const start: RgbaTuple =
+            this.curtainRgba[3] <= 0
+                ? [parsed[0], parsed[1], parsed[2], 0]
+                : this.curtainRgba;
+        // 淡出至全透明时，保持当前 RGB 仅渐变透明度
+        const target: RgbaTuple =
+            parsed[3] <= 0 ? [start[0], start[1], start[2], 0] : parsed;
+
         return new Promise<void>(resolve => {
             this.curtainTask = {
-                startAlpha,
-                targetAlpha,
+                start,
+                target,
                 startTime: -1,
                 duration: time,
                 resolve
@@ -235,11 +350,39 @@ export class ScreenEffectController
         task.resolve();
     }
 
+    playFloorTransition(title: string, duration: number = 500): Promise<void> {
+        this.stopFloorTransition();
+        this.floorTransitionTitle.value = title;
+        if (duration <= 0) {
+            this.floorTransitionAlpha.value = 0;
+            return Promise.resolve();
+        }
+        this.floorTransitionAlpha.value = 0;
+        return new Promise<void>(resolve => {
+            this.floorTransitionTask = {
+                startTime: -1,
+                duration,
+                resolve
+            };
+        });
+    }
+
+    stopFloorTransition(): void {
+        this.floorTransitionAlpha.value = 0;
+        if (!this.floorTransitionTask) return;
+        const task = this.floorTransitionTask;
+        this.floorTransitionTask = null;
+        task.resolve();
+    }
+
     reset(): void {
         this.stopCurtain();
-        this.curtainAlpha.value = 0;
+        this.curtainRgba = [0, 0, 0, 0];
+        this.curtainColor.value = '';
         this.stopFlash();
         this.stopVibrate();
+        this.stopFloorTransition();
+        this.floorTransitionTitle.value = '';
     }
 
     destroy(): void {

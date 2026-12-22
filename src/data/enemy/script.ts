@@ -8,6 +8,7 @@ import {
     IGameEventInvocation
 } from '@user/data-system';
 import { isNil } from 'lodash-es';
+import { DOUBLE_STRIKE_MANA_COST } from '../hero';
 
 export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
     priority: number = 0;
@@ -107,12 +108,28 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
         );
 
         const totalExp = baseExp + guardExp;
-        const totalMoney = baseMoney + guardMoney;
+        const hasCoin = handler.state.hero.items.itemCount('coin') > 0;
+        const rawMoney = baseMoney + guardMoney;
+        const totalMoney = hasCoin ? rawMoney * 2 : rawMoney;
+
+        // 结算主动技能二倍斩消耗并自动关闭
+        if (
+            handler.state.flags.getFieldValueDefaults<number>('skill', 0) === 1
+        ) {
+            hero.add('mana', -DOUBLE_STRIKE_MANA_COST);
+            handler.state.flags.setFieldValue('skill', 0);
+        }
 
         // 给勇士添加经验和金币，诅咒不加
-        if (!handler.state.flags.getFieldValueDefaults('curse', false)) {
-            hero.add('exp', totalExp);
-            hero.add('money', totalMoney);
+        const cursed = handler.state.flags.getFieldValueDefaults(
+            'curse',
+            false
+        );
+        const gainedMoney = cursed ? 0 : totalMoney;
+        const gainedExp = cursed ? 0 : totalExp;
+        if (!cursed) {
+            hero.add('exp', gainedExp);
+            hero.add('money', gainedMoney);
         }
 
         // 从地图事件层移除被击败的怪物及其支援怪
@@ -129,7 +146,7 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
 
         // 进行全局提示
         handler.state.emitTip(
-            `打败${readonlyEnemy.getAttribute('name')}，金币+${totalMoney}，经验+${totalExp}。`,
+            `打败${readonlyEnemy.getAttribute('name')}，金币+${gainedMoney}，经验+${gainedExp}。`,
             readonlyEnemy.code
         );
 

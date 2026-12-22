@@ -179,6 +179,18 @@ export class AudioStreamSource
         this.scheduler.setLoop(loop);
     }
 
+    preload(): void {
+        if (this.loaded || this.controller?.loading) return;
+        if (!this.playing) {
+            this.stoppedByUser = true;
+        }
+        this.controller?.start();
+    }
+
+    setPlaybackRate(rate: number): void {
+        this.scheduler.setPlaybackRate(rate);
+    }
+
     /**
      * 后台按顺序消费解码数据块，解码器被替换后停止
      */
@@ -321,7 +333,13 @@ export class AudioElementSource
     play(when: number = 0): void {
         if (this.playing) return;
         this.audio.currentTime = when;
-        this.audio.play();
+        const result = this.audio.play();
+        if (result && typeof result.catch === 'function') {
+            result.catch(() => {
+                // 浏览器自动播放策略拦截时静默失败，待用户首次交互解锁后补播
+                this.playing = false;
+            });
+        }
     }
 
     stop(): number {

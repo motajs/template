@@ -1,12 +1,15 @@
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr, ISaveableContent } from '@user/data-common';
 import { ICoreStateExtended, IDataPluginDefine } from '@user/data-state';
+import { IQuickShopRegistry } from './quickShop';
 
 export interface IShopPlugin extends IDataPluginDefine {
     /** 商店插件所使用的商店系统对象 */
     readonly shop: IShopSystem;
     /** 商店插件所使用的商店管理器对象 */
     readonly manager: IShopManager;
+    /** 快捷商店注册表（支持道具商店与公共事件属性商店） */
+    readonly quickShop: IQuickShopRegistry;
 
     /**
      * 创建商店状态对象
