@@ -63,6 +63,8 @@ export class WeatherController
     private readonly activeMap: Map<string, IActiveWeatherEntry> = new Map();
     /** 激励源绑定控制器 */
     private excitationController: IExcitableController<number> | null = null;
+    /** 天气后处理开关状态 */
+    enabled: boolean = true;
 
     constructor(
         private readonly renderer: IMapRenderer,
@@ -112,8 +114,24 @@ export class WeatherController
         }
     }
 
+    setEnabled(enabled: boolean): void {
+        if (this.enabled === enabled) return;
+        this.enabled = enabled;
+        for (const entry of this.activeMap.values()) {
+            if (enabled) {
+                this.renderer.addPostEffect(
+                    entry.weather,
+                    entry.state.priority
+                );
+            } else {
+                this.renderer.removePostEffect(entry.weather);
+            }
+        }
+        this.renderer.requestUpdate();
+    }
+
     excited(payload: number): void {
-        if (this.activeMap.size === 0) return;
+        if (!this.enabled || this.activeMap.size === 0) return;
         for (const entry of this.activeMap.values()) {
             entry.weather.tick(payload);
         }
@@ -159,7 +177,9 @@ export class WeatherController
 
         const weather = factory(this.materials);
         weather.setLevel(clampedLevel);
-        this.renderer.addPostEffect(weather, resolvedPriority);
+        if (this.enabled) {
+            this.renderer.addPostEffect(weather, resolvedPriority);
+        }
         this.activeMap.set(name, {
             weather,
             state: {

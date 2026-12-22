@@ -1,7 +1,7 @@
 import { IClientCore } from '@user/client-modules';
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { ClientCombatHooks, ClientMapDamageHooks } from './combat';
-import { ClientFloorChangeHooks } from './floor';
+import { ClientFgBlurHooks, ClientFloorChangeHooks } from './floor';
 import { ClientHeroItemHooks } from './item';
 import { ClientMapDamageDisplay } from './damage';
 
@@ -19,13 +19,13 @@ export function initializeClientHooks(state: IClientCore): () => void {
     const combatHook = state.combat.addHook(new ClientCombatHooks(state));
     const dataPlugin =
         state.getDataPlugin<IDataMainPlugin>(MAIN_DATA_PLUGIN_ID);
-    const mapDamageHook = dataPlugin
-        ? dataPlugin.plugin.mapDamageTrigger.addHook(
-              new ClientMapDamageHooks(state)
-          )
-        : null;
+    const mapDamageHook = dataPlugin?.plugin.mapDamageTrigger.addHook(
+        new ClientMapDamageHooks(state)
+    );
     const damageDisplay = new ClientMapDamageDisplay(state);
     damageDisplay.init();
+    const fgBlurHooks = new ClientFgBlurHooks(state);
+    fgBlurHooks.init();
     // 任意匹配的地图事件开始执行时，将勇士行走动画重置为站立帧，避免事件阻塞期间原地踏步
     const executorHook = state.eventSystem.executor.addHook({
         onBeforeExecuteEvent(events) {
@@ -47,5 +47,6 @@ export function initializeClientHooks(state: IClientCore): () => void {
         mapDamageHook?.unload();
         executorHook.unload();
         damageDisplay.destroy();
+        fgBlurHooks.destroy();
     };
 }

@@ -85,6 +85,9 @@ export function initializeHotkey(state: IClientCore) {
                 [KeyCode.Alt, KeyCode.Digit9],
                 [KeyCode.Alt, KeyCode.Digit0]
             ]
+        }),
+        system.addCommand('@game/debug-pass', '调试穿墙', {
+            defaults: [[KeyCode.F8]]
         })
     ]);
 

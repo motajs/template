@@ -43,6 +43,15 @@ export interface IWeatherControllerSave {
 }
 
 export interface IWeatherController extends ISaveableContent<IWeatherControllerSave> {
+    /** 当前天气后处理是否启用 */
+    readonly enabled: boolean;
+
+    /**
+     * 启用或禁用天气后处理渲染（禁用时保留活跃天气状态，重新启用后立即恢复显示）
+     * @param enabled 是否启用
+     */
+    setEnabled(enabled: boolean): void;
+
     /**
      * 设置单一天气（会清空其余已激活的天气层）；传入空字符串、`'none'` 或 `null` 清空全部天气
      * @param name 天气名称

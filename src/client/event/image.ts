@@ -41,9 +41,12 @@ export class EventShowImage implements BuiltInFunction<
             angle: param.angle,
             scaleX: param.scaleX,
             scaleY: param.scaleY,
+            flipX: param.flipX,
+            flipY: param.flipY,
             onMap: param.onMap,
             zIndex: param.zIndex,
-            time
+            time,
+            curve: param.curve
         });
         if (param.async) {
             env.system.asyncManager.track(task, () => {
@@ -68,7 +71,7 @@ export class EventHideImage implements BuiltInFunction<
 
     func(param: IHideImageEventParam, env: IBlockEventEnv) {
         const time = isReplaying(this.state) ? 0 : (param.time ?? 0);
-        const task = this.imageOverlay.hideImage(param.code, time);
+        const task = this.imageOverlay.hideImage(param.code, time, param.curve);
         if (param.async) {
             env.system.asyncManager.track(task, () => {
                 this.imageOverlay.stopImage(param.code);
@@ -98,7 +101,10 @@ export class EventMoveImage implements BuiltInFunction<
             width: param.width,
             height: param.height,
             opacity: param.opacity,
-            time
+            flipX: param.flipX,
+            flipY: param.flipY,
+            time,
+            curve: param.curve
         });
         if (param.async) {
             env.system.asyncManager.track(task, () => {
@@ -127,7 +133,8 @@ export class EventRotateImage implements BuiltInFunction<
             angle: param.angle,
             relative: param.relative,
             anchor: param.anchor,
-            time
+            time,
+            curve: param.curve
         });
         if (param.async) {
             env.system.asyncManager.track(task, () => {
@@ -156,7 +163,8 @@ export class EventScaleImage implements BuiltInFunction<
             scaleX: param.scaleX,
             scaleY: param.scaleY,
             anchor: param.anchor,
-            time
+            time,
+            curve: param.curve
         });
         if (param.async) {
             env.system.asyncManager.track(task, () => {

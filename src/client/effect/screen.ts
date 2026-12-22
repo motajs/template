@@ -1,7 +1,12 @@
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
 import { clamp } from 'lodash-es';
-import { Ref, ref } from 'vue';
-import { IScreenEffectController, VibrateDirection } from './types';
+import { Ref, ref, shallowRef } from 'vue';
+import {
+    IScreenEffectController,
+    IScreenEffectSave,
+    IScreenLightConfig,
+    VibrateDirection
+} from './types';
 
 type RgbaTuple = readonly [r: number, g: number, b: number, a: number];
 
@@ -118,6 +123,10 @@ export class ScreenEffectController
     readonly vibrateOffsetY: Ref<number> = ref(0);
     readonly floorTransitionTitle: Ref<string> = ref('');
     readonly floorTransitionAlpha: Ref<number> = ref(0);
+    readonly light: Ref<IScreenLightConfig | null> = shallowRef(null);
+
+    /** 是否启用闪屏与震动特效 */
+    private effectsEnabled: boolean = true;
 
     /** 当前幕布 RGBA 状态（用于平滑插值起点） */
     private curtainRgba: RgbaTuple = [0, 0, 0, 0];
@@ -285,6 +294,29 @@ export class ScreenEffectController
         task.resolve();
     }
 
+    setEffectsEnabled(enabled: boolean): void {
+        this.effectsEnabled = enabled;
+        if (!enabled) {
+            this.stopFlash();
+            this.stopVibrate();
+        }
+    }
+
+    drawLight(config: IScreenLightConfig | null): void {
+        this.light.value = config
+            ? {
+                  ...config,
+                  extraLights: config.extraLights
+                      ? config.extraLights.map(p => ({ ...p }))
+                      : void 0
+              }
+            : null;
+    }
+
+    clearLight(): void {
+        this.light.value = null;
+    }
+
     screenFlash(
         color: string,
         alpha: number,
@@ -292,6 +324,9 @@ export class ScreenEffectController
         times: number = 1
     ): Promise<void> {
         this.stopFlash();
+        if (!this.effectsEnabled) {
+            return Promise.resolve();
+        }
         const peakAlpha = clamp(alpha, 0, 1);
         const count = Math.max(1, Math.floor(times));
         this.flashColor.value = color;
@@ -326,7 +361,7 @@ export class ScreenEffectController
         direction: VibrateDirection = VibrateDirection.Both
     ): Promise<void> {
         this.stopVibrate();
-        if (time <= 0 || intensity <= 0) {
+        if (!this.effectsEnabled || time <= 0 || intensity <= 0) {
             return Promise.resolve();
         }
 
@@ -383,6 +418,30 @@ export class ScreenEffectController
         this.stopVibrate();
         this.stopFloorTransition();
         this.floorTransitionTitle.value = '';
+        this.light.value = null;
+    }
+
+    saveState(): IScreenEffectSave {
+        return {
+            curtainColor: this.curtainColor.value,
+            light: this.light.value
+                ? {
+                      ...this.light.value,
+                      extraLights: this.light.value.extraLights
+                          ? this.light.value.extraLights.map(p => ({ ...p }))
+                          : void 0
+                  }
+                : null
+        };
+    }
+
+    loadState(save: IScreenEffectSave): void {
+        this.stopCurtain();
+        this.stopFlash();
+        this.stopVibrate();
+        this.stopFloorTransition();
+        void this.setCurtain(save?.curtainColor ?? '', 0);
+        this.drawLight(save?.light ?? null);
     }
 
     destroy(): void {

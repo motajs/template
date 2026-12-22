@@ -230,6 +230,10 @@ export class AnimationManager implements IAnimationManager, IExcitable<number> {
         entry.resolve();
     }
 
+    getPlayingAnimates(): readonly IAnimationPlayInstance[] {
+        return this.instances.value;
+    }
+
     stopAll(): void {
         if (this.entries.size === 0) return;
         const entries = [...this.entries.values()];

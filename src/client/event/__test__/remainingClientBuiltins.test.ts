@@ -211,6 +211,10 @@ describe('remaining client audio and screen/viewport effect events', () => {
             vibrateOffsetY: { value: 0 } as never,
             floorTransitionTitle: { value: '' } as never,
             floorTransitionAlpha: { value: 0 } as never,
+            light: { value: null } as never,
+            setEffectsEnabled: vi.fn(),
+            drawLight: vi.fn(),
+            clearLight: vi.fn(),
             setCurtain: vi.fn().mockImplementation(
                 () =>
                     new Promise<void>(res => {
@@ -224,6 +228,10 @@ describe('remaining client audio and screen/viewport effect events', () => {
             stopVibrate: vi.fn(),
             playFloorTransition: vi.fn().mockResolvedValue(undefined),
             stopFloorTransition: vi.fn(),
+            saveState: vi
+                .fn()
+                .mockReturnValue({ curtainColor: '', light: null }),
+            loadState: vi.fn(),
             reset: vi.fn(),
             destroy: vi.fn()
         };
@@ -242,6 +250,12 @@ describe('remaining client audio and screen/viewport effect events', () => {
                     })
             ),
             stopViewport: vi.fn().mockImplementation(() => resolveViewport?.()),
+            saveState: vi.fn().mockReturnValue({
+                offsetX: 0,
+                offsetY: 0,
+                following: true
+            }),
+            loadState: vi.fn(),
             reset: vi.fn(),
             destroy: vi.fn()
         };

@@ -52,13 +52,15 @@ export const ImageOverlayLayer = defineComponent<IImageOverlayLayerProps>(
                     const width = item.width > 0 ? item.width : tex.width;
                     const height = item.height > 0 ? item.height : tex.height;
                     const rad = (item.angle * Math.PI) / 180;
+                    const sx = item.flipX ? -item.scaleX : item.scaleX;
+                    const sy = item.flipY ? -item.scaleY : item.scaleY;
                     return (
                         <image
                             key={String(item.code)}
                             image={tex}
                             loc={[item.x, item.y, width, height]}
                             anc={[item.anchorX, item.anchorY]}
-                            scale={[item.scaleX, item.scaleY]}
+                            scale={[sx, sy]}
                             rotate={rad}
                             alpha={item.alpha}
                             zIndex={item.zIndex}

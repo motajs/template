@@ -1,6 +1,7 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { ICoreState } from '@user/data-state';
 import {
+    EventAnimateSetBlock,
     EventCloseDoor,
     EventHideBgFgMap,
     EventHideBlock,
@@ -54,6 +55,7 @@ export function createEventRegistrations(): BuiltInFunction[] {
     return [
         // 地图与门控制
         new EventSetBlock(),
+        new EventAnimateSetBlock(),
         new EventSetBgFgBlock(),
         new EventMoveBlock(),
         new EventJumpBlock(),

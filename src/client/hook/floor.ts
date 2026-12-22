@@ -8,6 +8,7 @@ import { IClientCore } from '@user/client-modules';
 import { getMapAttachedData } from '@/data/map';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
+import { SETTING_FLOOR_CHANGE_TIME } from '../misc';
 
 /**
  * 渲染端楼层切换钩子：同步主地图渲染器、门/动态图块渲染器、开门音效、楼层天气/色调、大地图摄像机跟随、切层过渡与 BGM
@@ -112,9 +113,18 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
                     MAIN_CLIENT_PLUGIN_ID
                 );
                 if (clientPlugin) {
-                    clientPlugin.plugin.screenEffect.playFloorTransition(
-                        map.title
+                    const durationSetting = state.mainSettings.getSetting(
+                        SETTING_FLOOR_CHANGE_TIME
                     );
+                    const rawDuration = durationSetting?.getValue();
+                    const duration =
+                        typeof rawDuration === 'number' ? rawDuration : 500;
+                    if (duration > 0) {
+                        clientPlugin.plugin.screenEffect.playFloorTransition(
+                            map.title,
+                            duration
+                        );
+                    }
                 }
             }
         }
@@ -123,5 +133,99 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
         if (attached && attached.bgm) {
             state.bgmPlayer.play(attached.bgm);
         }
+    }
+}
+
+/** 勇士走入前景图块下方时的自动虚化不透明度 */
+const FG_BLUR_ALPHA = 0.35;
+
+/**
+ * 前景自动虚化钩子（`blurFg`）：勇士进入 `fg` / `fg2` 前景图块覆盖区域时仅在视觉层降低不透明度，
+ * 离开后自动还原，不修改可存档的图层数据状态
+ */
+export class ClientFgBlurHooks {
+    /** 当前已被临时虚化的前景格记录（layer -> 扁平索引集合） */
+    private readonly dimmed: Map<IMapLayer, Set<number>> = new Map();
+    /** 卸载回调列表 */
+    private readonly cleanups: (() => void)[] = [];
+
+    constructor(private readonly state: IClientCore) {}
+
+    init(): void {
+        const moverHook = this.state.hero.location.mover.addHook({
+            onStepEnd: async () => {
+                this.refresh();
+            },
+            onSetPos: () => {
+                this.refresh();
+            }
+        });
+        const floorHook = this.state.hero.location.addHook({
+            onSetFloor: () => {
+                this.dimmed.clear();
+                this.refresh();
+            }
+        });
+        this.cleanups.push(
+            () => moverHook.unload(),
+            () => floorHook.unload()
+        );
+        this.refresh();
+    }
+
+    /**
+     * 恢复此前虚化的前景格不透明度
+     */
+    private restoreAll(): void {
+        const vertex = this.state.mainMapRenderer.vertex;
+        for (const [layer, indices] of this.dimmed) {
+            for (const idx of indices) {
+                const x = idx % layer.width;
+                const y = Math.floor(idx / layer.width);
+                const savedAlpha = layer.getBlockAlpha(x, y);
+                vertex.setStaticAlpha(layer, x, y, savedAlpha);
+            }
+        }
+        this.dimmed.clear();
+    }
+
+    /**
+     * 按当前勇士位置与 `blurFg` 标志刷新前景虚化状态
+     */
+    refresh(): void {
+        this.restoreAll();
+        if (!this.state.flags.getFieldValueDefaults('blurFg', true)) return;
+        const loc = this.state.hero.location;
+        const map = loc.map;
+        if (!map) return;
+
+        const vertex = this.state.mainMapRenderer.vertex;
+        const targets: readonly [number, number][] = [
+            [loc.x, loc.y],
+            [loc.x, loc.y - 1]
+        ];
+        for (const layer of map.layerList) {
+            if (layer.alias !== 'fg' && layer.alias !== 'fg2') continue;
+            for (const [tx, ty] of targets) {
+                if (!layer.inMap(tx, ty)) continue;
+                if (layer.getBlock(tx, ty) <= 0) continue;
+                if (layer.getBlockAlpha(tx, ty) < 1) continue;
+                vertex.setStaticAlpha(layer, tx, ty, FG_BLUR_ALPHA);
+                let set = this.dimmed.get(layer);
+                if (!set) {
+                    set = new Set();
+                    this.dimmed.set(layer, set);
+                }
+                set.add(ty * layer.width + tx);
+            }
+        }
+    }
+
+    destroy(): void {
+        this.restoreAll();
+        for (const fn of this.cleanups) {
+            fn();
+        }
+        this.cleanups.length = 0;
     }
 }

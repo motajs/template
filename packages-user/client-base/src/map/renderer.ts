@@ -546,19 +546,54 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
      */
     syncMapBackground(): void {
         if (!this.map) return;
-        const bgImage = this.map.images.find(
+        const bgImages = this.map.images.filter(
             img => img.canvas === 'bg' && !img.disabled
         );
-        if (bgImage) {
-            const tex = this.manager.getImageByAlias(bgImage.name);
-            if (tex) {
-                this.configBackground({
-                    useImageSize: true,
-                    repeatX: MapBackgroundRepeat.ClampToEdge,
-                    repeatY: MapBackgroundRepeat.ClampToEdge
-                });
-                this.setStaticBackground(tex.render());
-                return;
+        if (bgImages.length === 1) {
+            const single = bgImages[0];
+            if (single.x === 0 && single.y === 0) {
+                const tex = this.manager.getImageByAlias(single.name);
+                if (tex) {
+                    this.configBackground({
+                        useImageSize: true,
+                        repeatX: MapBackgroundRepeat.ClampToEdge,
+                        repeatY: MapBackgroundRepeat.ClampToEdge
+                    });
+                    this.setStaticBackground(tex.render());
+                    return;
+                }
+            }
+        }
+        if (bgImages.length > 0 && typeof document !== 'undefined') {
+            const totalW = Math.max(1, this.map.width * this.cellWidth);
+            const totalH = Math.max(1, this.map.height * this.cellHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = totalW;
+            canvas.height = totalH;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                let drawn = false;
+                for (const img of bgImages) {
+                    const tex = this.manager.getImageByAlias(img.name);
+                    if (!tex) continue;
+                    const rendered = tex.render();
+                    const { x, y, w, h } = rendered.rect;
+                    const im = rendered.source;
+                    ctx.drawImage(im, x, y, w, h, img.x, img.y, w, h);
+                    drawn = true;
+                }
+                if (drawn) {
+                    this.configBackground({
+                        useImageSize: true,
+                        repeatX: MapBackgroundRepeat.ClampToEdge,
+                        repeatY: MapBackgroundRepeat.ClampToEdge
+                    });
+                    this.setStaticBackground({
+                        source: canvas,
+                        rect: { x: 0, y: 0, w: totalW, h: totalH }
+                    });
+                    return;
+                }
             }
         }
         const bg = this.map.getBackground();

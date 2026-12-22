@@ -21,6 +21,13 @@ export interface ISetBlockEventParam {
     readonly layer?: string;
 }
 
+export interface IAnimateSetBlockEventParam extends ISetBlockEventParam {
+    /** 渐变时长（毫秒），默认 500；<= 0 时等价于立即 setBlock */
+    readonly time?: number;
+    /** 是否在后台异步执行渐变 */
+    readonly async?: boolean;
+}
+
 export interface ISetBgFgBlockEventParam {
     /** 目标图层别名，如 bg、bg2、fg、fg2 */
     readonly layer: string;

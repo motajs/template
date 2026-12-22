@@ -1,7 +1,17 @@
-import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
+import {
+    ExcitationCurve,
+    IExcitable,
+    IExcitableController,
+    IExcitation
+} from '@motajs/animate';
 import { IMapRenderer } from '@user/client-base';
 import { clamp } from 'lodash-es';
-import { ICameraFollowTarget, IMapViewportEventController } from './types';
+import { CurveInput, resolveCurve } from './easing';
+import {
+    ICameraFollowTarget,
+    IMapViewportEventController,
+    IViewportSave
+} from './types';
 
 interface IViewportTask {
     /** 起始水平偏移（像素） */
@@ -16,6 +26,8 @@ interface IViewportTask {
     startTime: number;
     /** 过渡时长（毫秒） */
     readonly duration: number;
+    /** 速率曲线函数 */
+    readonly curve: ExcitationCurve;
     /** 结束回调 */
     readonly resolve: () => void;
 }
@@ -104,11 +116,12 @@ export class MapViewportEventController
                 task.startTime = payload;
             }
             const elapsed = payload - task.startTime;
-            const progress = clamp(elapsed / task.duration, 0, 1);
+            const rawProgress = clamp(elapsed / task.duration, 0, 1);
+            const progress = task.curve(rawProgress);
             const curX = task.startX + (task.targetX - task.startX) * progress;
             const curY = task.startY + (task.targetY - task.startY) * progress;
             this.applyOffset(curX, curY);
-            if (progress >= 1) {
+            if (rawProgress >= 1) {
                 this.task = null;
                 task.resolve();
             }
@@ -124,7 +137,8 @@ export class MapViewportEventController
         y: number,
         time: number = 0,
         relative: boolean = false,
-        pixel: boolean = false
+        pixel: boolean = false,
+        curve?: CurveInput
     ): Promise<void> {
         this.following = false;
         this.stopViewport();
@@ -142,6 +156,7 @@ export class MapViewportEventController
 
         const startX = this.offsetX;
         const startY = this.offsetY;
+        const curveFn = resolveCurve(curve);
         return new Promise<void>(resolve => {
             this.task = {
                 startX,
@@ -150,6 +165,7 @@ export class MapViewportEventController
                 targetY,
                 startTime: -1,
                 duration: time,
+                curve: curveFn,
                 resolve
             };
         });
@@ -170,6 +186,29 @@ export class MapViewportEventController
         } else {
             this.applyOffset(0, 0);
         }
+    }
+
+    saveState(): IViewportSave {
+        return {
+            offsetX: this.offsetX,
+            offsetY: this.offsetY,
+            following: this.following
+        };
+    }
+
+    loadState(save: IViewportSave): void {
+        this.stopViewport();
+        if (!save || save.following !== false) {
+            this.following = true;
+            if (this.followGetter && this.followGetter()) {
+                this.syncFollow();
+            } else {
+                this.applyOffset(0, 0);
+            }
+            return;
+        }
+        this.following = false;
+        this.applyOffset(save.offsetX ?? 0, save.offsetY ?? 0);
     }
 
     destroy(): void {

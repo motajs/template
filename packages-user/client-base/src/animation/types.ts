@@ -109,6 +109,11 @@ export interface IAnimationManager {
     stop(id: string): void;
 
     /**
+     * 获取当前所有正在播放中的动画实例只读快照列表
+     */
+    getPlayingAnimates(): readonly IAnimationPlayInstance[];
+
+    /**
      * 停止全部播放中的动画实例
      */
     stopAll(): void;

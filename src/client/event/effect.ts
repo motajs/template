@@ -7,6 +7,7 @@ import {
     VibrateDirection
 } from '../effect';
 import {
+    IDrawLightEventParam,
     IScreenFlashEventParam,
     ISetCurtainEventParam,
     ISetViewportEventParam,
@@ -102,7 +103,8 @@ export class EventSetViewport implements BuiltInFunction<
             param.y,
             param.time ?? 0,
             param.relative ?? false,
-            param.pixel ?? false
+            param.pixel ?? false,
+            param.curve
         );
         if (param.async) {
             env.system.asyncManager.track(task, () => {
@@ -144,5 +146,29 @@ export class EventSetWeather implements BuiltInFunction<
             param.keep,
             param.priority
         );
+    }
+}
+
+export class EventDrawLight implements BuiltInFunction<
+    IDrawLightEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'drawLight';
+
+    constructor(private readonly screenEffect: IScreenEffectController) {}
+
+    func(param: IDrawLightEventParam) {
+        if (param.clear || (param.radius !== undefined && param.radius <= 0)) {
+            this.screenEffect.clearLight();
+            return;
+        }
+        this.screenEffect.drawLight({
+            color: param.color ?? 'rgba(0, 0, 0, 0.92)',
+            radius: param.radius ?? 100,
+            followHero: param.followHero ?? true,
+            x: param.x,
+            y: param.y,
+            extraLights: param.extraLights
+        });
     }
 }

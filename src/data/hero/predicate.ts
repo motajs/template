@@ -34,6 +34,11 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
         const event = map.eventLayer;
         if (!event) return false;
 
+        // 调试穿墙模式（F8）下忽略地形与致死地图伤害阻挡
+        if (this.state.flags?.getFieldValue<boolean>('debugPass')) {
+            return true;
+        }
+
         const { x, y } = currLoc;
         const { x: nx, y: ny } = nextLoc;
         const leaveMask = this.directionToPassBit(direction);
@@ -90,6 +95,10 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
         if (!map) return false;
         const event = map.eventLayer;
         if (!event) return false;
+        // 调试穿墙模式下不触发撞击，直接穿行
+        if (this.state.flags?.getFieldValue<boolean>('debugPass')) {
+            return false;
+        }
         const next = event.getLocationData(nextLoc.x, nextLoc.y);
         const nextRaw = next?.static?.raw();
         return !!nextRaw && !nextRaw.eventPass;

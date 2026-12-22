@@ -319,6 +319,7 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
 
 const enum GameInfoChoice {
     Statistics,
+    About,
     Project,
     Tower,
     Download,
@@ -328,6 +329,7 @@ const enum GameInfoChoice {
 export const GameInfo = defineComponent<MainSettingsProps>(props => {
     const choices: ChoiceItem[] = [
         [GameInfoChoice.Statistics, '数据统计'],
+        [GameInfoChoice.About, '关于游戏'],
         [GameInfoChoice.Project, '查看工程'],
         [GameInfoChoice.Tower, '游戏主页'],
         [GameInfoChoice.Download, '下载离线版本'],
@@ -344,6 +346,22 @@ export const GameInfo = defineComponent<MainSettingsProps>(props => {
         switch (choice) {
             case GameInfoChoice.Statistics: {
                 openStatistics(props.controller, props.state);
+                break;
+            }
+            case GameInfoChoice.About: {
+                const title = coreConfig?.title || '未命名魔塔';
+                const name = coreConfig?.name || '-';
+                const infoLines = [
+                    `游戏标题：${title}`,
+                    `工程标识：${name}`,
+                    '引擎：MotaJS Next (WebGL2 + Vue)'
+                ];
+                await getConfirm(
+                    props.controller,
+                    infoLines.join('\n'),
+                    CONFIRM_LOC,
+                    CONFIRM_ANC
+                );
                 break;
             }
             case GameInfoChoice.Project: {

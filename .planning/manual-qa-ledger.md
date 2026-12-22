@@ -126,3 +126,35 @@
 - [ ] **半透明图块渲染**：将某图块配置 `translucence: true` 并放入地图，确认正确走半透明混合管线（不遮挡后方图层）。
   - 涉及：[src/client/loader.ts](../src/client/loader.ts)、[src/data/loader/hook.ts](../src/data/loader/hook.ts)、[src/data/initialize.ts](../src/data/initialize.ts)、[packages-user/client-base/src/map/vertex.ts](../packages-user/client-base/src/map/vertex.ts)
 
+---
+
+## 批次 P3：设置扩展、便利功能与视觉增强
+
+> 自动化覆盖：已通过 `p3Features.test.ts` 等单测；移动端适配已记入 [pending-notes.md](./pending-notes.md) 延后单独阶段实现。
+
+### 1. 设置系统扩展（旧版常用 + 新引擎专属）
+- [ ] **操作设置**：在系统设置 -> 操作设置调整「移动步时」确认勇士移动速度立即变化；开关「血瓶绕路」确认寻路自动避开加血道具；开关「单击瞬移」确认点击远处格子在逐步/瞬移间切换。
+- [ ] **显示与特效设置**：调整「切层过渡时长」（含设为 0 关闭过渡）；切换「画面抗锯齿」确认像素/平滑渲染生效；开关「天气后处理特效」确认雨雪等天气可即时暂停与恢复；关闭「闪屏与震动特效」确认震屏与闪屏被屏蔽。
+- [ ] **系统设置**：在「系统设置」调整「撤回步数上限」确认设置持久保存并生效。
+  - 涉及：[src/client/misc/setting.ts](../src/client/misc/setting.ts)、[src/client/hook/floor.ts](../src/client/hook/floor.ts)、[packages-user/client-modules/src/render/weather/controller.ts](../packages-user/client-modules/src/render/weather/controller.ts)
+
+### 2. 快捷套装、调试穿墙、存档收藏/笔记与关于页
+- [ ] **快捷套装（`Alt+1..0`）**：穿戴装备后按 `Alt+1` 保存套装 1，更换装备后再按 `Alt+1` 确认一键切换回来；按 `Shift+Alt+1` 确认强制覆盖保存。
+- [ ] **调试穿墙（`F8`）**：开发模式下按 `F8` 开启调试穿墙，确认可直接穿过墙体/怪物/门；再按 `F8` 关闭恢复正常碰撞。
+- [ ] **存档收藏与笔记**：在存档界面点击「收藏」切换星标显示、点击「笔记」输入自定义说明，重新打开存档界面及刷新页面后确认星标、笔记与勇士位置标记均保留。
+- [ ] **关于游戏页**：在主菜单 -> 游戏信息 -> 关于游戏，确认弹出游戏标题、工程标识与引擎信息。
+  - 涉及：[src/client/ui/main.tsx](../src/client/ui/main.tsx)、[src/client/ui/save.tsx](../src/client/ui/save.tsx)、[src/client/ui/menu.tsx](../src/client/ui/menu.tsx)、[src/data/hero/predicate.ts](../src/data/hero/predicate.ts)
+
+### 3. 缓动曲线、图片镜像、特效持久化、动画查询与图块渐变
+- [ ] **图片镜像与速率曲线**：通过事件调用 `showImage`/`moveImage` 传入 `flipX`/`flipY` 和 `curve`（`ICurveConfig` 或 `ExcitationCurve`），以及 `setViewport` 传入 `curve`，确认镜像翻转与 `@motajs/animate` 速率曲线生效。
+- [ ] **幕布/视口/灯光存档持久化**：事件设置幕布、自定义视口与 `drawLight` 灯光遮罩后存档再读档，确认三者均完整恢复。
+- [ ] **图块渐变显隐（`animateSetBlock`）**：调用 `animateSetBlock` 在空白格渐现、替换图块或设为 `0` 渐隐移除，确认过渡平滑。
+  - 涉及：[src/client/effect/easing.ts](../src/client/effect/easing.ts)、[src/client/effect/screen.ts](../src/client/effect/screen.ts)、[src/client/effect/viewport.ts](../src/client/effect/viewport.ts)、[src/client/effect/imageOverlay.ts](../src/client/effect/imageOverlay.ts)、[src/data/event/map.ts](../src/data/event/map.ts)
+
+### 4. 多背景贴图、前景自动虚化与灯光遮罩
+- [ ] **多张 `bg` 贴图坐标叠加**：楼层配置多张带 `(x, y)` 坐标的 `bg` 贴图，确认均按坐标正确合图渲染。
+- [ ] **前景自动虚化（`blurFg`）**：勇士走到 `fg` / `fg2` 前景图块下方时确认前景格自动变半透明，离开后恢复不透明。
+- [ ] **灯光视野遮罩（`drawLight`）**：调用 `drawLight` 确认主地图覆盖暗幕且以勇士为中心随移动实时开出径向光圈，传 `clear: true` 后清除。
+  - 涉及：[packages-user/client-base/src/map/renderer.ts](../packages-user/client-base/src/map/renderer.ts)、[src/client/hook/floor.ts](../src/client/hook/floor.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
+
+

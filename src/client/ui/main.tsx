@@ -20,8 +20,13 @@ import {
     IFlagCommonFieldHooks
 } from '@user/data-base';
 import { IHookController } from '@motajs/common';
-import { ElementAnchor, ElementLocator, IActionEvent } from '@motajs/render';
-import { GameUI, SetupComponentOptions } from '@motajs/system';
+import {
+    ElementAnchor,
+    ElementLocator,
+    IActionEvent,
+    MotaOffscreenCanvas2D
+} from '@motajs/render';
+import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
 import {
     CELL_HEIGHT,
@@ -151,6 +156,73 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
     });
 
+    /** 灯光遮罩刷新计数（勇士移动或切层时触发重绘） */
+    const lightTick = ref(0);
+    const lightMoveHook = state.hero.location.mover.addHook({
+        onStepEnd: async () => {
+            if (screenEffect?.light.value) {
+                lightTick.value++;
+            }
+        },
+        onSetPos: () => {
+            if (screenEffect?.light.value) {
+                lightTick.value++;
+            }
+        }
+    });
+    const lightFloorHook = state.hero.location.addHook({
+        onSetFloor: () => {
+            if (screenEffect?.light.value) {
+                lightTick.value++;
+            }
+        }
+    });
+
+    const renderLightOverlay = (canvas: MotaOffscreenCanvas2D) => {
+        const ctx = canvas.ctx;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const light = screenEffect?.light.value;
+        if (!light) return;
+
+        ctx.save();
+        ctx.fillStyle = light.color;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = 'destination-out';
+
+        const offsetX = viewportController ? viewportController.offsetX : 0;
+        const offsetY = viewportController ? viewportController.offsetY : 0;
+
+        const drawHole = (cx: number, cy: number, radius: number) => {
+            if (radius <= 0) return;
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+            grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.85)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+        };
+
+        if (light.followHero !== false) {
+            const visual = state.heroRenderer.getHeroVisualPos();
+            const hx = visual ? visual.x : state.hero.location.x;
+            const hy = visual ? visual.y : state.hero.location.y;
+            const cx = (hx + 0.5) * CELL_WIDTH - offsetX;
+            const cy = (hy + 0.5) * CELL_HEIGHT - offsetY;
+            drawHole(cx, cy, light.radius);
+        } else if (light.x !== undefined && light.y !== undefined) {
+            drawHole(light.x - offsetX, light.y - offsetY, light.radius);
+        }
+
+        if (light.extraLights) {
+            for (const p of light.extraLights) {
+                drawHole(p.x - offsetX, p.y - offsetY, p.radius);
+            }
+        }
+        ctx.restore();
+    };
+
     onMounted(() => {
         const floor = state.hero.location.map;
         if (floor) {
@@ -244,6 +316,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         flagHook.unload();
         tipHook.unload();
         moverHook.unload();
+        lightMoveHook.unload();
+        lightFloorHook.unload();
     });
 
     //#endregion
@@ -345,12 +419,79 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@game/turn', turnHero);
     key.implement('@game/undo', () => void undoAutosave());
     key.implement('@game/redo', () => void redoAutosave());
+    const handleQuickEquip = () => {
+        if (state.hero.location.mover.moving || isActionLocked()) return;
+        const holding = state.hotkey.system.holding;
+        let digitIndex = -1;
+        for (const code of holding) {
+            if (code >= KeyCode.Digit0 && code <= KeyCode.Digit9) {
+                digitIndex = code - KeyCode.Digit0;
+                break;
+            }
+        }
+        if (digitIndex < 0) return;
+
+        const slotKey = String(digitIndex);
+        const slotLabel = digitIndex === 0 ? '10' : slotKey;
+        const shiftHeld = holding.includes(KeyCode.Shift);
+        const savedMap: Record<string, (number | null)[]> = {
+            ...(state.flags.getFieldValue<Record<string, (number | null)[]>>(
+                'quickEquips'
+            ) ?? {})
+        };
+        const currentEquips = state.hero.equip.getEquips();
+        const currentNums = currentEquips.map(eq => (eq ? eq.item.num : null));
+        const existing = savedMap[slotKey];
+
+        if (shiftHeld || !existing) {
+            savedMap[slotKey] = currentNums;
+            state.flags.setFieldValue('quickEquips', savedMap);
+            state.soundPlayer.play('equip.opus');
+            state.emitTip(`已保存快捷套装 ${slotLabel}！`);
+            return;
+        }
+
+        // 先卸下与目标套装不同的槽位，再从背包匹配对应装备穿上
+        const beforeEquips = state.hero.equip.getEquips();
+        for (let slot = 0; slot < existing.length; slot++) {
+            const cur = beforeEquips[slot];
+            if (cur && cur.item.num !== existing[slot]) {
+                state.hero.equip.unequip(slot);
+            }
+        }
+        const afterUnequip = state.hero.equip.getEquips();
+        for (let slot = 0; slot < existing.length; slot++) {
+            const wantNum = existing[slot];
+            if (wantNum === null) continue;
+            const cur = afterUnequip[slot];
+            if (cur && cur.item.num === wantNum) continue;
+            const candidates = state.hero.items.equipment.instancesOf(wantNum);
+            const candidate = candidates.find(
+                c => !state.hero.equip.equipped(c.uid)
+            );
+            if (candidate) {
+                state.hero.equip.equip(candidate.uid, slot);
+            }
+        }
+        state.soundPlayer.play('equip.opus');
+        state.emitTip(`已切换至快捷套装 ${slotLabel}！`);
+    };
+
+    const toggleDebugPass = () => {
+        if (!import.meta.env.DEV) return;
+        const next = !state.flags.getFieldValueDefaults('debugPass', false);
+        state.flags.setFieldValue('debugPass', next);
+        state.emitTip(next ? '已开启调试穿墙！' : '已关闭调试穿墙！');
+    };
+
     key.implement('@game/get-next', () => {
         if (state.hero.location.mover.moving || isActionLocked()) {
             return;
         }
         void pickNextItem(state);
     });
+    key.implement('@game/quick-equip', handleQuickEquip);
+    key.implement('@game/debug-pass', toggleDebugPass);
 
     key.implement('@ui/book', () => {
         state.soundPlayer.play('open_ui.opus');
@@ -499,6 +640,16 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                     zIndex={6}
                 />
+                {screenEffect && screenEffect.light.value ? (
+                    <custom
+                        id="main-light"
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={8}
+                        noevent
+                        render={renderLightOverlay}
+                        bindings={[screenEffect.light.value, lightTick.value]}
+                    />
+                ) : null}
                 <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
                     {state.mainTextboxManager.ui.render()}
                 </container>

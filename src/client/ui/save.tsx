@@ -40,8 +40,19 @@ import {
 import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
 import { getConfirm } from './choices';
+import { getInput } from './inputBox';
 import { clearTextboxQueue } from './textbox';
 import { clamp, isNil } from 'lodash-es';
+
+/** 存档收藏与笔记在全局存储中的键名 */
+export const GLOBAL_SAVE_META_KEY = '@system/save-meta';
+
+export interface ISaveMetaStore {
+    /** 已收藏的存档栏位索引列表 */
+    readonly favorites: readonly number[];
+    /** 存档栏位笔记映射（键为栏位索引字符串） */
+    readonly notes: Readonly<Record<string, string>>;
+}
 
 /** 存档缩略图尺寸 */
 export const SAVE_ITEM_SIZE = MAP_BLOCK_WIDTH * 10;
@@ -85,6 +96,8 @@ export interface SaveItemProps extends DefaultProps {
     index: number;
     selected: boolean;
     inDelete: boolean;
+    favorite?: boolean;
+    note?: string;
     data: ISavePreviewData | null;
     maps: IMapState;
     renderer: IMapRenderer;
@@ -105,7 +118,17 @@ const saveProps = {
 } satisfies SetupComponentOptions<ISaveProps, SaveEmits, keyof SaveEmits>;
 
 const saveBtnProps = {
-    props: ['loc', 'index', 'selected', 'inDelete', 'data', 'maps', 'renderer']
+    props: [
+        'loc',
+        'index',
+        'selected',
+        'inDelete',
+        'favorite',
+        'note',
+        'data',
+        'maps',
+        'renderer'
+    ]
 } satisfies SetupComponentOptions<SaveItemProps>;
 
 export const SaveItem = defineComponent<SaveItemProps>(props => {
@@ -121,7 +144,8 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     });
 
     const name = computed(() => {
-        return props.index === -1 ? '自动存档' : `存档${props.index + 1}`;
+        const base = props.index === -1 ? '自动存档' : `存档${props.index + 1}`;
+        return props.favorite ? `★ ${base}` : base;
     });
     const statusText = computed(() => {
         if (!props.data) return '';
@@ -132,6 +156,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
         return `${hp}/${atk}/${def}`;
     });
     const timeText = computed(() => {
+        if (props.note) return props.note;
         if (!props.data || props.data.time <= 0) return '';
         const date = new Date(props.data.time);
         return date.toLocaleString();
@@ -170,6 +195,7 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
             <text
                 text={name.value}
                 font={font}
+                fillStyle={props.favorite ? 'gold' : 'white'}
                 loc={[w.value / 2, 0]}
                 anc={[0.5, 0]}
             />
@@ -186,6 +212,11 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
                 padStyle="gray"
                 floorId={floorId.value}
                 area={previewArea.value}
+                heroLoc={
+                    props.data
+                        ? { x: props.data.heroX, y: props.data.heroY }
+                        : void 0
+                }
                 maps={props.maps}
                 renderer={props.renderer}
                 size={(w.value - 4) / MAP_WIDTH}
@@ -228,6 +259,8 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         const selected = ref(0);
         const now = ref(0);
         const inDelete = ref(false);
+        const favoriteSet = ref<Set<number>>(new Set());
+        const noteMap = ref<Record<string, string>>({});
         const pageRef = ref<PageExpose>();
 
         const saveData: Record<number, ISavePreviewData | null> =
@@ -259,11 +292,29 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             return [pad, height.value - 13];
         });
 
+        const favLoc = computed<ElementLocator>(() => {
+            const pad = (width.value - grid.value.width) / 2;
+            return [pad + 86, height.value - 13];
+        });
+
+        const noteLoc = computed<ElementLocator>(() => {
+            const pad = (width.value - grid.value.width) / 2;
+            return [pad + 138, height.value - 13];
+        });
+
         const exitLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
             const right = width.value - pad;
             return [right, height.value - 13];
         });
+
+        const persistSaveMeta = () => {
+            const payload: ISaveMetaStore = {
+                favorites: [...favoriteSet.value],
+                notes: { ...noteMap.value }
+            };
+            void props.state.save.setGlobal(GLOBAL_SAVE_META_KEY, payload);
+        };
 
         //#region 数据信息
 
@@ -353,6 +404,14 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         };
 
         onMounted(async () => {
+            const meta =
+                await props.state.save.getGlobal<ISaveMetaStore>(
+                    GLOBAL_SAVE_META_KEY
+                );
+            if (meta) {
+                favoriteSet.value = new Set(meta.favorites ?? []);
+                noteMap.value = { ...(meta.notes ?? {}) };
+            }
             const lastSlot = await props.state.save.getLastSlot();
             selected.value = getPosIndex(lastSlot);
             const targetPage =
@@ -400,6 +459,44 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
 
         const toggleDelete = () => {
             inDelete.value = !inDelete.value;
+        };
+
+        const toggleFavoriteSelected = () => {
+            const index = getIndex(selected.value, now.value);
+            if (index < 0) return;
+            const next = new Set(favoriteSet.value);
+            if (next.has(index)) {
+                next.delete(index);
+                props.state.emitTip(`已取消收藏存档 ${index + 1}`);
+            } else {
+                next.add(index);
+                props.state.emitTip(`已收藏存档 ${index + 1}`);
+            }
+            favoriteSet.value = next;
+            persistSaveMeta();
+        };
+
+        const editNoteSelected = async () => {
+            const index = getIndex(selected.value, now.value);
+            if (index < 0) return;
+            const keyStr = String(index);
+            const currentNote = noteMap.value[keyStr] ?? '';
+            const input = await getInput(
+                props.controller,
+                `编辑存档 ${index + 1} 笔记（留空清除）：`,
+                [HALF_WIDTH, HALF_HEIGHT],
+                POP_BOX_WIDTH,
+                { input: { value: currentNote } }
+            );
+            const next = { ...noteMap.value };
+            const trimmed = input.trim();
+            if (trimmed) {
+                next[keyStr] = trimmed;
+            } else {
+                delete next[keyStr];
+            }
+            noteMap.value = next;
+            persistSaveMeta();
         };
 
         const exit = () => {
@@ -516,6 +613,8 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                                         index={index}
                                         selected={selected.value === i}
                                         inDelete={inDelete.value}
+                                        favorite={favoriteSet.value.has(index)}
+                                        note={noteMap.value[String(index)]}
                                         data={saveData[i]}
                                         maps={previewMaps}
                                         renderer={props.state.expandMapRenderer}
@@ -535,6 +634,32 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                     zIndex={10}
                     fillStyle={inDelete.value ? 'red' : 'white'}
                     onClick={toggleDelete}
+                    cursor="pointer"
+                />
+                <text
+                    text="收藏"
+                    loc={favLoc.value}
+                    anc={[0, 1]}
+                    font={font}
+                    zIndex={10}
+                    fillStyle={
+                        favoriteSet.value.has(
+                            getIndex(selected.value, now.value)
+                        )
+                            ? 'gold'
+                            : 'white'
+                    }
+                    onClick={toggleFavoriteSelected}
+                    cursor="pointer"
+                />
+                <text
+                    text="笔记"
+                    loc={noteLoc.value}
+                    anc={[0, 1]}
+                    font={font}
+                    zIndex={10}
+                    fillStyle="white"
+                    onClick={() => void editNoteSelected()}
                     cursor="pointer"
                 />
                 <text

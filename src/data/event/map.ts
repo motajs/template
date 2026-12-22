@@ -1,6 +1,7 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IBlockEventEnv } from '@user/data-system';
 import {
+    IAnimateSetBlockEventParam,
     ICloseDoorEventParam,
     IFloorImgVisibleEventParam,
     IJumpBlockEventParam,
@@ -15,7 +16,7 @@ import {
     ITurnBlockEventParam
 } from './types';
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
+import { logger, sleep } from '@motajs/common';
 import { openDoorWithEvents } from '../hero/door';
 import {
     getPossibleLayer,
@@ -42,6 +43,89 @@ export class EventSetBlock implements BuiltInFunction<
         }
 
         layer.setBlock(num, param.x, param.y);
+    }
+}
+
+export class EventAnimateSetBlock implements BuiltInFunction<
+    IAnimateSetBlockEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'animateSetBlock';
+
+    func(param: IAnimateSetBlockEventParam, env: IBlockEventEnv) {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer || !layer.inMap(param.x, param.y)) return;
+
+        const num =
+            param.tile === 0 || param.tile === ''
+                ? 0
+                : env.state.tileStore.num(param.tile);
+        if (isNil(num)) {
+            logger.warn(1001, String(param.tile));
+            return;
+        }
+
+        const time = env.state.replaySystem.replaying ? 0 : (param.time ?? 500);
+        if (time <= 0) {
+            layer.setBlock(num, param.x, param.y);
+            layer.setBlockAlpha(param.x, param.y, 1);
+            return;
+        }
+
+        let cancelled = false;
+        const run = async () => {
+            const steps = Math.max(4, Math.min(30, Math.round(time / 16)));
+            const interval = time / steps;
+            const prevBlock = layer.getBlock(param.x, param.y);
+
+            if (num === 0) {
+                // 渐变消失后移除图块
+                for (let i = 1; i <= steps; i++) {
+                    if (cancelled) return;
+                    layer.setBlockAlpha(param.x, param.y, 1 - i / steps);
+                    await sleep(interval);
+                }
+                if (cancelled) return;
+                layer.removeBlock(param.x, param.y);
+                layer.setBlockAlpha(param.x, param.y, 1);
+                return;
+            }
+
+            if (prevBlock > 0 && prevBlock !== num) {
+                // 旧图块先淡出，再切换新图块淡入
+                const half = Math.max(2, Math.floor(steps / 2));
+                const halfInterval = time / (half * 2);
+                for (let i = 1; i <= half; i++) {
+                    if (cancelled) return;
+                    layer.setBlockAlpha(param.x, param.y, 1 - i / half);
+                    await sleep(halfInterval);
+                }
+                if (cancelled) return;
+                layer.setBlock(num, param.x, param.y);
+                layer.setBlockAlpha(param.x, param.y, 0);
+                for (let i = 1; i <= half; i++) {
+                    if (cancelled) return;
+                    layer.setBlockAlpha(param.x, param.y, i / half);
+                    await sleep(halfInterval);
+                }
+                return;
+            }
+
+            // 空白格上直接淡入新图块
+            layer.setBlock(num, param.x, param.y);
+            layer.setBlockAlpha(param.x, param.y, 0);
+            for (let i = 1; i <= steps; i++) {
+                if (cancelled) return;
+                layer.setBlockAlpha(param.x, param.y, i / steps);
+                await sleep(interval);
+            }
+        };
+
+        return runEventTask(env, run(), param.async, () => {
+            cancelled = true;
+            layer.setBlock(num, param.x, param.y);
+            layer.setBlockAlpha(param.x, param.y, 1);
+        });
     }
 }
 

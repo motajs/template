@@ -106,6 +106,8 @@ export class MainClientPlugin implements IMainClientPlugin {
             state.materials
         );
         state.addSaveableContent('image-overlay', this.imageOverlay);
+        state.addSaveableContent('screen-effect', this.screenEffect);
+        state.addSaveableContent('viewport', this.viewportController);
         state.addSaveableContent('bgm', {
             saveState: () => ({
                 bgm: state.bgmPlayer.playingBGM ?? null,

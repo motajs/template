@@ -1,5 +1,6 @@
 import { Ref } from 'vue';
 import { ISaveableContent } from '@user/data-common';
+import { CurveInput } from './easing';
 
 export const enum VibrateDirection {
     /** 水平与竖直双向震动 */
@@ -10,7 +11,40 @@ export const enum VibrateDirection {
     Vertical
 }
 
-export interface IScreenEffectController {
+/** 自定义点光源条目 */
+export interface ILightPoint {
+    /** 光源中心横坐标（像素） */
+    readonly x: number;
+    /** 光源中心纵坐标（像素） */
+    readonly y: number;
+    /** 光源半径（像素） */
+    readonly radius: number;
+}
+
+/** 灯光视野遮罩配置 */
+export interface IScreenLightConfig {
+    /** 环境暗幕颜色（如 `'rgba(0, 0, 0, 0.92)'`） */
+    readonly color: string;
+    /** 主光源半径（像素） */
+    readonly radius: number;
+    /** 是否跟随勇士作为主光源中心，默认 true */
+    readonly followHero?: boolean;
+    /** 不跟随勇士时的主光源横坐标（像素） */
+    readonly x?: number;
+    /** 不跟随勇士时的主光源纵坐标（像素） */
+    readonly y?: number;
+    /** 附加的固定点光源列表 */
+    readonly extraLights?: readonly ILightPoint[];
+}
+
+export interface IScreenEffectSave {
+    /** 当前幕布颜色字符串 */
+    readonly curtainColor: string;
+    /** 当前灯光视野遮罩配置 */
+    readonly light: IScreenLightConfig | null;
+}
+
+export interface IScreenEffectController extends ISaveableContent<IScreenEffectSave> {
     /** 当前幕布颜色（CSS 颜色字符串，空字符串表示隐藏幕布） */
     readonly curtainColor: Ref<string>;
     /** 当前闪屏颜色 */
@@ -25,6 +59,25 @@ export interface IScreenEffectController {
     readonly floorTransitionTitle: Ref<string>;
     /** 切层过渡动画不透明度（0 到 1） */
     readonly floorTransitionAlpha: Ref<number>;
+    /** 当前灯光视野遮罩配置，null 表示未开启 */
+    readonly light: Ref<IScreenLightConfig | null>;
+
+    /**
+     * 启用或禁用剧烈闪屏与震屏特效（供舒适度设置使用）
+     * @param enabled 是否启用
+     */
+    setEffectsEnabled(enabled: boolean): void;
+
+    /**
+     * 设置或清除灯光视野遮罩（传入 null 关闭）
+     * @param config 灯光配置
+     */
+    drawLight(config: IScreenLightConfig | null): void;
+
+    /**
+     * 清除当前灯光视野遮罩
+     */
+    clearLight(): void;
 
     /**
      * 设置画面色调幕布，支持按指定时长平滑过渡
@@ -109,7 +162,16 @@ export interface ICameraFollowTarget {
     readonly mapHeight: number;
 }
 
-export interface IMapViewportEventController {
+export interface IViewportSave {
+    /** 当前视口水平偏移（像素） */
+    readonly offsetX: number;
+    /** 当前视口竖直偏移（像素） */
+    readonly offsetY: number;
+    /** 是否处于自动跟随勇士模式 */
+    readonly following: boolean;
+}
+
+export interface IMapViewportEventController extends ISaveableContent<IViewportSave> {
     /** 当前视口左上角水平偏移（像素） */
     readonly offsetX: number;
     /** 当前视口左上角竖直偏移（像素） */
@@ -151,7 +213,8 @@ export interface IMapViewportEventController {
         y: number,
         time?: number,
         relative?: boolean,
-        pixel?: boolean
+        pixel?: boolean,
+        curve?: CurveInput
     ): Promise<void>;
 
     /**
@@ -210,6 +273,10 @@ export interface IImageOverlayItem {
     scaleX: number;
     /** 竖直缩放比例 */
     scaleY: number;
+    /** 是否水平镜像翻转 */
+    flipX: boolean;
+    /** 是否竖直镜像翻转 */
+    flipY: boolean;
     /** 绘制纵深层级 */
     zIndex: number;
 }
@@ -243,6 +310,10 @@ export interface IImageOverlayItemSave {
     readonly scaleX: number;
     /** 竖直缩放比例 */
     readonly scaleY: number;
+    /** 是否水平镜像翻转 */
+    readonly flipX?: boolean;
+    /** 是否竖直镜像翻转 */
+    readonly flipY?: boolean;
     /** 绘制纵深层级 */
     readonly zIndex: number;
 }
@@ -277,12 +348,18 @@ export interface IShowImageOptions {
     readonly scaleX?: number;
     /** 初始竖直缩放比例，默认与 scaleX 一致 */
     readonly scaleY?: number;
+    /** 是否水平镜像翻转，默认 false */
+    readonly flipX?: boolean;
+    /** 是否竖直镜像翻转，默认 false */
+    readonly flipY?: boolean;
     /** 是否挂载在 `<map-render>` 内随地图摄像机移动，默认 false */
     readonly onMap?: boolean;
     /** 绘制纵深层级，缺省使用数字 code 或递增顺序 */
     readonly zIndex?: number;
     /** 淡入时长（毫秒），默认 0 表示立即显示 */
     readonly time?: number;
+    /** 淡入速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
 }
 
 export interface IMoveImageOptions {
@@ -296,8 +373,14 @@ export interface IMoveImageOptions {
     readonly height?: number;
     /** 目标不透明度（0 到 1），不传保持原值 */
     readonly opacity?: number;
+    /** 是否水平镜像翻转，不传保持原值 */
+    readonly flipX?: boolean;
+    /** 是否竖直镜像翻转，不传保持原值 */
+    readonly flipY?: boolean;
     /** 补间时长（毫秒），默认 0 表示立即生效 */
     readonly time?: number;
+    /** 移动速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
 }
 
 export interface IRotateImageOptions {
@@ -309,6 +392,8 @@ export interface IRotateImageOptions {
     readonly anchor?: readonly [number, number];
     /** 补间时长（毫秒），默认 0 表示立即生效 */
     readonly time?: number;
+    /** 旋转速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
 }
 
 export interface IScaleImageOptions {
@@ -320,6 +405,8 @@ export interface IScaleImageOptions {
     readonly anchor?: readonly [number, number];
     /** 补间时长（毫秒），默认 0 表示立即生效 */
     readonly time?: number;
+    /** 缩放速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
 }
 
 export interface IImageOverlayController extends ISaveableContent<IImageOverlaySave> {
@@ -336,8 +423,13 @@ export interface IImageOverlayController extends ISaveableContent<IImageOverlayS
      * 隐藏指定编号或全部图片
      * @param code 图片编号，缺省隐藏全部
      * @param time 淡出时长（毫秒），默认 0
+     * @param curve 淡出速率曲线，默认线性
      */
-    hideImage(code?: number | string, time?: number): Promise<void>;
+    hideImage(
+        code?: number | string,
+        time?: number,
+        curve?: CurveInput
+    ): Promise<void>;
 
     /**
      * 平移、缩放尺寸或调整不透明度

@@ -1,7 +1,13 @@
-import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
+import {
+    ExcitationCurve,
+    IExcitable,
+    IExcitableController,
+    IExcitation
+} from '@motajs/animate';
 import { ITextureManager } from '@user/client-base';
 import { clamp, isNil } from 'lodash-es';
 import { Ref, shallowRef } from 'vue';
+import { CurveInput, resolveCurve } from './easing';
 import {
     IImageOverlayController,
     IImageOverlayItem,
@@ -29,6 +35,8 @@ interface IImageTweenTask {
     startTime: number;
     /** 补间总时长（毫秒） */
     readonly duration: number;
+    /** 速率曲线函数 */
+    readonly curve: ExcitationCurve;
     /** 按进度 [0, 1] 写入状态的回调 */
     readonly apply: (progress: number) => void;
     /** 补间正常完成或被取消时调用 */
@@ -96,7 +104,8 @@ export class ImageOverlayController
         track: ImageTweenTrack,
         duration: number,
         apply: (progress: number) => void,
-        onComplete?: () => void
+        onComplete?: () => void,
+        curve?: CurveInput
     ): Promise<void> {
         this.cancelTrack(code, track);
         if (duration <= 0) {
@@ -105,6 +114,7 @@ export class ImageOverlayController
             this.emitItems();
             return Promise.resolve();
         }
+        const curveFn = resolveCurve(curve);
         return new Promise<void>(resolve => {
             const key = this.tweenKey(code, track);
             this.tweens.set(key, {
@@ -112,6 +122,7 @@ export class ImageOverlayController
                 track,
                 startTime: -1,
                 duration,
+                curve: curveFn,
                 apply,
                 finish: completed => {
                     if (completed) {
@@ -150,14 +161,14 @@ export class ImageOverlayController
             if (task.startTime < 0) {
                 task.startTime = payload;
             }
-            const progress = clamp(
+            const rawProgress = clamp(
                 (payload - task.startTime) / task.duration,
                 0,
                 1
             );
-            task.apply(progress);
+            task.apply(task.curve(rawProgress));
             dirty = true;
-            if (progress >= 1) {
+            if (rawProgress >= 1) {
                 this.tweens.delete(key);
                 task.finish(true);
             }
@@ -200,6 +211,8 @@ export class ImageOverlayController
             angle: options.angle ?? 0,
             scaleX,
             scaleY,
+            flipX: options.flipX ?? false,
+            flipY: options.flipY ?? false,
             zIndex: options.zIndex ?? defaultZ
         };
 
@@ -215,17 +228,23 @@ export class ImageOverlayController
             duration,
             progress => {
                 item.alpha = targetAlpha * progress;
-            }
+            },
+            void 0,
+            options.curve
         );
     }
 
-    hideImage(code?: number | string, time: number = 0): Promise<void> {
+    hideImage(
+        code?: number | string,
+        time: number = 0,
+        curve?: CurveInput
+    ): Promise<void> {
         if (isNil(code)) {
             const codes = [...this.itemMap.keys()];
             if (codes.length === 0) return Promise.resolve();
-            return Promise.all(codes.map(c => this.hideImage(c, time))).then(
-                () => void 0
-            );
+            return Promise.all(
+                codes.map(c => this.hideImage(c, time, curve))
+            ).then(() => void 0);
         }
 
         const item = this.itemMap.get(code);
@@ -248,7 +267,8 @@ export class ImageOverlayController
             },
             () => {
                 this.itemMap.delete(code);
-            }
+            },
+            curve
         );
     }
 
@@ -258,6 +278,13 @@ export class ImageOverlayController
     ): Promise<void> {
         const item = this.itemMap.get(code);
         if (!item) return Promise.resolve();
+
+        if (options.flipX !== undefined) {
+            item.flipX = options.flipX;
+        }
+        if (options.flipY !== undefined) {
+            item.flipY = options.flipY;
+        }
 
         const startX = item.x;
         const startY = item.y;
@@ -283,7 +310,9 @@ export class ImageOverlayController
                 item.width = startW + (targetW - startW) * progress;
                 item.height = startH + (targetH - startH) * progress;
                 item.alpha = startAlpha + (targetAlpha - startAlpha) * progress;
-            }
+            },
+            void 0,
+            options.curve
         );
     }
 
@@ -310,7 +339,9 @@ export class ImageOverlayController
             options.time ?? 0,
             progress => {
                 item.angle = startAngle + (targetAngle - startAngle) * progress;
-            }
+            },
+            void 0,
+            options.curve
         );
     }
 
@@ -338,7 +369,9 @@ export class ImageOverlayController
             progress => {
                 item.scaleX = startSx + (targetSx - startSx) * progress;
                 item.scaleY = startSy + (targetSy - startSy) * progress;
-            }
+            },
+            void 0,
+            options.curve
         );
     }
 
@@ -381,6 +414,8 @@ export class ImageOverlayController
                 angle: item.angle,
                 scaleX: item.scaleX,
                 scaleY: item.scaleY,
+                flipX: item.flipX,
+                flipY: item.flipY,
                 zIndex: item.zIndex
             });
         }
@@ -407,6 +442,8 @@ export class ImageOverlayController
                     angle: item.angle,
                     scaleX: item.scaleX,
                     scaleY: item.scaleY,
+                    flipX: item.flipX ?? false,
+                    flipY: item.flipY ?? false,
                     zIndex: item.zIndex
                 });
             }
