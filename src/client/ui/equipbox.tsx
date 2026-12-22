@@ -369,12 +369,13 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     /** 打开道具栏界面 */
     const toTool = () => {
-        props.controller.keep();
+        const hold = props.controller.keep();
         props.controller.close(props.instance);
         props.controller.open(ToolBoxUI, {
             heroState: props.heroState,
             attributes: props.attributes
         });
+        hold.safelyUnload();
     };
 
     const key = useKey(props.state.hotkey.system)!;

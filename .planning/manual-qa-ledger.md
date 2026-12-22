@@ -104,17 +104,18 @@
 ### 2. 门配置（`doorInfo`）、特殊地形与楼层触发器
 - [ ] **图块 `doorInfo` 驱动开门**：验证内置门（含 `steelDoor`/`tallSteelDoor` 与 `specialDoor`）按 [tile.jsonc](../public/content/tile.jsonc) 的 `doorInfo` 校验钥匙与 `canOpen`；可试配 `requireKeys`（不消耗钥匙）、`time`（每帧间隔）与 `openSound`/`closeSound` 确认均生效。
 - [ ] **岩浆、毒衰咒网与冰面/推箱子**：踩 `lava`/`blueLava`/`lavaNet`/`poisonNet`/`weakNet`/`curseNet` 确认扣血/异常/消网与 `amulet` 免疫；踩 `ski` 冰面自动滑行；推 `box` 到 `flower` 变为 `boxed` 并在全消后触发 `afterPushBox`；`allowDeadZone` 为 `false` 时禁止直接踏入致死地图伤害格。
-- [ ] **楼层配置开关与钩子**：配置 `cannotMoveDirectly` 楼层点击寻路时弹出提示；配置 `eachArrive` 楼层每次进入都触发事件。
+- [ ] **楼层配置开关与钩子**：配置 `cannotMoveDirectly` 楼层点击寻路时弹出提示；配置 `eachArrive` 楼层每次进入都触发事件；配置 `upFloor`/`downFloor` 附着坐标时楼梯切层落至指定坐标；开启/关闭 `ignoreChangeFLoor` 时寻路分别穿过或绕开途经楼梯。
   - 涉及：[src/data/hero/door.ts](../src/data/hero/door.ts)、[src/data/hero/moverImpl.ts](../src/data/hero/moverImpl.ts)、[src/data/hero/predicate.ts](../src/data/hero/predicate.ts)、[src/data/hero/floor.ts](../src/data/hero/floor.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
 
-### 3. 浏览地图显伤、怪物手册排序与统计页
+### 3. 浏览地图显伤、缩略图、怪物手册排序与统计页
 - [ ] **浏览地图跨层显伤与怪物手册**：打开浏览地图（`X`）切换到非当前楼层，确认该楼层直接显示怪物显伤，且按 `X`/点手册按钮打开的是预览楼层的怪物列表与详情。
+- [ ] **缩略图显伤与勇士标记**：启用 `Thumbnail` 的 `damage` / `heroLoc` 时，确认按缩略比例叠加绘制显伤文本与勇士标记框。
 - [ ] **怪物手册排序**：打开怪物手册确认按战斗伤害升序排列、不可击败怪排在末尾。
 - [ ] **统计界面三标签**：打开统计界面确认总览展示步数与战斗次数，切换至「楼层」「怪物」标签可滚动浏览各楼层与各怪物击杀统计。
-  - 涉及：[src/client/ui/viewmap.tsx](../src/client/ui/viewmap.tsx)、[src/client/ui/book.tsx](../src/client/ui/book.tsx)、[src/client/ui/bookDetail.tsx](../src/client/ui/bookDetail.tsx)、[src/client/ui/statistics.tsx](../src/client/ui/statistics.tsx)
+  - 涉及：[src/client/ui/viewmap.tsx](../src/client/ui/viewmap.tsx)、[packages-user/client-base/src/components/thumbnail.tsx](../packages-user/client-base/src/components/thumbnail.tsx)、[src/client/ui/book.tsx](../src/client/ui/book.tsx)、[src/client/ui/bookDetail.tsx](../src/client/ui/bookDetail.tsx)、[src/client/ui/statistics.tsx](../src/client/ui/statistics.tsx)
 
 ### 4. 装备栏交互、存档边界、输入细节与回标题清理
-- [ ] **装备栏完整交互**：装备栏内支持方向键上下选择 + 确认键穿戴、双击已装备槽位卸下、穿脱时播放 `equip.opus` 音效并触发字符串 `loadEvent`/`unloadEvent`。
+- [ ] **装备栏完整交互与道具栏互切**：装备栏内支持方向键上下选择 + 确认键穿戴、双击已装备槽位卸下、穿脱时播放 `equip.opus` 音效并触发字符串 `loadEvent`/`unloadEvent`；装备栏与道具栏来回切换后按 `Esc` 能正常回到主地图不卡死。
 - [ ] **存档界面左键回绕**：在存档界面第 1 格按左方向键确认选中最后一格而非越界空白。
 - [ ] **数字键修饰与等待输入**：触控数字小键盘勾选 `Ctrl`/`Shift`/`Alt` 后点击数字键确认生效；`waitInput` 屏蔽长按重复按键并在隐藏状态栏模式下点击坐标对齐。
 - [ ] **回标题清理**：游玩过程中触发切屏特效/图片覆盖/动画/对话框时选择「返回标题」，确认所有视觉残留清空并干净回到标题界面。

@@ -175,12 +175,13 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
 
     /** 打开装备栏界面 */
     const toEquip = () => {
-        props.controller.keep();
+        const hold = props.controller.keep();
         props.controller.close(props.instance);
         props.controller.open(EquipBoxUI, {
             heroState: props.heroState,
             attributes
         });
+        hold.safelyUnload();
     };
 
     /** 关闭当前道具栏界面 */

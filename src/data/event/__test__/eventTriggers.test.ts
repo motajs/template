@@ -129,7 +129,8 @@ function createEventTestState() {
         translucence: false,
         faceIds: [],
         pass: { onlyEvents: true, inPass: 15, outPass: 15 },
-        events: {}
+        events: {},
+        doorInfo: { keys: { yellowKey: 1 } }
     });
     state.tileStore.addTile({
         num: 52,
@@ -139,7 +140,8 @@ function createEventTestState() {
         translucence: false,
         faceIds: [],
         pass: { onlyEvents: true, inPass: 15, outPass: 15 },
-        events: {}
+        events: {},
+        doorInfo: { canOpen: false }
     });
     state.tileStore.addTile({
         num: 65,

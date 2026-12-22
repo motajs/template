@@ -186,6 +186,10 @@ export class ClientCore extends CoreState implements IClientCore {
             '@default/expandMapRenderer',
             this.expandMapRenderer
         );
+        this.vueApp.provide(
+            '@default/mainMapTextManager',
+            this.mainMapTextManager
+        );
         this.vueApp.provide('@default/maps', this.maps);
         this.vueApp.provide('@default/state', this);
 

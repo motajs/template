@@ -6,6 +6,7 @@ import {
     IGameEventSystem,
     IStateSystem
 } from '@user/data-system';
+import { getMapAttachedData } from '../map';
 
 /** 切层触发源位置（用于收集 OnBeforeChangeFloor / OnAfterChangeFloor） */
 export interface IChangeFloorTriggerSource {
@@ -276,11 +277,12 @@ export async function tryUseStair(
     const targetMap = state.maps.getMap(targetFloorId);
     if (!targetMap) return false;
 
-    const landing = findTileLocation(
-        state,
-        targetMap.eventLayer,
-        oppositeStair
-    );
+    const attached = getMapAttachedData(targetMap);
+    const customLanding =
+        tileId === 'upFloor' ? attached?.downFloor : attached?.upFloor;
+    const landing =
+        customLanding ??
+        findTileLocation(state, targetMap.eventLayer, oppositeStair);
     const tx = landing ? landing.x : Math.min(x, targetMap.width - 1);
     const ty = landing ? landing.y : Math.min(y, targetMap.height - 1);
     const face = state.hero.location.mover.faceDirection;

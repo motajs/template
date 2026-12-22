@@ -30,7 +30,7 @@ import {
 import { initializeReplay } from './replay';
 import { registerCoreDataEvents } from './event';
 import { IHookable, logger } from '@motajs/common';
-import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
+import { DefaultHeroMoveTopImpl, PathPassPredicateImpl } from './hero';
 import {
     DefaultDataLoaderHook,
     IDefaultDataLoaderHook,
@@ -75,7 +75,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         state.faceManager.registerById('dir8', dir8);
 
         // 寻路初始化
-        const predicate = new DefaultPassPredicateImpl(state);
+        const predicate = new PathPassPredicateImpl(state);
         state.pathfinding.finder.usePassPredicate(predicate);
         // 初始状态下勇士不在任何楼层，切换楼层后再具体设置
         state.pathfinding.finder.useMapLayer(null);

@@ -14,11 +14,9 @@ import {
     watch
 } from 'vue';
 import { SetupComponentOptions } from '@motajs/system';
-import { IMapRenderer } from '../map';
+import { IMapRenderer, IMapTextManager } from '../map';
 import { IMapState } from '@user/data-base';
 import { clamp, isNil } from 'lodash-es';
-
-// TODO: 显伤
 
 export interface IThumbnailCellProps extends DefaultProps {
     /** 楼层 ID */
@@ -27,6 +25,10 @@ export interface IThumbnailCellProps extends DefaultProps {
     maps?: IMapState;
     /** 地图渲染器，默认会使用主对象上的辅助地图渲染器，如果不知道传什么就不要传 */
     renderer?: IMapRenderer;
+    /** 显伤文字管理器，启用 `damage` 时优先使用此对象，缺省时尝试注入主地图文字管理器 */
+    textManager?: IMapTextManager;
+    /** 可选勇士位置，若落在当前缩略区块内则绘制标记框 */
+    heroLoc?: { readonly x: number; readonly y: number };
     /** 显示尺寸，1 表示与原始尺寸一致，默认为 1 */
     size?: number;
     /** 显示区域的左上角**分块坐标**，写小数会向下取整 */
@@ -54,6 +56,8 @@ const thumbnailCellProps = {
         'floorId',
         'maps',
         'renderer',
+        'textManager',
+        'heroLoc',
         'size',
         'origin',
         'autoSize',
@@ -85,10 +89,16 @@ export const ThumbnailCell = defineComponent<
         null
     );
     const defaultMaps = inject<IMapState | null>('@default/maps', null);
+    const defaultTextManager = inject<IMapTextManager | null>(
+        '@default/mainMapTextManager',
+        null
+    );
     /** 使用的地图状态对象 */
     const maps = computed(() => props.maps ?? defaultMaps);
     /** 使用的地图渲染器 */
     const mapRenderer = computed(() => props.renderer ?? defaultRenderer);
+    /** 使用的显伤文字管理器 */
+    const textManager = computed(() => props.textManager ?? defaultTextManager);
 
     const [x, y, width, height] = xywh(props);
 
@@ -203,6 +213,65 @@ export const ThumbnailCell = defineComponent<
         ctx.drawImage(result.canvas, 0, 0, width, height, 0, 0, rw, rh);
         renderer.setTransform(before);
 
+        const scale = size.value;
+        // 启用显伤且存在文字管理器时，按缩略比例叠加绘制该区块内的伤害/临界文本
+        if (props.damage && textManager.value) {
+            const tm = textManager.value;
+            const endTileX = startTileX + cw;
+            const endTileY = startTileY + ch;
+            ctx.save();
+            ctx.scale(scale, scale);
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            for (let ty = startTileY; ty < endTileY; ty++) {
+                for (let tx = startTileX; tx < endTileX; tx++) {
+                    const area = tm.getBlockByLoc(tx, ty);
+                    if (!area) continue;
+                    const baseX = (tx - startTileX) * renderer.cellWidth;
+                    const baseY = (ty - startTileY) * renderer.cellHeight;
+                    for (const renderable of area.getRenderables()) {
+                        const rx = baseX + (renderable.px ?? 0);
+                        const ry = baseY + (renderable.py ?? 0);
+                        ctx.font = renderable.font.string();
+                        ctx.textAlign = renderable.textAlign ?? 'left';
+                        ctx.textBaseline = renderable.textBaseline ?? 'top';
+                        if (renderable.stroke) {
+                            ctx.strokeStyle = renderable.strokeStyle ?? 'black';
+                            ctx.strokeText(renderable.text, rx, ry);
+                        }
+                        if (renderable.fill) {
+                            ctx.fillStyle = renderable.fillStyle ?? 'white';
+                            ctx.fillText(renderable.text, rx, ry);
+                        }
+                    }
+                }
+            }
+            ctx.restore();
+        }
+
+        // 若传入了勇士位置且落在本区块内，绘制醒目标记框
+        if (props.heroLoc) {
+            const hx = props.heroLoc.x;
+            const hy = props.heroLoc.y;
+            if (
+                hx >= startTileX &&
+                hx < startTileX + cw &&
+                hy >= startTileY &&
+                hy < startTileY + ch
+            ) {
+                const px = (hx - startTileX) * renderer.cellWidth * scale;
+                const py = (hy - startTileY) * renderer.cellHeight * scale;
+                const pw = renderer.cellWidth * scale;
+                const ph = renderer.cellHeight * scale;
+                ctx.save();
+                ctx.strokeStyle = '#ffdd33';
+                ctx.lineWidth = Math.max(1, 2 * scale);
+                ctx.strokeRect(px + 1, py + 1, pw - 2, ph - 2);
+                ctx.restore();
+            }
+        }
+
         // 首次加载楼层图块背景为异步上传，上传完毕后补绘一帧以显示完整地面背景
         if (!bgRetryScheduled && typeof requestAnimationFrame !== 'undefined') {
             bgRetryScheduled = true;
@@ -218,7 +287,14 @@ export const ThumbnailCell = defineComponent<
             ref={customRef}
             loc={loc.value}
             render={render}
-            bindings={[map.value, renderSize.value]}
+            bindings={[
+                map.value,
+                renderSize.value,
+                props.damage,
+                props.textManager,
+                props.heroLoc?.x,
+                props.heroLoc?.y
+            ]}
             noanti
         />
     );
@@ -261,6 +337,10 @@ export interface ThumbnailProps extends DefaultProps {
     autoSize?: boolean;
     /** 是否启用伤害显示 */
     damage?: boolean;
+    /** 显伤文字管理器，启用 `damage` 时优先使用此对象 */
+    textManager?: IMapTextManager;
+    /** 可选勇士位置，若落在缩略图区域内则绘制标记框 */
+    heroLoc?: { readonly x: number; readonly y: number };
 }
 
 const thumbnailProps = {
@@ -273,6 +353,8 @@ const thumbnailProps = {
         'size',
         'autoSize',
         'damage',
+        'textManager',
+        'heroLoc',
         'loc',
         'x',
         'y',
@@ -415,6 +497,8 @@ export const Thumbnail = defineComponent<ThumbnailProps>(props => {
                         floorId={props.floorId}
                         size={size.value}
                         damage={props.damage}
+                        textManager={props.textManager}
+                        heroLoc={props.heroLoc}
                         zIndex={0}
                     />
                 ))}

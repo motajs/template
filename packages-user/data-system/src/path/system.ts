@@ -120,6 +120,13 @@ export class PathfindingSystem
         }
     }
 
+    getCurrentTarget(): Readonly<ITileLocator> | null {
+        const current = this.current;
+        if (!current || current.controller.done) return null;
+        const last = current.path.path.at(-1);
+        return last ? last.to : null;
+    }
+
     async interrupt(): Promise<void> {
         const current = this.current;
         this.current = null;

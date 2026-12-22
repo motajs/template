@@ -29,8 +29,11 @@ import {
     DefaultHeroMoveTopImpl,
     DefaultPassPredicateImpl,
     isDoorTile,
-    openDoorWithEvents
+    openDoorWithEvents,
+    PathPassPredicateImpl,
+    tryUseStair
 } from '../hero';
+import { attachMapData } from '../map';
 import {
     EventBattle,
     EventInsertEvent,
@@ -812,5 +815,94 @@ describe('P2 events, config default merge and floor preview context', () => {
         const damageInfo = previewCtx!.getDamageSystem()!.getDamageInfo(view!);
         expect(damageInfo?.turn).toBe(1);
         expect(damageInfo?.damage).toBe(0);
+    });
+
+    // 验证楼梯切层优先读取目标楼层附着数据中的自定义 upFloor/downFloor 落点
+    it('prefers custom upFloor and downFloor attached landing coords in tryUseStair', async () => {
+        const state = createTestCoreState();
+        addTestTile(state, 401, 'upFloor', TileType.Terrain, true, 15);
+        addTestTile(state, 402, 'downFloor', TileType.Terrain, true, 15);
+
+        const m1 = state.maps.createMap('f1', 5, 5);
+        const l1 = m1.addLayer('event');
+        m1.setEventLayer(l1);
+        l1.setBlock(401, 1, 1);
+
+        const m2 = state.maps.createMap('f2', 5, 5);
+        const l2 = m2.addLayer('event');
+        m2.setEventLayer(l2);
+        l2.setBlock(402, 0, 0);
+        attachMapData(m2, {
+            floorId: 'f2',
+            title: 'F2',
+            width: 5,
+            height: 5,
+            map: {},
+            eventLayer: 'event',
+            events: {},
+            canFlyTo: true,
+            canFlyFrom: true,
+            canUseQuickShop: true,
+            cannotViewMap: false,
+            downFloor: [3, 4]
+        } as unknown as IMapRawData);
+
+        state.maps.setMapList(['f1', 'f2']);
+        await state.hero.changeFloor({
+            target: m1,
+            x: 1,
+            y: 1,
+            face: FaceDirection.Down
+        });
+
+        const moved = await tryUseStair(state, 1, 1, 'f1');
+        expect(moved).toBe(true);
+        expect(state.hero.location.floorId).toBe('f2');
+        expect(state.hero.location.x).toBe(3);
+        expect(state.hero.location.y).toBe(4);
+    });
+
+    // 验证 PathPassPredicateImpl 依据 ignoreChangeFLoor 控制寻路是否绕开途经楼梯
+    it('routes around stairs when ignoreChangeFLoor is false and through when true', () => {
+        const state = createTestCoreState();
+        addTestTile(state, 401, 'upFloor', TileType.Terrain, true, 15);
+
+        const map = state.maps.createMap('f1', 5, 3);
+        const layer = map.addLayer('event');
+        map.setEventLayer(layer);
+        // 在 (1, 0) 放置楼梯，(0, 0) -> (2, 0) 若不穿过楼梯必须绕行 y=1
+        layer.setBlock(401, 1, 0);
+
+        state.pathfinding.finder.useFaceHandler(
+            state.faceManager.get<FaceDirection>(FaceGroup.Dir4)!
+        );
+        state.pathfinding.finder.useMapLayer(layer);
+        state.pathfinding.finder.usePassPredicate(
+            new PathPassPredicateImpl(state)
+        );
+
+        state.flags.setFieldValue('ignoreChangeFLoor', false);
+        const around = state.pathfinding.finder.find(
+            { x: 0, y: 0 },
+            { x: 2, y: 0 }
+        );
+        expect(around.path.length).toBe(4);
+        expect(around.path.some(s => s.to.x === 1 && s.to.y === 0)).toBe(false);
+
+        // 点击楼梯本身依然可达
+        const toStair = state.pathfinding.finder.find(
+            { x: 0, y: 0 },
+            { x: 1, y: 0 }
+        );
+        expect(toStair.path.length).toBe(1);
+
+        // 开启 ignoreChangeFLoor 后允许直接穿过楼梯
+        state.flags.setFieldValue('ignoreChangeFLoor', true);
+        const through = state.pathfinding.finder.find(
+            { x: 0, y: 0 },
+            { x: 2, y: 0 }
+        );
+        expect(through.path.length).toBe(2);
+        expect(through.path[0].to).toEqual({ x: 1, y: 0 });
     });
 });

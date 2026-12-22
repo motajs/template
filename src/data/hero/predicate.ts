@@ -95,3 +95,23 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
         return !!nextRaw && !nextRaw.eventPass;
     }
 }
+
+/**
+ * 寻路专用通行性谓词：未开启 `ignoreChangeFLoor` 时，将上下楼梯标记为终端格，
+ * 使自动寻路绕开途经楼梯而仅在主动点击楼梯时踏上切换楼层
+ */
+export class PathPassPredicateImpl extends DefaultPassPredicateImpl {
+    override shouldHit(handler: IPassCheckHandler): boolean {
+        if (super.shouldHit(handler)) return true;
+        const ignore = Boolean(
+            this.state.flags?.getFieldValue<boolean>('ignoreChangeFLoor')
+        );
+        if (ignore) return false;
+        const event = handler.map?.eventLayer;
+        if (!event) return false;
+        const num = event.getBlock(handler.nextLoc.x, handler.nextLoc.y);
+        if (num <= 0) return false;
+        const tileId = this.state.tileStore.numberToId(num);
+        return tileId === 'upFloor' || tileId === 'downFloor';
+    }
+}

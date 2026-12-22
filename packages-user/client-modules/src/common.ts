@@ -70,19 +70,66 @@ export const enum TextureUsage {
     /** 常规图块素材 */
     Tile,
     /** 图块集素材 */
-    Tileset
+    Tileset,
+    /** 自动元件素材 */
+    Autotile
+}
+
+/** 贴图列表文件中的单项配置类型 */
+export type TextureListEntryType =
+    | 'image'
+    | 'grid'
+    | 'rowAnimate'
+    | 'columnAnimate'
+    | 'scanAnimate'
+    | 'autotile'
+    | 'tileset';
+
+export interface IClientTextureListEntry {
+    /** 素材图片名称，任何时候都可以通过此值获取指定素材的完整图片 */
+    readonly source: string;
+    /** 贴图读取类型（新配置表字段） */
+    readonly type?: TextureListEntryType;
+    /** 素材的读取方式（枚举形式） */
+    readonly read?: TextureReadType;
+    /** 素材的使用方式（枚举形式） */
+    readonly usage?: TextureUsage;
+    /** 素材使用网格切分时，每格的尺寸，如果不能整除素材尺寸，那么会导致最右侧和最下侧尺寸不符参数 */
+    readonly grid?: [width: number, height: number];
+    /** 网格单格宽度 */
+    readonly width?: number;
+    /** 网格单格高度 */
+    readonly height?: number;
+    /** 当素材的使用方式为 `Tile` 时，按照切分顺序排序的图块列表，切分顺序为从左到右，再从上到下 */
+    readonly tiles?: number[];
+    /** 图块数字映射表（与 `tiles` 等效） */
+    readonly map?: number[];
+    /** 自动元件或 Tileset 的图块标识符 */
+    readonly identifier?:
+        | number
+        | { readonly index: number; readonly id?: string };
+    /** 自动元件切分类型（2x3 / 3x4 等） */
+    readonly autotileType?: number;
+    /** Tileset 切片单元宽度 */
+    readonly cellWidth?: number;
+    /** Tileset 切片单元高度 */
+    readonly cellHeight?: number;
 }
 
 export interface IClientTextureListConfig {
-    /** 素材图片名称，任何时候都可以通过此值获取指定素材的完整图片 */
-    readonly source: string;
-    /** 素材的读取方式 */
-    readonly read: TextureReadType;
-    /** 素材的使用方式 */
-    readonly usage: TextureUsage;
-    /** 素材使用网格切分时，每格的尺寸，如果不能整除素材尺寸，那么会导致最右侧和最下侧尺寸不符参数 */
+    /** 贴图配置列表 */
+    readonly textures?: readonly IClientTextureListEntry[];
+    /** 图块默认显示帧映射，键为图块数字，值为默认帧索引 */
+    readonly defaultFrames?: Readonly<Record<string, number>>;
+    /** 兼容旧单条目字段：素材图片名称 */
+    readonly source?: string;
+    /** 兼容旧单条目字段：素材的读取方式 */
+    readonly read?: TextureReadType;
+    /** 兼容旧单条目字段：素材的使用方式 */
+    readonly usage?: TextureUsage;
+    /** 兼容旧单条目字段：网格尺寸 */
     readonly grid?: [width: number, height: number];
-    /** 当素材的使用方式为 `Tile` 时，按照切分顺序排序的图块列表，切分顺序为从左到右，再从上到下 */
+    /** 兼容旧单条目字段：图块数字列表 */
     readonly tiles?: number[];
 }
 

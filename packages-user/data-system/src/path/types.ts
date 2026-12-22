@@ -221,6 +221,11 @@ export interface IPathfindingSystem
     teleportTo(target: ITileLocator): IPathfindingController | null;
 
     /**
+     * 获取当前正在执行的寻路移动终点坐标；当前无进行中的寻路移动时返回 `null`
+     */
+    getCurrentTarget(): Readonly<ITileLocator> | null;
+
+    /**
      * 打断当前自动寻路。新的方向输入或新的寻路调用可随时打断并接管
      */
     interrupt(): Promise<void>;
