@@ -261,6 +261,16 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
                 );
             }
         }
+        const firstLayer = this.layerList.values().next().value;
+        if (
+            firstLayer &&
+            (firstLayer.width !== this.width ||
+                firstLayer.height !== this.height)
+        ) {
+            this.width = firstLayer.width;
+            this.height = firstLayer.height;
+            this.indexer.setWidth(this.width);
+        }
         if (save.attached) {
             for (const [key, content] of this.saveableAttachedData) {
                 if (!save.attached.has(key)) continue;

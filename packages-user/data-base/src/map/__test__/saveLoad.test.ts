@@ -323,4 +323,43 @@ describe('MapState save and load round trips', () => {
 
         expect(result.info.map(info => info.code)).toContain(122);
     });
+
+    // 验证地图运行时动态改变尺寸后，在三档压缩级别下均可双向正确存读档恢复尺寸与图块
+    it.each(SAVE_COMPRESSIONS)(
+        'round-trips resized maps and restores original size under compression %i',
+        compression => {
+            const { mapState, map, layer } = createMapFixture({}, [1, 2, 2, 1]);
+            mapState.compareWith(
+                new Map([['F1', new Map([[0, new Uint32Array([1, 2, 2, 1])]])]])
+            );
+
+            // 先保存原始 2x2 状态
+            const smallSave = map.saveState(compression);
+
+            // 动态扩容到 3x3 并写入边缘图块与点事件
+            map.resizeLayer(3, 3, true);
+            layer.setBlock(2, 2, 2);
+            layer.event(2, 2)!.set(5, 'edge-event');
+            const bigSave = map.saveState(compression);
+
+            // 读回原始 2x2 存档，确认尺寸与内容同步缩回 2x2
+            map.loadState(smallSave, compression);
+            expect(map.width).toBe(2);
+            expect(map.height).toBe(2);
+            expect(layer.width).toBe(2);
+            expect(layer.height).toBe(2);
+            expect([...layer.getMapData()]).toEqual([1, 2, 2, 1]);
+
+            // 再从 2x2 读回 3x3 存档，确认尺寸、边缘图块与点事件均完整恢复
+            map.loadState(bigSave, compression);
+            expect(map.width).toBe(3);
+            expect(map.height).toBe(3);
+            expect(layer.width).toBe(3);
+            expect(layer.height).toBe(3);
+            expect(layer.getBlock(0, 0)).toBe(1);
+            expect(layer.getBlock(1, 0)).toBe(2);
+            expect(layer.getBlock(2, 2)).toBe(2);
+            expect(layer.getPointEvent(2, 2)?.get(5)).toBe('edge-event');
+        }
+    );
 });

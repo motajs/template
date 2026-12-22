@@ -720,4 +720,26 @@ describe('DamageSystem attribute linkage', () => {
             context.getEnemyByLoc(0, 0)!.getComputedEnemy().getAttribute('atk')
         ).toBe(17);
     });
+
+    // 验证 DamageSystem.getDamageInfoByComputed 支持不在地图上的离线怪物算伤且 locator 为 null
+    it('calculates damage for off-map enemies without a map view', () => {
+        const fixture = createFixture();
+        const system = new modules.DamageSystem<TestEnemyAttr, TestHeroAttr>(
+            fixture.context
+        );
+        system.useCalculator(fixture.calculator);
+        system.bindHeroStatus(fixture.hero);
+
+        const offMapEnemy = new modules.Enemy<TestEnemyAttr>('boss', 99, {
+            hp: 50,
+            atk: 20,
+            def: 5
+        });
+
+        const info = system.getDamageInfoByComputed(offMapEnemy);
+        expect(info).not.toBeNull();
+        expect(info?.damage).toBe(100);
+        expect(info?.handler.enemy).toBe(offMapEnemy);
+        expect(info?.handler.locator).toBeNull();
+    });
 });

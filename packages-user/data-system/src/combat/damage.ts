@@ -20,8 +20,6 @@ import {
     IStateBase
 } from '@user/data-base';
 
-// TODO: 与不在地图上的怪物战斗
-
 interface ICriticalSearchResult {
     /** 此临界点的属性值 */
     readonly value: number;
@@ -107,10 +105,9 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         }
 
         const hero = this.heroStatus;
+        if (!hero) return null;
         const view = this.context.getViewByComputed(enemy);
-        if (!hero || !view) return null;
-        const locator = this.context.getEnemyLocatorByView(view);
-        if (!locator) return null;
+        const locator = view ? this.context.getEnemyLocatorByView(view) : null;
 
         const handler = this.createReadonlyHandler(enemy, locator, hero);
 

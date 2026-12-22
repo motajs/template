@@ -63,6 +63,44 @@ import { IWeatherController, WeatherController } from './render';
 import { App, markRaw } from 'vue';
 import { createRendererFor } from '@motajs/render-vue';
 
+/** 移动端常见 User-Agent 关键字 */
+const MOBILE_UA_PATTERN =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS/i;
+
+/**
+ * 判定当前运行环境是否为桌面端（PC）
+ */
+function detectIsPC(): boolean {
+    if (typeof navigator === 'undefined') return true;
+    const uaData = (
+        navigator as Navigator & {
+            readonly userAgentData?: { mobile?: boolean };
+        }
+    ).userAgentData;
+    if (uaData && typeof uaData.mobile === 'boolean') {
+        return !uaData.mobile;
+    }
+    const ua = navigator.userAgent ?? '';
+    if (MOBILE_UA_PATTERN.test(ua)) {
+        return false;
+    }
+    // iPadOS 桌面模式 Safari 的 platform 为 MacIntel 但具备多点触控
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+        return false;
+    }
+    if (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function'
+    ) {
+        const coarse = window.matchMedia('(pointer: coarse)').matches;
+        const noHover = window.matchMedia('(hover: none)').matches;
+        if (coarse && noHover) {
+            return false;
+        }
+    }
+    return true;
+}
+
 export class ClientCore extends CoreState implements IClientCore {
     // Layer 4 渲染基础层
     readonly save: ISaveSystem;
@@ -210,8 +248,7 @@ export class ClientCore extends CoreState implements IClientCore {
             )
         );
 
-        // TODO: 真实判断
-        this.isPC = true;
+        this.isPC = detectIsPC();
 
         this.loader.addCoreConfig('client', config.clientURL);
 

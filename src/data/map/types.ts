@@ -23,7 +23,6 @@ export interface IMapAttachedData {
     /** 默认画面色调 RGBA */
     readonly color?: string;
     /** 楼层天气配置 */
-    // TODO: 天气系统还未重构完成
     readonly weather?: readonly [string, number];
     /** 本层背景音乐 */
     readonly bgm?: string;

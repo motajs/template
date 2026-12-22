@@ -18,6 +18,7 @@ import {
     FaceDirection,
     IDataCommon,
     ILocationHelper,
+    ILocationIndexer,
     IRoleFaceBinder,
     MapLocIndexer,
     SaveCompression,
@@ -61,6 +62,10 @@ export class MapLayer
     private layerDirty: boolean = false;
     /** 图层参考基准，用于存档压缩对比 */
     private refArray: Uint32Array | null = null;
+    /** 图层参考基准对应的宽度 */
+    private refWidth: number = 0;
+    /** 图层参考基准对应的高度 */
+    private refHeight: number = 0;
 
     /** 点事件视图，key = y * width + x */
     private readonly pointEvents: Map<number, ILayerEventView> = new Map();
@@ -576,6 +581,9 @@ export class MapLayer
     private isEqualToRef(): boolean {
         const ref = this.refArray;
         if (!ref) return false;
+        if (this.refWidth !== this.width || this.refHeight !== this.height) {
+            return false;
+        }
         if (this.mapArray.length !== ref.length) return false;
         return !this.mapArray.some((v, i) => ref[i] !== v);
     }
@@ -583,6 +591,8 @@ export class MapLayer
     compareWith(data: Uint32Array): void {
         if (this.refArray) return;
         this.refArray = data;
+        this.refWidth = this.width;
+        this.refHeight = this.height;
         this.layerDirty = !this.isEqualToRef();
     }
 
@@ -779,11 +789,15 @@ export class MapLayer
         const statics = this.saveStaticTiles(SaveCompression.HighCompression);
         const dynamics = this.saveDynamicTiles(SaveCompression.HighCompression);
         if (this.layerDirty) {
-            if (this.refArray) {
+            const sameRefSize =
+                this.refArray !== null &&
+                this.refWidth === this.width &&
+                this.refHeight === this.height;
+            if (sameRefSize) {
                 return {
                     width: this.width,
                     height: this.height,
-                    rows: this.diffRows(this.refArray),
+                    rows: this.diffRows(this.refArray!),
                     staticBlocks: statics,
                     dynamicBlocks: dynamics,
                     pointEvents: this.savePointEvents()
@@ -908,7 +922,31 @@ export class MapLayer
         }
     }
 
-    // TODO: 不同大小的图层读取
+    /**
+     * 读档前按存档尺寸或参考基准尺寸对齐图层与坐标索引宽度
+     * @param save 图层存档
+     */
+    private syncSizeForLoad(save: IMapLayerSave): void {
+        let targetWidth = save.width;
+        let targetHeight = save.height;
+        const restoringFromRef =
+            !save.fullMap &&
+            this.refArray !== null &&
+            this.refWidth > 0 &&
+            this.refHeight > 0;
+        if (restoringFromRef) {
+            targetWidth = this.refWidth;
+            targetHeight = this.refHeight;
+        }
+        if (targetWidth <= 0 || targetHeight <= 0) return;
+        if (this.width !== targetWidth || this.height !== targetHeight) {
+            this.resize2(targetWidth, targetHeight);
+        }
+        const indexer = this.map.indexer as Partial<ILocationIndexer>;
+        if (typeof indexer.setWidth === 'function') {
+            indexer.setWidth(this.width);
+        }
+    }
 
     /**
      * 以无压缩方式读取当前图层
@@ -969,8 +1007,14 @@ export class MapLayer
      * @param save 图层存档
      */
     private loadHighCompression(save: IMapLayerSave): void {
-        if (save.rows && save.rows.size > 0) {
-            if (this.refArray) {
+        if (save.fullMap) {
+            this.setMapRef(new Uint32Array(save.fullMap));
+            this.layerDirty = !this.isEqualToRef();
+        } else if (save.rows && save.rows.size > 0) {
+            if (
+                this.refArray &&
+                this.refArray.length === this.width * this.height
+            ) {
                 const buf = new Uint32Array(this.refArray);
                 for (const [rowIdx, rowData] of save.rows) {
                     buf.set(rowData, rowIdx * this.width);
@@ -1030,6 +1074,7 @@ export class MapLayer
 
     loadState(save: IMapLayerSave, compression: SaveCompression): void {
         this.clearDynamics();
+        this.syncSizeForLoad(save);
         if (compression === SaveCompression.HighCompression) {
             this.loadHighCompression(save);
         } else if (compression === SaveCompression.LowCompression) {
