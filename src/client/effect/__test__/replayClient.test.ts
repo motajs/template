@@ -1,4 +1,17 @@
 import { ExcitationBase, ExcitationVariator } from '@motajs/animate';
+import { logger } from '@motajs/common';
+import {
+    HotkeyEmitMode,
+    HotkeySystem,
+    KeyCode
+} from '../../../../packages/system/src/hotkey';
+import {
+    beginReplaySafetyCollection,
+    endReplaySafetyCollection,
+    ReplayCode,
+    ReplaySystem,
+    shouldReplay
+} from '@user/data-common';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -124,5 +137,49 @@ describe('Client replay rewind stack and animation clock', () => {
         await door.openDoor(1, 1);
         expect(framesSet).toEqual([2]);
         door.destroy();
+    });
+
+    // 验证 HotkeySystem 的 onBeforeEmit/onAfterEmit 钩子接入录像安全收集后能捕获漏录并放行已录操作
+    it('captures unrecorded @shouldReplay calls via HotkeySystem emit hooks', () => {
+        class MockState {
+            @shouldReplay('Mock mutation should be replayed.')
+            mutate(): void {}
+        }
+
+        const replay = new ReplaySystem();
+        const mock = new MockState();
+        const hotkey = new HotkeySystem();
+        hotkey.addCommand('@test/unrecorded', 'unrecorded', {
+            defaults: [[KeyCode.KeyA]],
+            mode: HotkeyEmitMode.Once
+        });
+        hotkey.addCommand('@test/recorded', 'recorded', {
+            defaults: [[KeyCode.KeyB]],
+            mode: HotkeyEmitMode.Once
+        });
+        hotkey.addHook({
+            onBeforeEmit: () => beginReplaySafetyCollection(replay),
+            onAfterEmit: () => endReplaySafetyCollection()
+        });
+        hotkey.enterScope();
+        hotkey.implement('@test/unrecorded', () => {
+            mock.mutate();
+        });
+        hotkey.implement('@test/recorded', () => {
+            replay.record(ReplayCode.Pick);
+            mock.mutate();
+        });
+
+        const unrecorded = logger.catch(() => {
+            hotkey.down(KeyCode.KeyA);
+            hotkey.up(KeyCode.KeyA);
+        });
+        expect(unrecorded.info.map(v => v.code)).toContain(161);
+
+        const recorded = logger.catch(() => {
+            hotkey.down(KeyCode.KeyB);
+            hotkey.up(KeyCode.KeyB);
+        });
+        expect(recorded.info.map(v => v.code)).not.toContain(161);
     });
 });

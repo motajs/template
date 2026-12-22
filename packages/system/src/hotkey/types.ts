@@ -1,4 +1,5 @@
 import { IExcitation } from '@motajs/animate';
+import { IHookable, IHookBase } from '@motajs/common';
 import { KeyCode } from './keyCodes';
 
 // 需要注意的是，所有的 “最小触发间隔” 指的都是系统能保证两次按键的触发间隔不小于此值，并不能保证等于此值，
@@ -145,7 +146,21 @@ export interface IHotkeyCommand {
     continuous(interval?: number, dt?: number, timeout?: number): this;
 }
 
-export interface IHotkeySystem {
+export interface IHotkeySystemHooks extends IHookBase {
+    /**
+     * 当按键指令即将执行实现回调前触发
+     * @param info 按键触发信息
+     */
+    onBeforeEmit?(info: IHotkeyEmitInfo): void;
+
+    /**
+     * 当按键指令的实现回调同步执行完成后触发
+     * @param info 按键触发信息
+     */
+    onAfterEmit?(info: IHotkeyEmitInfo): void;
+}
+
+export interface IHotkeySystem extends IHookable<IHotkeySystemHooks> {
     /** 当前正在监听的元素 */
     readonly listening: HTMLElement | null;
     /** 当前正在按下的按键，按照按下的顺序排序 */

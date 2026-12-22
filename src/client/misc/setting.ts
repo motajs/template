@@ -5,7 +5,12 @@ import {
     defineSubPageSetting
 } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
-import { ItemCategory, SaveCompression, TileType } from '@user/data-common';
+import {
+    ignoreCurrentReplaySafety,
+    ItemCategory,
+    SaveCompression,
+    TileType
+} from '@user/data-common';
 import { ILayerLocation } from '@user/data-base';
 import { HotkeySettingsUI } from '../ui/hotkey';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
@@ -224,6 +229,7 @@ export function initializeSettings(state: IClientCore): void {
     });
     clickTeleport.addHook({
         onUpdateValue: value => {
+            ignoreCurrentReplaySafety();
             state.flags.setFieldValue('enableTeleport', value);
             persistSettings(state);
         }
@@ -382,6 +388,7 @@ export function initializeSettings(state: IClientCore): void {
     });
     routeFolding.addHook({
         onUpdateValue: value => {
+            ignoreCurrentReplaySafety();
             state.flags.setFieldValue('enableRouteFolding', value);
             persistSettings(state);
         }

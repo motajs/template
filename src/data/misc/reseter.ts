@@ -1,5 +1,6 @@
 import {
     FaceDirection,
+    ignoreReplay,
     ISaveRead,
     IStateReseter,
     ReplayCommandWidth,
@@ -206,6 +207,7 @@ export class CoreStateReseter implements ICoreStateReseter {
         state.replaySystem.revert();
     }
 
+    @ignoreReplay('Resetting game state does not record replay commands.')
     reset(
         save?: ReadonlyMap<string, unknown>,
         compression: SaveCompression = SaveCompression.HighCompression

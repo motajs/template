@@ -28,7 +28,6 @@ export class ShopSystem implements IShopSystem {
         this.hero = hero;
     }
 
-    @shouldReplay('Openning shop should be replayed.')
     openShop(shop: IShopState): void {
         this.current = shop;
     }
@@ -37,7 +36,6 @@ export class ShopSystem implements IShopSystem {
         return this.current;
     }
 
-    @shouldReplay('Closing shop should be replayed.')
     closeShop(): void {
         this.current = null;
     }

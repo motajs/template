@@ -62,6 +62,18 @@ export interface ERenderItemEvent extends ERenderItemActionEvent {
 
 export interface IRenderItemBaseHooks extends IHookBase {
     /**
+     * 当根渲染器即将向渲染树派发一次交互事件前触发
+     * @param type 交互事件类型
+     */
+    onBeforeDispatchAction?(type: ActionType): void;
+
+    /**
+     * 当根渲染器完成一次交互事件同步派发后触发
+     * @param type 交互事件类型
+     */
+    onAfterDispatchAction?(type: ActionType): void;
+
+    /**
      * 当这个元素被点击时触发，触发阶段为冒泡阶段，点击要求按下与抬起都在同一个元素上完成
      * @param ev 交互事件对象
      */

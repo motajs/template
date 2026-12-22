@@ -11,6 +11,7 @@ import { IClientCore } from '@user/client-modules';
 import { defineComponent, inject, onMounted, onUnmounted, ref } from 'vue';
 import {
     FaceDirection,
+    ignoreCurrentReplaySafety,
     IMoverController,
     IReplaySandbox,
     ObjectMoveType
@@ -526,6 +527,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
 
         if (shiftHeld || !existing) {
             savedMap[slotKey] = currentNums;
+            ignoreCurrentReplaySafety();
             state.flags.setFieldValue('quickEquips', savedMap);
             state.soundPlayer.play('equip.opus');
             state.emitTip(`已保存快捷套装 ${slotLabel}！`);
@@ -561,6 +563,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const toggleDebugPass = () => {
         if (!import.meta.env.DEV) return;
         const next = !state.flags.getFieldValueDefaults('debugPass', false);
+        ignoreCurrentReplaySafety();
         state.flags.setFieldValue('debugPass', next);
         state.emitTip(next ? '已开启调试穿墙！' : '已关闭调试穿墙！');
     };

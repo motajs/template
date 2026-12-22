@@ -7,7 +7,11 @@ import {
 } from '@user/client-modules';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { ExcitationVariator } from '@motajs/animate';
-import { SaveCompression } from '@user/data-common';
+import {
+    beginReplaySafetyCollection,
+    endReplaySafetyCollection,
+    SaveCompression
+} from '@user/data-common';
 import { IClientHotkeySave, ISettingSystemSave } from '@user/client-base';
 import {
     DEBUG_VARIATOR,
@@ -109,6 +113,43 @@ export class MainClientPlugin implements IMainClientPlugin {
 
         // 挂载回放分层快照回退控制器
         attachReplayRewindController(state);
+
+        // 开发模式在热键与指针交互同步边界接入录像安全检查，支持嵌套重入（如虚拟键盘点击触发热键）
+        if (import.meta.env.DEV) {
+            let safetyDepth = 0;
+            let safetyActive = false;
+
+            const enterSafetyScope = () => {
+                if (safetyDepth === 0) {
+                    const inMainScene = state.sceneController.stack.some(
+                        ins => ins.ui === MainSceneUI
+                    );
+                    if (inMainScene && !state.replaySystem.replaying) {
+                        beginReplaySafetyCollection(state.replaySystem);
+                        safetyActive = true;
+                    }
+                }
+                safetyDepth++;
+            };
+
+            const leaveSafetyScope = () => {
+                if (safetyDepth <= 0) return;
+                safetyDepth--;
+                if (safetyDepth === 0 && safetyActive) {
+                    safetyActive = false;
+                    endReplaySafetyCollection();
+                }
+            };
+
+            state.hotkey.system.addHook({
+                onBeforeEmit: enterSafetyScope,
+                onAfterEmit: leaveSafetyScope
+            });
+            state.renderer.addHook({
+                onBeforeDispatchAction: enterSafetyScope,
+                onAfterDispatchAction: leaveSafetyScope
+            });
+        }
 
         // 将录像沙箱的倍速联动到统一游戏动画时钟，释放沙箱时自动恢复原速
         let activeSpeedHook: { unload(): void } | null = null;

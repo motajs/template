@@ -1,5 +1,10 @@
 import { IExcitable, IExcitation } from '@motajs/animate';
-import { logger } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger
+} from '@motajs/common';
 import { HotkeyCommand } from './command';
 import { EVENT_KEY_CODE_MAP, KeyCode } from './keyCodes';
 import {
@@ -8,7 +13,8 @@ import {
     IHotkeyCommandInit,
     IHotkeyEmitContext,
     IHotkeyEmitInfo,
-    IHotkeySystem
+    IHotkeySystem,
+    IHotkeySystemHooks
 } from './types';
 
 interface IHotkeyScope {
@@ -39,7 +45,10 @@ interface IHotkeyCommandPending {
     lastEmit: number;
 }
 
-export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
+export class HotkeySystem
+    extends Hookable<IHotkeySystemHooks>
+    implements IHotkeySystem, IExcitable<number>
+{
     listening: HTMLElement | null = null;
     holding: KeyCode[] = [];
 
@@ -68,6 +77,7 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
     private visibilityListener: () => void;
 
     constructor() {
+        super();
         const keyDown = (event: KeyboardEvent) => {
             const key = this.resolveKeyCode(event.keyCode);
             if (this.holding.includes(key)) return;
@@ -91,6 +101,12 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
                 this.clearHolding();
             }
         };
+    }
+
+    protected createController(
+        hook: Partial<IHotkeySystemHooks>
+    ): IHookController<IHotkeySystemHooks> {
+        return new HookController(this, hook);
     }
 
     /**
@@ -307,7 +323,9 @@ export class HotkeySystem implements IHotkeySystem, IExcitable<number> {
             keys: pending.keys,
             context: pending.context
         };
+        this.forEachHook(hook => hook.onBeforeEmit?.(info));
         impl(info);
+        this.forEachHook(hook => hook.onAfterEmit?.(info));
         pending.emitted++;
         pending.lastEmit = this.excitation?.payload() ?? 0;
         return true;

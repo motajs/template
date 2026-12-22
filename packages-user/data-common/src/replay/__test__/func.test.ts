@@ -4,6 +4,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
     beginReplaySafetyCollection,
     endReplaySafetyCollection,
+    ignoreCurrentReplaySafety,
     ignoreReplay,
     logReplaySafetyDetail,
     shouldReplay
@@ -163,5 +164,28 @@ describe('replay safety collection', () => {
         expect(detail).toBeDefined();
         const occurrences = detail!.message.match(/step: step/g) ?? [];
         expect(occurrences.length).toBe(1);
+    });
+
+    // 验证 ignoreCurrentReplaySafety 在活跃收集区间内生效且在区间外安全无副作用
+    it('suppresses warning via ignoreCurrentReplaySafety inside active scope', () => {
+        interface Fixture {
+            mutate(): void;
+        }
+        const mutate = shouldReplay('mutate')(function (
+            this: Fixture
+        ): void {}, methodContext<Fixture, void>('mutate'));
+        const fixture: Fixture = { mutate };
+        const system = new ReplaySystem();
+
+        // 收集区间外调用无副作用
+        ignoreCurrentReplaySafety();
+
+        const { info } = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            fixture.mutate();
+            ignoreCurrentReplaySafety();
+            endReplaySafetyCollection();
+        });
+        expect(info.map(v => v.code)).not.toContain(161);
     });
 });

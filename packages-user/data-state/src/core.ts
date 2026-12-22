@@ -28,7 +28,8 @@ import {
     IEnemyStore,
     EnemyStore,
     ICBOREncoder,
-    CBOREncoder
+    CBOREncoder,
+    ignoreReplay
 } from '@user/data-common';
 import {
     EnemyManager,
@@ -345,6 +346,7 @@ export class CoreState
         return result;
     }
 
+    @ignoreReplay('Loading saved state does not record replay commands.')
     loadState(
         state: ReadonlyMap<string, unknown>,
         compression: SaveCompression

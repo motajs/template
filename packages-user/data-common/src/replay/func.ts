@@ -178,6 +178,15 @@ export function shouldReplay(message: string): ReplayDecorator {
 }
 
 /**
+ * 在当前活跃的录像安全检查区间内标记忽略本次检查，供显式不计入录像的界面偏好写入等非类方法入口使用
+ */
+export function ignoreCurrentReplaySafety(): void {
+    if (collecting) {
+        shouldIgnore = true;
+    }
+}
+
+/**
  * 将一个类的方法标记为忽略录像安全检查，一般用于异步内容等不是立刻会触发状态修改的方法，
  * 不要使用此方法来规避控制台的录像错误警告，否则很可能导致录像出错。
  * @param _msg 忽略录像记录的原因

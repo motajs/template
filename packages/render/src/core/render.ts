@@ -2,6 +2,7 @@ import { logger } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Container, CustomContainer } from './container';
 import {
+    ActionEventMap,
     ActionType,
     IActionEvent,
     IActionEventBase,
@@ -297,6 +298,16 @@ export class MotaRenderer
     //#endregion
 
     //#region 事件处理
+
+    override captureEvent<T extends ActionType>(
+        type: T,
+        event: ActionEventMap[T]
+    ): ActionEventMap[T] | null {
+        this.forEachHook(hook => hook.onBeforeDispatchAction?.(type));
+        const result = super.captureEvent(type, event);
+        this.forEachHook(hook => hook.onAfterDispatchAction?.(type));
+        return result;
+    }
 
     private listen() {
         // 画布监听
