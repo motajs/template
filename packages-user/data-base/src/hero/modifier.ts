@@ -1,4 +1,4 @@
-import { SaveCompression } from '@user/data-common';
+import { SaveCompression, shouldReplay } from '@user/data-common';
 import { IHeroModifier, IHeroModifierOwner } from './types';
 
 export abstract class BaseHeroModifier<T, V> implements IHeroModifier<T, V, V> {
@@ -13,6 +13,7 @@ export abstract class BaseHeroModifier<T, V> implements IHeroModifier<T, V, V> {
         return this.currentValue;
     }
 
+    @shouldReplay('Setting hero modifier value should be replayed.')
     setValue(value: V): void {
         this.currentValue = value;
         this.owner?.markModifierDirty(this);
@@ -31,7 +32,8 @@ export abstract class BaseHeroModifier<T, V> implements IHeroModifier<T, V, V> {
     }
 
     loadState(state: V, _compression: SaveCompression): void {
-        this.setValue(state);
+        this.currentValue = state;
+        this.owner?.markModifierDirty(this);
     }
 
     abstract modify(value: T, baseValue: T, name: string): T;

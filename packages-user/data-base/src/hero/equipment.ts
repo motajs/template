@@ -26,6 +26,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         this.state = this.store.state;
     }
 
+    @shouldReplay('Setting equipment slots should be replayed.')
     setSlots(slots: string[]): void {
         this.slots = slots;
     }

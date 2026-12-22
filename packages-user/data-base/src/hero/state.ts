@@ -17,7 +17,8 @@ import {
     FaceDirection,
     IDataCommon,
     IFacedTileLocator,
-    SaveCompression
+    SaveCompression,
+    shouldReplay
 } from '@user/data-common';
 import {
     Hookable,
@@ -103,6 +104,7 @@ export class HeroState<THero>
 
     //#endregion
 
+    @shouldReplay('Changing hero floor should be replayed.')
     async changeFloor(info: IHeroChangeFloorInfo): Promise<void> {
         await Promise.all(
             this.forEachHook(hook => hook.onBeforeChangeFloor?.(info))

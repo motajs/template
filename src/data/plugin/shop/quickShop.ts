@@ -1,4 +1,4 @@
-import { ISaveableContent, ReplayCode } from '@user/data-common';
+import { ISaveableContent, ReplayCode, shouldReplay } from '@user/data-common';
 import { ICoreState, QuickShopTargetType } from '@user/data-state';
 import { IStateSystem } from '@user/data-system';
 import { executeEventById } from '../../hero/floor';
@@ -81,14 +81,17 @@ export async function triggerQuickShopEvent(
 export class QuickShopRegistry implements IQuickShopRegistry {
     private readonly entries: Map<string, IQuickShopEntry> = new Map();
 
+    @shouldReplay('Registering quick shop entry should be replayed.')
     register(entry: IQuickShopEntry): void {
         this.entries.set(entry.id, { ...entry });
     }
 
+    @shouldReplay('Removing quick shop entry should be replayed.')
     remove(id: string): void {
         this.entries.delete(id);
     }
 
+    @shouldReplay('Clearing quick shop registry should be replayed.')
     clear(): void {
         this.entries.clear();
     }
@@ -97,11 +100,13 @@ export class QuickShopRegistry implements IQuickShopRegistry {
         return this.entries.get(id) ?? null;
     }
 
+    @shouldReplay('Enabling quick shop entry should be replayed.')
     enable(id: string): void {
         const entry = this.entries.get(id);
         if (entry) entry.enabled = true;
     }
 
+    @shouldReplay('Disabling quick shop entry should be replayed.')
     disable(id: string): void {
         const entry = this.entries.get(id);
         if (entry) entry.enabled = false;

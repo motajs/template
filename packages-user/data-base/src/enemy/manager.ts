@@ -8,7 +8,7 @@ import {
     SpecialCreation,
     IEnemySaveState
 } from './types';
-import { ITileStore, SaveCompression } from '@user/data-common';
+import { ITileStore, SaveCompression, shouldReplay } from '@user/data-common';
 import { isNil } from 'lodash-es';
 
 export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
@@ -56,6 +56,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         return prefab.clone();
     }
 
+    @shouldReplay('Adding enemy prefab should be replayed.')
     addPrefab(enemy: IEnemy<TEnemy>): void {
         if (this.prefabByCode.has(enemy.code)) {
             return;
@@ -69,12 +70,14 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         return this.internalGetPrefab(token);
     }
 
+    @shouldReplay('Deleting enemy prefab should be replayed.')
     deletePrefab(token: number | string): void {
         const prefab = this.internalGetPrefab(token);
         if (!prefab) return;
         this.prefabByCode.delete(prefab.code);
     }
 
+    @shouldReplay('Changing enemy prefab should be replayed.')
     changePrefab(token: number | string, enemy: IEnemy<TEnemy>): void {
         // 先删除旧的模板（如果存在）
         this.deletePrefab(token);
@@ -83,6 +86,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         this.updateDirty(enemy.code, enemy);
     }
 
+    @shouldReplay('Reusing enemy prefab should be replayed.')
     reusePrefab(source: number | string, reuse: number | string): void {
         const prefab = this.internalGetPrefab(source);
         if (!prefab) return;
@@ -91,6 +95,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         this.reuseByCode.set(num, prefab.code);
     }
 
+    @shouldReplay('Clearing enemy prefabs should be replayed.')
     clearPrefabs(): void {
         this.prefabByCode.clear();
         this.reuseByCode.clear();
@@ -115,6 +120,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         }
     }
 
+    @shouldReplay('Modifying enemy prefab attribute should be replayed.')
     modifyPrefabAttribute(
         code: number | string,
         modify: (prefab: IEnemy<TEnemy>) => IEnemy<TEnemy>

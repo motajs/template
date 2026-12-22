@@ -8,6 +8,7 @@ import {
     IFaceHandler
 } from '@motajs/common';
 import { FaceDirection } from './types';
+import { shouldReplay } from '../replay/func';
 
 //#region 对象移动
 
@@ -523,6 +524,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         });
     }
 
+    @shouldReplay('Setting object face direction should be replayed.')
     setFaceDir(dir: FaceDirection): void {
         this.faceDirection = dir;
         this.forEachHook(hook => {
@@ -530,6 +532,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         });
     }
 
+    @shouldReplay('Setting object move direction should be replayed.')
     setMoveDir(dir: FaceDirection): void {
         this.moveDirection = dir;
         this.forEachHook(hook => {

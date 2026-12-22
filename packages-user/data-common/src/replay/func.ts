@@ -159,9 +159,10 @@ export function shouldReplay(message: string): ReplayDecorator {
             const before = currentCollection;
             if (!before) return method.apply(this, args);
 
-            const exist = before.messages.find(v => v.name === message);
+            const name = `${String(context.name)}: ${message}`;
+            const exist = before.messages.find(v => v.name === name);
             const newCollection: IReplaySafetyCollection = exist ?? {
-                name: `${String(context.name)}: ${message}`,
+                name,
                 messages: []
             };
             if (!exist) {

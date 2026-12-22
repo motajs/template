@@ -1,4 +1,4 @@
-import { SaveCompression } from '@user/data-common';
+import { SaveCompression, shouldReplay } from '@user/data-common';
 import { IShopManager, IShopManagerSave, IShopState } from './types';
 import { logger } from '@motajs/common';
 import { ShopState } from './state';
@@ -35,6 +35,7 @@ export class ShopManager implements IShopManager {
         }
     }
 
+    @shouldReplay('Adding shop to shop manager should be replayed.')
     addShop(shop: IShopState): void {
         if (this.shops.has(shop.id)) {
             logger.warn(198, shop.id);
@@ -43,6 +44,7 @@ export class ShopManager implements IShopManager {
         this.shops.set(shop.id, shop);
     }
 
+    @shouldReplay('Removing shop from shop manager should be replayed.')
     removeShop(shop: string | IShopState): void {
         const id = this.getShopId(shop);
         if (!isNil(id)) this.shops.delete(id);
@@ -73,11 +75,13 @@ export class ShopManager implements IShopManager {
         }
     }
 
+    @shouldReplay('Enabling shop should be replayed.')
     enableShop(shop: string | IShopState): void {
         const state = this.getShopState(shop);
         if (state) state.enable();
     }
 
+    @shouldReplay('Disabling shop should be replayed.')
     disableShop(shop: string | IShopState): void {
         const state = this.getShopState(shop);
         if (state) state.disable();

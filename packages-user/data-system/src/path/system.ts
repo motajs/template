@@ -5,7 +5,7 @@ import {
     ITileLocator,
     logger
 } from '@motajs/common';
-import { IObjectMovable, IObjectMover, shouldReplay } from '@user/data-common';
+import { ignoreReplay, IObjectMovable, IObjectMover } from '@user/data-common';
 import { IStateBase } from '@user/data-base';
 import { PathFinder } from './finder';
 import {
@@ -102,14 +102,18 @@ export class PathfindingSystem
         return result;
     }
 
-    @shouldReplay('Moving hero by path finding system should be replayed.')
+    @ignoreReplay(
+        'Pathfinding move delegates async step recording to HeroMover.'
+    )
     moveTo(target: ITileLocator): IPathfindingController | null {
         const path = this.getPath(target);
         if (path.status !== PathfindingStatus.Success) return null;
         return this.startMove(path, false);
     }
 
-    @shouldReplay('Teleporting hero by path finding system should be replayed.')
+    @ignoreReplay(
+        'Pathfinding teleport delegates async step recording to HeroMover.'
+    )
     teleportTo(target: ITileLocator): IPathfindingController | null {
         const path = this.getPath(target);
         if (path.status !== PathfindingStatus.Success) return null;

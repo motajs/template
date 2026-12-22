@@ -139,4 +139,29 @@ describe('replay safety collection', () => {
 
         expect(fixture.compute()).toBe(42);
     });
+
+    // 验证同一层级重复调用同一个 @shouldReplay 方法会被正确去重
+    it('deduplicates repeated calls to the same decorated method', () => {
+        interface Fixture {
+            step(): void;
+        }
+        const step = shouldReplay('step')(function (
+            this: Fixture
+        ): void {}, methodContext<Fixture, void>('step'));
+        const fixture: Fixture = { step };
+        const system = new ReplaySystem();
+
+        const { info } = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            fixture.step();
+            fixture.step();
+            fixture.step();
+            endReplaySafetyCollection();
+        });
+
+        const detail = info.find(v => v.code === 161);
+        expect(detail).toBeDefined();
+        const occurrences = detail!.message.match(/step: step/g) ?? [];
+        expect(occurrences.length).toBe(1);
+    });
 });

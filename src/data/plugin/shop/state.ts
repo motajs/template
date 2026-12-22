@@ -1,6 +1,7 @@
 import { IShopState, IShopStateSave } from './types';
 import { isNil } from 'lodash-es';
 import { logger } from '@motajs/common';
+import { shouldReplay } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 
 export class ShopState implements IShopState {
@@ -18,6 +19,7 @@ export class ShopState implements IShopState {
         readonly state: ICoreState
     ) {}
 
+    @shouldReplay('Changing shop item count should be replayed.')
     addItem(token: number | string, count: number): void {
         const num = this.state.tileStore.num(token);
         if (isNil(num)) {
@@ -43,6 +45,7 @@ export class ShopState implements IShopState {
         return this.items;
     }
 
+    @shouldReplay('Setting shop item price should be replayed.')
     setPrice(item: number | string, buy: number, sell: number): void {
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
@@ -65,10 +68,12 @@ export class ShopState implements IShopState {
         else return [buy, sell];
     }
 
+    @shouldReplay('Enabling shop should be replayed.')
     enable(): void {
         this.enabled = true;
     }
 
+    @shouldReplay('Disabling shop should be replayed.')
     disable(): void {
         this.enabled = false;
     }

@@ -1,6 +1,6 @@
 import { tupleToLocatorNullable } from '@motajs/common';
 import { IGameMap } from '@user/data-base';
-import { IMapRawData } from '@user/data-common';
+import { IMapRawData, shouldReplay } from '@user/data-common';
 import { IMapAttachedData, ISaveableMapAttachedData } from './types';
 
 /** 地图附着数据的存储键 */
@@ -21,6 +21,7 @@ class SaveableMapAttachedData implements ISaveableMapAttachedData {
         return this.data;
     }
 
+    @shouldReplay('Setting map attached data field should be replayed.')
     setField<K extends keyof IMapAttachedData>(
         key: K,
         value: IMapAttachedData[K]

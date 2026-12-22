@@ -303,6 +303,7 @@ export class MapLayer
         return res;
     }
 
+    @shouldReplay('Setting map layer reference should be replayed.')
     setMapRef(array: Uint32Array): void {
         if (array.length !== this.width * this.height) {
             logger.warn(
@@ -493,6 +494,7 @@ export class MapLayer
         this.forEachHook(hook => hook.onUpdateDynamicPosition?.(tile));
     }
 
+    @shouldReplay('Moving block should be replayed.')
     async moveBlock(
         x: number,
         y: number,
