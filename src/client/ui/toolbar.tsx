@@ -632,8 +632,18 @@ export const NumpadToolbar = defineComponent<
 
     const clickNum = (num: number) => {
         const hotkey = props.state.hotkey.system;
+        const modifiers: KeyCode[] = [];
+        if (ctrlEnabled.value) modifiers.push(KeyCode.Ctrl);
+        if (shiftEnabled.value) modifiers.push(KeyCode.Shift);
+        if (altEnabled.value) modifiers.push(KeyCode.Alt);
+        for (const mod of modifiers) {
+            hotkey.down(mod);
+        }
         hotkey.down(KeyCode.Digit0 + num);
         hotkey.up(KeyCode.Digit0 + num);
+        for (let i = modifiers.length - 1; i >= 0; i--) {
+            hotkey.up(modifiers[i]);
+        }
     };
 
     return () => (

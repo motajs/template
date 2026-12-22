@@ -8,6 +8,48 @@ import {
     PrefixedJSONCProcessor
 } from '@user/data-state';
 
+/**
+ * 判断值是否为可递归合并的普通对象（排除数组与 null）
+ */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (typeof value !== 'object' || value === null) return false;
+    if (Array.isArray(value)) return false;
+    return Object.getPrototypeOf(value) === Object.prototype;
+}
+
+/**
+ * 将默认配置递归合并到原始配置对象上：显式字段始终覆盖默认值，仅补齐缺失字段
+ */
+export function mergeConfigDefaults<T>(
+    raw: Partial<T>,
+    defaults: Partial<T> | null | undefined
+): T {
+    if (!defaults || !isPlainObject(defaults) || !isPlainObject(raw)) {
+        return raw as T;
+    }
+    const result: Record<string, unknown> = {};
+    for (const [key, defVal] of Object.entries(defaults)) {
+        if (defVal === undefined) continue;
+        if (isPlainObject(defVal)) {
+            result[key] = mergeConfigDefaults({}, defVal);
+        } else if (Array.isArray(defVal)) {
+            result[key] = [...defVal];
+        } else {
+            result[key] = defVal;
+        }
+    }
+    for (const [key, rawVal] of Object.entries(raw)) {
+        if (rawVal === undefined) continue;
+        const baseVal = result[key];
+        if (isPlainObject(rawVal) && isPlainObject(baseVal)) {
+            result[key] = mergeConfigDefaults(rawVal, baseVal);
+        } else {
+            result[key] = rawVal;
+        }
+    }
+    return result as T;
+}
+
 export interface IDefaultDataLoaderHook extends IMotaDataLoaderHooks {
     /**
      * 等待所有已注册的地图与事件自定义加载任务全部完成
@@ -112,12 +154,16 @@ export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
             }
         }
 
+        const mapDefaults =
+            loader.getConfig<Partial<IMapRawData>>('map-default');
         this.pendingLoad = Promise.all([
             Promise.all(mapTasks),
             Promise.all(eventTasks)
         ]).then(([maps, events]) => {
             this.loadedMaps.length = 0;
-            this.loadedMaps.push(...maps);
+            for (const map of maps) {
+                this.loadedMaps.push(mergeConfigDefaults(map, mapDefaults));
+            }
             this.loadedEvents.length = 0;
             this.loadedEvents.push(...events);
         });

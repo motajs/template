@@ -61,6 +61,7 @@ export const WaitInputMask = defineComponent<IWaitInputMaskProps>(props => {
     };
 
     const handleKeyDown = (ev: KeyboardEvent) => {
+        if (ev.repeat) return;
         complete({
             type: WaitInputType.Key,
             x: -1,
@@ -72,17 +73,19 @@ export const WaitInputMask = defineComponent<IWaitInputMaskProps>(props => {
     };
 
     const handleClick = (ev: IActionEvent) => {
-        const relX = ev.offsetX - STATUS_BAR_WIDTH;
+        const hideStatus = props.state.flags.getFieldValueDefaults(
+            'hideStatusBar',
+            false
+        );
+        const relX = ev.offsetX - (hideStatus ? 0 : STATUS_BAR_WIDTH);
         const relY = ev.offsetY;
         const inMapArea =
             relX >= 0 && relY >= 0 && relX < MAP_WIDTH && relY < MAP_HEIGHT;
         let gx = -1;
         let gy = -1;
         if (inMapArea) {
-            const [tx, ty] =
-                props.state.mainMapRenderer.transform.untransformed(relX, relY);
-            gx = Math.floor(tx / CELL_WIDTH);
-            gy = Math.floor(ty / CELL_HEIGHT);
+            gx = Math.floor(relX / CELL_WIDTH);
+            gy = Math.floor(relY / CELL_HEIGHT);
         }
         complete({
             type: WaitInputType.Click,

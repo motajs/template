@@ -17,17 +17,21 @@ import {
     shallowRef,
     watch
 } from 'vue';
-import { ListSelector, MapText } from '@user/client-base';
-import { clamp, mean } from 'lodash-es';
-import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
 import {
     IClientBase,
     IGameUIPropsBase,
+    IMapTextManager,
+    ListSelector,
+    MapText,
+    MapTextManager,
     Tip,
     TipExpose,
     useKey
 } from '@user/client-base';
+import { clamp, mean } from 'lodash-es';
+import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
 import {
+    DAMAGE_FONT,
     ENABLE_RIGHT_STATUS_BAR,
     FULL_LOC,
     HALF_MAP_WIDTH,
@@ -39,13 +43,20 @@ import {
     STATUS_BAR_HEIGHT,
     STATUS_BAR_WIDTH
 } from '@/client';
-import { formatNumber } from '@/client/misc';
+import {
+    DEFAULT_DAMAGE_COLOR_CONFIG,
+    formatNumber,
+    getDamageColor
+} from '@/client/misc';
+import { createFloorEnemyContext } from '@/data/enemy';
 import {
     checkCanFlyFrom,
     flyToFloor,
     getFlyableFloors,
     getViewableFloors
 } from '@/data/hero';
+import { IEnemyAttr, IHeroAttr } from '@user/data-common';
+import { IEnemyContext } from '@user/data-system';
 import { BookUI } from './book';
 
 /** 顶部与底部渐变操作栏高度 */
@@ -100,6 +111,13 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     const tip = ref<TipExpose>();
     const statistics = shallowRef<StatisticsDataOneFloor>();
+    const previewContext = shallowRef<IEnemyContext<
+        IEnemyAttr,
+        IHeroAttr
+    > | null>(null);
+    const previewTextManager = shallowRef<IMapTextManager>(
+        props.state.mainMapTextManager
+    );
 
     const initialFloor =
         props.floorId ??
@@ -171,7 +189,9 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     };
 
     const openBook = () => {
-        props.controller.open(BookUI, {});
+        props.controller.open(BookUI, {
+            context: previewContext.value ?? props.state.enemyContext
+        });
     };
 
     const fly = async () => {
@@ -238,11 +258,66 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     //#region 地图渲染
 
+    /**
+     * 为非当前楼层构建独立预览显伤文字管理器
+     */
+    const buildPreviewTextManager = (
+        ctx: IEnemyContext<IEnemyAttr, IHeroAttr>
+    ): IMapTextManager => {
+        const manager = new MapTextManager(renderer);
+        const damageSystem = ctx.getDamageSystem();
+        const heroHp = props.state.hero.attribute.getFinalAttribute('hp');
+        const cellHeight = renderer.cellHeight;
+        for (const [loc, view] of ctx.iterateEnemy()) {
+            const info = damageSystem?.getDamageInfo(view);
+            if (!info) continue;
+            const area = manager.requireBlockArea(loc.x, loc.y);
+            if (!area) continue;
+            const text = Number.isFinite(info.damage)
+                ? formatNumber(info.damage, 4)
+                : '???';
+            const fillStyle = getDamageColor(
+                info.damage,
+                heroHp,
+                DEFAULT_DAMAGE_COLOR_CONFIG
+            );
+            area.addTextRenderable({
+                text,
+                font: DAMAGE_FONT,
+                fill: true,
+                stroke: true,
+                fillStyle,
+                strokeStyle: '#000000',
+                px: 1,
+                py: cellHeight,
+                textAlign: 'left',
+                textBaseline: 'bottom'
+            });
+        }
+        return manager;
+    };
+
     const renderLayer = (id: string) => {
         const map = props.state.maps.getMap(id);
         renderer.setGameMap(map);
         renderer.transform.reset();
         statistics.value = calculateStatisticsOne(props.state, id);
+
+        if (!map) {
+            previewContext.value = null;
+            previewTextManager.value = props.state.mainMapTextManager;
+            return;
+        }
+        if (id === props.state.hero.location.floorId) {
+            previewContext.value = props.state.enemyContext;
+            previewTextManager.value = props.state.mainMapTextManager;
+            return;
+        }
+        const ctx = createFloorEnemyContext(props.state, id);
+        previewContext.value = ctx;
+        previewTextManager.value = ctx
+            ? buildPreviewTextManager(ctx)
+            : props.state.mainMapTextManager;
     };
 
     const moveCamera = (dx: number, dy: number) => {
@@ -339,12 +414,13 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     const moveMap = (ev: IActionEvent) => {
         if (ev.touch) {
             if (touches.size === 0) return;
-            else if (touches.size === 1) {
+            touches.set(ev.identifier, ev);
+            if (touches.size === 1) {
                 // 移动
                 if (scaled) return;
                 move(ev);
             } else {
-                // 缩放
+                // 双指缩放
                 const [touch1, touch2] = touches.values();
                 const cx = mean([touch1.offsetX, touch2.offsetX]);
                 const cy = mean([touch1.offsetY, touch2.offsetY]);
@@ -352,11 +428,13 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     touch1.offsetX - touch2.offsetX,
                     touch1.offsetY - touch2.offsetY
                 );
-                const scale = dis / lastDis;
                 if (!scaled) {
+                    scaled = true;
                     lastDis = dis;
                     return;
                 }
+                const scale = dis / lastDis;
+                lastDis = dis;
                 if (!isFinite(scale) || scale === 0) return;
                 scaleCamera(scale, cx, cy);
             }
@@ -439,7 +517,11 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 onWheel={wheelMap}
                 onClick={clickMap}
             >
-                <MapText />
+                <MapText
+                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    manager={previewTextManager.value}
+                    renderer={renderer}
+                />
             </map-render>
             <Tip
                 ref={tip}

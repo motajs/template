@@ -43,7 +43,7 @@ import {
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
 import { pickNextItem } from '@/data/hero';
-import { hasActiveTextbox } from './textbox';
+import { clearTextboxQueue, hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
@@ -315,12 +315,21 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const y = Math.floor((ev.offsetY + offsetY) / CELL_HEIGHT);
         const map = state.hero.location.map;
         if (!map) return;
+        const attached = getMapAttachedData(map);
+        if (attached && attached.cannotMoveDirectly) {
+            state.emitTip('当前楼层禁止点击寻路！');
+            return;
+        }
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
         if (keyMoveController && !keyMoveController.done) {
             await keyMoveController.stop();
         }
         await state.pathfinding.interrupt();
         if (isActionLocked()) return;
+        if (state.flags.getFieldValueDefaults('enableTeleport', true)) {
+            state.pathfinding.teleportTo({ x, y });
+            return;
+        }
         state.pathfinding.moveTo({ x, y });
     };
 
@@ -403,6 +412,14 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             CONFIRM_ANC
         );
         if (confirm) {
+            await state.eventSystem.abortAll();
+            clearTextboxQueue(state);
+            state.animationManager.stopAll();
+            state.heroRenderer.stopAnimate();
+            screenEffect?.reset();
+            viewportController?.reset();
+            imageOverlay?.reset();
+            state.replaySystem.releaseSandbox();
             state.mainUIController.closeAll();
             state.sceneController.closeAll();
             state.sceneController.open(GameTitleUI, {});

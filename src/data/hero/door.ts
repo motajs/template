@@ -1,32 +1,55 @@
 import { IMapLayer, IStateBase } from '@user/data-base';
-import { EventTrigger } from '@user/data-common';
+import { EventTrigger, ITileDoorInfo } from '@user/data-common';
 import { IGameEventSystem } from '@user/data-system';
 
-/** 标准门图块 id 到所需钥匙道具 id 的映射 */
-const DOOR_KEY_MAP: Readonly<Record<string, string>> = {
-    yellowDoor: 'yellowKey',
-    tallYellowDoor: 'yellowKey',
-    blueDoor: 'blueKey',
-    tallBlueDoor: 'blueKey',
-    redDoor: 'redKey',
-    tallRedDoor: 'redKey',
-    greenDoor: 'greenKey',
-    tallGreenDoor: 'greenKey'
-};
-
-/** 只能由事件开启的特殊门 / 铁门图块 id */
-const SPECIAL_DOOR_IDS = new Set([
-    'specialDoor',
-    'tallSpecialDoor',
-    'steelDoor',
-    'tallSteelDoor'
-]);
+/**
+ * 判断指定图块数字是否配置了门信息（即属于门类图块）
+ */
+export function isDoorTile(state: IStateBase, num: number): boolean {
+    if (num <= 0) return false;
+    return state.tileStore.getData(num)?.doorInfo !== undefined;
+}
 
 /**
- * 判断指定图块 id 是否属于门类图块
+ * 判断门配置中是否声明了任意钥匙条件
  */
-export function isDoorTileId(id: string): boolean {
-    return id in DOOR_KEY_MAP || SPECIAL_DOOR_IDS.has(id);
+function hasAnyKeyRequirement(doorInfo: ITileDoorInfo): boolean {
+    if (doorInfo.keys) {
+        for (const count of Object.values(doorInfo.keys)) {
+            if (count > 0) return true;
+        }
+    }
+    if (doorInfo.requireKeys) {
+        for (const count of Object.values(doorInfo.requireKeys)) {
+            if (count > 0) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * 校验勇士是否满足一组钥匙持有要求，不足时弹出提示并返回 false
+ */
+function checkKeyRequirements(
+    state: IStateBase,
+    requirements: Readonly<Record<string, number>> | undefined
+): boolean {
+    if (!requirements) return true;
+    for (const [keyId, needCount] of Object.entries(requirements)) {
+        if (needCount <= 0) continue;
+        const owned = state.hero.items.itemCount(keyId);
+        if (owned < needCount) {
+            const keyRaw = state.itemStore.getData(keyId);
+            const keyName = keyRaw ? keyRaw.name : keyId;
+            if (needCount === 1) {
+                state.emitTip(`你没有${keyName}！`, keyRaw?.num);
+            } else {
+                state.emitTip(`你的${keyName}不足！`, keyRaw?.num);
+            }
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -51,8 +74,8 @@ export async function openDoorWithEvents(
     const block = layer.getBlock(x, y);
     if (block <= 0) return false;
 
-    const tileId = state.tileStore.numberToId(block) ?? '';
-    if (needKey && !isDoorTileId(tileId)) return false;
+    const doorInfo = state.tileStore.getData(block)?.doorInfo;
+    if (needKey && !doorInfo) return false;
 
     const beforeEvents = eventSystem.collectEvent(
         layer,
@@ -70,20 +93,26 @@ export async function openDoorWithEvents(
         }
     }
 
-    if (needKey) {
-        const keyId = DOOR_KEY_MAP[tileId];
-        if (!keyId) {
+    if (needKey && doorInfo) {
+        const canOpen = doorInfo.canOpen ?? hasAnyKeyRequirement(doorInfo);
+        if (!canOpen) {
             state.emitTip('该门无法直接开启！', block);
             return false;
         }
-        const keyCount = state.hero.items.itemCount(keyId);
-        if (keyCount < 1) {
-            const keyRaw = state.itemStore.getData(keyId);
-            const keyName = keyRaw ? keyRaw.name : keyId;
-            state.emitTip(`你没有${keyName}！`, keyRaw?.num);
+        // 先完成全部不消耗钥匙与消耗钥匙校验，避免多钥匙门出现部分扣除
+        if (!checkKeyRequirements(state, doorInfo.requireKeys)) {
             return false;
         }
-        state.hero.items.addItem(keyId, -1);
+        if (!checkKeyRequirements(state, doorInfo.keys)) {
+            return false;
+        }
+        if (doorInfo.keys) {
+            for (const [keyId, count] of Object.entries(doorInfo.keys)) {
+                if (count > 0) {
+                    state.hero.items.addItem(keyId, -count);
+                }
+            }
+        }
     }
 
     // 先收集开门后事件，避免 openDoor 移除静态图块后丢失图块自带事件

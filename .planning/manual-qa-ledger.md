@@ -88,3 +88,40 @@
 - [ ] **UI 与道具音效**：确认打开界面（`open_ui`）、存读档（`save`/`load`）、取消/报错（`cancel`/`error`）、商店交易（`shop`）、破墙/破冰/炸弹/跳跃/楼传（`pickaxe`/`icePickaxe`/`bomb`/`jump`/`centerFly`）均播放对应音效。
 - [ ] **BGM 存档与流式变速**：事件切换临时 BGM 或调整 `setBgmSpeed` 后存档再读档，确认 BGM 与播放速率完整恢复。
   - 涉及：[packages/audio/src/context.ts](../packages/audio/src/context.ts)、[packages/audio/src/bgm.ts](../packages/audio/src/bgm.ts)、[packages/audio/src/pcmScheduler.ts](../packages/audio/src/pcmScheduler.ts)、[src/client/initialize.ts](../src/client/initialize.ts)
+
+---
+
+## 批次 P2：战斗规则完善、地形/UI/加载器细节补齐
+
+> 自动化覆盖：已通过 `p2Features.test.ts` 与 `enemyCombination.test.ts` 等单测；以下列出需要端到端进游戏实测的项。
+
+### 1. 战斗公式、特殊能力开关与装备战斗特效
+- [ ] **反击/坚固/模仿/吸血/夹击实测**：对照怪物手册与地图显伤，验证反击怪 1 回合击杀亦计算 1 次反击、坚固/模仿怪不显示假临界、吸血按最终血量计算、夹击仅同类怪触发且按 `Math.floor(hp/2)` 扣血。
+- [ ] **战斗与地图伤害开关**：在控制台依次开关 `noBattle`、`poisonAdd`、`no_zone`、`no_between`、`no_repulse`、`no_laser`、`no_ambush`，确认战斗拦截、中毒叠加与各地图伤害即时生效。
+- [ ] **装备战斗动画**：装备带 `equip.animate` 配置的武器后与怪物战斗，确认播放武器专属动画而非默认 `hand`。
+  - 涉及：[src/data/enemy/calculator.ts](../src/data/enemy/calculator.ts)、[src/data/enemy/mapDamage.ts](../src/data/enemy/mapDamage.ts)、[src/data/enemy/hook.ts](../src/data/enemy/hook.ts)、[src/data/enemy/script.ts](../src/data/enemy/script.ts)、[src/client/hook/combat.ts](../src/client/hook/combat.ts)
+
+### 2. 门配置（`doorInfo`）、特殊地形与楼层触发器
+- [ ] **图块 `doorInfo` 驱动开门**：验证内置门（含 `steelDoor`/`tallSteelDoor` 与 `specialDoor`）按 [tile.jsonc](../public/content/tile.jsonc) 的 `doorInfo` 校验钥匙与 `canOpen`；可试配 `requireKeys`（不消耗钥匙）、`time`（每帧间隔）与 `openSound`/`closeSound` 确认均生效。
+- [ ] **岩浆、毒衰咒网与冰面/推箱子**：踩 `lava`/`blueLava`/`lavaNet`/`poisonNet`/`weakNet`/`curseNet` 确认扣血/异常/消网与 `amulet` 免疫；踩 `ski` 冰面自动滑行；推 `box` 到 `flower` 变为 `boxed` 并在全消后触发 `afterPushBox`；`allowDeadZone` 为 `false` 时禁止直接踏入致死地图伤害格。
+- [ ] **楼层配置开关与钩子**：配置 `cannotMoveDirectly` 楼层点击寻路时弹出提示；配置 `eachArrive` 楼层每次进入都触发事件。
+  - 涉及：[src/data/hero/door.ts](../src/data/hero/door.ts)、[src/data/hero/moverImpl.ts](../src/data/hero/moverImpl.ts)、[src/data/hero/predicate.ts](../src/data/hero/predicate.ts)、[src/data/hero/floor.ts](../src/data/hero/floor.ts)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
+
+### 3. 浏览地图显伤、怪物手册排序与统计页
+- [ ] **浏览地图跨层显伤与怪物手册**：打开浏览地图（`X`）切换到非当前楼层，确认该楼层直接显示怪物显伤，且按 `X`/点手册按钮打开的是预览楼层的怪物列表与详情。
+- [ ] **怪物手册排序**：打开怪物手册确认按战斗伤害升序排列、不可击败怪排在末尾。
+- [ ] **统计界面三标签**：打开统计界面确认总览展示步数与战斗次数，切换至「楼层」「怪物」标签可滚动浏览各楼层与各怪物击杀统计。
+  - 涉及：[src/client/ui/viewmap.tsx](../src/client/ui/viewmap.tsx)、[src/client/ui/book.tsx](../src/client/ui/book.tsx)、[src/client/ui/bookDetail.tsx](../src/client/ui/bookDetail.tsx)、[src/client/ui/statistics.tsx](../src/client/ui/statistics.tsx)
+
+### 4. 装备栏交互、存档边界、输入细节与回标题清理
+- [ ] **装备栏完整交互**：装备栏内支持方向键上下选择 + 确认键穿戴、双击已装备槽位卸下、穿脱时播放 `equip.opus` 音效并触发字符串 `loadEvent`/`unloadEvent`。
+- [ ] **存档界面左键回绕**：在存档界面第 1 格按左方向键确认选中最后一格而非越界空白。
+- [ ] **数字键修饰与等待输入**：触控数字小键盘勾选 `Ctrl`/`Shift`/`Alt` 后点击数字键确认生效；`waitInput` 屏蔽长按重复按键并在隐藏状态栏模式下点击坐标对齐。
+- [ ] **回标题清理**：游玩过程中触发切屏特效/图片覆盖/动画/对话框时选择「返回标题」，确认所有视觉残留清空并干净回到标题界面。
+  - 涉及：[src/client/ui/equipbox.tsx](../src/client/ui/equipbox.tsx)、[src/client/ui/save.tsx](../src/client/ui/save.tsx)、[src/client/ui/waitInput.tsx](../src/client/ui/waitInput.tsx)、[src/client/ui/toolbar.tsx](../src/client/ui/toolbar.tsx)、[src/client/ui/main.tsx](../src/client/ui/main.tsx)
+
+### 5. 字体加载、默认配置合并与半透明图块
+- [ ] **自定义字体与默认配置**：在 `font-list` 中放置字体文件确认自动注册进 `document.fonts`；在 `defaults/*.jsonc` 中填写缺省属性确认自动补齐到地图/图块/怪物/道具对象。
+- [ ] **半透明图块渲染**：将某图块配置 `translucence: true` 并放入地图，确认正确走半透明混合管线（不遮挡后方图层）。
+  - 涉及：[src/client/loader.ts](../src/client/loader.ts)、[src/data/loader/hook.ts](../src/data/loader/hook.ts)、[src/data/initialize.ts](../src/data/initialize.ts)、[packages-user/client-base/src/map/vertex.ts](../packages-user/client-base/src/map/vertex.ts)
+

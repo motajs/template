@@ -233,7 +233,7 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
             this.calculator.getCriticalLimit(handler, attribute)
         );
 
-        if (currentValue >= upperLimit) return;
+        if (!Number.isFinite(upperLimit) || currentValue >= upperLimit) return;
 
         // 超过 64 位的精度没有意义，所以最高设置为 64
         const maxIterations = clamp(Math.floor(precision), 4, 64);

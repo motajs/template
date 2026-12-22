@@ -44,7 +44,9 @@ export class EventInsertEvents implements BuiltInFunction<
         const store = env.state.eventStore;
         const invocations = this.collectInvocations(param.ids, env, store);
         if (invocations.length === 0) return;
-        await env.system.executor.execute<void>(invocations, { custom: {} });
+        await env.system.executor.execute<void>(invocations, {
+            custom: param.custom ?? {}
+        });
     }
 }
 
@@ -56,13 +58,10 @@ export class EventInsertEvent implements BuiltInFunction<
 
     async func(param: IInsertEventEventParam, env: IBlockEventEnv) {
         const statements = Array.isArray(param) ? param : param.statements;
+        const custom = Array.isArray(param) ? {} : (param.custom ?? {});
         if (!statements || statements.length === 0) return;
 
-        await env.system.executor.interpreter.exec(
-            statements,
-            { custom: {} },
-            env
-        );
+        await env.system.executor.interpreter.exec(statements, { custom }, env);
     }
 }
 

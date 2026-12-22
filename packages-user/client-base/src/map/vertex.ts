@@ -1154,6 +1154,10 @@ export class MapVertexGenerator
                         const alpha = layer.getBlockAlpha(mapX, mapY);
                         if (alpha < 1) {
                             this.setStaticAlpha(layer, mapX, mapY, alpha);
+                        } else if (
+                            layer.state.tileStore.getData(num)?.translucence
+                        ) {
+                            this.setStaticAlpha(layer, mapX, mapY, 0.999);
                         }
                     }
                 }

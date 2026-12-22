@@ -1,10 +1,11 @@
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { ElementLocator } from '@motajs/render';
+import { ElementLocator, Font } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { defineComponent, markRaw } from 'vue';
 import {
     IGameUIPropsBase,
     ListPage,
+    Scroll,
     TextContent,
     TextContentTyper,
     useKey
@@ -62,10 +63,22 @@ export interface StatisticsDataPotionGem {
     potionCount: number;
 }
 
+export interface StatisticsEnemySummary {
+    readonly code: number;
+    readonly name: string;
+    count: number;
+    totalMoney: number;
+    totalExp: number;
+}
+
 export interface StatisticsData {
     total: StatisticsDataOneFloor;
     floors: Map<string, StatisticsDataOneFloor>;
+    floorTitles: Map<string, string>;
+    enemies: StatisticsEnemySummary[];
     potionGem: StatisticsDataPotionGem;
+    steps: number;
+    battles: number;
 }
 
 interface IItemAttrDelta {
@@ -138,10 +151,11 @@ const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
         const text1 = `全塔地图中，共有怪物${total.enemyCount}个。`;
         const text2 = `共有宝石${total.gemCount}个，共加攻击力${total.atkValue}点、防御力${total.defValue}点，魔防${total.mdefValue}点。`;
         const text3 = `共有血瓶${total.potionCount}个，共加生命值${total.potionValue}点。`;
+        const text4 = `\n当前已行走${props.data.steps}步，累计战斗${props.data.battles}次。`;
 
         return (
             <TextContent
-                text={`${text1}${text2}${text3}`}
+                text={`${text1}${text2}${text3}${text4}`}
                 width={CONTENT_WIDTH}
                 loc={CONTENT_LOC}
                 typer={typer}
@@ -150,12 +164,55 @@ const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
     };
 }, statisticsPanelProps);
 
-const FloorStatistics = defineComponent<StatisticsPanelProps>(_props => {
-    return () => <container></container>;
+const rowFont = Font.defaults({ size: 13 });
+const ROW_HEIGHT = 24;
+
+const FloorStatistics = defineComponent<StatisticsPanelProps>(props => {
+    return () => {
+        const rows = [...props.data.floors.entries()];
+        return (
+            <Scroll loc={CONTENT_LOC}>
+                {rows.map(([floorId, one], i) => {
+                    const title =
+                        props.data.floorTitles.get(floorId) ?? floorId;
+                    const y = i * ROW_HEIGHT + ROW_HEIGHT / 2;
+                    const summary = `${title}：怪 ${one.enemyCount} | 瓶 ${one.potionCount}(+${one.potionValue}) | 宝 ${one.gemCount}(+${one.atkValue}/${one.defValue}/${one.mdefValue})`;
+                    return (
+                        <text
+                            text={summary}
+                            loc={[4, y]}
+                            anc={[0, 0.5]}
+                            font={rowFont}
+                            fillStyle="#eeeeee"
+                        />
+                    );
+                })}
+            </Scroll>
+        );
+    };
 }, statisticsPanelProps);
 
-const EnemyStatistics = defineComponent<StatisticsPanelProps>(_props => {
-    return () => <container></container>;
+const EnemyStatistics = defineComponent<StatisticsPanelProps>(props => {
+    return () => {
+        const rows = props.data.enemies;
+        return (
+            <Scroll loc={CONTENT_LOC}>
+                {rows.map((entry, i) => {
+                    const y = i * ROW_HEIGHT + ROW_HEIGHT / 2;
+                    const summary = `${entry.name} x${entry.count}（总金币 ${entry.totalMoney} / 总经验 ${entry.totalExp}）`;
+                    return (
+                        <text
+                            text={summary}
+                            loc={[4, y]}
+                            anc={[0, 0.5]}
+                            font={rowFont}
+                            fillStyle="#eeeeee"
+                        />
+                    );
+                })}
+            </Scroll>
+        );
+    };
 }, statisticsPanelProps);
 
 const PotionStatistics = defineComponent<StatisticsPanelProps>(props => {
@@ -317,6 +374,8 @@ export function calculateStatisticsOne(
  */
 export function calculateStatistics(state: ICoreState): StatisticsData {
     const floors = new Map<string, StatisticsDataOneFloor>();
+    const floorTitles = new Map<string, string>();
+    const enemyMap = new Map<number, StatisticsEnemySummary>();
     const total = createEmptyFloorStatistics();
     const potionGem: StatisticsDataPotionGem = {
         atkGemCount: 0,
@@ -325,9 +384,46 @@ export function calculateStatistics(state: ICoreState): StatisticsData {
         potionCount: 0
     };
 
-    for (const [floorId] of state.maps.iterateAllMaps()) {
+    const recordEnemyTile = (tileNum: number) => {
+        if (
+            tileNum <= 0 ||
+            state.tileStore.getType(tileNum) !== TileType.Enemy
+        ) {
+            return;
+        }
+        const prefab = state.enemyManager.getPrefab(tileNum);
+        const name = prefab ? prefab.getAttribute('name') : `#${tileNum}`;
+        const money = prefab ? prefab.getAttribute('money') : 0;
+        const exp = prefab ? prefab.getAttribute('exp') : 0;
+        const existing = enemyMap.get(tileNum);
+        if (existing) {
+            existing.count++;
+            existing.totalMoney += money;
+            existing.totalExp += exp;
+        } else {
+            enemyMap.set(tileNum, {
+                code: tileNum,
+                name,
+                count: 1,
+                totalMoney: money,
+                totalExp: exp
+            });
+        }
+    };
+
+    for (const [floorId, map] of state.maps.iterateAllMaps()) {
+        floorTitles.set(floorId, map.title);
         const one = calculateStatisticsOne(state, floorId);
         floors.set(floorId, one);
+
+        if (map.eventLayer) {
+            for (const block of map.eventLayer.iterateBlocks()) {
+                recordEnemyTile(block.tile);
+                for (const dynamic of block.dynamics) {
+                    recordEnemyTile(dynamic.num());
+                }
+            }
+        }
 
         total.enemyCount += one.enemyCount;
         total.potionCount += one.potionCount;
@@ -346,10 +442,18 @@ export function calculateStatistics(state: ICoreState): StatisticsData {
         potionGem.potionCount += one.potionCount;
     }
 
+    const enemies = [...enemyMap.values()].sort((a, b) => b.count - a.count);
+    const steps = state.flags.getFieldValueDefaults<number>('steps', 0);
+    const battles = state.flags.getFieldValueDefaults<number>('battles', 0);
+
     return {
         total,
         floors,
-        potionGem
+        floorTitles,
+        enemies,
+        potionGem,
+        steps,
+        battles
     };
 }
 

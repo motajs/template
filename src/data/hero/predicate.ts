@@ -66,6 +66,22 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
             if (!canLeave || !canEnter) return false;
         }
 
+        // 未开启 allowDeadZone 时，禁止踏入会因地图伤害致死的格子
+        const allowDeadZone = Boolean(
+            this.state.flags?.getFieldValue<boolean>('allowDeadZone')
+        );
+        if (
+            !allowDeadZone &&
+            map.floorId === this.state.hero?.location.floorId
+        ) {
+            const mapDamage = this.state.enemyContext?.getMapDamage();
+            const reduced = mapDamage?.getReducedDamage(nextLoc);
+            const heroHp = this.state.hero.attribute.getFinalAttribute('hp');
+            if (reduced && reduced.damage > 0 && reduced.damage >= heroHp) {
+                return false;
+            }
+        }
+
         return true;
     }
 

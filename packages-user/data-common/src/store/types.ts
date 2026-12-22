@@ -44,6 +44,21 @@ export interface ITilePassData {
     readonly inPass: number;
 }
 
+export interface ITileDoorInfo {
+    /** 开门所需并消耗的钥匙及数量，例如 `{ yellowKey: 1 }` */
+    readonly keys?: Readonly<Record<string, number>>;
+    /** 开门需要持有但不消耗的钥匙及最低数量，例如 `{ masterKey: 1 }` */
+    readonly requireKeys?: Readonly<Record<string, number>>;
+    /** 是否允许直接撞击开启（不填时：配置了 `keys` 或 `requireKeys` 默认 `true`，否则默认 `false`） */
+    readonly canOpen?: boolean;
+    /** 开关门动画每帧间隔（ms），不填回退默认间隔 */
+    readonly time?: number;
+    /** 开门音效名，不填回退默认 `'door.opus'` */
+    readonly openSound?: string;
+    /** 关门音效名，不填回退默认 `'door.opus'` */
+    readonly closeSound?: string;
+}
+
 export interface ITileRawData {
     /** 图块数字 */
     readonly num: number;
@@ -67,6 +82,8 @@ export interface ITileRawData {
     readonly translucence: boolean;
     /** 当前图块的朝向绑定信息，如果其他图块的朝向绑定也包含此图块，那么会合并，若产生冲突则所有绑定均失效 */
     readonly faceIds: [dir: FaceDirection, num: number][];
+    /** 门类图块的开门配置（钥匙需求、动画帧间隔、开关门音效等） */
+    readonly doorInfo?: ITileDoorInfo;
 }
 
 export interface ITileStore {
@@ -332,6 +349,10 @@ export interface IMapRawData {
     readonly weather?: readonly [string, number];
     /** 首次到达本楼层时触发的事件 id */
     readonly firstArrive?: string;
+    /** 每次到达本楼层时触发的事件 id */
+    readonly eachArrive?: string;
+    /** 推完本楼层全部箱子后触发的事件 id */
+    readonly afterPushBox?: string;
     /** 地图数组 */
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */

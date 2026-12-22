@@ -575,6 +575,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "yellowKey": 1
+            }
         }
     },
     {
@@ -587,6 +592,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "blueKey": 1
+            }
         }
     },
     {
@@ -599,6 +609,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "redKey": 1
+            }
         }
     },
     {
@@ -611,6 +626,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "greenKey": 1
+            }
         }
     },
     {
@@ -623,6 +643,9 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "canOpen": false
         }
     },
     {
@@ -635,6 +658,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "steelKey": 1
+            }
         }
     },
     {
@@ -2747,6 +2775,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "yellowKey": 1
+            }
         }
     },
     {
@@ -2759,6 +2792,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "blueKey": 1
+            }
         }
     },
     {
@@ -2771,6 +2809,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "redKey": 1
+            }
         }
     },
     {
@@ -2783,6 +2826,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "greenKey": 1
+            }
         }
     },
     {
@@ -2795,6 +2843,9 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "canOpen": false
         }
     },
     {
@@ -2807,6 +2858,11 @@
             "onlyEvents": true,
             "outPass": 15,
             "inPass": 15
+        },
+        "doorInfo": {
+            "keys": {
+                "steelKey": 1
+            }
         }
     },
     {

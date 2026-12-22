@@ -42,6 +42,15 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
     ): Promise<boolean> {
         const hero = handler.hero;
 
+        // 禁用战斗开关检查（非强制战斗时拦截）
+        if (
+            !handler.force &&
+            handler.state.flags.getFieldValueDefaults('noBattle', false)
+        ) {
+            handler.state.emitTip('当前禁止战斗！', info.handler.enemy.code);
+            return false;
+        }
+
         // 如果伤害大于等于勇士血量（含无法破防的 Infinity），直接不允许战斗
         if (!handler.force && hero.getFinalAttribute('hp') <= info.damage) {
             handler.state.emitTip('你打不过此怪物！', info.handler.enemy.code);
@@ -91,6 +100,7 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
         const currentHp = hero.getFinalAttribute('hp');
         const hpLoss = Number.isFinite(info.damage) ? info.damage : currentHp;
         hero.add('hp', -hpLoss);
+        handler.state.flags.addFieldValue('battles', 1);
 
         // 计算金币和经验，支援怪也算上
         const baseExp = readonlyEnemy.getAttribute('exp');

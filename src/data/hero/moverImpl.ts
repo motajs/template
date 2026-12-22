@@ -1,16 +1,33 @@
 import {
     IHeroMoveTopHandler,
     IHeroMoveTopImpl,
+    IMapLayer,
     IMapState,
     IPassPredicate
 } from '@user/data-base';
-import { EventTrigger, TileType } from '@user/data-common';
+import {
+    EventTrigger,
+    FaceDirection,
+    FaceGroup,
+    TileType
+} from '@user/data-common';
 import { IGameEventExecutor, IStateSystem } from '@user/data-system';
 import { DefaultPassPredicate, DefaultPassPredicateImpl } from './predicate';
-import { isDoorTileId, openDoorWithEvents } from './door';
-import { tryUseStair } from './floor';
+import { isDoorTile, openDoorWithEvents } from './door';
+import { executeEventById, tryUseStair } from './floor';
 import { pickupItem } from './item';
 import { isNil } from 'lodash-es';
+
+/** 检查指定层上是否还存在未推到目标花格上的箱子 */
+function hasRemainingBox(state: IStateSystem, layer: IMapLayer): boolean {
+    const boxNum = state.tileStore.num('box');
+    if (boxNum === undefined) return false;
+    const data = layer.getMapData();
+    for (let i = 0; i < data.length; i++) {
+        if (data[i] === boxNum) return true;
+    }
+    return false;
+}
 
 export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     /** 地图存储对象 */
@@ -38,6 +55,165 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
 
     predicate(): IPassPredicate {
         return this.passPredicate;
+    }
+
+    //#endregion
+
+    //#region 特殊地形与推箱子
+
+    /**
+     * 处理踩入负面地形（熔岩、血网、毒网、衰网、咒网），持有护符（`amulet`）时免疫
+     */
+    private handleNegativeTerrain(
+        layer: IMapLayer,
+        x: number,
+        y: number,
+        tileId: string
+    ): void {
+        if (
+            tileId !== 'lava' &&
+            tileId !== 'blueLava' &&
+            tileId !== 'lavaNet' &&
+            tileId !== 'poisonNet' &&
+            tileId !== 'weakNet' &&
+            tileId !== 'curseNet'
+        ) {
+            return;
+        }
+        if ((this.state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
+
+        const flags = this.state.flags;
+        const heroAttr = this.state.hero.getModifiableAttribute();
+
+        if (
+            tileId === 'lava' ||
+            tileId === 'blueLava' ||
+            tileId === 'lavaNet'
+        ) {
+            const dmg = flags.getFieldValueDefaults<number>('lavaDamage', 100);
+            if (dmg > 0) {
+                heroAttr.add('hp', -dmg);
+                this.state.emitTip(`经过危险地形，生命-${dmg}`);
+            }
+            if (tileId === 'lavaNet') {
+                layer.removeBlock(x, y);
+            }
+            return;
+        }
+
+        if (tileId === 'poisonNet') {
+            const val = flags.getFieldValueDefaults<number>(
+                'poisonNetDamage',
+                10
+            );
+            const field = flags.getOrInsert('poison', 0);
+            if (flags.getFieldValueDefaults('poisonAdd', false)) {
+                field.add(val);
+            } else {
+                field.set(Math.max(field.get(), val));
+            }
+            layer.removeBlock(x, y);
+            this.state.emitTip('踏入毒网，陷入中毒状态！');
+            return;
+        }
+
+        if (tileId === 'weakNet') {
+            const val = flags.getFieldValueDefaults<number>(
+                'weakNetValue',
+                0.2
+            );
+            const cur = flags.getFieldValueDefaults<number>('weakValue', 0);
+            const next = Math.max(cur, val);
+            flags.setFieldValue('weakValue', next);
+            flags.setFieldValue('weak', next > 0);
+            layer.removeBlock(x, y);
+            this.state.emitTip('踏入衰网，陷入衰弱状态！');
+            return;
+        }
+
+        if (tileId === 'curseNet') {
+            flags.setFieldValue('curse', true);
+            layer.removeBlock(x, y);
+            this.state.emitTip('踏入咒网，陷入诅咒状态！');
+        }
+    }
+
+    /**
+     * 处理冰面滑行（`ski`）：若前方一格仍可通行且不触发撞击，则追加一步滑行
+     */
+    private handleIceSlide(floorId: string, x: number, y: number): void {
+        const map = this.maps.getMap(floorId);
+        if (!map) return;
+        const mover = this.state.hero.location.mover;
+        const dir = mover.faceDirection;
+        const dir4 = this.state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
+        if (!dir4) return;
+        const delta = dir4.movement(dir);
+        const nx = x + delta.x;
+        const ny = y + delta.y;
+        if (!this.inBound(nx, ny, floorId)) return;
+
+        const check = {
+            currLoc: { x, y },
+            nextLoc: { x: nx, y: ny },
+            direction: dir,
+            map,
+            state: this.state
+        };
+        if (
+            this.passPredicate.canPass(check) &&
+            !this.passPredicate.shouldHit(check)
+        ) {
+            mover.step(dir, 1);
+        }
+    }
+
+    /**
+     * 处理推箱子（`box` / `boxed`）交互，推动成功且全层箱子归位时执行 `afterPushBox`
+     */
+    private async handlePushBox(
+        layer: IMapLayer,
+        floorId: string,
+        fromX: number,
+        fromY: number,
+        boxX: number,
+        boxY: number,
+        tileId: string
+    ): Promise<boolean> {
+        const dx = boxX - fromX;
+        const dy = boxY - fromY;
+        const tx = boxX + dx;
+        const ty = boxY + dy;
+        if (!layer.inMap(tx, ty)) return false;
+
+        const dstBlock = layer.getBlock(tx, ty);
+        const dstId =
+            dstBlock > 0
+                ? (this.state.tileStore.numberToId(dstBlock) ?? '')
+                : '';
+        if (dstBlock !== 0 && dstId !== 'flower') return false;
+
+        const boxNum = this.state.tileStore.num('box');
+        const boxedNum = this.state.tileStore.num('boxed');
+        const flowerNum = this.state.tileStore.num('flower');
+        if (boxNum === undefined || boxedNum === undefined) return false;
+
+        if (tileId === 'boxed' && flowerNum !== undefined) {
+            layer.setBlock(flowerNum, boxX, boxY);
+        } else {
+            layer.removeBlock(boxX, boxY);
+        }
+
+        const nextTile = dstId === 'flower' ? boxedNum : boxNum;
+        layer.setBlock(nextTile, tx, ty);
+        this.state.hero.location.setPos(boxX, boxY);
+
+        if (!hasRemainingBox(this.state, layer)) {
+            const raw = this.state.mapStore.getMap(floorId);
+            const eventId = raw?.afterPushBox ?? 'afterPushBox';
+            await executeEventById(this.state, eventId, { floorId });
+        }
+        return true;
     }
 
     //#endregion
@@ -77,6 +253,8 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         ) {
             return;
         }
+        this.state.flags?.addFieldValue('steps', 1);
+
         const { x, y } = handler.nextLoc;
         await this.commonTrigger(EventTrigger.OnEnter, handler, x, y);
 
@@ -93,13 +271,40 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         if (!map || !map.eventLayer) return;
 
         const block = map.eventLayer.getBlock(x, y);
-        if (block <= 0) return;
-        const tileType = this.state.tileStore.getType(block);
-        if (tileType === TileType.Item) {
-            await pickupItem(this.state, x, y, block, 1, false);
+        if (block > 0) {
+            const tileType = this.state.tileStore.getType(block);
+            if (tileType === TileType.Item) {
+                await pickupItem(this.state, x, y, block, 1, false);
+                return;
+            }
+            const tileId = this.state.tileStore.numberToId(block) ?? '';
+            this.handleNegativeTerrain(map.eventLayer, x, y, tileId);
+            if (tileId === 'ski') {
+                this.handleIceSlide(handler.floorId, x, y);
+                return;
+            }
+            await tryUseStair(this.state, x, y, handler.floorId);
             return;
         }
-        await tryUseStair(this.state, x, y, handler.floorId);
+
+        // 若事件层为空，检查背景层的冰面滑行
+        let bgLayer: IMapLayer | null = null;
+        for (const layer of map.layerList) {
+            if (layer.alias === 'bg') {
+                bgLayer = layer;
+                break;
+            }
+        }
+        if (bgLayer) {
+            const bgBlock = bgLayer.getBlock(x, y);
+            const bgId =
+                bgBlock > 0
+                    ? (this.state.tileStore.numberToId(bgBlock) ?? '')
+                    : '';
+            if (bgId === 'ski') {
+                this.handleIceSlide(handler.floorId, x, y);
+            }
+        }
     }
 
     async leave(handler: IHeroMoveTopHandler): Promise<void> {
@@ -135,7 +340,20 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         }
 
         const tileId = this.state.tileStore.numberToId(block) ?? '';
-        if (isDoorTileId(tileId)) {
+        if (tileId === 'box' || tileId === 'boxed') {
+            await this.handlePushBox(
+                map.eventLayer,
+                handler.floorId,
+                handler.currLoc.x,
+                handler.currLoc.y,
+                x,
+                y,
+                tileId
+            );
+            return;
+        }
+
+        if (isDoorTile(this.state, block)) {
             await openDoorWithEvents(
                 this.state,
                 this.state.eventSystem,

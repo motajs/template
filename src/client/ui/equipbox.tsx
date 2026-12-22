@@ -14,6 +14,7 @@ import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { IGameUIPropsBase } from '@user/client-base';
+import { executeEventById } from '@/data/hero';
 import { resolveItemText } from '@/data/misc';
 import { ToolBoxUI } from './toolbox';
 
@@ -254,7 +255,50 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         }
     };
 
-    // 释放指针：未越过阈值视为点击选中；越过阈值则按来源执行穿脱
+    /** 穿戴装备到指定槽位并执行可能的穿戴事件与音效 */
+    const doEquip = (uid: number, slot: number) => {
+        const prevUid = hero.equip.getEquipped(slot);
+        const prevItem = isNil(prevUid)
+            ? null
+            : hero.items.equipment.get(prevUid);
+        const nextItem = hero.items.equipment.get(uid);
+        hero.equip.equip(uid, slot, true);
+        if (hero.equip.getEquipped(slot) !== uid) return;
+        props.state.soundPlayer.play('equip.opus');
+        if (
+            prevItem &&
+            prevItem.uid !== uid &&
+            typeof prevItem.item.equip?.unloadEvent === 'string' &&
+            prevItem.item.equip.unloadEvent
+        ) {
+            void executeEventById(props.state, prevItem.item.equip.unloadEvent);
+        }
+        if (
+            nextItem &&
+            typeof nextItem.item.equip?.loadEvent === 'string' &&
+            nextItem.item.equip.loadEvent
+        ) {
+            void executeEventById(props.state, nextItem.item.equip.loadEvent);
+        }
+    };
+
+    /** 卸下指定槽位的装备并执行可能的卸下事件与音效 */
+    const doUnequip = (slot: number) => {
+        const uid = hero.equip.getEquipped(slot);
+        if (isNil(uid)) return;
+        const item = hero.items.equipment.get(uid);
+        hero.equip.unequip(slot);
+        props.state.soundPlayer.play('equip.opus');
+        if (
+            item &&
+            typeof item.item.equip?.unloadEvent === 'string' &&
+            item.item.equip.unloadEvent
+        ) {
+            void executeEventById(props.state, item.item.equip.unloadEvent);
+        }
+    };
+
+    // 释放指针：未越过阈值视为点击选中（再次点击穿戴或卸下）；越过阈值则按来源执行穿脱
     const endPress = () => {
         if (dragUid.value < 0) return;
         const uid = dragUid.value;
@@ -266,10 +310,14 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         dragging.value = false;
         hoverSlot.value = -1;
         if (!wasDragging) {
-            // 再次点击同一件未装备的装备，将它穿到同类型第一个槽位
+            // 再次点击同一件已装备的装备时卸下；再次点击未装备的装备时穿到首个可用槽位
+            if (fromSlot >= 0 && selected.value === uid) {
+                doUnequip(fromSlot);
+                return;
+            }
             if (fromSlot < 0 && selected.value === uid) {
                 const slot = getTargetSlot(uid);
-                if (slot >= 0) hero.equip.equip(uid, slot, true);
+                if (slot >= 0) doEquip(uid, slot);
             }
             selected.value = uid;
             return;
@@ -281,9 +329,9 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                 target !== fromSlot &&
                 hero.equip.canEquipTo(uid, target) !== EquipStatus.CannotEquip
             ) {
-                hero.equip.equip(uid, target, true);
+                doEquip(uid, target);
             } else {
-                hero.equip.unequip(fromSlot);
+                doUnequip(fromSlot);
             }
             return;
         }
@@ -291,8 +339,29 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             target >= 0 &&
             hero.equip.canEquipTo(uid, target) !== EquipStatus.CannotEquip
         ) {
-            hero.equip.equip(uid, target, true);
+            doEquip(uid, target);
         }
+    };
+
+    /** 键盘上下移动装备选择 */
+    const moveSelection = (delta: number) => {
+        const list = owned.value;
+        if (list.length === 0) return;
+        const idx = list.findIndex(item => item.uid === selected.value);
+        const base = idx === -1 ? (delta > 0 ? -1 : list.length) : idx;
+        const next = Math.min(Math.max(base + delta, 0), list.length - 1);
+        selected.value = list[next].uid;
+    };
+
+    /** 键盘确认：已穿戴则卸下，未穿戴则穿到首个可用槽位 */
+    const confirmSelected = () => {
+        if (selected.value < 0) return;
+        if (selectedSlot.value >= 0) {
+            doUnequip(selectedSlot.value);
+            return;
+        }
+        const slot = getTargetSlot(selected.value);
+        if (slot >= 0) doEquip(selected.value, slot);
     };
 
     /** 关闭当前装备界面 */
@@ -309,7 +378,11 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
     };
 
     const key = useKey(props.state.hotkey.system)!;
-    key.implement('@common/exit', exit).implement('@ui/command', exit);
+    key.implement('@common/select-up', () => moveSelection(-1))
+        .implement('@common/select-down', () => moveSelection(1))
+        .implement('@common/confirm', confirmSelected)
+        .implement('@common/exit', exit)
+        .implement('@ui/command', exit);
 
     /** 把指针移动转发给拖拽跟踪，组件需要的是无参事件处理器 */
     const onMove = (ev: IActionEvent) => {

@@ -35,14 +35,11 @@ export class FlagSystem
     }
 
     getOrInsert<T>(field: PropertyKey, defaultValue: T): IFlagCommonField<T> {
-        const exist = this.fieldMap.has(field);
-        const f = this.fieldMap.getOrInsertComputed(
-            field,
-            () => new FlagCommonField<T>(this, field, defaultValue)
-        );
-        if (!exist) {
-            this.forEachHook(hook => hook.onInsertField?.(field, f));
-        }
+        const existing = this.fieldMap.get(field);
+        if (existing) return existing;
+        const f = new FlagCommonField<T>(this, field, defaultValue);
+        this.fieldMap.set(field, f);
+        this.forEachHook(hook => hook.onInsertField?.(field, f));
         return f;
     }
 
@@ -50,14 +47,11 @@ export class FlagSystem
         field: K,
         defaultValue: (field: K) => T
     ): IFlagCommonField<T> {
-        const exist = this.fieldMap.has(field);
-        const f = this.fieldMap.getOrInsertComputed(
-            field,
-            () => new FlagCommonField<T>(this, field, defaultValue(field))
-        );
-        if (!exist) {
-            this.forEachHook(hook => hook.onInsertField?.(field, f));
-        }
+        const existing = this.fieldMap.get(field);
+        if (existing) return existing;
+        const f = new FlagCommonField<T>(this, field, defaultValue(field));
+        this.fieldMap.set(field, f);
+        this.forEachHook(hook => hook.onInsertField?.(field, f));
         return f;
     }
 

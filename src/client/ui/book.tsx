@@ -53,7 +53,7 @@ export const Book = defineComponent<BookProps>(props => {
         }
     );
 
-    // 按怪物图块数字去重，每个数字保留一个代表视图
+    // 按怪物图块数字去重，并按当前战斗伤害升序排序（可击杀优先，无法破防排在末尾）
     const enemies = computed<IEnemyView<IEnemyAttr>[]>(() => {
         const viewMap = new Map<number, IEnemyView<IEnemyAttr>>();
         for (const [, view] of ctx.value.iterateEnemy()) {
@@ -62,7 +62,23 @@ export const Book = defineComponent<BookProps>(props => {
                 viewMap.set(code, view);
             }
         }
-        return [...viewMap.values()];
+        const damageSystem = ctx.value.getDamageSystem();
+        const getDamage = (view: IEnemyView<IEnemyAttr>) =>
+            damageSystem?.getDamageInfo(view)?.damage ?? Infinity;
+        return [...viewMap.values()].sort((a, b) => {
+            const da = getDamage(a);
+            const db = getDamage(b);
+            if (da !== db) {
+                if (!Number.isFinite(da)) return 1;
+                if (!Number.isFinite(db)) return -1;
+                return da - db;
+            }
+            const hpDiff =
+                a.getComputedEnemy().getAttribute('hp') -
+                b.getComputedEnemy().getAttribute('hp');
+            if (hpDiff !== 0) return hpDiff;
+            return a.getBaseEnemy().code - b.getBaseEnemy().code;
+        });
     });
 
     const showDetail = (view: IEnemyView<IEnemyAttr>) => {

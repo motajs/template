@@ -459,8 +459,8 @@ describe('enemy combination stage 2 - multi-special and system pipelines', () =>
             createHandler(state, vampireCombo, createHero({ hp: 200 }))
         );
 
-        expect(first).toEqual({ damage: 25, turn: 2 });
-        expect(second).toEqual({ damage: 61, turn: 3 });
+        expect(first).toEqual({ damage: 349, turn: 20 });
+        expect(second).toEqual({ damage: 71, turn: 3 });
         expect(
             calculator.getCriticalLimit(
                 createHandler(state, solidCombo, createHero()),
@@ -751,8 +751,8 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
         // 支援递归（相邻支援怪同样吃到光环 atk +4 与自定义 final atk +6 -> atk 18 / def 5 / hp 20）：
         //   turn ceil(20/15)=2、damage (2-1)*(18-5)=13 -> turn 35+2=37、damage 10+13=23
         // 先攻 1：damage += 72 -> 95；破甲 5 100% * hero def 5 = 5 -> 100
-        // 反击 6 50% * hero atk 20 = 10 -> enemyPerDamage 82
-        // 回合伤害：(37-1)*82 = 2952 -> damage 3052；固伤 20 +7 -> 3059；仇恨 15 +0
+        // 反击 6 50% * hero atk 20 = 10，按总回合数 turn=37 计算 -> 370；普通回合伤害 (37-1)*72 = 2592
+        // 总计 100 + 370 + 2592 + 7 = 3069；仇恨 15 +0
         const info = new MainDamageCalculator().calculate(
             createContextHandler(
                 context,
@@ -762,7 +762,7 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
             )
         );
 
-        expect(info).toEqual({ damage: 3059, turn: 37 });
+        expect(info).toEqual({ damage: 3069, turn: 37 });
         expect(Object.keys(info).sort()).toEqual(['damage', 'turn']);
     });
 
@@ -801,8 +801,8 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
         const computed = targetView.getComputedEnemy();
         expect(computed.getAttribute('guard').size).toBe(0);
 
-        // 无支援递归时：回合 ceil(35/1)=35，回合伤害 (35-1)*82=2788，
-        // damage 10+72+5+2788+7=2882，故结果与最大组合不同
+        // 无支援递归时：回合 ceil(35/1)=35，反击 35*10=350，回合伤害 (35-1)*72=2448，
+        // damage 10+72+5+350+2448+7=2892，故结果与最大组合不同
         const info = new MainDamageCalculator().calculate(
             createContextHandler(
                 context,
@@ -812,7 +812,7 @@ describe('enemy combination stage 3 - maximum pipeline', () => {
             )
         );
 
-        expect(info).toEqual({ damage: 2882, turn: 35 });
-        expect(info).not.toEqual({ damage: 3059, turn: 37 });
+        expect(info).toEqual({ damage: 2892, turn: 35 });
+        expect(info).not.toEqual({ damage: 3069, turn: 37 });
     });
 });

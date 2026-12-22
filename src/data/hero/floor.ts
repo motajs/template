@@ -88,12 +88,36 @@ export async function changeFloorWithEvents(
               )
             : [];
 
+    const prevFloorId = state.hero.location.floorId;
     await state.hero.changeFloor(info);
+
+    // 若开启分区自动激活，则在切层时同步激活目标分区并检查 afterChangeArea 事件
+    if (
+        typeof state.maps.isMapActive === 'function' &&
+        typeof state.maps.autoActivateFloor === 'function'
+    ) {
+        const wasTargetActive = state.maps.isMapActive(info.target.floorId);
+        state.maps.autoActivateFloor(info.target.floorId);
+        const areaSwitched =
+            !wasTargetActive && state.maps.isMapActive(info.target.floorId);
+        if (
+            areaSwitched &&
+            prevFloorId &&
+            prevFloorId !== info.target.floorId &&
+            state.eventStore.getEvent('afterChangeArea')
+        ) {
+            await executeEventById(state as IStateSystem, 'afterChangeArea', {
+                fromFloorId: prevFloorId,
+                toFloorId: info.target.floorId
+            });
+        }
+    }
 
     if (afterEvents.length > 0) {
         await eventSystem.executor.execute<void>(afterEvents, { custom: {} });
     }
     await tryRunFirstArrive(state, eventSystem, info.target.floorId);
+    await tryRunEachArrive(state, eventSystem, info.target.floorId);
     return true;
 }
 
@@ -121,6 +145,43 @@ export async function tryRunFirstArrive(
     state.flags.setFieldValue(flagKey, true);
 
     if (!state.eventStore.getEvent(eventId)) return false;
+    const map = state.maps.getMap(floorId);
+    const layer = map?.eventLayer ?? null;
+    const env: IBlockEventEnv = {
+        state,
+        type: BlockEventType.PointEvent,
+        trigger: EventTrigger.None,
+        system: eventSystem,
+        heroLocator: state.hero.location,
+        heroFloor: state.hero.location.floorId,
+        triggerLocator: {
+            x: state.hero.location.x,
+            y: state.hero.location.y
+        },
+        tile: null,
+        layer,
+        map
+    };
+    await eventSystem.executor.execute<void>([{ id: eventId, env }], {
+        custom: { floorId }
+    });
+    return true;
+}
+
+/**
+ * 若指定楼层定义了 `eachArrive` 事件，则每次到达该楼层时执行
+ */
+export async function tryRunEachArrive(
+    state: IStateBase,
+    eventSystem: IGameEventSystem,
+    floorId: string | undefined
+): Promise<boolean> {
+    if (!floorId) return false;
+    const raw = state.mapStore.getMap(floorId);
+    const eventId = raw?.eachArrive;
+    if (!eventId) return false;
+    if (!state.eventStore.getEvent(eventId)) return false;
+
     const map = state.maps.getMap(floorId);
     const layer = map?.eventLayer ?? null;
     const env: IBlockEventEnv = {

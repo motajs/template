@@ -466,7 +466,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 selected.value--;
             } else {
                 if (now.value > 0) {
-                    selected.value = count;
+                    selected.value = Math.max(0, count - 1);
                     pageRef.value?.movePage(-1);
                 }
             }

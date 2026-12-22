@@ -321,13 +321,21 @@ export class EnemyCombatHooks
         // 判断勇士对象
         if (info.handler.hero !== this.state.hero.getAttribute()) return;
 
-        // 处理中毒属性
+        // 处理中毒属性（支持 poisonAdd 叠加开关）
         const poison = info.handler.enemy.getSpecial<number>(10);
         if (poison) {
             // 获取 poison 全局 flag，如果 flag 不存在，则自动插入为 0
             const field = this.state.flags.getOrInsert('poison', 0);
-            const max = Math.max(field.get(), poison.value);
-            field.set(max);
+            const poisonAdd = this.state.flags.getFieldValueDefaults(
+                'poisonAdd',
+                false
+            );
+            if (poisonAdd) {
+                field.add(poison.value);
+            } else {
+                const max = Math.max(field.get(), poison.value);
+                field.set(max);
+            }
         }
 
         // 处理虚弱属性
@@ -351,12 +359,14 @@ export class EnemyCombatHooks
             currHatred.add(hatred);
         }
 
-        // 处理退化属性
+        // 处理退化属性（攻防钳位不低于 0）
         const degrade = info.handler.enemy.getSpecial<ISpecial19Value>(19);
         if (degrade) {
             const hero = this.state.hero.getModifiableAttribute();
-            hero.add('atk', -degrade.value.atkValue);
-            hero.add('def', -degrade.value.defValue);
+            const curAtk = Math.max(0, hero.getFinalAttribute('atk'));
+            const curDef = Math.max(0, hero.getFinalAttribute('def'));
+            hero.add('atk', -Math.min(curAtk, degrade.value.atkValue));
+            hero.add('def', -Math.min(curDef, degrade.value.defValue));
         }
 
         // 处理重生属性

@@ -114,6 +114,9 @@ export class ZoneDamageView extends BaseMapDamageView<
     }
 
     getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+        if (this.context.state.flags.getFieldValueDefaults('no_zone', false)) {
+            return null;
+        }
         return this.createInfo(this.special.value.zone, MapDamageType.Zone);
     }
 }
@@ -142,6 +145,11 @@ export class RepulseDamageView extends BaseMapDamageView<IManhattanRangeParam> {
     getDamageWithoutCheck(
         locator: ITileLocator
     ): Readonly<IMapDamageInfo> | null {
+        if (
+            this.context.state.flags.getFieldValueDefaults('no_repulse', false)
+        ) {
+            return null;
+        }
         if (locator.x === this.locator.x && locator.y === this.locator.y) {
             return null;
         }
@@ -179,6 +187,9 @@ export class LaserDamageView extends BaseMapDamageView<IRayRangeParam> {
     }
 
     getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+        if (this.context.state.flags.getFieldValueDefaults('no_laser', false)) {
+            return null;
+        }
         return this.createInfo(this.special.value, MapDamageType.Layer);
     }
 }
@@ -208,6 +219,11 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
     getDamageWithoutCheck(
         locator: ITileLocator
     ): Readonly<IMapDamageInfo> | null {
+        if (
+            this.context.state.flags.getFieldValueDefaults('no_between', false)
+        ) {
+            return null;
+        }
         const deltaX = locator.x - this.locator.x;
         const deltaY = locator.y - this.locator.y;
         if (Math.abs(deltaX) + Math.abs(deltaY) !== 1) {
@@ -230,11 +246,11 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
             return null;
         }
         const otherEnemy = other.getComputedEnemy();
-        if (!otherEnemy.hasSpecial(14)) {
+        if (!otherEnemy.hasSpecial(14) || otherEnemy.code !== this.enemy.code) {
             return null;
         }
 
-        const half = this.hero.getFinalAttribute('hp') / 2;
+        const half = Math.floor(this.hero.getFinalAttribute('hp') / 2);
         const betweenDamageMax = this.context.state.flags.getFieldValueDefaults(
             'betweenDamageMax',
             false
@@ -279,6 +295,11 @@ export class AmbushDamageView extends BaseMapDamageView<IManhattanRangeParam> {
     }
 
     getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+        if (
+            this.context.state.flags.getFieldValueDefaults('no_ambush', false)
+        ) {
+            return null;
+        }
         return this.createInfo(0, MapDamageType.Unknown, {
             catch: new Set([this.locator])
         });

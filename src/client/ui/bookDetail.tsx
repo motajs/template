@@ -268,7 +268,9 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
             criticals.value = [];
             return;
         }
-        const damage = props.state.enemyContext.getDamageSystem();
+        const damage = (
+            props.context ?? props.state.enemyContext
+        ).getDamageSystem();
         if (!damage) {
             criticals.value = [];
             return;

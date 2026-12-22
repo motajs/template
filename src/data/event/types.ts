@@ -270,6 +270,13 @@ export interface ISetEnemyEventParam {
     readonly attr?: Partial<IEnemyAttr>;
     /** 增量修改的数值属性键值 */
     readonly add?: Partial<Record<SelectKey<IEnemyAttr, number>, number>>;
+    /** 修改怪物特殊属性（添加/覆盖或移除） */
+    readonly special?: {
+        /** 要添加或覆写的特殊属性 `[code, value?]` */
+        readonly add?: readonly (readonly [number, unknown?])[];
+        /** 要移除的特殊属性编号列表 */
+        readonly remove?: readonly number[];
+    };
 }
 
 export interface IDisableShopEventParam {
@@ -316,11 +323,17 @@ export interface IForbidSaveEventParam {
 export interface IInsertEventsEventParam {
     /** 事件 id 顺序 */
     readonly ids: readonly string[];
+    /** 透传给子事件的自定义参数对象 */
+    readonly custom?: Record<string, unknown>;
 }
 
 export type IInsertEventEventParam =
     | Statement[]
-    | { readonly statements: Statement[] };
+    | {
+          readonly statements: Statement[];
+          /** 透传给子事件的自定义参数对象 */
+          readonly custom?: Record<string, unknown>;
+      };
 
 export interface ITriggerEventParam {
     /** 目标横坐标 */

@@ -31,7 +31,11 @@ import { initializeReplay } from './replay';
 import { registerCoreDataEvents } from './event';
 import { IHookable, logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, DefaultPassPredicateImpl } from './hero';
-import { DefaultDataLoaderHook, IDefaultDataLoaderHook } from './loader';
+import {
+    DefaultDataLoaderHook,
+    IDefaultDataLoaderHook,
+    mergeConfigDefaults
+} from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks, initializeLoaderHooks } from './hook';
 import { CoreStateReseter, ICoreStateReseter } from './misc';
@@ -104,17 +108,28 @@ export class MainDataPlugin implements IDataMainPlugin {
             return;
         }
 
-        // 注册图块、怪物与道具原始数据
-        const tiles = state.loader.getConfig<ITileRawData[]>('tile') ?? [];
-        for (const tile of tiles) {
+        // 注册图块、怪物与道具原始数据（自动按 defaults/*.jsonc 递归补齐缺省字段）
+        const tileDefaults =
+            state.loader.getConfig<Partial<ITileRawData>>('tile-default');
+        const rawTiles = state.loader.getConfig<ITileRawData[]>('tile') ?? [];
+        const tiles: ITileRawData[] = [];
+        for (const rawTile of rawTiles) {
+            const tile = mergeConfigDefaults(rawTile, tileDefaults);
+            tiles.push(tile);
             state.tileStore.addTile(tile);
         }
         this.registerRoleFaces(state, tiles);
 
+        const enemyDefaults =
+            state.loader.getConfig<Partial<IEnemyRawData<IEnemyAttr>>>(
+                'enemy-default'
+            );
         const enemies =
             state.loader.getConfig<IEnemyRawData<IEnemyAttr>[]>('enemy') ?? [];
-        for (const enemy of enemies) {
-            state.enemyStore.addEnemy(enemy);
+        for (const rawEnemy of enemies) {
+            state.enemyStore.addEnemy(
+                mergeConfigDefaults(rawEnemy, enemyDefaults)
+            );
         }
 
         const effectMap = itemEffects as Record<
@@ -122,9 +137,14 @@ export class MainDataPlugin implements IDataMainPlugin {
             | IItemEffect<IHeroAttr, ICoreState, IHeroAttribute<IHeroAttr>>
             | undefined
         >;
+        const itemDefaults =
+            state.loader.getConfig<Partial<IItemRawData<IHeroAttr>>>(
+                'item-default'
+            );
         const items =
             state.loader.getConfig<IItemRawData<IHeroAttr>[]>('item') ?? [];
-        for (const item of items) {
+        for (const rawItem of items) {
+            const item = mergeConfigDefaults(rawItem, itemDefaults);
             const key = `item${item.num.toString().padStart(3, '0')}`;
             const effect = effectMap[key];
             if (effect) {

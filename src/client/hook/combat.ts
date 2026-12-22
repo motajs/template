@@ -46,8 +46,10 @@ export class ClientCombatHooks implements ICombatFlowHooks<
             void state.save.saveAutosaveToDB?.();
         }
 
-        // TODO: 后续接入装备栏系统后，优先读取第一个装备栏装备配置的战斗特效，当前默认使用 hand
-        const animName = DEFAULT_COMBAT_ANIMATION;
+        // 优先读取第一个装备栏装备配置的战斗特效动画，未装备或未配置时回退至默认 hand
+        const firstEquip = state.hero?.equip?.getEquips()[0];
+        const animName =
+            firstEquip?.item.equip?.animate || DEFAULT_COMBAT_ANIMATION;
         const animData = state.animationManager.getAnimation(animName);
         if (!hasEmbeddedSound(animData)) {
             state.soundPlayer.play(DEFAULT_COMBAT_SOUND);

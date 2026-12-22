@@ -1,9 +1,20 @@
 import { ICoreState } from '@user/data-state';
 import { Enemy, IReadonlyEnemy } from '@user/data-base';
-import { IEnemyAttr, IEnemyRawData } from '@user/data-common';
+import {
+    IEnemyAttr,
+    IEnemyRawData,
+    IHeroAttr,
+    TileType
+} from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { createSpecials } from './special';
-import { DamageSystem, MapDamage } from '@user/data-system';
+import {
+    DamageSystem,
+    EnemyContext,
+    IEnemyContext,
+    IStateSystem,
+    MapDamage
+} from '@user/data-system';
 import {
     SpecialAuraConverter,
     CommonAuraConverter,
@@ -51,6 +62,50 @@ export function buildEnemyPrefabsFromConfig(state: ICoreState): void {
         reference.set(raw.num, enemy);
     }
     state.enemyManager.compareWith(reference);
+}
+
+/**
+ * 为指定楼层构造一个独立的怪物上下文（用于浏览地图与跨层怪物手册显伤/临界预览）
+ * @param state 执行层状态对象
+ * @param floorId 目标楼层 id
+ */
+export function createFloorEnemyContext(
+    state: IStateSystem,
+    floorId: string
+): IEnemyContext<IEnemyAttr, IHeroAttr> | null {
+    const map = state.maps.getMap(floorId);
+    if (!map || !map.eventLayer) return null;
+
+    const ctx = new EnemyContext<IEnemyAttr, IHeroAttr>(state);
+    const damageSystem = new DamageSystem(ctx);
+    const mapDamage = new MapDamage(ctx);
+    damageSystem.useCalculator(new MainDamageCalculator());
+    mapDamage.useReducer(new MainMapDamageReducer());
+    mapDamage.useConverter(new MainMapDamageConverter());
+    ctx.attachDamageSystem(damageSystem);
+    ctx.attachMapDamage(mapDamage);
+    ctx.bindHero(state.hero.getAttribute());
+    ctx.registerAuraConverter(new CommonAuraConverter());
+    ctx.registerAuraConverter(new GuardAuraConverter());
+    ctx.registerAuraConverter(new SpecialAuraConverter());
+    ctx.registerFinalEffect(new MainEnemyFinalEffect());
+
+    ctx.setFloor(floorId);
+    ctx.resize(map.width, map.height);
+    const layer = map.eventLayer;
+    const width = layer.width;
+    const data = layer.getMapData();
+    for (let i = 0; i < data.length; i++) {
+        const num = data[i];
+        if (num <= 0 || state.tileStore.getType(num) !== TileType.Enemy) {
+            continue;
+        }
+        const enemy = state.enemyManager.createEnemy(num);
+        if (!enemy) continue;
+        ctx.setEnemyAt({ x: i % width, y: Math.floor(i / width) }, enemy);
+    }
+    ctx.buildup();
+    return ctx;
 }
 
 /**

@@ -50,8 +50,16 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
         }
         if (!layer) return;
         this.doorSoundHook = layer.addHook({
-            onOpenDoor: async () => {
-                this.state.soundPlayer.play('door.opus');
+            onOpenDoor: async (x, y) => {
+                const block = layer.getBlock(x, y);
+                const doorInfo = this.state.tileStore.getData(block)?.doorInfo;
+                const sound = doorInfo?.openSound || 'door.opus';
+                this.state.soundPlayer.play(sound);
+            },
+            onCloseDoor: async num => {
+                const doorInfo = this.state.tileStore.getData(num)?.doorInfo;
+                const sound = doorInfo?.closeSound || 'door.opus';
+                this.state.soundPlayer.play(sound);
             }
         });
     }

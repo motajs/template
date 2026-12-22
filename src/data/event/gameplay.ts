@@ -38,7 +38,7 @@ export class EventBattle implements BuiltInFunction<
         if (!isNil(param.enemy)) {
             const enemy = this.state.enemyManager.createEnemy(param.enemy);
             if (!enemy) return null;
-            return this.state.combat.battleComputed(enemy);
+            return this.state.combat.battleComputed(enemy, param.force ?? true);
         }
 
         return null;
@@ -72,6 +72,24 @@ export class EventSetEnemy implements BuiltInFunction<
                     const delta = param.add[key];
                     if (isNil(delta)) continue;
                     prefab.addAttribute(key, delta);
+                }
+            }
+            if (param.special) {
+                if (param.special.remove) {
+                    for (const code of param.special.remove) {
+                        prefab.deleteSpecial(code);
+                    }
+                }
+                if (param.special.add) {
+                    for (const [code, value] of param.special.add) {
+                        const creator = env.state.enemyManager.getSpecial(code);
+                        if (!creator) continue;
+                        const sp = creator();
+                        if (value !== undefined) {
+                            sp.setValue(value);
+                        }
+                        prefab.addSpecial(sp);
+                    }
                 }
             }
             return prefab;

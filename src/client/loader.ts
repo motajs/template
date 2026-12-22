@@ -76,6 +76,8 @@ export class ClientLoaderHook implements IClientLoaderHook {
     private readonly sounds: Map<string, Uint8Array> = new Map();
     /** 已加载的动画二进制文件 */
     private readonly animations: Map<string, Uint8Array> = new Map();
+    /** 已加载的自定义字体二进制文件（键为去扩展名后的字体族名称） */
+    private readonly fonts: Map<string, Uint8Array> = new Map();
     /** 所捕获的 bgm 列表 */
     private readonly bgms: Map<string, string> = new Map();
     /** 等待全部资源加载任务完成的 Promise */
@@ -151,6 +153,26 @@ export class ClientLoaderHook implements IClientLoaderHook {
                     })
                     .then(data => {
                         this.animations.set(name, data);
+                    });
+                tasks.push(task);
+            }
+        }
+
+        const fontList = loader.getConfig<string[]>('font-list');
+        if (Array.isArray(fontList)) {
+            for (const file of fontList) {
+                const family = file.replace(/\.[^.]+$/, '');
+                if (!family || this.fonts.has(family)) continue;
+                const url = `content/${client.content.fontDir}/${file}`;
+                const task = loader
+                    .addCustomContent<Uint8Array, LoadDataType.Uint8Array>({
+                        identifier: `font:${file}`,
+                        url,
+                        dataType: LoadDataType.Uint8Array,
+                        processor: uint8Processor
+                    })
+                    .then(data => {
+                        this.fonts.set(family, data);
                     });
                 tasks.push(task);
             }
@@ -271,6 +293,29 @@ export class ClientLoaderHook implements IClientLoaderHook {
             );
         }
 
-        await Promise.all([...soundTasks, ...animTasks]);
+        const fontTasks: Promise<void>[] = [];
+        if (
+            typeof FontFace !== 'undefined' &&
+            typeof document !== 'undefined' &&
+            document.fonts
+        ) {
+            for (const [family, bytes] of this.fonts) {
+                const copy = new Uint8Array(bytes.byteLength);
+                copy.set(bytes);
+                const face = new FontFace(family, copy.buffer);
+                fontTasks.push(
+                    face.load().then(
+                        loaded => {
+                            document.fonts.add(loaded);
+                        },
+                        () => {
+                            // 字体文件无效时忽略，不阻断游戏启动
+                        }
+                    )
+                );
+            }
+        }
+
+        await Promise.all([...soundTasks, ...animTasks, ...fontTasks]);
     }
 }

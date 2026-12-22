@@ -18,16 +18,22 @@ export class MainDamageCalculator implements IDamageCalculator<
         handler: IReadonlyEnemyHandler<IEnemyAttr, IHeroAttr>
     ): IEnemyDamageInfoBase {
         const { enemy, locator, hero } = handler;
-        const hp = hero.getBaseAttribute('hp');
+        const hp = hero.getFinalAttribute('hp');
         const baseAtk = hero.getFinalAttribute('atk');
         const doubleStrike =
             handler.state.flags.getFieldValueDefaults<number>('skill', 0) === 1;
         const atk = doubleStrike ? baseAtk * 2 : baseAtk;
         const def = hero.getFinalAttribute('def');
         const mdef = this.inGuard ? 0 : hero.getFinalAttribute('mdef');
-        // 支援中魔防只会被计算一次，因此除了当前怪物，计算其他怪物伤害时魔防为 0
-        const monAtk = enemy.getAttribute('atk');
-        const monDef = enemy.getAttribute('def');
+        // 支援中魔防只会被计算一次，因此除了当前怪物，计算其他怪物伤害时魔防为 0；
+        // 模仿与坚固在此同步响应克隆勇士的属性变动，确保临界二分试探不会算出假临界
+        const monAtk = enemy.hasSpecial(8)
+            ? baseAtk
+            : enemy.getAttribute('atk');
+        let monDef = enemy.hasSpecial(8) ? def : enemy.getAttribute('def');
+        if (enemy.hasSpecial(3)) {
+            monDef = Math.max(monDef, baseAtk - 1);
+        }
         let monHp = enemy.getAttribute('hp');
 
         // 无敌
@@ -111,11 +117,10 @@ export class MainDamageCalculator implements IDamageCalculator<
             damage += (breakArmor.value / 100) * def;
         }
 
-        // 反击
+        // 反击（沿用旧样板规则：按总回合数 turn 计算，1 回合击杀亦触发 1 次反击）
         const counterAttack = enemy.getSpecial<number>(6);
         if (counterAttack) {
-            // 反击是每回合生效，因此加到 enemyPerDamage 上
-            enemyPerDamage += (counterAttack.value / 100) * atk;
+            damage += turn * ((counterAttack.value / 100) * atk);
         }
 
         // 净化

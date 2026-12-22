@@ -51,10 +51,15 @@ export class MapDoorRenderer implements IMapDoorRenderer {
         const num = array[index];
         const data = this.renderer.manager.getTile(num);
         if (!data) return;
+        const customTime = layer.state.tileStore.getData(num)?.doorInfo?.time;
+        const interval =
+            customTime !== undefined && customTime >= 0
+                ? customTime
+                : this.interval;
         const frames = data.frames;
         for (let i = 0; i < frames; i++) {
             status.useSpecifiedFrame(i);
-            await sleep(this.interval);
+            await sleep(interval);
         }
     }
 
@@ -63,12 +68,17 @@ export class MapDoorRenderer implements IMapDoorRenderer {
         if (!layer) return;
         const data = this.renderer.manager.getTile(num);
         if (!data) return;
+        const customTime = layer.state.tileStore.getData(num)?.doorInfo?.time;
+        const interval =
+            customTime !== undefined && customTime >= 0
+                ? customTime
+                : this.interval;
         const overlay = this.renderer.addOverlayBlock(layer, num, x, y);
         const frames = data.frames;
 
         for (let i = frames - 1; i >= 0; i--) {
             overlay.useSpecifiedFrame(i);
-            await sleep(this.interval);
+            await sleep(interval);
         }
         overlay.destroy();
     }
