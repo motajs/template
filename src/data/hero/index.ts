@@ -1,4 +1,5 @@
 export * from './door';
+export * from './equip';
 export * from './floor';
 export * from './fly';
 export * from './item';

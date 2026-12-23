@@ -497,38 +497,46 @@ describe('P2 doors, terrain, allowDeadZone and eachArrive', () => {
         });
 
         const moverImpl = new DefaultHeroMoveTopImpl(state);
-        const stepTo = async (x: number) => {
-            const prevX = state.hero.location.x;
-            state.hero.location.setPos(x, 0);
-            await moverImpl.enter({
-                state,
-                floorId: 'f1',
-                currLoc: { x: prevX, y: 0 },
-                nextLoc: { x, y: 0 },
-                direction: FaceDirection.Right,
-                face: state.faceManager.get<FaceDirection>(FaceGroup.Dir4)!
-            });
+        state.hero.location.mover.useTopImplementation(moverImpl);
+        const stepRight = async () => {
+            state.hero.location.mover.step(FaceDirection.Right, 1);
+            const ctrl = state.hero.location.mover.start();
+            if (ctrl) await ctrl.onEnd;
         };
 
-        await stepTo(1);
+        await stepRight();
         expect(state.hero.attribute.getBaseAttribute('hp')).toBe(400);
         expect(state.flags.getFieldValue<number>('steps')).toBe(1);
 
-        await stepTo(2);
+        // 血网纳入 MapDamage，走上去仅扣一次血并移除血网
+        expect(
+            state.enemyContext.getMapDamage()?.getReducedDamage({ x: 2, y: 0 })
+                ?.damage
+        ).toBe(100);
+        await stepRight();
         expect(state.hero.attribute.getBaseAttribute('hp')).toBe(300);
         expect(layer.getBlock(2, 0)).toBe(0);
+        expect(
+            state.enemyContext.getMapDamage()?.getReducedDamage({ x: 2, y: 0 })
+        ).toBeNull();
 
-        await stepTo(3);
+        await stepRight();
         expect(state.flags.getFieldValue<number>('poison')).toBe(10);
         expect(layer.getBlock(3, 0)).toBe(0);
 
-        await stepTo(4);
+        await stepRight();
         expect(state.flags.getFieldValue<boolean>('curse')).toBe(true);
         expect(layer.getBlock(4, 0)).toBe(0);
 
+        // 清除前述毒网附加的中毒状态后，再验证持有护符踩岩浆不掉血
+        state.flags.setFieldValue('poison', 0);
+        const hpBeforeAmulet = state.hero.attribute.getBaseAttribute('hp');
         state.hero.items.addItem('amulet', 1);
-        await stepTo(1);
-        expect(state.hero.attribute.getBaseAttribute('hp')).toBe(300);
+        state.hero.location.setPos(0, 0);
+        await stepRight();
+        expect(state.hero.attribute.getBaseAttribute('hp')).toBe(
+            hpBeforeAmulet
+        );
     });
 
     // 验证推箱子到花格转换为 boxed 并在无剩余 box 时触发 afterPushBox

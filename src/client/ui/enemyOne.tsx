@@ -1,5 +1,12 @@
 import { SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, markRaw, ref, watch } from 'vue';
+import {
+    computed,
+    defineComponent,
+    markRaw,
+    onUnmounted,
+    ref,
+    watch
+} from 'vue';
 import { Font } from '@motajs/render';
 import { ITileLocator } from '@motajs/common';
 import {
@@ -19,7 +26,8 @@ import { IReadonlyEnemy } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { DefaultProps } from '@motajs/render-vue';
-import { formatNumber } from '@/client/misc';
+import { IClientCore } from '@user/client-modules';
+import { formatNumber, SETTING_DEF_DAMAGE_BY_RATIO } from '@/client/misc';
 
 /** 怪物主信息组件的 props */
 export interface IEnemyOneProps extends DefaultProps {
@@ -90,6 +98,47 @@ const statFont = Font.defaults({ size: 13 });
 export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
     /** 当前是展示计算后属性还是基础属性 */
     const showComputed = ref(props.computed ?? true);
+    /** 手册防御减伤是否按楼层倍率计算（false 为 1 防，true 为 ratio 防） */
+    const defDamageByRatio = ref(false);
+
+    const readDefRatioSetting = () => {
+        const clientState = props.context.state as Partial<IClientCore>;
+        return clientState.mainSettings?.getSetting(
+            SETTING_DEF_DAMAGE_BY_RATIO
+        );
+    };
+
+    const initialDefSetting = readDefRatioSetting();
+    if (initialDefSetting) {
+        defDamageByRatio.value = initialDefSetting.getValue() === true;
+        const settingHook = initialDefSetting.addHook({
+            onUpdateValue: value => {
+                defDamageByRatio.value = value === true;
+            }
+        });
+        onUnmounted(() => {
+            settingHook.unload();
+        });
+    }
+
+    /** 当前防御减伤步长：关闭偏好时固定为 1，开启时取目标楼层的 ratio */
+    const defStep = computed(() => {
+        if (!defDamageByRatio.value) return 1;
+        const state = props.context.state;
+        const floorId = props.context.floor;
+        const map =
+            floorId !== undefined
+                ? state.maps.getMap(floorId)
+                : state.hero.location.map;
+        const ratio = map?.ratio ?? 1;
+        return ratio > 0 ? ratio : 1;
+    });
+
+    /** 防御减伤列标签（1 防 或 <ratio>防） */
+    const defStepLabel = computed(() => {
+        const step = defStep.value;
+        return step === 1 ? '1 防' : `${formatNumber(step, 3)}防`;
+    });
 
     const width = computed(() => props.loc?.[2] ?? props.width ?? 300);
     const height = computed(() => props.loc?.[3] ?? props.height ?? 100);
@@ -240,7 +289,8 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         const first = critical.next();
         const hero = state.hero.getAttribute();
         const isolated = state.hero.getIsolatedAttribute();
-        isolated.add('def', 1);
+        const step = defStep.value;
+        isolated.add('def', step);
         const system2 = system.with(isolated);
         const def1 = calcDamage(system2, isolated);
         if (!first.done) {
@@ -277,7 +327,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
             const def = enemy.getAttribute('def');
             if (hero.getFinalAttribute('atk') <= enemy.getAttribute('def')) {
                 // 未破防
-                isolated.add('def', -1);
+                isolated.add('def', -step);
                 isolated.set('atk', def + 1);
                 const dam2 = calcDamage(system2, isolated);
                 if (!dam2 || !isFinite(dam2.damage)) {
@@ -371,7 +421,11 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 value: damageData.value.reduce,
                 color: damageData.value.reduceColor
             },
-            { label: '1 防', value: damageData.value.def1, color: 'cyan' }
+            {
+                label: defStepLabel.value,
+                value: damageData.value.def1,
+                color: 'cyan'
+            }
         ];
         return (
             <container

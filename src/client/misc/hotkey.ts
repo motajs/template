@@ -138,12 +138,6 @@ export function initializeHotkey(state: IClientCore) {
     hotkey.setGroup('system', '系统按键', [
         system.addCommand('@system/restart', '回到开始界面', {
             defaults: [[KeyCode.KeyN]]
-        }),
-        system.addCommand('@system/comment', '评论区', {
-            defaults: [[KeyCode.KeyP]]
-        }),
-        system.addCommand('@system/debug', '调试模式', {
-            defaults: [[KeyCode.F8]]
         })
     ]);
 

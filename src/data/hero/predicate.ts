@@ -55,7 +55,7 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
         if (!canLeave || !canEnter) return false;
 
         for (const layer of map.layerList) {
-            if (layer === event) continue;
+            if (layer === event || !layer.visible) continue;
             const curr = layer.getLocationData(x, y);
             const next = layer.getLocationData(nx, ny);
             let canLeave = true;

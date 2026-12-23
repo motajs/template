@@ -21,8 +21,7 @@
                 "builtIn": true,
                 "async": true,
                 "parameters": {
-                    "color": "#000000",
-                    "alpha": 0,
+                    "color": "",
                     "time": 1500
                 }
             },

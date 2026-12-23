@@ -83,7 +83,9 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
 
         if (clientPlugin) {
             const { screenEffect, viewportController } = clientPlugin.plugin;
-            void screenEffect.setCurtain(attached?.color ?? '', 0);
+            if (!screenEffect.curtainKeep) {
+                screenEffect.setCurtain(attached?.color ?? '', 0, false);
+            }
             viewportController.resumeFollow();
         }
     }

@@ -108,7 +108,7 @@ export class MapState implements IMapState {
     createMap(id: string, width: number, height: number): IGameMap {
         if (this.mapData.has(id)) {
             logger.warn(121, id);
-        } else {
+        } else if (!this.maps.includes(id)) {
             this.maps.push(id);
         }
         const state = new GameMap(this.state, id, width, height);

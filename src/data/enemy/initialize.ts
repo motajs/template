@@ -24,7 +24,7 @@ import { MainEnemyFinalEffect } from './final';
 import { MainDamageCalculator } from './calculator';
 import { MainEnemyComparer } from './comparer';
 import { MainMapDamageConverter, MainMapDamageReducer } from './mapDamage';
-import { IEnemyInitializationReturns } from './types';
+import { IEnemyInitializationReturns, MapDamageType } from './types';
 import {
     EnemyChangeFloorHooks,
     EnemyCombatHooks,
@@ -95,14 +95,34 @@ export function createFloorEnemyContext(
     const layer = map.eventLayer;
     const width = layer.width;
     const data = layer.getMapData();
+    const hasAmulet = (state.hero.items?.itemCount('amulet') ?? 0) > 0;
+    const lavaDmg = state.flags.getFieldValue<number>('lavaDamage') ?? 100;
     for (let i = 0; i < data.length; i++) {
         const num = data[i];
-        if (num <= 0 || state.tileStore.getType(num) !== TileType.Enemy) {
+        if (num <= 0) continue;
+        const x = i % width;
+        const y = Math.floor(i / width);
+        if (state.tileStore.getType(num) === TileType.Enemy) {
+            const enemy = state.enemyManager.createEnemy(num);
+            if (enemy) {
+                ctx.setEnemyAt({ x, y }, enemy);
+            }
             continue;
         }
-        const enemy = state.enemyManager.createEnemy(num);
-        if (!enemy) continue;
-        ctx.setEnemyAt({ x: i % width, y: Math.floor(i / width) }, enemy);
+        if (
+            !hasAmulet &&
+            lavaDmg > 0 &&
+            state.tileStore.numberToId(num) === 'lavaNet'
+        ) {
+            mapDamage.addMapDamage(
+                { x, y },
+                {
+                    damage: lavaDmg,
+                    type: MapDamageType.LavaNet,
+                    extra: { catch: new Set(), repulse: new Set() }
+                }
+            );
+        }
     }
     ctx.buildup();
     return ctx;

@@ -62,7 +62,8 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     //#region 特殊地形与推箱子
 
     /**
-     * 处理踩入负面地形（熔岩、血网、毒网、衰网、咒网），持有护符（`amulet`）时免疫
+     * 处理踩入负面地形（熔岩、毒网、衰网、咒网），持有护符（`amulet`）时免疫；
+     * 血网（`lavaNet`）已纳入 `MapDamage` 统一显伤、死区判定与扣血移除，不在此重复扣血
      */
     private handleNegativeTerrain(
         layer: IMapLayer,
@@ -73,7 +74,6 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         if (
             tileId !== 'lava' &&
             tileId !== 'blueLava' &&
-            tileId !== 'lavaNet' &&
             tileId !== 'poisonNet' &&
             tileId !== 'weakNet' &&
             tileId !== 'curseNet'
@@ -85,18 +85,11 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         const flags = this.state.flags;
         const heroAttr = this.state.hero.getModifiableAttribute();
 
-        if (
-            tileId === 'lava' ||
-            tileId === 'blueLava' ||
-            tileId === 'lavaNet'
-        ) {
+        if (tileId === 'lava' || tileId === 'blueLava') {
             const dmg = flags.getFieldValueDefaults<number>('lavaDamage', 100);
             if (dmg > 0) {
                 heroAttr.add('hp', -dmg);
                 this.state.emitTip(`经过危险地形，生命-${dmg}`);
-            }
-            if (tileId === 'lavaNet') {
-                layer.removeBlock(x, y);
             }
             return;
         }
@@ -309,7 +302,7 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
                 break;
             }
         }
-        if (bgLayer) {
+        if (bgLayer && bgLayer.visible) {
             const bgBlock = bgLayer.getBlock(x, y);
             const bgId =
                 bgBlock > 0

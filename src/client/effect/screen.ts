@@ -127,6 +127,12 @@ export class ScreenEffectController
 
     /** 是否启用闪屏与震动特效 */
     private effectsEnabled: boolean = true;
+    /** 当前幕布是否在切层时保持 */
+    private keepCurtain: boolean = false;
+
+    get curtainKeep(): boolean {
+        return this.keepCurtain;
+    }
 
     /** 当前幕布 RGBA 状态（用于平滑插值起点） */
     private curtainRgba: RgbaTuple = [0, 0, 0, 0];
@@ -252,9 +258,20 @@ export class ScreenEffectController
         this.tickFloorTransition(payload);
     }
 
-    setCurtain(color: string = '', time: number = 0): Promise<void> {
+    setCurtain(
+        color: string = '',
+        time: number = 0,
+        keep?: boolean
+    ): Promise<void> {
         this.stopCurtain();
         const parsed = parseRgbaColor(color);
+        const isClearing =
+            parsed !== null ? parsed[3] <= 0 : color.trim().length === 0;
+        if (isClearing) {
+            this.keepCurtain = false;
+        } else if (keep !== undefined) {
+            this.keepCurtain = keep;
+        }
 
         if (time <= 0 || !parsed) {
             if (parsed) {
@@ -412,6 +429,7 @@ export class ScreenEffectController
 
     reset(): void {
         this.stopCurtain();
+        this.keepCurtain = false;
         this.curtainRgba = [0, 0, 0, 0];
         this.curtainColor.value = '';
         this.stopFlash();
@@ -424,6 +442,7 @@ export class ScreenEffectController
     saveState(): IScreenEffectSave {
         return {
             curtainColor: this.curtainColor.value,
+            curtainKeep: this.keepCurtain,
             light: this.light.value
                 ? {
                       ...this.light.value,
@@ -440,7 +459,11 @@ export class ScreenEffectController
         this.stopFlash();
         this.stopVibrate();
         this.stopFloorTransition();
-        void this.setCurtain(save?.curtainColor ?? '', 0);
+        void this.setCurtain(
+            save?.curtainColor ?? '',
+            0,
+            Boolean(save?.curtainKeep)
+        );
         this.drawLight(save?.light ?? null);
     }
 

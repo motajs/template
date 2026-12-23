@@ -53,13 +53,15 @@ export const Book = defineComponent<BookProps>(props => {
         }
     );
 
-    // 按怪物图块数字去重，并按当前战斗伤害升序排序（可击杀优先，无法破防排在末尾）
+    // 按怪物图块数字与计算后属性去重（避免受光环或支援影响的同种怪被折叠），再按当前战斗伤害升序排序
     const enemies = computed<IEnemyView<IEnemyAttr>[]>(() => {
-        const viewMap = new Map<number, IEnemyView<IEnemyAttr>>();
+        const viewMap = new Map<string, IEnemyView<IEnemyAttr>>();
         for (const [, view] of ctx.value.iterateEnemy()) {
             const code = view.getBaseEnemy().code;
-            if (!viewMap.has(code)) {
-                viewMap.set(code, view);
+            const comp = view.getComputedEnemy();
+            const key = `${code}:${comp.getAttribute('hp')}:${comp.getAttribute('atk')}:${comp.getAttribute('def')}:${comp.getAttribute('guard').size}`;
+            if (!viewMap.has(key)) {
+                viewMap.set(key, view);
             }
         }
         const damageSystem = ctx.value.getDamageSystem();
@@ -73,10 +75,16 @@ export const Book = defineComponent<BookProps>(props => {
                 if (!Number.isFinite(db)) return -1;
                 return da - db;
             }
-            const hpDiff =
-                a.getComputedEnemy().getAttribute('hp') -
-                b.getComputedEnemy().getAttribute('hp');
+            const compA = a.getComputedEnemy();
+            const compB = b.getComputedEnemy();
+            const hpDiff = compA.getAttribute('hp') - compB.getAttribute('hp');
             if (hpDiff !== 0) return hpDiff;
+            const atkDiff =
+                compA.getAttribute('atk') - compB.getAttribute('atk');
+            if (atkDiff !== 0) return atkDiff;
+            const defDiff =
+                compA.getAttribute('def') - compB.getAttribute('def');
+            if (defDiff !== 0) return defDiff;
             return a.getBaseEnemy().code - b.getBaseEnemy().code;
         });
     });

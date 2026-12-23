@@ -570,7 +570,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         });
         key.implement('@ui/save-right', () => {
             const count = grid.value.count;
-            if (selected.value < count) {
+            if (selected.value < count - 1) {
                 selected.value++;
             } else {
                 selected.value = 0;

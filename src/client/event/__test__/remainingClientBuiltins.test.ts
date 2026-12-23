@@ -205,6 +205,7 @@ describe('remaining client audio and screen/viewport effect events', () => {
 
         const screenEffect: IScreenEffectController = {
             curtainColor: { value: '' } as never,
+            curtainKeep: false,
             flashColor: { value: '#ffffff' } as never,
             flashAlpha: { value: 0 } as never,
             vibrateOffsetX: { value: 0 } as never,

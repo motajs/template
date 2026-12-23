@@ -254,6 +254,8 @@ export interface ISetCurtainEventParam {
     readonly color?: string;
     /** 过渡时长（毫秒），默认 0 */
     readonly time?: number;
+    /** 是否在切换楼层时继续保持该幕布，默认 false */
+    readonly keep?: boolean;
     /** 是否在后台异步执行 */
     readonly async?: boolean;
 }

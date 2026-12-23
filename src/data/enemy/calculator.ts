@@ -13,6 +13,8 @@ export class MainDamageCalculator implements IDamageCalculator<
 > {
     /** 当前是否正在计算支援怪的伤害 */
     private inGuard: boolean = false;
+    /** 多只支援怪顺序结算时已累计的前置回合数 */
+    private guardExtraTurn: number = 0;
 
     calculate(
         handler: IReadonlyEnemyHandler<IEnemyAttr, IHeroAttr>
@@ -61,7 +63,7 @@ export class MainDamageCalculator implements IDamageCalculator<
         // 吸血
         const vampire = enemy.getSpecial<ISpecial9Value>(9);
         if (vampire) {
-            const value = (vampire.value.vampire / 100) * hp;
+            const value = Math.floor((vampire.value.vampire / 100) * hp);
             damage += value;
             // 如果吸血加到自身
             if (vampire.value.add) {
@@ -83,14 +85,15 @@ export class MainDamageCalculator implements IDamageCalculator<
 
         if (enemyPerDamage < 0) enemyPerDamage = 0;
 
-        let turn = Math.ceil(monHp / heroPerDamage);
+        let turn = Math.ceil(monHp / heroPerDamage) + this.guardExtraTurn;
 
         // 支援，当怪物被支援且不包含支援标记时执行，因为支援怪不能再被支援了
         const guards = enemy.getAttribute('guard');
         if (guards.size > 0 && !this.inGuard) {
             this.inGuard = true;
-            // 计算支援怪的伤害，同时把打支援怪花费的回合数加到当前怪物上，因为打支援怪的时候当前怪物也会打你
-            // 因此回合数需要加上打支援怪的回合数
+            this.guardExtraTurn = 0;
+            // 按顺序逐个结算支援怪：后续支援怪在前面支援怪被击杀期间也会持续攻击勇士，
+            // 最后把全部支援怪累计花费的回合数加到当前主怪上
             for (const view of guards) {
                 // 直接把 enemy 传过去，因此支援的 enemy 会吃到其原本所在位置的光环加成
                 const extraInfo = this.calculate({
@@ -100,9 +103,16 @@ export class MainDamageCalculator implements IDamageCalculator<
                     hero,
                     state: handler.state
                 });
-                turn += extraInfo.turn;
+                if (!Number.isFinite(extraInfo.damage)) {
+                    this.guardExtraTurn = 0;
+                    this.inGuard = false;
+                    return { damage: Infinity, turn: 0 };
+                }
+                this.guardExtraTurn = extraInfo.turn;
                 damage += extraInfo.damage;
             }
+            turn += this.guardExtraTurn;
+            this.guardExtraTurn = 0;
             this.inGuard = false;
         }
 
@@ -114,19 +124,19 @@ export class MainDamageCalculator implements IDamageCalculator<
         // 破甲
         const breakArmor = enemy.getSpecial<number>(5);
         if (breakArmor) {
-            damage += (breakArmor.value / 100) * def;
+            damage += Math.floor((breakArmor.value / 100) * def);
         }
 
         // 反击（沿用旧样板规则：按总回合数 turn 计算，1 回合击杀亦触发 1 次反击）
         const counterAttack = enemy.getSpecial<number>(6);
         if (counterAttack) {
-            damage += turn * ((counterAttack.value / 100) * atk);
+            damage += turn * Math.floor((counterAttack.value / 100) * atk);
         }
 
         // 净化
         const purify = enemy.getSpecial<number>(7);
         if (purify) {
-            damage += purify.value * mdef;
+            damage += Math.floor(purify.value * mdef);
         }
 
         damage += (turn - 1) * enemyPerDamage;

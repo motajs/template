@@ -1,3 +1,4 @@
+import { MapArea } from '@user/data-base';
 import {
     FaceDirection,
     ignoreReplay,
@@ -65,8 +66,21 @@ function rebuildMapsFromConfig(
 
     state.maps.compareWith(refMaps);
 
+    const areas = new Set<MapArea>();
     if (coreConfig.floorAreas.length > 0) {
-        state.maps.setArea(new Set([coreConfig.floorAreas]));
+        if (Array.isArray(coreConfig.floorAreas[0])) {
+            for (const entry of coreConfig.floorAreas) {
+                if (Array.isArray(entry) && entry.length > 0) {
+                    areas.add(entry);
+                }
+            }
+        } else {
+            areas.add(coreConfig.floorAreas as MapArea);
+        }
+    }
+
+    if (areas.size > 0) {
+        state.maps.setArea(areas);
         state.maps.useAutoActivitor(true);
         state.maps.activeArea(coreConfig.init.hero.floorId);
     } else {

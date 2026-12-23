@@ -178,6 +178,12 @@ export function checkCanFlyTo(
     if (!targetMap) {
         return { ok: false, reason: `目标楼层不存在：${targetFloorId}` };
     }
+    if (
+        typeof state.maps.isMapActive === 'function' &&
+        !state.maps.isMapActive(targetFloorId)
+    ) {
+        return { ok: false, reason: `无法飞往未激活楼层${targetMap.title}` };
+    }
     const attached = getMapAttachedData(targetMap);
     if (attached && !attached.canFlyTo) {
         return { ok: false, reason: `无法飞往${targetMap.title}` };
@@ -249,6 +255,12 @@ export function resolveFlyTargetPosition(
 export function getFlyableFloors(state: IStateSystem): [string, string][] {
     const result: [string, string][] = [];
     for (const floorId of state.maps.maps) {
+        if (
+            typeof state.maps.isMapActive === 'function' &&
+            !state.maps.isMapActive(floorId)
+        ) {
+            continue;
+        }
         const map = state.maps.getMap(floorId);
         if (!map) continue;
         const attached = getMapAttachedData(map);
@@ -296,6 +308,12 @@ export async function flyToFloor(
     const targetMap = state.maps.getMap(targetFloorId);
     if (!targetMap) {
         return { ok: false, reason: `目标楼层不存在：${targetFloorId}` };
+    }
+    if (
+        typeof state.maps.isMapActive === 'function' &&
+        !state.maps.isMapActive(targetFloorId)
+    ) {
+        return { ok: false, reason: `无法飞往未激活楼层${targetMap.title}` };
     }
 
     const [x, y] = resolveFlyTargetPosition(state, targetFloorId);

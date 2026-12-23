@@ -1,4 +1,4 @@
-import { IMapAreaInterval } from '@user/data-base';
+import { IMapAreaInterval, MapArea } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 
 //#region 数据端主配置
@@ -154,8 +154,8 @@ export interface ICoreStateCoreConfig {
     readonly levelChoose: ICoreStateLevelChooseConfig[];
     /** 经验升级配置表（可选） */
     readonly levelUp?: ICoreStateLevelUpEntry[];
-    /** 地图分区配置 */
-    readonly floorAreas: IMapAreaInterval[];
+    /** 地图分区配置（支持单分区的一维区间数组，或多分区时的二维区间数组） */
+    readonly floorAreas: (IMapAreaInterval | MapArea)[];
     /** 游戏数据配置 */
     readonly content: ICoreStateContentConfig;
     /** 游戏的初始状态数据 */

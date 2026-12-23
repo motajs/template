@@ -32,9 +32,12 @@ import { registerClientEvents, triggerGameLose } from './event';
 import { ClientLoaderHook, IClientLoaderHook } from './loader';
 import {
     attachReplayRewindController,
+    getEventAudioVolumes,
     GLOBAL_SETTINGS_KEY,
     initializeHotkey,
-    initializeSettings
+    initializeSettings,
+    resetEventAudioVolumes,
+    setEventAudioVolume
 } from './misc';
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { initializeClientHooks } from './hook';
@@ -175,19 +178,35 @@ export class MainClientPlugin implements IMainClientPlugin {
         state.addSaveableContent('screen-effect', this.screenEffect);
         state.addSaveableContent('viewport', this.viewportController);
         state.addSaveableContent('bgm', {
-            saveState: () => ({
-                bgm: state.bgmPlayer.playingBGM ?? null,
-                speed: state.bgmPlayer.getSpeed()
-            }),
+            saveState: () => {
+                const eventVol = getEventAudioVolumes(state);
+                return {
+                    bgm: state.bgmPlayer.playingBGM ?? null,
+                    speed: state.bgmPlayer.getSpeed(),
+                    eventBgmVolume: eventVol.bgm,
+                    eventSoundVolume: eventVol.sound
+                };
+            },
             loadState: (saved: {
                 readonly bgm?: string | null;
                 readonly speed?: number;
+                readonly eventBgmVolume?: number;
+                readonly eventSoundVolume?: number;
             }) => {
                 const speed =
                     typeof saved?.speed === 'number' && saved.speed > 0
                         ? saved.speed
                         : 1;
                 state.bgmPlayer.setSpeed(speed);
+                setEventAudioVolume(
+                    state,
+                    typeof saved?.eventBgmVolume === 'number'
+                        ? saved.eventBgmVolume
+                        : 1,
+                    typeof saved?.eventSoundVolume === 'number'
+                        ? saved.eventSoundVolume
+                        : 1
+                );
                 if (saved?.bgm) {
                     state.bgmPlayer.play(saved.bgm);
                 } else {
@@ -311,6 +330,7 @@ export class MainClientPlugin implements IMainClientPlugin {
                 this.imageOverlay.reset();
                 this.screenEffect.reset();
                 this.viewportController.reset();
+                resetEventAudioVolumes(state);
                 state.weather.clearWeather();
                 state.animationManager.stopAll();
                 clearTextboxQueue(state);

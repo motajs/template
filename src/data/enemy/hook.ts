@@ -1,6 +1,13 @@
-import { Hookable, HookController, IHookController } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    ITileLocator
+} from '@motajs/common';
 import {
     HeroMoveCode,
+    IFlagCommonField,
+    IFlagCommonFieldHooks,
     IGameMap,
     IHeroAttributeHooks,
     IHeroLocation,
@@ -24,6 +31,7 @@ import { ICoreState } from '@user/data-state';
 import {
     ICombatFlowHooks,
     IEnemyDamageInfo,
+    IMapDamageInfo,
     IPathfindingResult,
     IPathfindingSystem,
     IPathfindingSystemHooks
@@ -41,6 +49,7 @@ const mapDamageTypeString: Record<number, string> = {
     [MapDamageType.Layer]: '激光',
     [MapDamageType.Repulse]: '阻击',
     [MapDamageType.Zone]: '领域',
+    [MapDamageType.LavaNet]: '血网',
     [MapDamageType.Unknown]: '地图'
 };
 
@@ -104,26 +113,40 @@ export class EnemyMoveHooks
         const context = this.state.enemyContext;
         const mapDamage = context.getMapDamage();
         if (!mapDamage) return;
+        const map = this.state.maps.getMap(location.floorId);
+        const event = map?.eventLayer ?? null;
         const damage = mapDamage.getReducedDamage(location);
-        if (!damage) return;
-        this.forEachHook(hook => hook.onTriggerMapDamage?.(damage, location));
-        const hero = this.state.hero.getModifiableAttribute();
-        // 首先掉血（纯捕捉等 0 伤效果不弹出扣血提示）
-        if (damage.damage > 0) {
-            hero.add('hp', -damage.damage);
-            this.state.emitTip(
-                `玩家受到${mapDamageTypeString[damage.type]}伤害${damage.damage}点`
+        if (damage) {
+            this.forEachHook(hook =>
+                hook.onTriggerMapDamage?.(damage, location)
             );
+            const hero = this.state.hero.getModifiableAttribute();
+            // 首先掉血（纯捕捉等 0 伤效果不弹出扣血提示）
+            if (damage.damage > 0) {
+                hero.add('hp', -damage.damage);
+                this.state.emitTip(
+                    `玩家受到${mapDamageTypeString[damage.type]}伤害${damage.damage}点`
+                );
+            }
         }
+
+        // 未持有护符踩中血网后移除该血网图块（伤害已在上方通过 MapDamage 统一扣除）
+        if (event && (this.state.hero.items?.itemCount('amulet') ?? 0) <= 0) {
+            const tile = event.getBlock(location.x, location.y);
+            if (
+                tile > 0 &&
+                this.state.tileStore.numberToId(tile) === 'lavaNet'
+            ) {
+                event.removeBlock(location.x, location.y);
+            }
+        }
+
+        if (!damage) return;
 
         // 获取朝向处理工具，用于处理位移技能
         const handler = this.state.faceManager.get(FaceGroup.Dir8);
         if (!handler) return;
-        // 获取当前地图事件层
-        const map = this.state.maps.getMap(location.floorId);
-        if (!map) return;
-        const event = map.eventLayer;
-        if (!event) return;
+        if (!map || !event) return;
 
         const repulseMoves: Promise<unknown>[] = [];
 
@@ -350,14 +373,13 @@ export class EnemyCombatHooks
             this.state.flags.setFieldValue('curse', true);
         }
 
-        // 处理仇恨属性
+        // 处理仇恨属性：击杀仇恨怪先将当前仇恨折半，战后统一再累加本次仇恨增量
         const currHatred = this.state.flags.getOrInsert('currHatred', 0);
         if (info.handler.enemy.hasSpecial(15)) {
             currHatred.set(Math.floor(currHatred.get() / 2));
-        } else {
-            const hatred = this.state.flags.getFieldValueDefaults('hatred', 1);
-            currHatred.add(hatred);
         }
+        const hatred = this.state.flags.getFieldValueDefaults('hatred', 1);
+        currHatred.add(hatred);
 
         // 处理退化属性（攻防钳位不低于 0）
         const degrade = info.handler.enemy.getSpecial<ISpecial19Value>(19);
@@ -393,8 +415,141 @@ export class EnemyCombatHooks
 export class EnemyChangeFloorHooks implements IHeroLocationHooks {
     /** 当前绑定到事件层的钩子控制器 */
     private layerHook: IHookController<IMapLayerHooks> | null = null;
+    /** 当前楼层登记到 MapDamage 中的血网无来源伤害（键为 y * width + x） */
+    private readonly lavaNetDamages: Map<
+        number,
+        { locator: ITileLocator; info: IMapDamageInfo }
+    > = new Map();
+    /** 监听 lavaDamage 标志位变更的字段钩子 */
+    private lavaDamageFieldHook: IHookController<
+        IFlagCommonFieldHooks<number>
+    > | null = null;
 
-    constructor(readonly state: ICoreState) {}
+    constructor(readonly state: ICoreState) {
+        this.bindLavaNetReactiveHooks();
+    }
+
+    /**
+     * 监听护符道具与 lavaDamage 标志位变更，实时刷新当前楼层的血网地图伤害
+     */
+    private bindLavaNetReactiveHooks(): void {
+        if (this.state.hero.items) {
+            this.state.hero.items.addHook({
+                onItemCountChange: item => {
+                    if (this.state.tileStore.numberToId(item) === 'amulet') {
+                        this.refreshLavaNetDamages();
+                    }
+                }
+            });
+        }
+
+        const bindField = (field: IFlagCommonField<number>) => {
+            this.lavaDamageFieldHook?.unload();
+            this.lavaDamageFieldHook = field.addHook({
+                onSetValue: () => {
+                    this.refreshLavaNetDamages();
+                }
+            });
+        };
+
+        const existing = this.state.flags.getField<number>('lavaDamage');
+        if (existing) {
+            bindField(existing);
+        }
+
+        this.state.flags.addHook({
+            onClearFields: () => {
+                this.lavaDamageFieldHook?.unload();
+                this.lavaDamageFieldHook = null;
+                this.refreshLavaNetDamages();
+            },
+            onDeleteField: key => {
+                if (key !== 'lavaDamage') return;
+                this.lavaDamageFieldHook?.unload();
+                this.lavaDamageFieldHook = null;
+                this.refreshLavaNetDamages();
+            },
+            onInsertField: (key, field) => {
+                if (key !== 'lavaDamage') return;
+                bindField(field as IFlagCommonField<number>);
+                this.refreshLavaNetDamages();
+            }
+        });
+    }
+
+    /**
+     * 清空当前登记到 MapDamage 中的全部血网无来源伤害
+     */
+    private clearLavaNetDamages(): void {
+        const mapDamage = this.state.enemyContext.getMapDamage();
+        if (mapDamage) {
+            for (const entry of this.lavaNetDamages.values()) {
+                mapDamage.deleteMapDamage(entry.locator, entry.info);
+            }
+        }
+        this.lavaNetDamages.clear();
+    }
+
+    /**
+     * 同步事件层中单个坐标的血网地图伤害
+     * @param block 图块数字
+     * @param x 横坐标
+     * @param y 纵坐标
+     * @param width 图层宽度
+     */
+    private syncLavaNetBlock(
+        block: number,
+        x: number,
+        y: number,
+        width: number
+    ): void {
+        const mapDamage = this.state.enemyContext.getMapDamage();
+        if (!mapDamage) return;
+        const key = y * width + x;
+        const prev = this.lavaNetDamages.get(key);
+        if (prev) {
+            mapDamage.deleteMapDamage(prev.locator, prev.info);
+            this.lavaNetDamages.delete(key);
+        }
+        if (block <= 0) return;
+        if (this.state.tileStore.numberToId(block) !== 'lavaNet') return;
+        if ((this.state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
+        const dmg = this.state.flags.getFieldValue<number>('lavaDamage') ?? 100;
+        if (dmg <= 0) return;
+        const locator: ITileLocator = { x, y };
+        const info: IMapDamageInfo = {
+            damage: dmg,
+            type: MapDamageType.LavaNet,
+            extra: {
+                catch: new Set(),
+                repulse: new Set()
+            }
+        };
+        this.lavaNetDamages.set(key, { locator, info });
+        mapDamage.addMapDamage(locator, info);
+    }
+
+    /**
+     * 重新扫描当前楼层事件层并同步全部血网地图伤害
+     */
+    private refreshLavaNetDamages(): void {
+        this.clearLavaNetDamages();
+        const map = this.state.hero.location.map;
+        const layer = map?.eventLayer;
+        if (!map || !layer) return;
+        if ((this.state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
+        const data = layer.getMapData();
+        const width = layer.width;
+        const height = layer.height;
+        for (let y = 0; y < height; y++) {
+            const rowOffset = y * width;
+            for (let x = 0; x < width; x++) {
+                const block = data[rowOffset + x];
+                if (block <= 0) continue;
+                this.syncLavaNetBlock(block, x, y, width);
+            }
+        }
+    }
 
     /**
      * 处理重生属性
@@ -424,12 +579,18 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
     }
 
     /**
-     * 将事件层中单个坐标的图块同步到怪物上下文
+     * 将事件层中单个坐标的图块同步到怪物上下文与血网地图伤害
      * @param block 图块数字
      * @param x 横坐标
      * @param y 纵坐标
+     * @param width 图层宽度
      */
-    private syncBlock(block: number, x: number, y: number): void {
+    private syncBlock(
+        block: number,
+        x: number,
+        y: number,
+        width: number
+    ): void {
         const ctx = this.state.enemyContext;
         const enemy =
             block > 0 ? this.state.enemyManager.createEnemy(block) : null;
@@ -438,13 +599,16 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
         } else {
             ctx.deleteEnemy({ x, y });
         }
+        this.syncLavaNetBlock(block, x, y, width);
     }
 
     /**
-     * 将目标楼层的事件层怪物全量同步到怪物上下文并构建
+     * 将目标楼层的事件层怪物与血网全量同步到怪物上下文并构建
      * @param map 目标楼层地图
      */
     private syncMap(map: IGameMap): void {
+        // 先按旧尺寸清理血网登记，再调整上下文尺寸，避免索引错位残留
+        this.clearLavaNetDamages();
         const ctx = this.state.enemyContext;
         ctx.setFloor(map.floorId);
         ctx.resize(map.width, map.height);
@@ -466,6 +630,8 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
                 const enemy = this.state.enemyManager.createEnemy(block);
                 if (enemy) {
                     ctx.setEnemyAt({ x, y }, enemy);
+                } else {
+                    this.syncLavaNetBlock(block, x, y, width);
                 }
             }
         }
@@ -483,7 +649,7 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
                 this.syncMap(map);
             },
             onUpdateBlock: (block, x, y) => {
-                this.syncBlock(block, x, y);
+                this.syncBlock(block, x, y, layer.width);
                 this.state.enemyContext.buildup();
             },
             onUpdateArea: (x, y, width, height) => {
@@ -493,7 +659,12 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
                 const endY = Math.min(layer.height, y + height);
                 for (let cy = startY; cy < endY; cy++) {
                     for (let cx = startX; cx < endX; cx++) {
-                        this.syncBlock(layer.getBlock(cx, cy), cx, cy);
+                        this.syncBlock(
+                            layer.getBlock(cx, cy),
+                            cx,
+                            cy,
+                            layer.width
+                        );
                     }
                 }
                 this.state.enemyContext.buildup();
@@ -507,6 +678,7 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
             this.layerHook = null;
         }
         if (!map) {
+            this.clearLavaNetDamages();
             this.state.enemyContext.setFloor(undefined);
             this.state.enemyContext.clear();
             return;

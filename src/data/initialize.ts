@@ -1,6 +1,7 @@
 import {
     Dir4FaceHandler,
     Dir8FaceHandler,
+    EventTrigger,
     FaceDirection,
     FaceGroup,
     FunctionGameEvent,
@@ -39,6 +40,7 @@ import {
 import { IDataMainPlugin } from './types';
 import { initializeHooks, initializeLoaderHooks } from './hook';
 import { CoreStateReseter, ICoreStateReseter } from './misc';
+import { getMapAttachedData } from './map';
 import { MAIN_DATA_PLUGIN_ID } from './constant';
 import { isNil } from 'lodash-es';
 
@@ -77,6 +79,69 @@ export class MainDataPlugin implements IDataMainPlugin {
         // 寻路初始化
         const predicate = new PathPassPredicateImpl(state);
         state.pathfinding.finder.usePassPredicate(predicate);
+        // 瞬移回退策略：返回 true 时回退为逐步行走，返回 false 时执行瞬移
+        state.pathfinding.useFallbackPolicy(steps => {
+            if (steps.length <= 1) return true;
+            const map = state.hero.location.map;
+            const layer = map?.eventLayer;
+            if (!map || !layer) return true;
+
+            if (
+                state.flags.getFieldValueDefaults('cannotMoveDirectly', false)
+            ) {
+                return true;
+            }
+            const attached = getMapAttachedData(map);
+            if (attached && attached.cannotMoveDirectly) {
+                return true;
+            }
+
+            // 防止中毒状态下瞬移直接致死
+            const poison = state.flags.getFieldValueDefaults('poison', 0);
+            if (poison > 0) {
+                const hp = state.hero.attribute.getFinalAttribute('hp');
+                if (steps.length * poison >= hp) return true;
+            }
+
+            const triggers: EventTrigger[] = [
+                EventTrigger.OnEnter,
+                EventTrigger.OnTouch,
+                EventTrigger.OnLeave
+            ];
+            const events = state.eventSystem;
+
+            const mapDamage = state.enemyContext.getMapDamage();
+            // 校验路径上的每个中间格与终点格：存在图块、事件、冰面或地图伤害时回退逐步行走，避免瞬移跳过交互
+            for (let i = 0; i < steps.length; i++) {
+                const { x, y } = steps[i].to;
+                if (layer.getBlock(x, y) !== 0) return true;
+
+                const ev = triggers.some(
+                    v => events.collectEvent(layer, v, x, y).length > 0
+                );
+                if (ev) {
+                    return true;
+                }
+                const reduced = mapDamage?.getReducedDamage({ x, y });
+                if (
+                    reduced &&
+                    (reduced.damage > 0 ||
+                        reduced.extra.catch.size > 0 ||
+                        reduced.extra.repulse.size > 0)
+                ) {
+                    return true;
+                }
+                for (const other of map.layerList) {
+                    if (other === layer || !other.visible) continue;
+                    const bgNum = other.getBlock(x, y);
+                    if (bgNum <= 0) continue;
+                    if (state.tileStore.numberToId(bgNum) === 'ski') {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
         // 初始状态下勇士不在任何楼层，切换楼层后再具体设置
         state.pathfinding.finder.useMapLayer(null);
 

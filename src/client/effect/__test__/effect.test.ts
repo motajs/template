@@ -1,7 +1,8 @@
 // 测试画面特效控制器（幕布、闪屏、震屏）与地图视口控制器及对应事件内建函数
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
 import { IMapRenderer } from '@user/client-base';
+import { IClientCore } from '@user/client-modules';
 import { EventTrigger, GameEventStore } from '@user/data-common';
 import { IStateBase } from '@user/data-base';
 import {
@@ -21,6 +22,13 @@ import {
     EventSetViewport,
     EventVibrate
 } from '../../event/effect';
+import {
+    getEventAudioVolumes,
+    resetEventAudioVolumes,
+    setEventAudioVolume,
+    SETTING_BGM_VOLUME,
+    SETTING_SOUND_VOLUME
+} from '../../misc/audioVolume';
 import { EventStopAsync, EventWaitAsync } from '../../../data/event/event';
 
 function createMockExcitation(): IExcitation<number> {
@@ -278,5 +286,69 @@ describe('MapViewportEventController and client effect built-ins', () => {
 
         screenEffect.destroy();
         viewport.destroy();
+    });
+
+    // 验证 setCurtain 的 keep 跨层标志位持久化和清空逻辑
+    it('persists curtainKeep across save/load and clears it on empty color or reset', async () => {
+        const excitation = createMockExcitation();
+        const effect = new ScreenEffectController(excitation);
+
+        await effect.setCurtain('rgba(0, 0, 0, 0.5)', 0, true);
+        expect(effect.curtainKeep).toBe(true);
+        const saved = effect.saveState();
+        expect(saved.curtainKeep).toBe(true);
+
+        const restored = new ScreenEffectController(excitation);
+        restored.loadState(saved);
+        expect(restored.curtainKeep).toBe(true);
+        expect(restored.curtainColor.value).toBe('rgba(0, 0, 0, 0.5)');
+
+        await restored.setCurtain('', 0, true);
+        expect(restored.curtainKeep).toBe(false);
+
+        await restored.setCurtain('#112233', 0, true);
+        restored.reset();
+        expect(restored.curtainKeep).toBe(false);
+
+        effect.destroy();
+        restored.destroy();
+    });
+
+    // 验证事件相对音量与用户设置音量相乘生效且不覆盖用户设置
+    it('multiplies event audio volume with user setting volume without mutating user settings', () => {
+        const bgmSetVolume = vi.fn();
+        const soundSetVolume = vi.fn();
+        const userBgmSet = vi.fn();
+        const userSoundSet = vi.fn();
+
+        const mockClient = {
+            bgmPlayer: { setVolume: bgmSetVolume },
+            soundPlayer: { setVolume: soundSetVolume },
+            mainSettings: {
+                getSetting: (id: string) => {
+                    if (id === SETTING_BGM_VOLUME) {
+                        return { getValue: () => 0.8, setValue: userBgmSet };
+                    }
+                    if (id === SETTING_SOUND_VOLUME) {
+                        return { getValue: () => 0.5, setValue: userSoundSet };
+                    }
+                    return null;
+                }
+            }
+        } as unknown as IClientCore;
+
+        setEventAudioVolume(mockClient, 0.5, 0.4, 200);
+        expect(bgmSetVolume).toHaveBeenLastCalledWith(0.4, 200);
+        expect(soundSetVolume).toHaveBeenLastCalledWith(0.2, 200);
+        expect(userBgmSet).not.toHaveBeenCalled();
+        expect(userSoundSet).not.toHaveBeenCalled();
+        expect(getEventAudioVolumes(mockClient)).toEqual({
+            bgm: 0.5,
+            sound: 0.4
+        });
+
+        resetEventAudioVolumes(mockClient);
+        expect(bgmSetVolume).toHaveBeenLastCalledWith(0.8, undefined);
+        expect(soundSetVolume).toHaveBeenLastCalledWith(0.5, undefined);
     });
 });

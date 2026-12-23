@@ -49,7 +49,12 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
-import { pickNextItem, turnHeroDirection } from '@/data/hero';
+import {
+    equipWithEvents,
+    pickNextItem,
+    turnHeroDirection,
+    unequipWithEvents
+} from '@/data/hero';
 import {
     rewindReplay,
     stepReplayForward,
@@ -58,7 +63,7 @@ import {
     stopReplay,
     toggleReplayPlayPause
 } from '../misc';
-import { clearTextboxQueue, hasActiveTextbox } from './textbox';
+import { hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
@@ -66,11 +71,10 @@ import { ToolBoxUI } from './toolbox';
 import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
 import { openFlyUI, openViewMap } from './viewmap';
 import { openQuickShop } from '../plugin/shop';
-import { openReplay, openSettings } from './menu';
+import { openReplay, openSettings, returnToGameTitle } from './menu';
 import { openStatistics } from './statistics';
 import { getConfirm } from './choices';
 import { ImageOverlayLayer } from './imageOverlay';
-import { GameTitleUI } from './title';
 
 /** 菜单弹窗定位 */
 const MENU_LOC: ElementLocator = [
@@ -471,18 +475,20 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const y = Math.floor((ev.offsetY + offsetY) / CELL_HEIGHT);
         const map = state.hero.location.map;
         if (!map) return;
-        const attached = getMapAttachedData(map);
-        if (attached && attached.cannotMoveDirectly) {
-            state.emitTip('当前楼层禁止点击寻路！');
-            return;
-        }
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
         if (keyMoveController && !keyMoveController.done) {
             await keyMoveController.stop();
         }
         await state.pathfinding.interrupt();
         if (isActionLocked()) return;
-        if (state.flags.getFieldValueDefaults('enableTeleport', true)) {
+        const attached = getMapAttachedData(map);
+        const forbidTeleport =
+            Boolean(attached?.cannotMoveDirectly) ||
+            state.flags.getFieldValueDefaults('cannotMoveDirectly', false);
+        if (
+            !forbidTeleport &&
+            state.flags.getFieldValueDefaults('enableTeleport', true)
+        ) {
             state.pathfinding.teleportTo({ x, y });
             return;
         }
@@ -501,7 +507,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@game/turn', turnHero);
     key.implement('@game/undo', () => void undoAutosave());
     key.implement('@game/redo', () => void redoAutosave());
-    const handleQuickEquip = () => {
+    const handleQuickEquip = async () => {
         if (state.hero.location.mover.moving || isActionLocked()) return;
         const holding = state.hotkey.system.holding;
         let digitIndex = -1;
@@ -534,12 +540,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
 
-        // 先卸下与目标套装不同的槽位，再从背包匹配对应装备穿上
+        // 先卸下与目标套装不同的槽位，再从背包匹配对应装备穿上（统一触发穿脱事件）
         const beforeEquips = state.hero.equip.getEquips();
         for (let slot = 0; slot < existing.length; slot++) {
             const cur = beforeEquips[slot];
             if (cur && cur.item.num !== existing[slot]) {
-                state.hero.equip.unequip(slot);
+                await unequipWithEvents(state, slot, false);
             }
         }
         const afterUnequip = state.hero.equip.getEquips();
@@ -553,7 +559,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 c => !state.hero.equip.equipped(c.uid)
             );
             if (candidate) {
-                state.hero.equip.equip(candidate.uid, slot);
+                await equipWithEvents(state, candidate.uid, slot, true, false);
             }
         }
         state.soundPlayer.play('equip.opus');
@@ -574,7 +580,9 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         void pickNextItem(state);
     });
-    key.implement('@game/quick-equip', handleQuickEquip);
+    key.implement('@game/quick-equip', () => {
+        void handleQuickEquip();
+    });
     key.implement('@game/debug-pass', toggleDebugPass);
 
     key.implement('@ui/book', () => {
@@ -637,17 +645,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             CONFIRM_ANC
         );
         if (confirm) {
-            await state.eventSystem.abortAll();
-            clearTextboxQueue(state);
-            state.animationManager.stopAll();
-            state.heroRenderer.stopAnimate();
-            screenEffect?.reset();
-            viewportController?.reset();
-            imageOverlay?.reset();
-            state.replaySystem.releaseSandbox();
-            state.mainUIController.closeAll();
-            state.sceneController.closeAll();
-            state.sceneController.open(GameTitleUI, {});
+            await returnToGameTitle(state);
         }
     });
 

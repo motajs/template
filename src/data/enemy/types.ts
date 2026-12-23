@@ -11,7 +11,9 @@ export const enum MapDamageType {
     /** 阻击伤害 */
     Repulse,
     /** 夹击伤害 */
-    Between
+    Between,
+    /** 血网伤害 */
+    LavaNet
 }
 
 export interface IMapDamageTriggerHooks extends IHookBase {

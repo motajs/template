@@ -17,6 +17,7 @@ import {
     TileType
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
+import { getMapAttachedData } from '@/data/map';
 import {
     CENTER_LOC,
     FULL_LOC,
@@ -412,6 +413,8 @@ export function calculateStatistics(state: ICoreState): StatisticsData {
     };
 
     for (const [floorId, map] of state.maps.iterateAllMaps()) {
+        const attached = getMapAttachedData(map);
+        if (attached?.cannotViewMap) continue;
         floorTitles.set(floorId, map.title);
         const one = calculateStatisticsOne(state, floorId);
         floors.set(floorId, one);

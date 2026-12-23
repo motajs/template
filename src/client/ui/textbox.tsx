@@ -19,6 +19,10 @@ export interface IShowTextboxOptions extends TextboxProps {
     hideBackground?: boolean;
     /** 打字结束后自动关闭延时（毫秒），不填或小于等于 0 时需手动确认关闭 */
     autoCloseTime?: number;
+    /** 打字机逐字间隔（毫秒），默认 0 表示立即显示 */
+    interval?: number;
+    /** 边框颜色别名（透传至 Textbox 的 `strokeColor`） */
+    borderColor?: CanvasStyle;
 }
 
 interface TextboxMaskProps extends IGameUIPropsBase, DefaultProps {
@@ -172,6 +176,8 @@ function openModalTextbox(
         code: explicitCode,
         hideBackground,
         autoCloseTime,
+        interval,
+        borderColor,
         loc,
         anc,
         ...rest
@@ -191,7 +197,7 @@ function openModalTextbox(
             new TextContentTyper({
                 font: DEFAULT_BODY_FONT,
                 fillStyle: '#ffffff',
-                interval: 0,
+                interval: interval ?? 0,
                 materials: state.materials
             })
     );
@@ -204,6 +210,7 @@ function openModalTextbox(
         padding: 12,
         materials: state.materials,
         ...rest,
+        strokeColor: rest.strokeColor ?? borderColor,
         loc: loc ?? DEFAULT_BOX_LOC,
         anc: anc ?? DEFAULT_BOX_ANC,
         typer

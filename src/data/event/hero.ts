@@ -1,6 +1,7 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
+import { equipWithEvents, unequipWithEvents } from '../hero/equip';
 import {
     IChangeFloorEventParam,
     IChangePosEventParam,
@@ -24,6 +25,9 @@ export class EventMoveHero implements BuiltInFunction<
         const mover = env.state.hero.location.mover;
         if (mover.moving) return;
 
+        const prevIgnore = mover.getConfig().ignoreTerrain;
+        const ignoreTerrain = param.ignoreTerrain ?? true;
+        mover.config({ ignoreTerrain });
         env.state.replaySystem.disable();
         if (!isNil(param.time)) {
             mover.speed(param.time);
@@ -31,11 +35,13 @@ export class EventMoveHero implements BuiltInFunction<
         mover.push([...param.steps]);
         const controller = mover.start();
         if (!controller) {
+            mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
             return;
         }
 
         const task = controller.onEnd.then(() => {
+            mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
         });
 
@@ -79,6 +85,9 @@ export class EventJumpHero implements BuiltInFunction<
         const mover = env.state.hero.location.mover;
         if (mover.moving) return;
 
+        const prevIgnore = mover.getConfig().ignoreTerrain;
+        const ignoreTerrain = param.ignoreTerrain ?? true;
+        mover.config({ ignoreTerrain });
         env.state.replaySystem.disable();
         if (!isNil(param.time)) {
             mover.speed(param.time);
@@ -86,11 +95,13 @@ export class EventJumpHero implements BuiltInFunction<
         mover.jump(param.x, param.y, param.rel ?? false);
         const controller = mover.start();
         if (!controller) {
+            mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
             return;
         }
 
         const task = controller.onEnd.then(() => {
+            mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
         });
 
@@ -164,7 +175,7 @@ export class EventLoadEquip implements BuiltInFunction<
 > {
     name: string = 'loadEquip';
 
-    func(param: ILoadEquipEventParam, env: IBlockEventEnv) {
+    async func(param: ILoadEquipEventParam, env: IBlockEventEnv) {
         let uid = param.uid;
         if (isNil(uid) && !isNil(param.item)) {
             const list = env.state.hero.items.equipment.instancesOf(param.item);
@@ -173,14 +184,15 @@ export class EventLoadEquip implements BuiltInFunction<
             }
         }
         if (isNil(uid)) return undefined;
-        env.state.replaySystem.disable();
-        const result = env.state.hero.equip.equip(
+        const { unloadedUid } = await equipWithEvents(
+            env.state,
             uid,
             param.slot,
-            param.autoUnload ?? true
+            param.autoUnload ?? true,
+            true,
+            env.system
         );
-        env.state.replaySystem.revert();
-        return result;
+        return unloadedUid;
     }
 }
 
@@ -190,10 +202,7 @@ export class EventUnloadEquip implements BuiltInFunction<
 > {
     name: string = 'unloadEquip';
 
-    func(param: IUnloadEquipEventParam, env: IBlockEventEnv) {
-        env.state.replaySystem.disable();
-        const result = env.state.hero.equip.unequip(param.slot);
-        env.state.replaySystem.revert();
-        return result;
+    async func(param: IUnloadEquipEventParam, env: IBlockEventEnv) {
+        return unequipWithEvents(env.state, param.slot, true, env.system);
     }
 }

@@ -1,6 +1,6 @@
 import { ElementLocator, Font } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, ref } from 'vue';
+import { computed, defineComponent, ref, watch } from 'vue';
 import { Background } from '../../../packages-user/client-base/src/components/background';
 import {
     Input,
@@ -113,7 +113,15 @@ export const InputBox = defineComponent<
     keyof InputBoxEmits
 >((props, { attrs, emit }) => {
     const contentHeight = ref(0);
-    const value = ref('');
+    const value = ref(props.input?.value ?? '');
+    watch(
+        () => props.input?.value,
+        next => {
+            if (next !== undefined) {
+                value.value = next;
+            }
+        }
+    );
     const selected = ref(false);
     const yesSize = ref<[number, number]>([0, 0]);
     const noSize = ref<[number, number]>([0, 0]);

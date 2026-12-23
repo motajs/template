@@ -12,6 +12,8 @@ import {
     MAP_WIDTH,
     STATUS_BAR_WIDTH
 } from '../uiConstant';
+import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
+import { IMainClientPlugin } from '../initialize';
 
 export const enum WaitInputType {
     /** 超时结束 */
@@ -84,8 +86,15 @@ export const WaitInputMask = defineComponent<IWaitInputMaskProps>(props => {
         let gx = -1;
         let gy = -1;
         if (inMapArea) {
-            gx = Math.floor(relX / CELL_WIDTH);
-            gy = Math.floor(relY / CELL_HEIGHT);
+            const clientCore = props.state as Partial<IClientCore>;
+            const mainPlugin = clientCore.getClientPlugin?.<IMainClientPlugin>(
+                MAIN_CLIENT_PLUGIN_ID
+            );
+            const viewport = mainPlugin?.plugin.viewportController;
+            const offsetX = viewport ? viewport.offsetX : 0;
+            const offsetY = viewport ? viewport.offsetY : 0;
+            gx = Math.floor((relX + offsetX) / CELL_WIDTH);
+            gy = Math.floor((relY + offsetY) / CELL_HEIGHT);
         }
         complete({
             type: WaitInputType.Click,

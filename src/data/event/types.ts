@@ -190,6 +190,8 @@ export interface IMoveHeroEventParam {
     readonly steps: readonly ObjectMoveStep[];
     /** 可选每步移动时长（毫秒） */
     readonly time?: number;
+    /** 是否忽略地形与事件强制移动，默认为 true；设为 false 时按普通移动校验通行并触发事件 */
+    readonly ignoreTerrain?: boolean;
     /** 是否在后台异步执行 */
     readonly async?: boolean;
 }
@@ -208,6 +210,8 @@ export interface IJumpHeroEventParam {
     readonly rel?: boolean;
     /** 可选跳跃时长（毫秒） */
     readonly time?: number;
+    /** 是否忽略地形与事件强制跳跃，默认为 true */
+    readonly ignoreTerrain?: boolean;
     /** 是否在后台异步执行 */
     readonly async?: boolean;
 }

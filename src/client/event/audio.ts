@@ -2,6 +2,7 @@ import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import { clamp, isNil } from 'lodash-es';
+import { setEventAudioVolume } from '../misc/audioVolume';
 import {
     AudioVolumeTarget,
     IFreeBgmEventParam,
@@ -141,17 +142,17 @@ export class EventSetVolume implements BuiltInFunction<
     func(param: ISetVolumeEventParam) {
         const volume = clamp(param.volume, 0, 1);
         const target = param.target ?? AudioVolumeTarget.All;
-        if (
+        const setBgm =
             target === AudioVolumeTarget.All ||
-            target === AudioVolumeTarget.Bgm
-        ) {
-            this.state.bgmPlayer.setVolume(volume, param.time);
-        }
-        if (
+            target === AudioVolumeTarget.Bgm;
+        const setSound =
             target === AudioVolumeTarget.All ||
-            target === AudioVolumeTarget.Sound
-        ) {
-            this.state.soundPlayer.setVolume(volume, param.time);
-        }
+            target === AudioVolumeTarget.Sound;
+        setEventAudioVolume(
+            this.state,
+            setBgm ? volume : void 0,
+            setSound ? volume : void 0,
+            param.time
+        );
     }
 }

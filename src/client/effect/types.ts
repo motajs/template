@@ -40,6 +40,8 @@ export interface IScreenLightConfig {
 export interface IScreenEffectSave {
     /** 当前幕布颜色字符串 */
     readonly curtainColor: string;
+    /** 幕布是否在切层时继续保持 */
+    readonly curtainKeep?: boolean;
     /** 当前灯光视野遮罩配置 */
     readonly light: IScreenLightConfig | null;
 }
@@ -47,6 +49,8 @@ export interface IScreenEffectSave {
 export interface IScreenEffectController extends ISaveableContent<IScreenEffectSave> {
     /** 当前幕布颜色（CSS 颜色字符串，空字符串表示隐藏幕布） */
     readonly curtainColor: Ref<string>;
+    /** 当前幕布是否在切层时继续保持 */
+    readonly curtainKeep: boolean;
     /** 当前闪屏颜色 */
     readonly flashColor: Ref<string>;
     /** 当前闪屏不透明度（0 到 1） */
@@ -83,8 +87,9 @@ export interface IScreenEffectController extends ISaveableContent<IScreenEffectS
      * 设置画面色调幕布，支持按指定时长平滑过渡
      * @param color 幕布颜色（CSS 颜色字符串，如 `'rgba(0, 0, 0, 0.5)'`、`'#000000'`，空字符串或 `'transparent'` 表示清除幕布）
      * @param time 过渡时长（毫秒），默认 0 表示立即生效
+     * @param keep 是否在切换楼层时继续保持该幕布（空串或透明会自动清除保持态）
      */
-    setCurtain(color?: string, time?: number): Promise<void>;
+    setCurtain(color?: string, time?: number, keep?: boolean): Promise<void>;
 
     /**
      * 立即中止当前进行中的幕布过渡动画

@@ -4,6 +4,7 @@ import { defineComponent, nextTick } from 'vue';
 import {
     emitVirtualKey,
     getVirtualKeyOnce,
+    IClientBase,
     IGameUIPropsBase,
     useKey
 } from '@user/client-base';
@@ -22,6 +23,10 @@ import { selectExistSave } from './save';
 import { openViewMap } from './viewmap';
 import { SettingPageUI } from './setting';
 import { GameTitleUI } from './title';
+import { clearTextboxQueue } from './textbox';
+import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
+import { IMainClientPlugin } from '../initialize';
+import { IClientCore } from '@user/client-modules';
 import {
     downloadAllSaves,
     downloadCurrentReplay,
@@ -67,6 +72,29 @@ const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
 const VIRTUAL_KEY_LOC: ElementLocator = [12, HALF_HEIGHT, MAIN_WIDTH - 24, 140];
 /** 虚拟键盘面板的锚点 */
 const VIRTUAL_KEY_ANC: ElementAnchor = [0, 0.5];
+
+/**
+ * 统一执行完整清场并返回标题场景（中止事件、清理对话框队列/动画/特效/视口/天气与录像沙箱）
+ * @param state 客户端主状态对象
+ */
+export async function returnToGameTitle(state: IClientBase): Promise<void> {
+    await state.eventSystem.abortAll();
+    clearTextboxQueue(state);
+    state.animationManager.stopAll();
+    state.heroRenderer.stopAnimate();
+    const core = state as Partial<IClientCore>;
+    const mainPlugin = core.getClientPlugin?.<IMainClientPlugin>(
+        MAIN_CLIENT_PLUGIN_ID
+    );
+    mainPlugin?.plugin.screenEffect.reset();
+    mainPlugin?.plugin.viewportController.reset();
+    mainPlugin?.plugin.imageOverlay.reset();
+    core.weather?.clearWeather();
+    state.replaySystem.releaseSandbox();
+    state.mainUIController.closeAll();
+    state.sceneController.closeAll();
+    state.sceneController.open(GameTitleUI, {});
+}
 
 export interface MainSettingsProps
     extends
@@ -162,9 +190,7 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                     CONFIRM_ANC
                 );
                 if (confirm) {
-                    props.controller.closeAll();
-                    props.state.sceneController.closeAll();
-                    props.state.sceneController.open(GameTitleUI, {});
+                    await returnToGameTitle(props.state);
                 }
                 break;
             }

@@ -95,9 +95,11 @@ export class PathfindingSystem
         const result: IPathfindingController = { controller, path };
         this.current = result;
 
-        controller.onEnd.then(() => {
-            this.forEachHook(hook => hook.onAfterTeleportTo?.(path, this));
-        });
+        if (teleport) {
+            controller.onEnd.then(() => {
+                this.forEachHook(hook => hook.onAfterTeleportTo?.(path, this));
+            });
+        }
 
         return result;
     }

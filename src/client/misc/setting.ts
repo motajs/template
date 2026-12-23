@@ -16,17 +16,28 @@ import { HotkeySettingsUI } from '../ui/hotkey';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
 import { setReplayRewindMaxSize } from './replayRewind';
+import {
+    applyEffectiveBgmVolume,
+    applyEffectiveSoundVolume,
+    SETTING_BGM_VOLUME,
+    SETTING_SOUND_VOLUME
+} from './audioVolume';
 
 /** 全局设置项持久化键名 */
 export const GLOBAL_SETTINGS_KEY = '@system/settings';
 /** 背景音乐开关设置项 id */
 export const SETTING_BGM_ENABLED = 'audio.bgmEnabled';
-/** 背景音乐音量设置项 id */
-export const SETTING_BGM_VOLUME = 'audio.bgmVolume';
 /** 音效开关设置项 id */
 export const SETTING_SOUND_ENABLED = 'audio.soundEnabled';
-/** 音效音量设置项 id */
-export const SETTING_SOUND_VOLUME = 'audio.soundVolume';
+export {
+    applyEffectiveBgmVolume,
+    applyEffectiveSoundVolume,
+    getEventAudioVolumes,
+    resetEventAudioVolumes,
+    setEventAudioVolume,
+    SETTING_BGM_VOLUME,
+    SETTING_SOUND_VOLUME
+} from './audioVolume';
 /** 渲染分频设置项 id */
 export const SETTING_RENDER_DIVIDER = 'display.divider';
 /** 地图显示怪物伤害开关设置项 id */
@@ -37,6 +48,8 @@ export const SETTING_DISPLAY_CRITICAL = 'display.critical';
 export const SETTING_DISPLAY_EXTRA_DAMAGE = 'display.extraDamage';
 /** 地图显示宝石血瓶装备属性加成开关设置项 id */
 export const SETTING_DISPLAY_ITEM_DETAIL = 'display.itemDetail';
+/** 怪物手册防御减伤按楼层倍率计算开关设置项 id */
+export const SETTING_DEF_DAMAGE_BY_RATIO = 'display.defDamageByRatio';
 /** 切层过渡动画时长设置项 id */
 export const SETTING_FLOOR_CHANGE_TIME = 'display.floorChangeTime';
 /** 抗锯齿开关设置项 id */
@@ -142,8 +155,8 @@ export function initializeSettings(state: IClientCore): void {
         defaultValue: 1
     });
     bgmVolume.addHook({
-        onUpdateValue: value => {
-            state.bgmPlayer.setVolume(value);
+        onUpdateValue: () => {
+            applyEffectiveBgmVolume(state);
             persistSettings(state);
         }
     });
@@ -171,8 +184,8 @@ export function initializeSettings(state: IClientCore): void {
         defaultValue: 1
     });
     soundVolume.addHook({
-        onUpdateValue: value => {
-            state.soundPlayer.setVolume(value);
+        onUpdateValue: () => {
+            applyEffectiveSoundVolume(state);
             persistSettings(state);
         }
     });
@@ -359,6 +372,19 @@ export function initializeSettings(state: IClientCore): void {
         }
     });
 
+    const defDamageByRatio = defineBooleanSetting({
+        id: SETTING_DEF_DAMAGE_BY_RATIO,
+        name: '手册按楼层倍率算防',
+        description:
+            '开启后怪物手册按当前楼层倍率计算防御减伤（ratio 防）；关闭则固定按 1 防计算',
+        defaultValue: false
+    });
+    defDamageByRatio.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
     //#endregion
 
     //#region 系统设置
@@ -417,7 +443,8 @@ export function initializeSettings(state: IClientCore): void {
         displayEnemyDamage,
         displayCritical,
         displayExtraDamage,
-        displayItemDetail
+        displayItemDetail,
+        defDamageByRatio
     ]);
     settings.setGroup('system', '系统设置', [autosaveLimit, routeFolding]);
 }

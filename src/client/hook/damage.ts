@@ -86,7 +86,8 @@ const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'enableNegativeDamage',
     'betweenDamageMax',
     'currHatred',
-    'curse'
+    'curse',
+    'lavaDamage'
 ]);
 
 /**

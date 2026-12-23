@@ -14,7 +14,7 @@ import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { IGameUIPropsBase } from '@user/client-base';
-import { executeEventById } from '@/data/hero';
+import { equipWithEvents, unequipWithEvents } from '@/data/hero';
 import { resolveItemText } from '@/data/misc';
 import { ToolBoxUI } from './toolbox';
 
@@ -257,45 +257,19 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     /** 穿戴装备到指定槽位并执行可能的穿戴事件与音效 */
     const doEquip = (uid: number, slot: number) => {
-        const prevUid = hero.equip.getEquipped(slot);
-        const prevItem = isNil(prevUid)
-            ? null
-            : hero.items.equipment.get(prevUid);
-        const nextItem = hero.items.equipment.get(uid);
-        hero.equip.equip(uid, slot, true);
-        if (hero.equip.getEquipped(slot) !== uid) return;
-        props.state.soundPlayer.play('equip.opus');
-        if (
-            prevItem &&
-            prevItem.uid !== uid &&
-            typeof prevItem.item.equip?.unloadEvent === 'string' &&
-            prevItem.item.equip.unloadEvent
-        ) {
-            void executeEventById(props.state, prevItem.item.equip.unloadEvent);
-        }
-        if (
-            nextItem &&
-            typeof nextItem.item.equip?.loadEvent === 'string' &&
-            nextItem.item.equip.loadEvent
-        ) {
-            void executeEventById(props.state, nextItem.item.equip.loadEvent);
-        }
+        equipWithEvents(props.state, uid, slot, true, false).then(res => {
+            if (res.equipped) {
+                props.state.soundPlayer.play('equip.opus');
+            }
+        });
     };
 
     /** 卸下指定槽位的装备并执行可能的卸下事件与音效 */
     const doUnequip = (slot: number) => {
         const uid = hero.equip.getEquipped(slot);
         if (isNil(uid)) return;
-        const item = hero.items.equipment.get(uid);
-        hero.equip.unequip(slot);
         props.state.soundPlayer.play('equip.opus');
-        if (
-            item &&
-            typeof item.item.equip?.unloadEvent === 'string' &&
-            item.item.equip.unloadEvent
-        ) {
-            void executeEventById(props.state, item.item.equip.unloadEvent);
-        }
+        unequipWithEvents(props.state, slot, false);
     };
 
     // 释放指针：未越过阈值视为点击选中（再次点击穿戴或卸下）；越过阈值则按来源执行穿脱
