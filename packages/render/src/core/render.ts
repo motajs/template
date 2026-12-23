@@ -135,8 +135,8 @@ export class MotaRenderer
         this.target = new MotaOffscreenCanvas2D(config.alpha ?? true, canvas);
         this.size(config.width, config.height);
         this.target.setAntiAliasing(false);
-        if (config.excitaion) {
-            this.excitation = config.excitaion;
+        if (config.excitation) {
+            this.excitation = config.excitation;
         } else {
             this.excitation = new RafExcitation();
         }

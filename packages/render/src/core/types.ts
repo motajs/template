@@ -518,7 +518,7 @@ export interface IMotaRendererConfig {
     /** 是否启用不透明度通道，默认启用 */
     readonly alpha?: boolean;
     /** 指定渲染器的激励源，默认使用 `RafExcitation` */
-    readonly excitaion?: IExcitation<number>;
+    readonly excitation?: IExcitation<number>;
 }
 
 export type RenderItemConstructor<T extends IRenderItem> = () => T;

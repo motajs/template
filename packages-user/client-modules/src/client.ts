@@ -165,7 +165,7 @@ export class ClientCore extends CoreState implements IClientCore {
                 width: config.renderWidth,
                 height: config.renderHeight,
                 // 使用分频器，用户可以在设置中调整，如果设备性能较差调高分频有助于提高性能表现
-                excitaion: this.excitationDivider
+                excitation: this.excitationDivider
             })
         );
         const mapRendererConfig: IMapRendererInitConfig = {
