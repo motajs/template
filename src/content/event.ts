@@ -8,6 +8,7 @@ import { ICoreState } from '@user/data-state';
 import { IBlockEventEnv, IBlockEventParam } from '@user/data-system';
 import { EventExpressionHandler } from '@/data/event';
 import { sampleMapEvents } from './sampleEvents';
+import { sampleTestMapEvents } from './sampleTestEvents';
 
 /** 函数型自定义事件的静态注册项 */
 export interface IFunctionEventDefinition<R = unknown> {
@@ -64,5 +65,6 @@ export const eventExpressions: Record<string, EventExpressionHandler> = {
  * 如需在运行时动态生成事件，也可以直接向 `state.eventStore.addEvent` 注册 `FunctionGameEvent`。
  */
 export const customEvents: Record<string, IFunctionEventDefinition> = {
-    ...sampleMapEvents
+    ...sampleMapEvents,
+    ...sampleTestMapEvents
 };

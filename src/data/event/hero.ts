@@ -1,4 +1,5 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
+import { FaceDirection } from '@user/data-common';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { equipWithEvents, unequipWithEvents } from '../hero/equip';
@@ -122,7 +123,10 @@ export class EventChangePos implements BuiltInFunction<
     func(param: IChangePosEventParam, env: IBlockEventEnv) {
         const location = env.state.hero.location;
         location.setPos(param.x, param.y);
-        if (!isNil(param.direction)) {
+        if (
+            !isNil(param.direction) &&
+            param.direction !== FaceDirection.Unknown
+        ) {
             location.mover.setFaceDir(param.direction);
         }
     }
@@ -189,7 +193,9 @@ export class EventChangeFloor implements BuiltInFunction<
         }
 
         const face =
-            param.direction ?? env.state.hero.location.mover.faceDirection;
+            !isNil(param.direction) && param.direction !== FaceDirection.Unknown
+                ? param.direction
+                : env.state.hero.location.mover.faceDirection;
         const triggerSource =
             env.map && env.triggerLocator
                 ? {

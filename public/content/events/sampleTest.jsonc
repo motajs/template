@@ -1,0 +1,198 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "sampleTest:hubFirstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "tip",
+                "builtIn": true,
+                "parameters": {
+                    "text": "欢迎进入全功能回归测试大厅！先找左侧仙子领取补给包。"
+                }
+            }
+        ]
+    },
+    "sampleTest:backToSample0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sample0",
+                    "x": 7,
+                    "y": 10,
+                    "direction": 1
+                }
+            }
+        ]
+    },
+    "sampleTest:toCombat": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestCombat",
+                    "x": 6,
+                    "y": 11,
+                    "direction": 2
+                }
+            }
+        ]
+    },
+    "sampleTest:toItems": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestItems",
+                    "x": 6,
+                    "y": 11,
+                    "direction": 2
+                }
+            }
+        ]
+    },
+    "sampleTest:toEvents": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestEvents",
+                    "x": 6,
+                    "y": 11,
+                    "direction": 2
+                }
+            }
+        ]
+    },
+    "sampleTest:toUnder": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestUnder",
+                    "x": 2,
+                    "y": 3,
+                    "direction": 4
+                }
+            }
+        ]
+    },
+    "sampleTest:combatToHub": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestHub",
+                    "x": 2,
+                    "y": 3,
+                    "direction": 4
+                }
+            }
+        ]
+    },
+    "sampleTest:itemsToHub": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestHub",
+                    "x": 5,
+                    "y": 3,
+                    "direction": 4
+                }
+            }
+        ]
+    },
+    "sampleTest:eventsToHub": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestHub",
+                    "x": 8,
+                    "y": 3,
+                    "direction": 4
+                }
+            }
+        ]
+    },
+    "sampleTest:underToHub": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestHub",
+                    "x": 10,
+                    "y": 3,
+                    "direction": 4
+                }
+            }
+        ]
+    },
+    "sampleTest:afterOpenBigKeyDoor": {
+        "trigger": "OnAfterOpenDoor",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "tip",
+                "builtIn": true,
+                "parameters": {
+                    "text": "已触发黄门 (8,2) 的 OnAfterOpenDoor 事件！"
+                }
+            }
+        ]
+    },
+    "sampleTest:combatSign": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "title": "战斗与显伤测试说明",
+                    "text": "本层倍率 ratio=2（适合在设置中对比 1 防与 ratio 防）。\n1. 左上角：两只不叠加光环(+20%/+50%) + 一只叠加光环(+10%)，卫兵(3,2)应为 160 血，右上卫兵(11,1)为 100 血，按 X 核对手册分开显示。\n2. 中部：阻击(2,4)左侧 bg 层有墙不可推入；领域(5,5)、夹击(8,4)/(10,4)、捕捉(8,6)、血网(10,6)。\n3. 右上：吸血(^)/自爆(+)/退化(-)/加点/坚固/支援(24)+破甲。\n4. 底部：(6,9) 单向格禁止向上离开，(8..10,9) bg 层为冰面滑道。"
+                }
+            }
+        ]
+    }
+}

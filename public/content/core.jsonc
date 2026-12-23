@@ -94,12 +94,51 @@
                 ]
             },
             {
+                "id": "expShop",
+                "name": "经验商店",
+                "enabled": true,
+                "currency": "exp",
+                "items": [
+                    [71, 20],
+                    [72, 20],
+                    [75, 20]
+                ],
+                "prices": [
+                    [71, 30, 15],
+                    [72, 30, 15],
+                    [75, 20, 10]
+                ]
+            },
+            {
                 "id": "test-shop",
                 "enabled": false,
                 "items": [
                     [100, 2],
                     [101, 3]
                 ]
+            }
+        ],
+        "quickShops": [
+            {
+                "id": "shop1",
+                "title": "贪婪之神（钥匙店）",
+                "type": 0,
+                "target": "shop1",
+                "enabled": true
+            },
+            {
+                "id": "expShop",
+                "title": "经验商店（经验结算）",
+                "type": 0,
+                "target": "expShop",
+                "enabled": true
+            },
+            {
+                "id": "sampleTest:quickEventShop",
+                "title": "测试属性加点祭坛（事件商店）",
+                "type": 1,
+                "target": "sampleTest:quickEventShop",
+                "enabled": true
             }
         ]
     },

@@ -741,5 +741,22 @@
                 }
             }
         ]
+    },
+    "sample0:enterTestHub": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "async": true,
+                "parameters": {
+                    "floorId": "sampleTestHub",
+                    "x": 6,
+                    "y": 10,
+                    "direction": 2
+                }
+            }
+        ]
     }
 }

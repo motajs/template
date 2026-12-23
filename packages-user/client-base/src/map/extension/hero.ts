@@ -235,7 +235,10 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         const dir4 = this.getDir4();
         const face = hero.getCurrentFaceDirection();
         const degraded = dir4 ? dir4.degrade(face) : face;
-        const tex = this.textureMap.get(degraded);
+        const tex =
+            this.textureMap.get(degraded) ??
+            this.textureMap.get(FaceDirection.Down) ??
+            this.textureMap.values().next().value;
         const block = tex
             ? this.renderer.addOverlayBlock(layer, tex, hero.x, hero.y)
             : this.renderer.addOverlayBlock(layer, 0, hero.x, hero.y);
