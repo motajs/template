@@ -350,11 +350,14 @@ export function initializeSettings(state: IClientCore): void {
         }
     });
 
-    const displayExtraDamage = defineBooleanSetting({
+    const displayExtraDamage = defineNumberSetting({
         id: SETTING_DISPLAY_EXTRA_DAMAGE,
-        name: '显示地图伤害',
-        description: '在地图格子中央显示领域、激光、夹击、阻击与捕捉等伤害提示',
-        defaultValue: true
+        name: '地图伤害显伤模式',
+        description:
+            '0 为隐藏，1 为仅显示伤害数值，2 为显示类型简标与伤害数值（域/夹/激/阻/血）',
+        min: 0,
+        max: 2,
+        defaultValue: 2
     });
     displayExtraDamage.addHook({
         onUpdateValue: () => {

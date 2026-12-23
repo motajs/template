@@ -1,0 +1,145 @@
+import {
+    GameUI,
+    IHotkeyCommand,
+    KeyCode,
+    KeyCodeUtils,
+    SetupComponentOptions
+} from '@motajs/system';
+import { ElementLocator, Font } from '@motajs/render';
+import { DefaultProps } from '@motajs/render-vue';
+import { computed, defineComponent, ref } from 'vue';
+import { IGameUIPropsBase, ListPage, Scroll, useKey } from '@user/client-base';
+import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
+
+/** 左侧分组栏宽度 */
+const GROUP_WIDTH = 160;
+/** 左侧分组栏占整个界面的宽度比例 */
+const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
+/** 右栏内容区宽度 */
+const CONTENT_WIDTH = MAIN_WIDTH - GROUP_WIDTH - 24;
+/** 右栏滚动区定位 */
+const CONTENT_LOC: ElementLocator = [12, 12, CONTENT_WIDTH, MAIN_HEIGHT - 24];
+/** 左侧分组行高 */
+const GROUP_LINE_HEIGHT = 24;
+/** 关闭按钮定位 */
+const CLOSE_LOC: ElementLocator = [12, MAIN_HEIGHT - 28];
+/** 每条说明行高 */
+const ROW_HEIGHT = 24;
+/** 标题字体 */
+const TITLE_FONT = Font.defaults({ size: 15, weight: 700 });
+/** 正文字体 */
+const BODY_FONT = Font.defaults({ size: 13 });
+
+/** 鼠标与基础交互说明列表 */
+const BASIC_TIPS: readonly [string, string][] = [
+    ['点击地图格', '自动寻路或单击瞬移至目标格'],
+    ['点击勇士自身', '顺时针原地转向（同 Z 键）'],
+    ['按住方向键', '连续向该方向移动，撞墙/遇怪停止'],
+    ['按住 Ctrl 键', '对话/等待期间快速跳过剧情文本'],
+    ['录像回放点击地图', '切换播放 / 暂停，滚轮调节倍速'],
+    ['Alt + 数字键 1~0', '快速切换或 Shift+Alt+数字保存套装'],
+    ['浏览地图滚轮', '上下切换楼层，Alt+滚轮缩放视角']
+];
+
+/** 将一组按键组合格式化为可读快捷键文本 */
+function formatCommandHotkeys(command: IHotkeyCommand): string {
+    const parts: string[] = [];
+    for (const [, keys] of command.iterateKeyCombinations()) {
+        if (keys.length === 0) continue;
+        parts.push(
+            keys.map((k: KeyCode) => KeyCodeUtils.toString(k)).join(' + ')
+        );
+    }
+    return parts.length > 0 ? parts.join(' / ') : '未绑定';
+}
+
+export interface HelpProps extends IGameUIPropsBase, DefaultProps {}
+
+const helpProps = {
+    props: ['controller', 'instance', 'state']
+} satisfies SetupComponentOptions<HelpProps>;
+
+/** 游戏操作与快捷键动态说明界面 */
+export const Help = defineComponent<HelpProps>(props => {
+    const groups = Array.from(props.state.hotkey.iterateGroups());
+    const list: [string, string][] = [
+        ['basic', '基础操作'],
+        ...groups.map<[string, string]>(([id, group]) => [id, group.name])
+    ];
+    const selected = ref<string>('basic');
+
+    const rows = computed<readonly [string, string][]>(() => {
+        if (selected.value === 'basic') {
+            return BASIC_TIPS;
+        }
+        const group = props.state.hotkey.getGroup(selected.value);
+        if (!group) return [];
+        return group.commands.map(cmd => [cmd.name, formatCommandHotkeys(cmd)]);
+    });
+
+    const close = () => {
+        props.controller.close(props.instance);
+    };
+
+    const key = useKey(props.state.hotkey.system)!;
+    key.implement('@common/exit', close).implement('@ui/help', close);
+
+    const renderRows = () => (
+        <Scroll loc={CONTENT_LOC}>
+            <text
+                text={
+                    selected.value === 'basic'
+                        ? '常用鼠标与键盘操作'
+                        : `${props.state.hotkey.getGroup(selected.value)?.name ?? ''}快捷键`
+                }
+                loc={[4, 12]}
+                anc={[0, 0.5]}
+                font={TITLE_FONT}
+                fillStyle="gold"
+                noevent
+            />
+            {rows.value.map(([label, detail], index) => {
+                const y = 38 + index * ROW_HEIGHT;
+                return [
+                    <text
+                        text={label}
+                        loc={[4, y]}
+                        anc={[0, 0.5]}
+                        font={BODY_FONT}
+                        fillStyle="#eeeeee"
+                        noevent
+                    />,
+                    <text
+                        text={detail}
+                        loc={[CONTENT_WIDTH - 8, y]}
+                        anc={[1, 0.5]}
+                        font={BODY_FONT}
+                        fillStyle="#ffdd66"
+                        noevent
+                    />
+                ];
+            })}
+        </Scroll>
+    );
+
+    return () => (
+        <ListPage
+            list={list}
+            selected={selected.value}
+            loc={FULL_LOC}
+            basis={GROUP_BASIS}
+            lineHeight={GROUP_LINE_HEIGHT}
+            font={BODY_FONT}
+            close
+            closeLoc={CLOSE_LOC}
+            onUpdate={(id: string) => (selected.value = id)}
+            onClose={close}
+            nocache
+        >
+            {{ default: () => renderRows() }}
+        </ListPage>
+    );
+}, helpProps);
+
+/** 操作说明界面的 UI 控制器 */
+export const HelpUI = new GameUI('help', Help);

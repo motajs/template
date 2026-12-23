@@ -24,6 +24,15 @@ const FULL_RANGE = new FullRange();
 const RECT_RANGE = new RectRange();
 const MANHATTAN_RANGE = new ManhattanRange();
 
+interface INonStackingAuraRecord {
+    hp: number;
+    atk: number;
+    def: number;
+}
+
+/** 按单次 compute 生成的临时计算怪物实例记录不叠加光环已生效的最高加成 */
+const nonStackingAuraRecords = new WeakMap<object, INonStackingAuraRecord>();
+
 //#region 23-光环
 
 export class CommonAuraConverter implements IAuraConverter<
@@ -95,21 +104,52 @@ export class CommonAura implements IEnemyAuraView<
         baseEnemy: IReadonlyEnemy<IEnemyAttr>
     ): void {
         const { enemy } = handler;
-        const { hpBuff, atkBuff, defBuff } = this.special.value;
+        const { hpBuff, atkBuff, defBuff, add } = this.special.value;
 
-        if (hpBuff !== 0) {
-            const hpValue = (baseEnemy.getAttribute('hp') * hpBuff) / 100;
-            enemy.addAttribute('hp', Math.floor(hpValue));
+        const hpAdd =
+            hpBuff !== 0
+                ? Math.floor((baseEnemy.getAttribute('hp') * hpBuff) / 100)
+                : 0;
+        const atkAdd =
+            atkBuff !== 0
+                ? Math.floor((baseEnemy.getAttribute('atk') * atkBuff) / 100)
+                : 0;
+        const defAdd =
+            defBuff !== 0
+                ? Math.floor((baseEnemy.getAttribute('def') * defBuff) / 100)
+                : 0;
+
+        if (!add) {
+            const record = nonStackingAuraRecords.getOrInsert(enemy, {
+                hp: 0,
+                atk: 0,
+                def: 0
+            });
+            if (hpAdd > record.hp) {
+                enemy.addAttribute('hp', hpAdd - record.hp);
+                record.hp = hpAdd;
+            }
+            if (atkAdd > record.atk) {
+                enemy.addAttribute('atk', atkAdd - record.atk);
+                record.atk = atkAdd;
+            }
+            if (defAdd > record.def) {
+                enemy.addAttribute('def', defAdd - record.def);
+                record.def = defAdd;
+            }
+            return;
         }
 
-        if (atkBuff !== 0) {
-            const atkValue = (baseEnemy.getAttribute('atk') * atkBuff) / 100;
-            enemy.addAttribute('atk', Math.floor(atkValue));
+        if (hpAdd !== 0) {
+            enemy.addAttribute('hp', hpAdd);
         }
 
-        if (defBuff !== 0) {
-            const defValue = (baseEnemy.getAttribute('def') * defBuff) / 100;
-            enemy.addAttribute('def', Math.floor(defValue));
+        if (atkAdd !== 0) {
+            enemy.addAttribute('atk', atkAdd);
+        }
+
+        if (defAdd !== 0) {
+            enemy.addAttribute('def', defAdd);
         }
     }
 

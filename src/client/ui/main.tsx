@@ -77,6 +77,7 @@ import { openFlyUI, openViewMap } from './viewmap';
 import { openQuickShop } from '../plugin/shop';
 import { openReplay, openSettings, returnToGameTitle } from './menu';
 import { openStatistics } from './statistics';
+import { HelpUI } from './help';
 import { getConfirm } from './choices';
 import { ImageOverlayLayer } from './imageOverlay';
 import { useItemInteractive, useSmartItemInteractive } from './itemInteract';
@@ -206,6 +207,12 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
         pauseBeforeOpen(() => {
             state.soundPlayer.play('open_ui.opus');
             void openStatistics(state.mainUIController, state);
+        });
+    });
+    replayKey.implement('@ui/help', () => {
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            state.mainUIController.open(HelpUI, {});
         });
     });
 
@@ -574,6 +581,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const map = state.hero.location.map;
         if (!map) return;
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+        // 点击勇士当前所处格子原地转向
+        if (x === state.hero.location.x && y === state.hero.location.y) {
+            turnHero();
+            return;
+        }
         if (keyMoveController && !keyMoveController.done) {
             await keyMoveController.stop();
         }
@@ -760,6 +772,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@ui/statistics', () => {
         state.soundPlayer.play('open_ui.opus');
         void openStatistics(state.mainUIController, state);
+    });
+    key.implement('@ui/help', () => {
+        state.soundPlayer.play('open_ui.opus');
+        state.mainUIController.open(HelpUI, {});
     });
     key.implement('@system/restart', async () => {
         const confirm = await getConfirm(

@@ -10,7 +10,20 @@ import {
     useKey
 } from '@user/client-base';
 import { defineComponent, markRaw, onBeforeMount, onBeforeUnmount } from 'vue';
-import { FULL_LOC, MAP_HEIGHT, MAP_WIDTH } from '@/client';
+import { clamp } from 'lodash-es';
+import {
+    CELL_HEIGHT,
+    CELL_WIDTH,
+    FULL_LOC,
+    MAP_HEIGHT,
+    MAP_WIDTH
+} from '@/client';
+import { IMapViewportEventController } from '../effect';
+import {
+    TextBubblePosition,
+    TextBubbleTarget,
+    TextBubbleTargetType
+} from '../event/types';
 
 export interface IShowTextboxOptions extends TextboxProps {
     /** 文本框编号（同时决定主文本框管理器中的层级），不填则自动分配 */
@@ -310,6 +323,128 @@ function openModalTextbox(
             scheduleAutoClose();
         }
     });
+}
+
+/** 气泡对话框默认宽度 */
+const DEFAULT_BUBBLE_WIDTH = 240;
+/** 气泡对话框默认高度 */
+const DEFAULT_BUBBLE_HEIGHT = 96;
+/** 气泡对话框距目标格边缘的纵向间隙 */
+const BUBBLE_GAP = 8;
+/** 气泡对话框距地图画布边缘的安全边距 */
+const BUBBLE_MARGIN = 4;
+
+/**
+ * 按地图格子坐标与当前视口偏移计算气泡对话框在 `#map-draw` 中的定位与锚点，并自动钳位避免裁出画面
+ */
+export function resolveBubbleTextboxLayout(
+    state: IClientCore,
+    viewportController: IMapViewportEventController,
+    target: TextBubbleTarget,
+    boxWidth: number = DEFAULT_BUBBLE_WIDTH,
+    boxHeight: number = DEFAULT_BUBBLE_HEIGHT
+): { readonly loc: ElementLocator; readonly anc: ElementAnchor } {
+    let tileX: number;
+    let tileY: number;
+    const position: TextBubblePosition =
+        target.position ?? TextBubblePosition.Auto;
+
+    if (target.target === TextBubbleTargetType.Hero) {
+        const visual = state.heroRenderer.getHeroVisualPos();
+        tileX = visual ? visual.x : state.hero.location.x;
+        tileY = visual ? visual.y : state.hero.location.y;
+    } else {
+        tileX = target.x;
+        tileY = target.y;
+    }
+
+    const screenX = (tileX + 0.5) * CELL_WIDTH - viewportController.offsetX;
+    const screenY = (tileY + 0.5) * CELL_HEIGHT - viewportController.offsetY;
+
+    const placeAbove =
+        position === TextBubblePosition.Up ||
+        (position === TextBubblePosition.Auto && screenY > MAP_HEIGHT / 2);
+
+    const halfW = boxWidth / 2;
+    const clampedX = clamp(
+        screenX,
+        halfW + BUBBLE_MARGIN,
+        Math.max(halfW + BUBBLE_MARGIN, MAP_WIDTH - halfW - BUBBLE_MARGIN)
+    );
+
+    if (placeAbove) {
+        const rawY = screenY - CELL_HEIGHT / 2 - BUBBLE_GAP;
+        const clampedY = clamp(
+            rawY,
+            boxHeight + BUBBLE_MARGIN,
+            MAP_HEIGHT - BUBBLE_MARGIN
+        );
+        return {
+            loc: [clampedX, clampedY, boxWidth, boxHeight],
+            anc: [0.5, 1]
+        };
+    }
+
+    const rawY = screenY + CELL_HEIGHT / 2 + BUBBLE_GAP;
+    const clampedY = clamp(
+        rawY,
+        BUBBLE_MARGIN,
+        Math.max(BUBBLE_MARGIN, MAP_HEIGHT - boxHeight - BUBBLE_MARGIN)
+    );
+    return {
+        loc: [clampedX, clampedY, boxWidth, boxHeight],
+        anc: [0.5, 0]
+    };
+}
+
+/**
+ * 以非阻塞方式在主文本框管理器上创建一个持久文本框（不弹出遮罩，不阻塞后续事件，供 `moveTextBox` / `clearTextBox` 控制）
+ * @returns 创建的文本框编号
+ */
+export function createAsyncTextbox(
+    state: IClientCore,
+    options: IShowTextboxOptions
+): number {
+    const {
+        code: explicitCode,
+        interval,
+        borderColor,
+        loc,
+        anc,
+        ...rest
+    } = options;
+    const code = explicitCode ?? modalCodeCounter++;
+
+    if (explicitCode !== void 0) {
+        state.mainTextboxManager.deleteTextbox(code);
+    }
+
+    const typer = markRaw(
+        rest.typer ??
+            new TextContentTyper({
+                font: DEFAULT_BODY_FONT,
+                fillStyle: '#ffffff',
+                interval: interval ?? 0,
+                materials: state.materials
+            })
+    );
+
+    const textboxProps: TextboxProps = {
+        winskin: 'winskin.png',
+        titleFont: DEFAULT_TITLE_FONT,
+        titleFill: 'gold',
+        titlePadding: 6,
+        padding: 12,
+        materials: state.materials,
+        ...rest,
+        strokeColor: rest.strokeColor ?? borderColor,
+        loc: loc ?? DEFAULT_BOX_LOC,
+        anc: anc ?? DEFAULT_BOX_ANC,
+        typer
+    };
+
+    state.mainTextboxManager.createTextbox(code, textboxProps);
+    return code;
 }
 
 /**

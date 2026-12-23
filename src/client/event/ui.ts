@@ -29,7 +29,13 @@ import {
     saveSave
 } from '../ui/save';
 import { showScrollText } from '../ui/scrollText';
-import { clearTextboxQueue, showTextbox } from '../ui/textbox';
+import {
+    clearTextboxQueue,
+    createAsyncTextbox,
+    resolveBubbleTextboxLayout,
+    showTextbox
+} from '../ui/textbox';
+import { runEventTask } from '@/data/event';
 import { GameTitleUI } from '../ui/title';
 import {
     IWaitInputResult,
@@ -132,7 +138,8 @@ export class EventText implements BuiltInFunction<
 
     constructor(
         private readonly state: IClientCore,
-        private readonly textStyle: IEventTextStyle
+        private readonly textStyle: IEventTextStyle,
+        private readonly viewportController?: IMapViewportEventController
     ) {}
 
     async func(param: ITextEventParam) {
@@ -146,16 +153,37 @@ export class EventText implements BuiltInFunction<
             }
         }
 
-        await showTextbox(this.state, {
+        let loc = param.loc ?? this.textStyle.loc;
+        let anc = param.anc ?? this.textStyle.anc;
+        if (param.bubble && !param.loc && this.viewportController) {
+            const bubbleLayout = resolveBubbleTextboxLayout(
+                this.state,
+                this.viewportController,
+                param.bubble,
+                this.textStyle.loc?.[2],
+                this.textStyle.loc?.[3]
+            );
+            loc = bubbleLayout.loc;
+            anc = param.anc ?? bubbleLayout.anc;
+        }
+
+        const options = {
             ...this.textStyle,
             text: formatText(param.text, this.state),
             title: param.title ? formatText(param.title, this.state) : void 0,
             icon: iconNum,
             code: param.code,
             hideBackground: param.hideBackground,
-            loc: param.loc ?? this.textStyle.loc,
-            anc: param.anc ?? this.textStyle.anc
-        });
+            loc,
+            anc
+        };
+
+        if (param.async) {
+            createAsyncTextbox(this.state, options);
+            return;
+        }
+
+        await showTextbox(this.state, options);
     }
 }
 
@@ -167,7 +195,8 @@ export class EventAutoText implements BuiltInFunction<
 
     constructor(
         private readonly state: IClientCore,
-        private readonly textStyle: IEventTextStyle
+        private readonly textStyle: IEventTextStyle,
+        private readonly viewportController?: IMapViewportEventController
     ) {}
 
     async func(param: IAutoTextEventParam) {
@@ -181,6 +210,20 @@ export class EventAutoText implements BuiltInFunction<
             }
         }
 
+        let loc = param.loc ?? this.textStyle.loc;
+        let anc = param.anc ?? this.textStyle.anc;
+        if (param.bubble && !param.loc && this.viewportController) {
+            const bubbleLayout = resolveBubbleTextboxLayout(
+                this.state,
+                this.viewportController,
+                param.bubble,
+                this.textStyle.loc?.[2],
+                this.textStyle.loc?.[3]
+            );
+            loc = bubbleLayout.loc;
+            anc = param.anc ?? bubbleLayout.anc;
+        }
+
         await showTextbox(this.state, {
             ...this.textStyle,
             text: formatText(param.text, this.state),
@@ -188,8 +231,8 @@ export class EventAutoText implements BuiltInFunction<
             icon: iconNum,
             code: param.code,
             hideBackground: param.hideBackground,
-            loc: param.loc ?? this.textStyle.loc,
-            anc: param.anc ?? this.textStyle.anc,
+            loc,
+            anc,
             autoCloseTime: param.time ?? 3000
         });
     }
@@ -235,16 +278,72 @@ export class EventMoveTextBox implements BuiltInFunction<
 
     constructor(private readonly state: IClientCore) {}
 
-    func(param: IMoveTextBoxEventParam) {
+    func(param: IMoveTextBoxEventParam, env?: IBlockEventEnv) {
         const info = this.state.mainTextboxManager.getTextboxInfo(param.code);
         if (!info) return;
         const bind = info.instance.vBind as Record<string, unknown>;
-        if (!isNil(param.loc)) {
-            bind.loc = param.loc;
-        }
         if (!isNil(param.anc)) {
             bind.anc = param.anc;
         }
+        if (isNil(param.loc)) return;
+
+        const targetLoc = param.loc;
+        const duration = isReplaying(this.state) ? 0 : (param.time ?? 0);
+        const startLoc = bind.loc as ElementLocator | undefined;
+        if (duration <= 0 || !startLoc) {
+            bind.loc = targetLoc;
+            return;
+        }
+
+        const sx = startLoc[0] ?? 0;
+        const sy = startLoc[1] ?? 0;
+        const sw = startLoc[2];
+        const sh = startLoc[3];
+        const tx = targetLoc[0] ?? sx;
+        const ty = targetLoc[1] ?? sy;
+        const tw = targetLoc[2] ?? sw;
+        const th = targetLoc[3] ?? sh;
+
+        let cancelled = false;
+        let finish: (() => void) | null = null;
+        const task = new Promise<void>(resolve => {
+            let startTime: number | null = null;
+            const excitation = this.state.gameExcitation;
+            const step = {
+                excited: (timestamp: number) => {
+                    if (cancelled) return;
+                    if (startTime === null) {
+                        startTime = timestamp;
+                    }
+                    const elapsed = timestamp - startTime;
+                    const ratio = Math.min(1, Math.max(0, elapsed / duration));
+                    bind.loc = [
+                        sx + (tx - sx) * ratio,
+                        sy + (ty - sy) * ratio,
+                        sw !== undefined && tw !== undefined
+                            ? sw + (tw - sw) * ratio
+                            : tw,
+                        sh !== undefined && th !== undefined
+                            ? sh + (th - sh) * ratio
+                            : th
+                    ];
+                    if (ratio >= 1) {
+                        excitation.remove(step);
+                        resolve();
+                    }
+                }
+            };
+            finish = () => {
+                cancelled = true;
+                excitation.remove(step);
+                bind.loc = targetLoc;
+                resolve();
+            };
+            excitation.add(step);
+        });
+
+        if (!env) return task;
+        return runEventTask(env, task, param.async, () => finish?.());
     }
 }
 

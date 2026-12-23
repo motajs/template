@@ -16,16 +16,19 @@ import {
     IHeroMover,
     IMapLayer,
     IMapLayerHooks,
-    PercentageModifier
+    PercentageModifier,
+    ValueModifier
 } from '@user/data-base';
 import {
+    FaceDirection,
     FaceGroup,
     IEnemyAttr,
     IHeroAttr,
     IObjectMover,
     IObjectMoverHooks,
     ObjectMoveStep,
-    ObjectMoveType
+    ObjectMoveType,
+    PassBit
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import {
@@ -42,7 +45,80 @@ import {
     MapDamageType
 } from './types';
 import { isNil } from 'lodash-es';
+import { getMapAttachedData } from '../map';
 import { ISpecial19Value } from './special';
+
+function dirToPassBit(dir: FaceDirection): number {
+    switch (dir) {
+        case FaceDirection.Up:
+            return PassBit.Up;
+        case FaceDirection.Right:
+            return PassBit.Right;
+        case FaceDirection.Down:
+            return PassBit.Down;
+        case FaceDirection.Left:
+            return PassBit.Left;
+        default:
+            return 0;
+    }
+}
+
+/**
+ * 校验怪物在阻击后退或捕捉位移时，目标格在地形图层与楼层禁止通行配置上是否可进入
+ */
+function canEnemyStepTo(
+    map: IGameMap,
+    eventLayer: IMapLayer,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    dir: FaceDirection
+): boolean {
+    if (!eventLayer.inMap(toX, toY)) return false;
+
+    const attached = getMapAttachedData(map);
+    if (attached) {
+        const leaveBlocked = attached.cannotMove?.[`${fromX},${fromY}`];
+        if (leaveBlocked && leaveBlocked.includes(dir)) {
+            return false;
+        }
+        const enterBlocked = attached.cannotMoveIn?.[`${toX},${toY}`];
+        if (enterBlocked && enterBlocked.includes(dir)) {
+            return false;
+        }
+    }
+
+    const leaveBit = dirToPassBit(dir);
+    let enterBit = 0;
+    if (dir === FaceDirection.Up) enterBit = PassBit.Down;
+    else if (dir === FaceDirection.Down) enterBit = PassBit.Up;
+    else if (dir === FaceDirection.Left) enterBit = PassBit.Right;
+    else if (dir === FaceDirection.Right) enterBit = PassBit.Left;
+
+    for (const layer of map.layerList) {
+        if (layer === eventLayer || !layer.visible) continue;
+        const fromRaw = layer.getLocationData(fromX, fromY)?.static?.raw();
+        if (fromRaw && !fromRaw.pass.onlyEvents) {
+            if (leaveBit !== 0 && (fromRaw.pass.outPass & leaveBit) === 0) {
+                return false;
+            }
+            if (leaveBit === 0 && fromRaw.pass.outPass === 0) {
+                return false;
+            }
+        }
+        const toRaw = layer.getLocationData(toX, toY)?.static?.raw();
+        if (toRaw && !toRaw.pass.onlyEvents) {
+            if (enterBit !== 0 && (toRaw.pass.inPass & enterBit) === 0) {
+                return false;
+            }
+            if (enterBit === 0 && toRaw.pass.inPass === 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 const mapDamageTypeString: Record<number, string> = {
     [MapDamageType.Between]: '夹击',
@@ -150,7 +226,7 @@ export class EnemyMoveHooks
 
         const repulseMoves: Promise<unknown>[] = [];
 
-        // 阻击效果：怪物向远离勇士方向后退一格，仅当目标格在地图内且事件层为空时后退
+        // 阻击效果：怪物向远离勇士方向后退一格，仅当目标格在地图内、事件层为空且地形可通行时后退
         for (const repulse of damage.extra.repulse) {
             if (event.getBlock(repulse.x, repulse.y) <= 0) continue;
             const dx = location.x - repulse.x;
@@ -160,6 +236,19 @@ export class EnemyMoveHooks
             if (!event.inMap(targetX, targetY)) continue;
             if (event.getBlock(targetX, targetY) !== 0) continue;
             const dir = handler.dirOf(-dx, -dy);
+            if (
+                !canEnemyStepTo(
+                    map,
+                    event,
+                    repulse.x,
+                    repulse.y,
+                    targetX,
+                    targetY,
+                    dir
+                )
+            ) {
+                continue;
+            }
             repulseMoves.push(
                 event.moveBlock(repulse.x, repulse.y, dir, 1, 200, true)
             );
@@ -173,15 +262,28 @@ export class EnemyMoveHooks
         for (const cat of damage.extra.catch) {
             const view = context.getEnemyByLocator(cat);
             if (!view) continue;
+            const dx = location.x - cat.x;
+            const dy = location.y - cat.y;
+            const dir = handler.dirOf(dx, dy);
+            if (
+                !canEnemyStepTo(
+                    map,
+                    event,
+                    cat.x,
+                    cat.y,
+                    location.x,
+                    location.y,
+                    dir
+                )
+            ) {
+                continue;
+            }
             const heroTileOccupied =
                 event.getBlock(location.x, location.y) !== 0;
             if (heroTileOccupied) {
                 await this.state.combat.battle(view, true);
                 continue;
             }
-            const dx = location.x - cat.x;
-            const dy = location.y - cat.y;
-            const dir = handler.dirOf(dx, dy);
             await event.moveBlock(cat.x, cat.y, dir, 1, 200, true);
             const movedView = context.getEnemyByLoc(location.x, location.y);
             if (movedView) {
@@ -249,14 +351,28 @@ export class EnemyPathfindingHooks implements IPathfindingSystemHooks {
 export class EnemyCombatHooks
     implements ICombatFlowHooks<IEnemyAttr, IHeroAttr>, ICombatWeakHandler
 {
-    /** 攻击虚弱修饰器（不进属性存档，由 flags.weakValue 统一驱动挂载与卸载） */
+    /** 攻击比例虚弱修饰器（0 < weakValue < 1 时启用，不进属性存档） */
     private readonly weakAtkModifier: IHeroModifier<number, number, number>;
-    /** 防御虚弱修饰器（不进属性存档，由 flags.weakValue 统一驱动挂载与卸载） */
+    /** 防御比例虚弱修饰器（0 < weakValue < 1 时启用，不进属性存档） */
     private readonly weakDefModifier: IHeroModifier<number, number, number>;
+    /** 攻击固定数值虚弱修饰器（weakValue >= 1 时启用，不进属性存档） */
+    private readonly weakFixedAtkModifier: IHeroModifier<
+        number,
+        number,
+        number
+    >;
+    /** 防御固定数值虚弱修饰器（weakValue >= 1 时启用，不进属性存档） */
+    private readonly weakFixedDefModifier: IHeroModifier<
+        number,
+        number,
+        number
+    >;
 
     constructor(readonly state: ICoreState) {
         this.weakAtkModifier = new PercentageModifier(0);
         this.weakDefModifier = new PercentageModifier(0);
+        this.weakFixedAtkModifier = new ValueModifier(0);
+        this.weakFixedDefModifier = new ValueModifier(0);
 
         // 切层、读档与配置重置最终都会触发 onSetFloor，在此统一按 flags.weakValue 同步修饰器挂载
         state.hero.location.addHook({
@@ -295,14 +411,44 @@ export class EnemyCombatHooks
     }
 
     /**
-     * 按当前 `flags.weakValue` 同步虚弱修饰器的挂载状态与数值
+     * 按当前 `flags.weakValue` 同步虚弱修饰器的挂载状态与数值：
+     * - `0 < value < 1`：按比例降低攻防（`PercentageModifier`）；
+     * - `value >= 1`：按固定数值降低攻防（`ValueModifier`，向下取整）。
      */
     private syncWeakModifiers(): void {
         const value = this.getWeakValue();
         const hero = this.state.hero.getModifiableAttribute();
         if (!hero) return;
 
-        if (value > 0) {
+        if (value >= 1) {
+            if (this.weakAtkModifier.owner === hero) {
+                hero.deleteModifier('atk', this.weakAtkModifier);
+            }
+            if (this.weakDefModifier.owner === hero) {
+                hero.deleteModifier('def', this.weakDefModifier);
+            }
+            this.weakAtkModifier.setValue(0);
+            this.weakDefModifier.setValue(0);
+
+            if (this.weakFixedAtkModifier.owner !== hero) {
+                hero.addModifier('atk', this.weakFixedAtkModifier, false);
+            }
+            if (this.weakFixedDefModifier.owner !== hero) {
+                hero.addModifier('def', this.weakFixedDefModifier, false);
+            }
+            const fixed = -Math.floor(value);
+            this.weakFixedAtkModifier.setValue(fixed);
+            this.weakFixedDefModifier.setValue(fixed);
+        } else if (value > 0) {
+            if (this.weakFixedAtkModifier.owner === hero) {
+                hero.deleteModifier('atk', this.weakFixedAtkModifier);
+            }
+            if (this.weakFixedDefModifier.owner === hero) {
+                hero.deleteModifier('def', this.weakFixedDefModifier);
+            }
+            this.weakFixedAtkModifier.setValue(0);
+            this.weakFixedDefModifier.setValue(0);
+
             if (this.weakAtkModifier.owner !== hero) {
                 hero.addModifier('atk', this.weakAtkModifier, false);
             }
@@ -319,8 +465,16 @@ export class EnemyCombatHooks
             if (this.weakDefModifier.owner === hero) {
                 hero.deleteModifier('def', this.weakDefModifier);
             }
+            if (this.weakFixedAtkModifier.owner === hero) {
+                hero.deleteModifier('atk', this.weakFixedAtkModifier);
+            }
+            if (this.weakFixedDefModifier.owner === hero) {
+                hero.deleteModifier('def', this.weakFixedDefModifier);
+            }
             this.weakAtkModifier.setValue(0);
             this.weakDefModifier.setValue(0);
+            this.weakFixedAtkModifier.setValue(0);
+            this.weakFixedDefModifier.setValue(0);
         }
     }
 

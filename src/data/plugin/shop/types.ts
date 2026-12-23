@@ -1,7 +1,13 @@
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr, ISaveableContent } from '@user/data-common';
-import { ICoreStateExtended, IDataPluginDefine } from '@user/data-state';
+import {
+    ICoreStateExtended,
+    IDataPluginDefine,
+    ShopCurrency
+} from '@user/data-state';
 import { IQuickShopRegistry } from './quickShop';
+
+export { ShopCurrency };
 
 export interface IShopPlugin extends IDataPluginDefine {
     /** 商店插件所使用的商店系统对象 */
@@ -23,6 +29,8 @@ export interface IShopStateSave {
     readonly id: string;
     /** 当前商店是否已启用 */
     readonly enabled: boolean;
+    /** 商店结算货币类型，缺省为金币 */
+    readonly currency?: ShopCurrency;
     /** 商店拥有的库存 */
     readonly items: ReadonlyMap<number, number>;
     /** 商店道具的买入价 */
@@ -37,6 +45,14 @@ export interface IShopState
     readonly enabled: boolean;
     /** 当前商店的标识符 */
     readonly id: string;
+    /** 商店结算货币类型（金币或经验） */
+    readonly currency: ShopCurrency;
+
+    /**
+     * 设置商店结算货币类型
+     * @param currency 货币类型
+     */
+    setCurrency(currency: ShopCurrency): void;
 
     /**
      * 向此商店添加或减少道具库存，会与原本的库存叠加
@@ -143,6 +159,8 @@ export interface IShopManager
 export interface IShopHeroAttr {
     /** 勇士拥有的金币 */
     money: number;
+    /** 勇士拥有的经验 */
+    exp: number;
 }
 
 export const enum ShopTradeResult {

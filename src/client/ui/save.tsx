@@ -6,6 +6,7 @@ import {
     ref,
     computed,
     onMounted,
+    onUnmounted,
     shallowReactive,
     markRaw
 } from 'vue';
@@ -19,6 +20,7 @@ import {
     useKey
 } from '@user/client-base';
 import {
+    IFlagSystemSave,
     IHeroStateSave,
     IMapState,
     IMapStoreSave,
@@ -26,7 +28,7 @@ import {
 } from '@user/data-base';
 import { IHeroAttr, ISaveRead } from '@user/data-common';
 import { IClientCore } from '@user/client-modules';
-import { ICoreStateSaveMetadata } from '@user/data-state';
+import { ICoreStateCoreConfig, ICoreStateSaveMetadata } from '@user/data-state';
 import {
     HALF_HEIGHT,
     HALF_WIDTH,
@@ -40,7 +42,6 @@ import {
 import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
 import { getConfirm } from './choices';
-import { getInput } from './inputBox';
 import { clearTextboxQueue } from './textbox';
 import { clamp, isNil } from 'lodash-es';
 
@@ -86,6 +87,10 @@ export interface ISavePreviewData {
     readonly heroY: number;
     /** 存档时间戳 */
     readonly time: number;
+    /** 难度徽标文案（可选） */
+    readonly hardTitle?: string;
+    /** 难度徽标颜色（可选） */
+    readonly hardColor?: string;
 }
 
 export interface ISaveProps extends IGameUIPropsBase, DefaultProps {
@@ -145,7 +150,10 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
 
     const name = computed(() => {
         const base = props.index === -1 ? '自动存档' : `存档${props.index + 1}`;
-        return props.favorite ? `★ ${base}` : base;
+        const hardSuffix = props.data?.hardTitle
+            ? `[${props.data.hardTitle}]`
+            : '';
+        return `${props.favorite ? '★ ' : ''}${base}${hardSuffix}`;
     });
     const statusText = computed(() => {
         if (!props.data) return '';
@@ -153,7 +161,8 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
         const hp = formatNumber(hero.hp);
         const atk = formatNumber(hero.atk);
         const def = formatNumber(hero.def);
-        return `${hp}/${atk}/${def}`;
+        const mdef = formatNumber(hero.mdef);
+        return `${hp}/${atk}/${def}/${mdef}`;
     });
     const timeText = computed(() => {
         if (props.note) return props.note;
@@ -195,7 +204,9 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
             <text
                 text={name.value}
                 font={font}
-                fillStyle={props.favorite ? 'gold' : 'white'}
+                fillStyle={
+                    props.data?.hardColor ?? (props.favorite ? 'gold' : 'white')
+                }
                 loc={[w.value / 2, 0]}
                 anc={[0.5, 0]}
             />
@@ -259,9 +270,18 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         const selected = ref(0);
         const now = ref(0);
         const inDelete = ref(false);
+        const favOnly = ref(false);
         const favoriteSet = ref<Set<number>>(new Set());
         const noteMap = ref<Record<string, string>>({});
         const pageRef = ref<PageExpose>();
+        const sortedFavorites = computed(() =>
+            [...favoriteSet.value].sort((a, b) => a - b)
+        );
+        const totalPages = computed(() => {
+            if (!favOnly.value) return SAVE_PAGES;
+            const cap = Math.max(1, grid.value.count);
+            return Math.max(1, Math.ceil(sortedFavorites.value.length / cap));
+        });
 
         const saveData: Record<number, ISavePreviewData | null> =
             shallowReactive({});
@@ -294,12 +314,18 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
 
         const favLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
-            return [pad + 86, height.value - 13];
+            return [pad + 82, height.value - 13];
         });
 
-        const noteLoc = computed<ElementLocator>(() => {
+        const favFilterLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
-            return [pad + 138, height.value - 13];
+            return [pad + 128, height.value - 13];
+        });
+
+        const clearAllLoc = computed<ElementLocator>(() => {
+            const pad = (width.value - grid.value.width) / 2;
+            const right = width.value - pad;
+            return [right - 88, height.value - 13];
         });
 
         const exitLoc = computed<ElementLocator>(() => {
@@ -328,8 +354,14 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
 
         /**
          * 获取存档的总序号，自动存档为 -1，其余存档从 0 开始，用于数据交互。
+         * 仅看收藏模式下返回对应收藏索引，越界返回 -2。
          */
         const getIndex = (posIndex: number, page: number) => {
+            if (favOnly.value) {
+                const list = sortedFavorites.value;
+                const flat = page * grid.value.count + posIndex;
+                return flat < list.length ? list[flat] : -2;
+            }
             if (posIndex === 0) return -1;
             return page * (grid.value.count - 1) + posIndex - 1;
         };
@@ -374,12 +406,47 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 gameMap.loadState(floorSave, saveRead.compression);
             }
 
+            const flagSave = saveRead.data.get('@system/flags') as
+                | IFlagSystemSave
+                | undefined;
+            let hardTitle: string | undefined;
+            let hardColor: string | undefined;
+            if (flagSave?.fields) {
+                const savedTitle = flagSave.fields.get('hardTitle');
+                const savedColor = flagSave.fields.get('hardColor');
+                if (typeof savedTitle === 'string' && savedTitle) {
+                    hardTitle = savedTitle;
+                    hardColor =
+                        typeof savedColor === 'string' && savedColor
+                            ? savedColor
+                            : undefined;
+                } else {
+                    const hardVal = flagSave.fields.get('hard');
+                    if (hardVal !== undefined) {
+                        const coreConfig =
+                            props.state.loader.getConfig<ICoreStateCoreConfig>(
+                                'core'
+                            );
+                        const matched = coreConfig?.levelChoose?.find(
+                            entry =>
+                                entry.name === hardVal || entry.hard === hardVal
+                        );
+                        if (matched) {
+                            hardTitle = matched.title;
+                            hardColor = matched.color;
+                        }
+                    }
+                }
+            }
+
             return {
                 previewFloorId,
                 hero: heroSave.attribute.values,
                 heroX: heroSave.location.x,
                 heroY: heroSave.location.y,
-                time: metaSave.date.getTime()
+                time: metaSave.date.getTime(),
+                hardTitle,
+                hardColor
             };
         };
 
@@ -389,7 +456,11 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             > | null>[] = [];
             for (let i = 0; i < grid.value.count; i++) {
                 const index = getIndex(i, page);
-                promises.push(props.state.save.load(index));
+                if (index === -2) {
+                    promises.push(Promise.resolve(null));
+                } else {
+                    promises.push(props.state.save.load(index));
+                }
             }
             const before = page;
             const data = await Promise.all(promises);
@@ -435,22 +506,34 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             saveData[index] = null;
         };
 
+        const deleteSelectedSlot = async (index: number, posIndex: number) => {
+            if (index < 0 || !exist(posIndex)) {
+                props.state.emitTip('无法删除该存档！');
+                return;
+            }
+            const confirm = await getConfirm(
+                props.controller,
+                `确认要删除存档 ${index + 1}？`,
+                [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
+                [0.5, 0.5],
+                { winskin: 'winskin.png' }
+            );
+            if (confirm) {
+                emit('delete', index, exist(posIndex));
+                deleteData(posIndex);
+            }
+        };
+
         const emitSave = async (index: number) => {
-            const posIndex = getPosIndex(index);
+            if (index === -2) return;
+            const posIndex = favOnly.value
+                ? Math.max(
+                      0,
+                      sortedFavorites.value.indexOf(index) % grid.value.count
+                  )
+                : getPosIndex(index);
             if (inDelete.value) {
-                const confirm = await getConfirm(
-                    props.controller,
-                    `确认要删除存档 ${index + 1}？`,
-                    [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
-                    [0.5, 0.5],
-                    { winskin: 'winskin.png' }
-                );
-                if (confirm) {
-                    emit('delete', index, exist(posIndex));
-                    if (index !== -1 && exist(posIndex)) {
-                        deleteData(posIndex);
-                    }
-                }
+                await deleteSelectedSlot(index, posIndex);
             } else {
                 emit('emit', index, exist(posIndex));
             }
@@ -459,6 +542,33 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
 
         const toggleDelete = () => {
             inDelete.value = !inDelete.value;
+        };
+
+        const toggleFavOnly = () => {
+            favOnly.value = !favOnly.value;
+            now.value = 0;
+            selected.value = 0;
+            pageRef.value?.changePage(0);
+            void updateDataList(0);
+            props.state.emitTip(
+                favOnly.value ? '仅显示已收藏存档' : '已显示全部存档'
+            );
+        };
+
+        const clearAllSaves = async () => {
+            const confirm = await getConfirm(
+                props.controller,
+                '确认要清空全部本地存档吗？此操作不可恢复！',
+                [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
+                [0.5, 0.5],
+                { winskin: 'winskin.png' }
+            );
+            if (!confirm) return;
+            await props.state.save.clearSaves();
+            for (let i = 0; i < grid.value.count; i++) {
+                saveData[i] = null;
+            }
+            props.state.emitTip('已清空全部本地存档！');
         };
 
         const toggleFavoriteSelected = () => {
@@ -474,29 +584,9 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             }
             favoriteSet.value = next;
             persistSaveMeta();
-        };
-
-        const editNoteSelected = async () => {
-            const index = getIndex(selected.value, now.value);
-            if (index < 0) return;
-            const keyStr = String(index);
-            const currentNote = noteMap.value[keyStr] ?? '';
-            const input = await getInput(
-                props.controller,
-                `编辑存档 ${index + 1} 笔记（留空清除）：`,
-                [HALF_WIDTH, HALF_HEIGHT],
-                POP_BOX_WIDTH,
-                { input: { value: currentNote } }
-            );
-            const next = { ...noteMap.value };
-            const trimmed = input.trim();
-            if (trimmed) {
-                next[keyStr] = trimmed;
-            } else {
-                delete next[keyStr];
+            if (favOnly.value) {
+                void updateDataList(now.value);
             }
-            noteMap.value = next;
-            persistSaveMeta();
         };
 
         const exit = () => {
@@ -577,6 +667,31 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 pageRef.value?.movePage(1);
             }
         });
+        key.implement('@ui/save-favorite', toggleFavoriteSelected);
+        key.implement('@ui/save-fav-filter', toggleFavOnly);
+        key.implement('@ui/save-delete', () => {
+            const idx = getIndex(selected.value, now.value);
+            void deleteSelectedSlot(idx, selected.value);
+        });
+
+        // 0-9 数字键直达第 1~10 页
+        const handleDigitJump = (ev: KeyboardEvent) => {
+            if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
+            const top =
+                props.controller.stack[props.controller.stack.length - 1];
+            if (top !== props.instance) return;
+            if (ev.key < '0' || ev.key > '9') return;
+            const target = ev.key === '0' ? 9 : Number(ev.key) - 1;
+            if (target < totalPages.value) {
+                pageRef.value?.changePage(target);
+            }
+        };
+        onMounted(() => {
+            window.addEventListener('keydown', handleDigitJump);
+        });
+        onUnmounted(() => {
+            window.removeEventListener('keydown', handleDigitJump);
+        });
 
         //#region 事件监听
 
@@ -596,7 +711,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 <Page
                     ref={pageRef}
                     loc={[0, 0, width.value, height.value - 10]}
-                    pages={SAVE_PAGES}
+                    pages={totalPages.value}
                     font={pageFont}
                     v-model:page={now.value}
                     onWheel={wheel}
@@ -606,6 +721,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                         <container loc={contentLoc.value} anc={[0.5, 0.5]}>
                             {grid.value.locs.map((v, i) => {
                                 const index = getIndex(i, page);
+                                if (index === -2) return null;
                                 return (
                                     <SaveItem
                                         key={index}
@@ -653,13 +769,23 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                     cursor="pointer"
                 />
                 <text
-                    text="笔记"
-                    loc={noteLoc.value}
+                    text={favOnly.value ? '全部存档' : '仅看收藏'}
+                    loc={favFilterLoc.value}
                     anc={[0, 1]}
                     font={font}
                     zIndex={10}
-                    fillStyle="white"
-                    onClick={() => void editNoteSelected()}
+                    fillStyle={favOnly.value ? 'gold' : 'white'}
+                    onClick={toggleFavOnly}
+                    cursor="pointer"
+                />
+                <text
+                    text="清空存档"
+                    loc={clearAllLoc.value}
+                    anc={[1, 1]}
+                    font={font}
+                    zIndex={10}
+                    fillStyle="#ff8888"
+                    onClick={() => void clearAllSaves()}
                     cursor="pointer"
                 />
                 <text

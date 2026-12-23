@@ -6,10 +6,12 @@ import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { IShopPlugin } from '../plugin/shop';
 import { IMapAttachedData, setMapAttachedField } from '../map';
+import { nextRandom } from '../misc';
 import {
     IBattleEventParam,
     IDisableShopEventParam,
     IForbidSaveEventParam,
+    IRandEventParam,
     ISetEnemyEventParam,
     ISetFloorEventParam,
     ISetGlobalFlagEventParam,
@@ -278,6 +280,7 @@ export class EventShowStatusBar implements BuiltInFunction<
 
     func(_param: IShowHideStatusBarEventParam, env: IBlockEventEnv) {
         env.state.flags.setFieldValue('hideStatusBar', false);
+        env.state.flags.setFieldValue('hideToolbox', false);
     }
 }
 
@@ -287,8 +290,29 @@ export class EventHideStatusBar implements BuiltInFunction<
 > {
     name: string = 'hideStatusBar';
 
-    func(_param: IShowHideStatusBarEventParam, env: IBlockEventEnv) {
+    func(param: IShowHideStatusBarEventParam, env: IBlockEventEnv) {
         env.state.flags.setFieldValue('hideStatusBar', true);
+        if (param?.toolbox !== undefined) {
+            env.state.flags.setFieldValue(
+                'hideToolbox',
+                Boolean(param.toolbox)
+            );
+        }
+    }
+}
+
+export class EventRand implements BuiltInFunction<
+    IRandEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'rand';
+
+    func(param: IRandEventParam, env: IBlockEventEnv): number {
+        const result = nextRandom(env.state, param?.max);
+        if (param?.flagKey) {
+            env.state.flags.setFieldValue(param.flagKey, result);
+        }
+        return result;
     }
 }
 

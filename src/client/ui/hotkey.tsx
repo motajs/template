@@ -27,14 +27,24 @@ const COMMAND_WIDTH = CONTENT_WIDTH - LEFT_PAD * 3;
 const GROUP_ROW_HEIGHT = 24;
 /** 左侧列表区域的起始纵坐标 */
 const LIST_TOP = TOP_PAD + 32;
-/** 左右两栏列表区域的高度，底部留出返回按钮的空间 */
-const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 48;
+/** 右栏指令区域的高度，底部留出恢复默认与清空按键按钮的空间 */
+const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 56;
 /** 右栏指令区域在 ListPage 内容区内的定位，叠加内容区原点后与原有绝对位置一致 */
 const COMMAND_SCROLL_LOC: ElementLocator = [
     LEFT_PAD * 2,
     LIST_TOP,
     COMMAND_WIDTH,
     LIST_HEIGHT
+];
+/** 右栏底部「清空当前」按钮定位 */
+const CLEAR_BTN_LOC: ElementLocator = [
+    LEFT_PAD * 2 + 8,
+    MAIN_HEIGHT - LEFT_PAD - 12
+];
+/** 右栏底部「恢复默认」按钮定位 */
+const RESET_BTN_LOC: ElementLocator = [
+    LEFT_PAD * 2 + COMMAND_WIDTH - 8,
+    MAIN_HEIGHT - LEFT_PAD - 12
 ];
 /** 关闭按钮的定位，放在界面左下角，文本由 ListPage 内置渲染 */
 const CLOSE_LOC: ElementLocator = [
@@ -201,79 +211,131 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
         props.controller.close(props.instance);
     });
 
+    /** 持久化当前全部热键配置至全局存储 */
+    const persistHotkeys = (): void => {
+        void props.state.save.setGlobal(
+            '@system/hotkey',
+            props.state.hotkey.saveState(SaveCompression.NoCompression)
+        );
+    };
+
+    /** 清空当前选中的按键框组合 */
+    const clearSelectedKey = (): void => {
+        const command = selectedCommand.value;
+        if (!command || selectedIndex.value < 0) return;
+        command.setKeyCombination(selectedIndex.value, []);
+        persistHotkeys();
+        refreshCombinations();
+        cancelCapture();
+        props.state.emitTip(`已清空「${command.name}」的该按键绑定`);
+    };
+
+    /** 将全部热键恢复为默认组合 */
+    const resetAllHotkeys = (): void => {
+        cancelCapture();
+        for (const [, group] of hotkey.iterateGroups()) {
+            for (const command of group.commands) {
+                command.reset();
+            }
+        }
+        persistHotkeys();
+        refreshCombinations();
+        props.state.emitTip('已恢复全部默认按键！');
+    };
+
     /** 关闭界面，返回文本是实际的关闭路径 */
     const close = (): void => {
         cancelCapture();
         props.controller.close(props.instance);
     };
 
-    /** 渲染右栏指令区，作为 ListPage 默认插槽的内容 */
+    /** 渲染右栏指令区与底部操作栏，作为 ListPage 默认插槽的内容 */
     const renderCommands = () => (
-        <Scroll loc={COMMAND_SCROLL_LOC}>
-            {/* 每条指令名与它的每个按键框、组合文本，展开为同级子项 */}
-            {commandRows.value.map((row, i) => {
-                const list = combinationLists.value[i] ?? [];
-                const nameLoc: ElementLocator = [
-                    COMMAND_TEXT_LEFT,
-                    row.top + COMMAND_TEXT_TOP
-                ];
-                return [
-                    <text
-                        text={row.command.name}
-                        loc={nameLoc}
-                        anc={[0, 0]}
-                        font={CONTENT_FONT}
-                        fillStyle="#ffffff"
-                        noevent
-                    />,
-                    ...list.map((keys, j) => {
-                        const boxTop = row.top + j * KEY_BOX_HEIGHT;
-                        const isSelected =
-                            selectedCommand.value === row.command &&
-                            selectedIndex.value === j;
-                        const showing =
-                            isSelected && heldKeys.value.length > 0
-                                ? heldKeys.value
-                                : keys;
-                        const boxLoc: ElementLocator = [
-                            BOX_LEFT,
-                            boxTop,
-                            KEY_BOX_WIDTH,
-                            BOX_FILL_HEIGHT
-                        ];
-                        const textLoc: ElementLocator = [
-                            BOX_LEFT + KEY_BOX_WIDTH / 2,
-                            boxTop + BOX_FILL_HEIGHT / 2
-                        ];
-                        // 每个组合展开为按键框与文本两个同级子项
-                        return [
-                            // 选中按键框同样只切换这个既有矩形的描边
-                            <g-rectr
-                                loc={boxLoc}
-                                circle={[4]}
-                                fill
-                                stroke
-                                fillStyle="rgba(255, 255, 255, 0.08)"
-                                strokeStyle={
-                                    isSelected ? 'gold' : 'transparent'
-                                }
-                                lineWidth={isSelected ? 2 : 1}
-                                cursor="pointer"
-                                onClick={getKeyClick(row.command, j)}
-                            />,
-                            <text
-                                text={formatCombination(showing)}
-                                loc={textLoc}
-                                anc={[0.5, 0.5]}
-                                font={CONTENT_FONT}
-                                fillStyle={isSelected ? 'gold' : '#ffffff'}
-                                noevent
-                            />
-                        ];
-                    })
-                ];
-            })}
-        </Scroll>
+        <container loc={[0, 0, CONTENT_WIDTH, MAIN_HEIGHT]} nocache>
+            <Scroll loc={COMMAND_SCROLL_LOC}>
+                {/* 每条指令名与它的每个按键框、组合文本，展开为同级子项 */}
+                {commandRows.value.map((row, i) => {
+                    const list = combinationLists.value[i] ?? [];
+                    const nameLoc: ElementLocator = [
+                        COMMAND_TEXT_LEFT,
+                        row.top + COMMAND_TEXT_TOP
+                    ];
+                    return [
+                        <text
+                            text={row.command.name}
+                            loc={nameLoc}
+                            anc={[0, 0]}
+                            font={CONTENT_FONT}
+                            fillStyle="#ffffff"
+                            noevent
+                        />,
+                        ...list.map((keys, j) => {
+                            const boxTop = row.top + j * KEY_BOX_HEIGHT;
+                            const isSelected =
+                                selectedCommand.value === row.command &&
+                                selectedIndex.value === j;
+                            const showing =
+                                isSelected && heldKeys.value.length > 0
+                                    ? heldKeys.value
+                                    : keys;
+                            const boxLoc: ElementLocator = [
+                                BOX_LEFT,
+                                boxTop,
+                                KEY_BOX_WIDTH,
+                                BOX_FILL_HEIGHT
+                            ];
+                            const textLoc: ElementLocator = [
+                                BOX_LEFT + KEY_BOX_WIDTH / 2,
+                                boxTop + BOX_FILL_HEIGHT / 2
+                            ];
+                            // 每个组合展开为按键框与文本两个同级子项
+                            return [
+                                // 选中按键框同样只切换这个既有矩形的描边
+                                <g-rectr
+                                    loc={boxLoc}
+                                    circle={[4]}
+                                    fill
+                                    stroke
+                                    fillStyle="rgba(255, 255, 255, 0.08)"
+                                    strokeStyle={
+                                        isSelected ? 'gold' : 'transparent'
+                                    }
+                                    lineWidth={isSelected ? 2 : 1}
+                                    cursor="pointer"
+                                    onClick={getKeyClick(row.command, j)}
+                                />,
+                                <text
+                                    text={formatCombination(showing)}
+                                    loc={textLoc}
+                                    anc={[0.5, 0.5]}
+                                    font={CONTENT_FONT}
+                                    fillStyle={isSelected ? 'gold' : '#ffffff'}
+                                    noevent
+                                />
+                            ];
+                        })
+                    ];
+                })}
+            </Scroll>
+            <text
+                text={selectedCommand.value ? '清空当前按键' : '点击按键框修改'}
+                loc={CLEAR_BTN_LOC}
+                anc={[0, 0.5]}
+                font={CONTENT_FONT}
+                fillStyle={selectedCommand.value ? '#ff8888' : '#888888'}
+                cursor={selectedCommand.value ? 'pointer' : 'default'}
+                onClick={clearSelectedKey}
+            />
+            <text
+                text="恢复默认按键"
+                loc={RESET_BTN_LOC}
+                anc={[1, 0.5]}
+                font={CONTENT_FONT}
+                fillStyle="#ffdd66"
+                cursor="pointer"
+                onClick={resetAllHotkeys}
+            />
+        </container>
     );
 
     return () => (

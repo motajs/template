@@ -17,6 +17,7 @@ import {
     TileType
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
+import { isDoorTile } from '@/data/hero';
 import { getMapAttachedData } from '@/data/map';
 import {
     CENTER_LOC,
@@ -55,6 +56,12 @@ export interface StatisticsDataOneFloor {
     atkGemCount: number;
     defGemCount: number;
     mdefGemCount: number;
+    yellowKeyCount: number;
+    blueKeyCount: number;
+    redKeyCount: number;
+    greenKeyCount: number;
+    doorCount: number;
+    equipCount: number;
 }
 
 export interface StatisticsDataPotionGem {
@@ -152,11 +159,12 @@ const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
         const text1 = `全塔地图中，共有怪物${total.enemyCount}个。`;
         const text2 = `共有宝石${total.gemCount}个，共加攻击力${total.atkValue}点、防御力${total.defValue}点，魔防${total.mdefValue}点。`;
         const text3 = `共有血瓶${total.potionCount}个，共加生命值${total.potionValue}点。`;
-        const text4 = `\n当前已行走${props.data.steps}步，累计战斗${props.data.battles}次。`;
+        const text4 = `\n共有黄钥匙${total.yellowKeyCount}把、蓝钥匙${total.blueKeyCount}把、红钥匙${total.redKeyCount}把、绿钥匙${total.greenKeyCount}把；共有门${total.doorCount}扇，装备${total.equipCount}件。`;
+        const text5 = `\n当前已行走${props.data.steps}步，累计战斗${props.data.battles}次。`;
 
         return (
             <TextContent
-                text={`${text1}${text2}${text3}${text4}`}
+                text={`${text1}${text2}${text3}${text4}${text5}`}
                 width={CONTENT_WIDTH}
                 loc={CONTENT_LOC}
                 typer={typer}
@@ -177,7 +185,7 @@ const FloorStatistics = defineComponent<StatisticsPanelProps>(props => {
                     const title =
                         props.data.floorTitles.get(floorId) ?? floorId;
                     const y = i * ROW_HEIGHT + ROW_HEIGHT / 2;
-                    const summary = `${title}：怪 ${one.enemyCount} | 瓶 ${one.potionCount}(+${one.potionValue}) | 宝 ${one.gemCount}(+${one.atkValue}/${one.defValue}/${one.mdefValue})`;
+                    const summary = `${title}：怪 ${one.enemyCount} | 瓶 ${one.potionCount}(+${one.potionValue}) | 宝 ${one.gemCount}(+${one.atkValue}/${one.defValue}/${one.mdefValue}) | 钥 ${one.yellowKeyCount}/${one.blueKeyCount}/${one.redKeyCount} | 门 ${one.doorCount}`;
                     return (
                         <text
                             text={summary}
@@ -251,7 +259,13 @@ function createEmptyFloorStatistics(): StatisticsDataOneFloor {
         mdefValue: 0,
         atkGemCount: 0,
         defGemCount: 0,
-        mdefGemCount: 0
+        mdefGemCount: 0,
+        yellowKeyCount: 0,
+        blueKeyCount: 0,
+        redKeyCount: 0,
+        greenKeyCount: 0,
+        doorCount: 0,
+        equipCount: 0
     };
 }
 
@@ -298,10 +312,25 @@ function accumulateTileStatistics(
         statistics.enemyCount++;
         return;
     }
+    if (isDoorTile(state, tileNum)) {
+        statistics.doorCount++;
+        return;
+    }
     if (type !== TileType.Item) return;
 
+    const tileId = state.tileStore.numberToId(tileNum);
+    if (tileId === 'yellowKey') statistics.yellowKeyCount++;
+    else if (tileId === 'blueKey') statistics.blueKeyCount++;
+    else if (tileId === 'redKey') statistics.redKeyCount++;
+    else if (tileId === 'greenKey') statistics.greenKeyCount++;
+
     const item = state.itemStore.getData(tileNum);
-    if (!item || item.category !== ItemCategory.Pick) return;
+    if (!item) return;
+    if (item.category === ItemCategory.Equipment) {
+        statistics.equipCount++;
+        return;
+    }
+    if (item.category !== ItemCategory.Pick) return;
 
     let delta = deltaCache.get(tileNum);
     if (delta === void 0) {
@@ -438,6 +467,12 @@ export function calculateStatistics(state: ICoreState): StatisticsData {
         total.atkGemCount += one.atkGemCount;
         total.defGemCount += one.defGemCount;
         total.mdefGemCount += one.mdefGemCount;
+        total.yellowKeyCount += one.yellowKeyCount;
+        total.blueKeyCount += one.blueKeyCount;
+        total.redKeyCount += one.redKeyCount;
+        total.greenKeyCount += one.greenKeyCount;
+        total.doorCount += one.doorCount;
+        total.equipCount += one.equipCount;
 
         potionGem.atkGemCount += one.atkGemCount;
         potionGem.defGemCount += one.defGemCount;

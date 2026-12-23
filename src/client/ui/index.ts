@@ -4,6 +4,7 @@ export * from './bookDetail';
 export * from './choices';
 export * from './enemyOne';
 export * from './equipbox';
+export * from './help';
 export * from './hotkey';
 export * from './imageOverlay';
 export * from './itemInteract';

@@ -189,6 +189,7 @@ describe('batch 3 client audio and ui event built-ins', () => {
         const deleteAllTextbox = vi.fn();
         const deleteTextbox = vi.fn();
         const mockState = {
+            replaySystem: { sandbox: null },
             mainTextboxManager: {
                 getTextboxInfo: vi.fn().mockReturnValue({
                     instance: { vBind }
@@ -372,6 +373,7 @@ describe('batch 3 client audio and ui event built-ins', () => {
         );
 
         const mockState = {
+            replaySystem: { sandbox: null },
             tileStore,
             heroRenderer
         } as unknown as IClientCore;

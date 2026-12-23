@@ -19,6 +19,7 @@ import {
 import { getInput } from './inputBox';
 import { waitbox } from './waitBox';
 import { openStatistics } from './statistics';
+import { HelpUI } from './help';
 import { selectExistSave } from './save';
 import { openViewMap } from './viewmap';
 import { SettingPageUI } from './setting';
@@ -120,6 +121,7 @@ const enum MainChoice {
     SyncSave,
     /** @see {@link GameInfo} */
     GameInfo,
+    Help,
     Restart,
     Back
 }
@@ -132,6 +134,7 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
         [MainChoice.Replay, '录像回放'],
         [MainChoice.SyncSave, '同步存档'],
         [MainChoice.GameInfo, '游戏信息'],
+        [MainChoice.Help, '操作说明'],
         [MainChoice.Restart, '返回标题'],
         [MainChoice.Back, '返回游戏']
     ];
@@ -180,6 +183,10 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                     loc: props.loc,
                     anc: props.anc
                 });
+                break;
+            }
+            case MainChoice.Help: {
+                props.controller.open(HelpUI, {});
                 break;
             }
             case MainChoice.Restart: {

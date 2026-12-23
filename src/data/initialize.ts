@@ -39,7 +39,7 @@ import {
 } from './loader';
 import { IDataMainPlugin } from './types';
 import { initializeHooks, initializeLoaderHooks } from './hook';
-import { CoreStateReseter, ICoreStateReseter } from './misc';
+import { CoreStateReseter, getSeededRandom, ICoreStateReseter } from './misc';
 import { getMapAttachedData } from './map';
 import { MAIN_DATA_PLUGIN_ID } from './constant';
 import { isNil } from 'lodash-es';
@@ -156,6 +156,7 @@ export class MainDataPlugin implements IDataMainPlugin {
 
         // 存档初始化：确保标志、地图与怪物原型先于勇士位置恢复，使切层钩子能看到完整状态
         state.addSaveableContent('@system/flags', state.flags);
+        state.addSaveableContent('@system/random', getSeededRandom(state));
         state.addSaveableContent('@system/maps', state.maps);
         state.addSaveableContent('@system/enemy', state.enemyManager);
         state.addSaveableContent('@system/hero', state.hero);
@@ -263,7 +264,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         const location: IFacedTileLocator = {
             x: coreConfig.init.hero.x,
             y: coreConfig.init.hero.y,
-            direction: FaceDirection.Down
+            direction: coreConfig.init.hero.direction ?? FaceDirection.Down
         };
         state.hero.createLocation(location, dir);
 

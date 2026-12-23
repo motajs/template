@@ -118,6 +118,11 @@ export interface IHotkeyCommand {
     getKeyCombination(index: number): readonly KeyCode[];
 
     /**
+     * 恢复此按键指令为初始化时的默认按键组合
+     */
+    reset(): void;
+
+    /**
      * 迭代所有的按键组合
      */
     iterateKeyCombinations(): Iterable<

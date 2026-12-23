@@ -229,7 +229,9 @@ export function resolveFlyTargetPosition(
     const list = state.maps.maps;
     const curIndex = loc.floorId ? list.indexOf(loc.floorId) : -1;
     const dstIndex = list.indexOf(targetFloorId);
-    const goingUp = dstIndex > curIndex;
+    const rawGoingUp = dstIndex > curIndex;
+    // 地下层（underGround）与地上层楼梯方向相反：下到地下层优先落到回地面的上楼梯
+    const goingUp = attached?.underGround ? !rawGoingUp : rawGoingUp;
 
     const downCoord = attached?.downFloor
         ? ([attached.downFloor.x, attached.downFloor.y] as const)

@@ -129,6 +129,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     const hardColor = ref(
         p.state.flags.getFieldValueDefaults<string>('hardColor', '#ffffff')
     );
+    const hideToolbox = ref(
+        p.state.flags.getFieldValueDefaults<boolean>('hideToolbox', false)
+    );
 
     // 钥匙与道具
     const yellowKey = ref(item.itemCount('yellowKey'));
@@ -282,6 +285,12 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         }
     };
 
+    const hideToolboxHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            hideToolbox.value = Boolean(value);
+        }
+    };
+
     /** Flag 系统本身的钩子，用来在创建对应的字段时自动添加钩子 */
     const flagHook: IFlagSystemHooks = {
         onInsertField(key, field) {
@@ -324,6 +333,10 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                     hardColor.value = String(field.get() ?? '#ffffff');
                     field.addHook(hardColorHook);
                     break;
+                case 'hideToolbox':
+                    hideToolbox.value = Boolean(field.get());
+                    field.addHook(hideToolboxHook);
+                    break;
             }
         },
         onDeleteField(key) {
@@ -353,6 +366,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                 case 'hardColor':
                     hardColor.value = '#ffffff';
                     break;
+                case 'hideToolbox':
+                    hideToolbox.value = false;
+                    break;
             }
         },
         onClearFields() {
@@ -364,6 +380,7 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
             skillName.value = '';
             hardTitle.value = '';
             hardColor.value = '#ffffff';
+            hideToolbox.value = false;
         }
     };
 
@@ -430,6 +447,11 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
             hardColor.value = String(hardColorField.get() ?? '#ffffff');
             hardColorField.addHook(hardColorHook);
         }
+        const hideToolboxField = p.state.flags.getField('hideToolbox');
+        if (hideToolboxField) {
+            hideToolbox.value = Boolean(hideToolboxField.get());
+            hideToolboxField.addHook(hideToolboxHook);
+        }
         p.state.hero.location.addHook(locationHook);
         p.state.replaySystem.addHook(replayHook);
     });
@@ -446,6 +468,7 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         p.state.flags.getField('skillName')?.removeHook(skillNameHook);
         p.state.flags.getField('hardTitle')?.removeHook(hardTitleHook);
         p.state.flags.getField('hardColor')?.removeHook(hardColorHook);
+        p.state.flags.getField('hideToolbox')?.removeHook(hideToolboxHook);
         p.state.hero.location.removeHook(locationHook);
         p.state.replaySystem.removeHook(replayHook);
     });
@@ -808,9 +831,11 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                 lineWidth={1}
                 strokeStyle="#888"
                 line={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_Y]}
+                hidden={hideToolbox.value}
             />
             <MixedToolbar
                 loc={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_HEIGHT]}
+                hidden={hideToolbox.value}
                 state={p.state}
                 sandbox={replaySandbox.value}
                 replaySystem={markRaw(p.state.replaySystem)}

@@ -1,4 +1,4 @@
-import { IShopState, IShopStateSave } from './types';
+import { IShopState, IShopStateSave, ShopCurrency } from './types';
 import { isNil } from 'lodash-es';
 import { logger } from '@motajs/common';
 import { shouldReplay } from '@user/data-common';
@@ -6,6 +6,7 @@ import { ICoreState } from '@user/data-state';
 
 export class ShopState implements IShopState {
     enabled: boolean = false;
+    currency: ShopCurrency = ShopCurrency.Money;
 
     /** 此商店拥有的所有道具及其库存 */
     private readonly items: Map<number, number> = new Map();
@@ -68,6 +69,11 @@ export class ShopState implements IShopState {
         else return [buy, sell];
     }
 
+    @shouldReplay('Setting shop currency should be replayed.')
+    setCurrency(currency: ShopCurrency): void {
+        this.currency = currency;
+    }
+
     @shouldReplay('Enabling shop should be replayed.')
     enable(): void {
         this.enabled = true;
@@ -82,6 +88,7 @@ export class ShopState implements IShopState {
         return {
             id: this.id,
             enabled: this.enabled,
+            currency: this.currency,
             items: new Map(this.items),
             buyPrice: new Map(this.buyPrice),
             sellPrice: new Map(this.sellPrice)
@@ -94,6 +101,7 @@ export class ShopState implements IShopState {
             return;
         }
         this.enabled = state.enabled;
+        this.currency = state.currency ?? ShopCurrency.Money;
         this.items.clear();
         for (const [key, value] of state.items) {
             this.items.set(key, value);

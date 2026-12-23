@@ -66,12 +66,13 @@ export class ShopSystem implements IShopSystem {
             return ShopTradeResult.Invalid;
         }
         const need = buyPrice * count;
-        const owned = hero.getBaseAttribute('money');
+        const currencyKey = shop.currency;
+        const owned = hero.getBaseAttribute(currencyKey);
         if (owned < need) {
             return ShopTradeResult.MoneyLack;
         }
 
-        hero.add('money', -need);
+        hero.add(currencyKey, -need);
         shop.addItem(num, -count);
         this.hero.items.addItem(num, count);
         this.state.replaySystem.record(ReplayCode.ShopBuy, shop.id, num, count);
@@ -105,7 +106,7 @@ export class ShopSystem implements IShopSystem {
             return ShopTradeResult.Invalid;
         }
         const need = sellPrice * count;
-        hero.add('money', need);
+        hero.add(shop.currency, need);
         shop.addItem(num, count);
         pack.addItem(num, -count);
         this.state.replaySystem.record(

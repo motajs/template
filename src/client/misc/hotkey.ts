@@ -143,6 +143,9 @@ export function initializeHotkey(state: IClientCore) {
         }),
         system.addCommand('@ui/statistics', '数据统计', {
             defaults: [[KeyCode.Ctrl, KeyCode.KeyB]]
+        }),
+        system.addCommand('@ui/help', '操作说明', {
+            defaults: [[KeyCode.KeyH]]
         })
     ]);
 
@@ -322,6 +325,15 @@ export function initializeHotkey(state: IClientCore) {
             defaults: [[KeyCode.Ctrl, KeyCode.PageDown]],
             mode: HotkeyEmitMode.Continuous,
             interval: 500
+        }),
+        system.addCommand('@ui/save-favorite', '收藏/取消收藏存档', {
+            defaults: [[KeyCode.KeyF]]
+        }),
+        system.addCommand('@ui/save-fav-filter', '仅显示收藏存档', {
+            defaults: [[KeyCode.KeyE]]
+        }),
+        system.addCommand('@ui/save-delete', '删除选中存档', {
+            defaults: [[KeyCode.Delete]]
         })
     ]);
 
@@ -371,6 +383,10 @@ export function initializeHotkey(state: IClientCore) {
         }),
         system.addCommand('@ui/view-map-damage', '显伤开关', {
             defaults: [[KeyCode.KeyV]],
+            priority: 10
+        }),
+        system.addCommand('@ui/view-map-mark', '标记楼层', {
+            defaults: [[KeyCode.KeyB]],
             priority: 10
         })
     ]);

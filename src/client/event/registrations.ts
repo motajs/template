@@ -91,8 +91,8 @@ export function registerClientEvents(
     state.eventSystem.registerBuiltIns([
         // 对话与提示
         new EventTip(state),
-        new EventText(state, textStyle),
-        new EventAutoText(state, textStyle),
+        new EventText(state, textStyle, viewportController),
+        new EventAutoText(state, textStyle, viewportController),
         new EventSetText(textStyle),
         new EventMoveTextBox(state),
         new EventClearTextBox(state),

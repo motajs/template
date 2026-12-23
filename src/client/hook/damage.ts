@@ -17,6 +17,7 @@ import {
 import { IMapDamageInfo, IReadonlyEnemyContext } from '@user/data-system';
 import { IClientBase, IMapRenderer, IMapTextManager } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
+import { MapDamageType } from '@/data/enemy/types';
 import {
     DEFAULT_DAMAGE_COLOR_CONFIG,
     DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
@@ -115,6 +116,13 @@ interface IItemDetailEntry {
     readonly color: string;
 }
 
+/** 额外地图伤害显伤模式（0 隐藏 / 1 仅显示数值 / 2 显示类型简标与数值） */
+export const enum ExtraDamageDisplayMode {
+    Off = 0,
+    NumberOnly = 1,
+    WithTypeLabel = 2
+}
+
 /** 影响伤害与地图伤害计算的标志位集合 */
 const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'enableNegativeDamage',
@@ -122,32 +130,60 @@ const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'currHatred',
     'curse',
     'lavaDamage',
-    'alwaysShowBook'
+    'alwaysShowBook',
+    'zoneSquare'
 ]);
+
+function getMapDamageTypeLabel(type: number): string {
+    switch (type) {
+        case MapDamageType.Zone:
+            return '域';
+        case MapDamageType.Layer:
+            return '激';
+        case MapDamageType.Repulse:
+            return '阻';
+        case MapDamageType.Between:
+            return '夹';
+        case MapDamageType.LavaNet:
+            return '血';
+        default:
+            return '';
+    }
+}
 
 /**
  * 解析地图伤害（领域/激光/夹击/阻击/捕捉）的居中显示文本与颜色
  * @param info 合并后的地图伤害信息
  * @param colors 显伤颜色配置
+ * @param mode 额外地图伤害三态显示模式
  */
 function resolveMapDamageDisplay(
     info: Readonly<IMapDamageInfo>,
-    colors: IMapDamageColorConfig
+    colors: IMapDamageColorConfig,
+    mode: ExtraDamageDisplayMode
 ): { text: string; color: string } | null {
+    if (mode === ExtraDamageDisplayMode.Off) return null;
+    const prefix =
+        mode === ExtraDamageDisplayMode.WithTypeLabel
+            ? getMapDamageTypeLabel(info.type)
+            : '';
     if (info.damage > 0) {
         return {
-            text: formatNumber(info.damage, 4),
+            text: `${prefix}${formatNumber(info.damage, 4)}`,
             color: colors.extraPositive
         };
     }
     if (info.damage < 0) {
         return {
-            text: formatNumber(info.damage, 4),
+            text: `${prefix}${formatNumber(info.damage, 4)}`,
             color: colors.extraNegative
         };
     }
     if (info.extra.catch.size > 0) {
-        return { text: '!', color: colors.extraCatch };
+        return {
+            text: mode === ExtraDamageDisplayMode.WithTypeLabel ? '捕' : '!',
+            color: colors.extraCatch
+        };
     }
     if (info.extra.repulse.size > 0) {
         return { text: '阻', color: colors.extraRepulse };
@@ -262,8 +298,8 @@ export interface IFloorDamageRenderOptions {
     readonly showEnemyDamage: boolean;
     /** 是否显示怪物临界 */
     readonly showCritical: boolean;
-    /** 是否显示领域/激光/夹击/阻击/血网等额外地图伤害 */
-    readonly showExtraDamage: boolean;
+    /** 领域/激光/夹击/阻击/血网等额外地图伤害的三态显示模式 */
+    readonly showExtraDamage: ExtraDamageDisplayMode;
     /** 是否显示宝石/血瓶/装备属性显伤 */
     readonly showItemDetail: boolean;
     /** 自定义怪物伤害后缀解析函数 */
@@ -360,7 +396,7 @@ export function renderFloorDamageToTextManager(
         }
     }
 
-    if (showExtraDamage) {
+    if (showExtraDamage !== ExtraDamageDisplayMode.Off) {
         const mapDamage = context.getMapDamage();
         if (mapDamage) {
             for (const locator of mapDamage.iterateDamagedLocations()) {
@@ -371,7 +407,11 @@ export function renderFloorDamageToTextManager(
 
                 const reduced = mapDamage.getReducedDamage(locator);
                 if (!reduced) continue;
-                const display = resolveMapDamageDisplay(reduced, colors);
+                const display = resolveMapDamageDisplay(
+                    reduced,
+                    colors,
+                    showExtraDamage
+                );
                 if (!display) continue;
                 const area = textManager.requireBlockArea(x, y);
                 if (!area) continue;
@@ -718,9 +758,11 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
             false;
         const showCritical =
             settings.getSetting(SETTING_DISPLAY_CRITICAL)?.getValue() !== false;
-        const showExtraDamage =
-            settings.getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)?.getValue() !==
-            false;
+        const showExtraDamage: ExtraDamageDisplayMode =
+            (settings
+                .getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)
+                ?.getValue() as ExtraDamageDisplayMode | undefined) ??
+            ExtraDamageDisplayMode.WithTypeLabel;
         const showItemDetail =
             settings.getSetting(SETTING_DISPLAY_ITEM_DETAIL)?.getValue() !==
             false;

@@ -10,6 +10,7 @@ import {
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { buildEnemyPrefabsFromConfig } from '../enemy';
 import { attachMapData } from '../map';
+import { DEFAULT_RANDOM_SEED, resetRandom } from './random';
 import { IShopPlugin } from '../plugin/shop';
 
 export interface ICoreStateReseter extends IStateReseter {
@@ -108,6 +109,9 @@ function rebuildShopsFromConfig(
     const initShops = coreConfig.init.shop ?? [];
     for (const conf of initShops) {
         const shop = shopPlugin.plugin.createShopState(conf.id);
+        if (conf.currency) {
+            shop.setCurrency(conf.currency);
+        }
         if (conf.enabled) {
             shop.enable();
         } else {
@@ -162,11 +166,12 @@ export class CoreStateReseter implements ICoreStateReseter {
         // 2. 重建全部怪物原型与参考基准
         buildEnemyPrefabsFromConfig(state);
 
-        // 3. 重置全局标志位为配置初始值
+        // 3. 重置全局标志位为配置初始值并重置确定性随机种子
         state.flags.loadState(
             { fields: new Map(Object.entries(coreConfig.flag)) },
             SaveCompression.NoCompression
         );
+        resetRandom(state, coreConfig.init.seed ?? DEFAULT_RANDOM_SEED);
 
         // 4. 重置商店状态
         rebuildShopsFromConfig(state, coreConfig);
@@ -194,8 +199,9 @@ export class CoreStateReseter implements ICoreStateReseter {
             },
             SaveCompression.NoCompression
         );
-        state.hero.location.mover.setFaceDir(FaceDirection.Down);
-        state.hero.location.mover.setMoveDir(FaceDirection.Down);
+        const initDir = heroInit.direction ?? FaceDirection.Down;
+        state.hero.location.mover.setFaceDir(initDir);
+        state.hero.location.mover.setMoveDir(initDir);
         state.hero.location.setPos(heroInit.x, heroInit.y);
 
         // 6. 清空录像记录（预留与 ReplaySystem 默认一致的初始容量，避免首次写入立即扩容）

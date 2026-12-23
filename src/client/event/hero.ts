@@ -2,7 +2,8 @@ import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { logger } from '@motajs/common';
 import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
-import { isNil } from 'lodash-es';
+import { clamp, isNil } from 'lodash-es';
+import { runEventTask } from '@/data/event';
 import {
     IFollowEventParam,
     ISetHeroIconEventParam,
@@ -94,8 +95,49 @@ export class EventSetHeroOpacity implements BuiltInFunction<
 
     constructor(private readonly state: IClientCore) {}
 
-    func(param: ISetHeroOpacityEventParam) {
-        this.state.heroRenderer.setAlpha(param.opacity);
+    func(param: ISetHeroOpacityEventParam, env?: IBlockEventEnv) {
+        const targetAlpha = clamp(param.opacity, 0, 1);
+        const replaying = Boolean(this.state.replaySystem.sandbox?.playing);
+        const duration = replaying ? 0 : (param.time ?? 0);
+        if (duration <= 0) {
+            this.state.heroRenderer.setAlpha(targetAlpha);
+            return;
+        }
+
+        const startAlpha = this.state.heroRenderer.getAlpha();
+        let cancelled = false;
+        let finish: (() => void) | null = null;
+        const task = new Promise<void>(resolve => {
+            let startTime: number | null = null;
+            const excitation = this.state.gameExcitation;
+            const step = {
+                excited: (timestamp: number) => {
+                    if (cancelled) return;
+                    if (startTime === null) {
+                        startTime = timestamp;
+                    }
+                    const elapsed = timestamp - startTime;
+                    const ratio = Math.min(1, Math.max(0, elapsed / duration));
+                    this.state.heroRenderer.setAlpha(
+                        startAlpha + (targetAlpha - startAlpha) * ratio
+                    );
+                    if (ratio >= 1) {
+                        excitation.remove(step);
+                        resolve();
+                    }
+                }
+            };
+            finish = () => {
+                cancelled = true;
+                excitation.remove(step);
+                this.state.heroRenderer.setAlpha(targetAlpha);
+                resolve();
+            };
+            excitation.add(step);
+        });
+
+        if (!env) return task;
+        return runEventTask(env, task, param.async, () => finish?.());
     }
 }
 

@@ -22,6 +22,44 @@ export interface ITipEventParam {
     readonly icon?: number | string;
 }
 
+export const enum TextBubblePosition {
+    /** 自动按目标所在半屏决定气泡在上方或下方 */
+    Auto = 'auto',
+    /** 固定显示在目标格子上方 */
+    Up = 'up',
+    /** 固定显示在目标格子下方 */
+    Down = 'down'
+}
+
+export const enum TextBubbleTargetType {
+    /** 贴靠勇士当前位置 */
+    Hero,
+    /** 贴靠指定地图格坐标 */
+    Position
+}
+
+export interface ITextBubbleHeroTarget {
+    /** 气泡定位目标类型：勇士 */
+    readonly target: TextBubbleTargetType.Hero;
+    /** 相对目标格的气泡方位，默认自动 */
+    readonly position?: TextBubblePosition;
+}
+
+export interface ITextBubblePositionTarget {
+    /** 气泡定位目标类型：指定地图坐标 */
+    readonly target: TextBubbleTargetType.Position;
+    /** 目标地图格横坐标 */
+    readonly x: number;
+    /** 目标地图格纵坐标 */
+    readonly y: number;
+    /** 相对目标格的气泡方位，默认自动 */
+    readonly position?: TextBubblePosition;
+}
+
+export type TextBubbleTarget =
+    | ITextBubbleHeroTarget
+    | ITextBubblePositionTarget;
+
 export interface ITextEventParam {
     /** 对话正文内容 */
     readonly text: string;
@@ -37,6 +75,10 @@ export interface ITextEventParam {
     readonly loc?: ElementLocator;
     /** 可选文本框锚点 */
     readonly anc?: ElementAnchor;
+    /** 气泡定位目标配置，自动贴靠勇士或指定地图格显示 */
+    readonly bubble?: TextBubbleTarget;
+    /** 为 true 时以非阻塞方式挂载文本框（需后续通过 clearTextBox 清除） */
+    readonly async?: boolean;
 }
 
 export interface IScrollTextEventParam {
@@ -84,6 +126,10 @@ export interface IMoveTextBoxEventParam {
     readonly loc?: ElementLocator;
     /** 目标锚点 */
     readonly anc?: ElementAnchor;
+    /** 可选平滑移动时长（毫秒），默认 0 表示立即移动 */
+    readonly time?: number;
+    /** 是否在后台异步执行平滑移动 */
+    readonly async?: boolean;
 }
 
 export interface IClearTextBoxEventParam {
@@ -367,6 +413,10 @@ export interface IShowHideHeroEventParam {}
 export interface ISetHeroOpacityEventParam {
     /** 目标不透明度（0 到 1） */
     readonly opacity: number;
+    /** 可选渐变时长（毫秒），默认 0 表示立即设置 */
+    readonly time?: number;
+    /** 是否在后台异步执行渐变 */
+    readonly async?: boolean;
 }
 
 export interface ISetHeroIconEventParam {

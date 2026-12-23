@@ -94,22 +94,28 @@ export async function openDoorWithEvents(
     }
 
     if (needKey && doorInfo) {
-        const canOpen = doorInfo.canOpen ?? hasAnyKeyRequirement(doorInfo);
-        if (!canOpen) {
-            state.emitTip('该门无法直接开启！', block);
-            return false;
-        }
-        // 先完成全部不消耗钥匙与消耗钥匙校验，避免多钥匙门出现部分扣除
-        if (!checkKeyRequirements(state, doorInfo.requireKeys)) {
-            return false;
-        }
-        if (!checkKeyRequirements(state, doorInfo.keys)) {
-            return false;
-        }
-        if (doorInfo.keys) {
-            for (const [keyId, count] of Object.entries(doorInfo.keys)) {
-                if (count > 0) {
-                    state.hero.items.addItem(keyId, -count);
+        const tileId = state.tileStore.numberToId(block);
+        const steelDoorBypass =
+            tileId === 'steelDoor' &&
+            state.flags.getFieldValueDefaults('steelDoorWithoutKey', false);
+        if (!steelDoorBypass) {
+            const canOpen = doorInfo.canOpen ?? hasAnyKeyRequirement(doorInfo);
+            if (!canOpen) {
+                state.emitTip('该门无法直接开启！', block);
+                return false;
+            }
+            // 先完成全部不消耗钥匙与消耗钥匙校验，避免多钥匙门出现部分扣除
+            if (!checkKeyRequirements(state, doorInfo.requireKeys)) {
+                return false;
+            }
+            if (!checkKeyRequirements(state, doorInfo.keys)) {
+                return false;
+            }
+            if (doorInfo.keys) {
+                for (const [keyId, count] of Object.entries(doorInfo.keys)) {
+                    if (count > 0) {
+                        state.hero.items.addItem(keyId, -count);
+                    }
                 }
             }
         }

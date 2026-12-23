@@ -50,6 +50,7 @@ import {
     SETTING_DISPLAY_ITEM_DETAIL
 } from '@/client/misc';
 import {
+    ExtraDamageDisplayMode,
     hasBookOrExempt,
     renderFloorDamageToTextManager
 } from '@/client/hook/damage';
@@ -60,7 +61,11 @@ import {
     getFlyableFloors,
     getViewableFloors
 } from '@/data/hero';
-import { IEnemyAttr, IHeroAttr } from '@user/data-common';
+import {
+    IEnemyAttr,
+    IHeroAttr,
+    ignoreCurrentReplaySafety
+} from '@user/data-common';
 import { IEnemyContext } from '@user/data-system';
 import { BookUI } from './book';
 
@@ -113,6 +118,35 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             ? getFlyableFloors(props.state)
             : getViewableFloors(props.state)
     );
+    const markedFloors = ref<Set<string>>(
+        new Set(props.state.flags.getFieldValue<string[]>('markedFloors') ?? [])
+    );
+    const displayFloors = computed<[string, string][]>(() =>
+        viewableFloor.value.map(([id, title]) => [
+            id,
+            markedFloors.value.has(id) ? `★ ${title}` : title
+        ])
+    );
+
+    const toggleMarkCurrentFloor = () => {
+        const id = now.value;
+        if (!id) return;
+        const next = new Set(markedFloors.value);
+        const marked = !next.has(id);
+        if (marked) {
+            next.add(id);
+        } else {
+            next.delete(id);
+        }
+        markedFloors.value = next;
+        ignoreCurrentReplaySafety();
+        props.state.flags.setFieldValue('markedFloors', [...next]);
+        const map = props.state.maps.getMap(id);
+        const title = map ? map.title : id;
+        tip.value?.drawTip(
+            marked ? `已标记楼层 ${title} [B]` : `已取消标记 ${title} [B]`
+        );
+    };
 
     const tip = ref<TipExpose>();
     const statistics = shallowRef<StatisticsDataOneFloor>();
@@ -175,6 +209,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             showDamage.value ? '已开启浏览显伤 [V]' : '已关闭浏览显伤 [V]'
         );
     });
+    key.implement('@ui/view-map-mark', toggleMarkCurrentFloor);
     key.implement('@common/exit', () => props.controller.close(props.instance));
 
     //#region 功能函数
@@ -300,9 +335,10 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                         .getSetting(SETTING_DISPLAY_CRITICAL)
                         ?.getValue() !== false,
                 showExtraDamage:
-                    settings
+                    (settings
                         .getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)
-                        ?.getValue() !== false,
+                        ?.getValue() as ExtraDamageDisplayMode | undefined) ??
+                    ExtraDamageDisplayMode.WithTypeLabel,
                 showItemDetail:
                     settings
                         .getSetting(SETTING_DISPLAY_ITEM_DETAIL)
@@ -515,7 +551,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             />
             <ListSelector
                 loc={[0, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
-                list={viewableFloor.value}
+                list={displayFloors.value}
                 v-model:now={now.value}
             />
             <map-render

@@ -271,4 +271,26 @@ describe('HotkeyCommand', () => {
     it('keeps the command identifier passed to the constructor', () => {
         expect(createCommand('fire', createInit()).command).toBe('fire');
     });
+
+    // reset 从清空或改绑状态恢复初始化时的默认按键组合
+    it('restores default combinations via reset()', () => {
+        const command = createCommand(
+            'help',
+            createInit({
+                defaults: [[KeyCode.KeyH], [KeyCode.Ctrl, KeyCode.KeyH]]
+            })
+        );
+
+        command.setKeyCombination(0, []);
+        command.setKeyCombination(1, [KeyCode.KeyZ]);
+        expect(command.getKeyCombination(0)).toEqual([]);
+        expect(command.getKeyCombination(1)).toEqual([KeyCode.KeyZ]);
+
+        command.reset();
+        expect(command.getKeyCombination(0)).toEqual([KeyCode.KeyH]);
+        expect(command.getKeyCombination(1)).toEqual([
+            KeyCode.Ctrl,
+            KeyCode.KeyH
+        ]);
+    });
 });

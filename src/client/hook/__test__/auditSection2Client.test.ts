@@ -62,6 +62,7 @@ import {
     DEFAULT_MAP_DAMAGE_COLOR_CONFIG,
     defaultEnemyDamageSuffixResolver,
     EnemyDamageSuffixResolver,
+    ExtraDamageDisplayMode,
     hasBookOrExempt,
     renderFloorDamageToTextManager
 } from '../damage';
@@ -286,7 +287,7 @@ describe('Section 2 audit fixes (client hooks, damage suffix, bgm keep, loader)'
             },
             showEnemyDamage: true,
             showCritical: false,
-            showExtraDamage: false,
+            showExtraDamage: ExtraDamageDisplayMode.Off,
             showItemDetail: false
         });
 

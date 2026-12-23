@@ -10,9 +10,12 @@ import {
     EventMoveBlock,
     EventOpenDoor,
     EventRemoveBlock,
+    EventReplaceBlock,
+    EventSetAreaActive,
     EventSetBgFgBlock,
     EventSetBlock,
     EventSetBlockOpacity,
+    EventSetFloorActive,
     EventShowBgFgMap,
     EventShowBlock,
     EventShowFloorImg,
@@ -33,6 +36,7 @@ import {
     EventDisableShop,
     EventForbidSave,
     EventHideStatusBar,
+    EventRand,
     EventSetEnemy,
     EventSetFloor,
     EventSetGlobalFlag,
@@ -71,6 +75,7 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventMoveBlock(),
         new EventJumpBlock(),
         new EventRemoveBlock(),
+        new EventReplaceBlock(),
         new EventTurnBlock(),
         new EventOpenDoor(),
         new EventCloseDoor(),
@@ -81,6 +86,8 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventHideBgFgMap(),
         new EventShowFloorImg(),
         new EventHideFloorImg(),
+        new EventSetFloorActive(),
+        new EventSetAreaActive(),
 
         // 玩家控制
         new EventMoveHero(),
@@ -101,6 +108,7 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventShowStatusBar(),
         new EventHideStatusBar(),
         new EventForbidSave(),
+        new EventRand(),
 
         // 事件与异步控制
         new EventInsertEvents(),

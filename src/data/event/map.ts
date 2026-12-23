@@ -9,9 +9,12 @@ import {
     IMoveBlockEventParam,
     IOpenDoorEventParam,
     IRemoveBlockEventParam,
+    IReplaceBlockEventParam,
+    ISetAreaActiveEventParam,
     ISetBgFgBlockEventParam,
     ISetBlockEventParam,
     ISetBlockOpacityEventParam,
+    ISetFloorActiveEventParam,
     IShowHideBlockEventParam,
     ITurnBlockEventParam
 } from './types';
@@ -397,5 +400,74 @@ export class EventHideFloorImg implements BuiltInFunction<
 
     func(param: IFloorImgVisibleEventParam, env: IBlockEventEnv) {
         updateFloorImgDisabled(param, env, true);
+    }
+}
+
+export class EventReplaceBlock implements BuiltInFunction<
+    IReplaceBlockEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'replaceBlock';
+
+    func(param: IReplaceBlockEventParam, env: IBlockEventEnv): number {
+        const layer = getPossibleLayer(env, param.floorId, param.layer);
+        if (!layer) return 0;
+
+        const fromNum =
+            param.from === 0 || param.from === ''
+                ? 0
+                : env.state.tileStore.num(param.from);
+        const toNum =
+            param.to === 0 || param.to === ''
+                ? 0
+                : env.state.tileStore.num(param.to);
+        if (isNil(fromNum) || isNil(toNum)) {
+            logger.warn(1001, String(isNil(fromNum) ? param.from : param.to));
+            return 0;
+        }
+        if (fromNum === toNum) return 0;
+
+        const data = layer.getMapData();
+        const width = layer.width;
+        const targets: [number, number][] = [];
+        for (let i = 0; i < data.length; i++) {
+            if (data[i] === fromNum) {
+                targets.push([i % width, Math.floor(i / width)]);
+            }
+        }
+        for (const [x, y] of targets) {
+            if (toNum === 0) {
+                layer.removeBlock(x, y);
+            } else {
+                layer.setBlock(toNum, x, y);
+            }
+        }
+        return targets.length;
+    }
+}
+
+export class EventSetFloorActive implements BuiltInFunction<
+    ISetFloorActiveEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setFloorActive';
+
+    func(param: ISetFloorActiveEventParam, env: IBlockEventEnv) {
+        env.state.maps.setMapActiveStatus(param.floorId, param.active);
+    }
+}
+
+export class EventSetAreaActive implements BuiltInFunction<
+    ISetAreaActiveEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setAreaActive';
+
+    func(param: ISetAreaActiveEventParam, env: IBlockEventEnv) {
+        if (param.active) {
+            env.state.maps.activeArea(param.floorId);
+        } else {
+            env.state.maps.deactiveArea(param.floorId);
+        }
     }
 }

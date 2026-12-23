@@ -51,6 +51,8 @@ export interface ISpecial23Value {
     atkBuff: number;
     /** 防御力增加比例 */
     defBuff: number;
+    /** 多个同类光环是否叠加，默认 true；为 false 时同类不叠加光环仅取最高加成 */
+    add?: boolean;
 }
 
 /** 26 - 特殊光环 */
@@ -385,7 +387,8 @@ export function createSpecials(
                         square: haloSquare,
                         hpBuff,
                         atkBuff,
-                        defBuff
+                        defBuff,
+                        add
                     } = special.value;
                     let str = '';
                     if (haloRange > 0) {
@@ -407,7 +410,7 @@ export function createSpecials(
                     if (defBuff) {
                         str += `，防御提升${defBuff}%`;
                     }
-                    str += `，线性叠加。`;
+                    str += add === false ? '，同类不叠加。' : '，线性叠加。';
                     return str;
                 },
                 color: '#E6E099'

@@ -1,5 +1,5 @@
 import { IMapAreaInterval, MapArea } from '@user/data-base';
-import { IHeroAttr } from '@user/data-common';
+import { FaceDirection, IHeroAttr } from '@user/data-common';
 
 //#region 数据端主配置
 
@@ -40,12 +40,21 @@ export interface ICoreStateHeroInitConfig<T> {
     readonly x: number;
     /** 勇士的初始纵坐标 */
     readonly y: number;
+    /** 勇士的初始朝向，默认朝下 */
+    readonly direction?: FaceDirection;
     /** 勇士初始所在楼层 */
     readonly floorId: string;
     /** 勇士的初始装备栏 */
     readonly equipSlots: string[];
     /** 勇士的初始属性 */
     readonly attribute: Readonly<T>;
+}
+
+export const enum ShopCurrency {
+    /** 使用金币（money）结算 */
+    Money = 'money',
+    /** 使用经验（exp）结算 */
+    Exp = 'exp'
 }
 
 export interface ICoreStateShopInitConfig {
@@ -55,6 +64,8 @@ export interface ICoreStateShopInitConfig {
     readonly name?: string;
     /** 初始状态下该商店是否启用 */
     readonly enabled: boolean;
+    /** 结算货币类型，默认金币 */
+    readonly currency?: ShopCurrency;
     /** 商店初始状态下拥有的库存 `[itemNum, count]` */
     readonly items: [number, number][];
     /** 商店初始价格配置 `[itemNum, buyPrice, sellPrice]`，可选 */
@@ -97,6 +108,8 @@ export interface ICoreStateLevelUpEntry {
 export interface ICoreStateInitConfig {
     /** 初始事件 id，游戏开始时将在执行完毕此事件后正式开始 */
     readonly startEvent: string;
+    /** 确定性随机数初始种子（可选） */
+    readonly seed?: number;
     /** 勇士初始状态，包含起始位置、初始属性等 */
     readonly hero: ICoreStateHeroInitConfig<IHeroAttr>;
     /** 商店初始状态 */

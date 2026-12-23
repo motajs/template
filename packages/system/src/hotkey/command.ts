@@ -13,6 +13,8 @@ export class HotkeyCommand implements IHotkeyCommand {
 
     /** 按键组合列表，长度与 {@link length} 保持一致 */
     private keys: KeyCode[][] = [];
+    /** 初始化时的默认按键组合备份，用于一键恢复默认 */
+    private readonly defaultKeys: KeyCode[][];
 
     constructor(
         readonly command: string,
@@ -27,8 +29,9 @@ export class HotkeyCommand implements IHotkeyCommand {
         this.interval = init.interval ?? 0;
         this.dt = init.dt ?? 0;
         this.length = 0;
-        this.setKeys(init.defaults.length);
-        init.defaults.forEach((keys, index) =>
+        this.defaultKeys = init.defaults.map(keys => keys.slice());
+        this.setKeys(this.defaultKeys.length);
+        this.defaultKeys.forEach((keys, index) =>
             this.setKeyCombination(index, keys)
         );
     }
@@ -72,6 +75,13 @@ export class HotkeyCommand implements IHotkeyCommand {
 
     getKeyCombination(index: number): readonly KeyCode[] {
         return this.keys[index]?.slice() ?? [];
+    }
+
+    reset(): void {
+        this.setKeys(this.defaultKeys.length);
+        this.defaultKeys.forEach((keys, index) =>
+            this.setKeyCombination(index, keys)
+        );
     }
 
     *iterateKeyCombinations(): Iterable<

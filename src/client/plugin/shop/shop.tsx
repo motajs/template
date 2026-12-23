@@ -18,7 +18,12 @@ import {
 import { IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { IGameUIPropsBase } from '@user/client-base';
-import { IShopState, IShopSystem, ShopTradeResult } from '@/data/plugin/shop';
+import {
+    IShopState,
+    IShopSystem,
+    ShopCurrency,
+    ShopTradeResult
+} from '@/data/plugin/shop';
 import { resolveItemText } from '@/data/misc';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { triggerAutosaveIfAllowed } from '@/client/hook/autosave';
@@ -176,12 +181,26 @@ export const Shop = defineComponent<IShopProps>(props => {
         return null;
     });
 
-    /** 当前模式下可调整的数量上限 */
+    /** 当前商店货币单位文案（金币 / 经验） */
+    const currencyLabel = computed(() =>
+        shop.currency === ShopCurrency.Exp ? '经验' : '金币'
+    );
+
+    /** 当前模式下可调整的数量上限（购买时同时受库存与当前持币量限制） */
     const countLimit = () => {
         if (selected.value < 0) return 0;
         if (mode.value === 'buy') {
             const stock = shop.getCount(selected.value);
-            return stock < 0 ? 0 : stock;
+            if (stock <= 0) return 0;
+            const [buyPrice] = shop.getPrice(selected.value);
+            if (buyPrice <= 0) return stock;
+            const ownedCurrency = hero.attribute.getBaseAttribute(
+                shop.currency
+            );
+            const affordable = Math.floor(
+                Math.max(0, ownedCurrency) / buyPrice
+            );
+            return Math.min(stock, affordable);
         }
         return hero.items.itemCount(selected.value);
     };
@@ -419,7 +438,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     ]}
                 >
                     <text
-                        text="买价"
+                        text={`买价(${currencyLabel.value})`}
                         loc={[14, 10]}
                         anc={[0, 0.5]}
                         font={textFont}
@@ -433,7 +452,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="lightgreen"
                     />
                     <text
-                        text="卖价"
+                        text={`卖价(${currencyLabel.value})`}
                         loc={[14, 30]}
                         anc={[0, 0.5]}
                         font={textFont}
@@ -475,7 +494,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                         fillStyle="#cccccc"
                     />
                     <text
-                        text="总价"
+                        text={`总价(${currencyLabel.value})`}
                         loc={[14, 90]}
                         anc={[0, 0.5]}
                         font={textFont}

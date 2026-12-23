@@ -121,7 +121,9 @@ export class ZoneDamageView extends BaseMapDamageView<
     }
 }
 
-export class RepulseDamageView extends BaseMapDamageView<IManhattanRangeParam> {
+export class RepulseDamageView extends BaseMapDamageView<
+    IRectRangeParam | IManhattanRangeParam
+> {
     constructor(
         context: IEnemyContext<IEnemyAttr, IHeroAttr>,
         private readonly locator: Readonly<ITileLocator>,
@@ -130,11 +132,26 @@ export class RepulseDamageView extends BaseMapDamageView<IManhattanRangeParam> {
         super(context);
     }
 
-    getRange(): IRange<IManhattanRangeParam> {
-        return MANHATTAN_RANGE;
+    private isSquare(): boolean {
+        return this.context.state.flags.getFieldValueDefaults(
+            'zoneSquare',
+            false
+        );
     }
 
-    getRangeParam(): IManhattanRangeParam {
+    getRange(): IRange<IRectRangeParam | IManhattanRangeParam> {
+        return this.isSquare() ? RECT_RANGE : MANHATTAN_RANGE;
+    }
+
+    getRangeParam(): IRectRangeParam | IManhattanRangeParam {
+        if (this.isSquare()) {
+            return {
+                x: this.locator.x - 1,
+                y: this.locator.y - 1,
+                w: 3,
+                h: 3
+            };
+        }
         return {
             cx: this.locator.x,
             cy: this.locator.y,
@@ -274,7 +291,9 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
     }
 }
 
-export class AmbushDamageView extends BaseMapDamageView<IManhattanRangeParam> {
+export class AmbushDamageView extends BaseMapDamageView<
+    IRectRangeParam | IManhattanRangeParam
+> {
     constructor(
         context: IEnemyContext<IEnemyAttr, IHeroAttr>,
         private readonly locator: Readonly<ITileLocator>
@@ -282,11 +301,26 @@ export class AmbushDamageView extends BaseMapDamageView<IManhattanRangeParam> {
         super(context);
     }
 
-    getRange(): IRange<IManhattanRangeParam> {
-        return MANHATTAN_RANGE;
+    private isSquare(): boolean {
+        return this.context.state.flags.getFieldValueDefaults(
+            'zoneSquare',
+            false
+        );
     }
 
-    getRangeParam(): IManhattanRangeParam {
+    getRange(): IRange<IRectRangeParam | IManhattanRangeParam> {
+        return this.isSquare() ? RECT_RANGE : MANHATTAN_RANGE;
+    }
+
+    getRangeParam(): IRectRangeParam | IManhattanRangeParam {
+        if (this.isSquare()) {
+            return {
+                x: this.locator.x - 1,
+                y: this.locator.y - 1,
+                w: 3,
+                h: 3
+            };
+        }
         return {
             cx: this.locator.x,
             cy: this.locator.y,
@@ -294,10 +328,15 @@ export class AmbushDamageView extends BaseMapDamageView<IManhattanRangeParam> {
         };
     }
 
-    getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+    getDamageWithoutCheck(
+        locator: ITileLocator
+    ): Readonly<IMapDamageInfo> | null {
         if (
             this.context.state.flags.getFieldValueDefaults('no_ambush', false)
         ) {
+            return null;
+        }
+        if (locator.x === this.locator.x && locator.y === this.locator.y) {
             return null;
         }
         return this.createInfo(0, MapDamageType.Unknown, {

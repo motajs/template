@@ -56,6 +56,14 @@ export function canUseQuickShop(state: ICoreState): boolean {
     if (attached && !attached.canUseQuickShop) {
         return false;
     }
+    if (state.flags.getFieldValueDefaults('disableShopOnDamage', false)) {
+        const reduced = state.enemyContext
+            .getMapDamage()
+            ?.getReducedDamage(state.hero.location);
+        if (reduced && reduced.damage > 0) {
+            return false;
+        }
+    }
     return true;
 }
 

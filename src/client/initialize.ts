@@ -244,6 +244,9 @@ export class MainClientPlugin implements IMainClientPlugin {
 
         await this.loaderHook.registerAll(state);
 
+        // 将网页标题同步为游戏标题
+        document.title = core.title || core.name;
+
         // 存档初始化
         state.save.init(`@game/${core.name}`);
 

@@ -172,6 +172,31 @@ export interface ILayerVisibleEventParam {
     readonly floorId?: string;
 }
 
+export interface IReplaceBlockEventParam {
+    /** 待替换的源图块数字或 id */
+    readonly from: number | string;
+    /** 替换后的目标图块数字或 id（0 或空字符串表示移除） */
+    readonly to: number | string;
+    /** 可选目标楼层 id，默认当前楼层 */
+    readonly floorId?: string;
+    /** 可选目标图层别名，默认使用事件层 */
+    readonly layer?: string;
+}
+
+export interface ISetFloorActiveEventParam {
+    /** 目标楼层 id */
+    readonly floorId: string;
+    /** 是否激活该楼层（激活后进入存档与楼层活跃列表） */
+    readonly active: boolean;
+}
+
+export interface ISetAreaActiveEventParam {
+    /** 所属分区的任意楼层 id */
+    readonly floorId: string;
+    /** 是否激活该分区内全部楼层 */
+    readonly active: boolean;
+}
+
 export interface IFloorImgVisibleEventParam {
     /** 按坐标横坐标匹配（可选） */
     readonly x?: number;
@@ -337,7 +362,17 @@ export interface ISetFloorEventParam {
     readonly floorId?: string;
 }
 
-export interface IShowHideStatusBarEventParam {}
+export interface IShowHideStatusBarEventParam {
+    /** 隐藏状态栏时是否一并隐藏底部工具栏（写入 flags.hideToolbox） */
+    readonly toolbox?: boolean;
+}
+
+export interface IRandEventParam {
+    /** 正整数上限（不含），省略或 <= 0 时返回 `[0, 1)` 浮点数 */
+    readonly max?: number;
+    /** 可选写入的 flag 键名 */
+    readonly flagKey?: string;
+}
 
 export interface IForbidSaveEventParam {
     /** 是否禁止存档 */
