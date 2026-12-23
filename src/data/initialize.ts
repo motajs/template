@@ -31,7 +31,11 @@ import {
 import { initializeReplay } from './replay';
 import { hydrateEventStatements, registerCoreDataEvents } from './event';
 import { IHookable, logger } from '@motajs/common';
-import { DefaultHeroMoveTopImpl, PathPassPredicateImpl } from './hero';
+import {
+    createPathCostFunction,
+    DefaultHeroMoveTopImpl,
+    PathPassPredicateImpl
+} from './hero';
 import {
     DefaultDataLoaderHook,
     IDefaultDataLoaderHook,
@@ -79,6 +83,9 @@ export class MainDataPlugin implements IDataMainPlugin {
         // 寻路初始化
         const predicate = new PathPassPredicateImpl(state);
         state.pathfinding.finder.usePassPredicate(predicate);
+        state.pathfinding.finder.useCostFunction(
+            createPathCostFunction(state, false)
+        );
         // 瞬移回退策略：返回 true 时回退为逐步行走，返回 false 时执行瞬移
         state.pathfinding.useFallbackPolicy(steps => {
             if (steps.length <= 1) return true;

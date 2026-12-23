@@ -91,6 +91,16 @@ vi.hoisted(() => {
         this.set(key, value);
         return value;
     };
+    WeakMap.prototype.getOrInsert ??= function <K extends WeakKey, V>(
+        this: WeakMap<K, V>,
+        key: K,
+        value: V
+    ): V {
+        const existing = this.get(key);
+        if (existing !== undefined) return existing;
+        this.set(key, value);
+        return value;
+    };
 });
 
 /**

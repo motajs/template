@@ -1,4 +1,5 @@
 import { IUIController } from '@motajs/system';
+import { markRaw } from 'vue';
 import { IClientBase, IGameUIPropsBase } from '@user/client-base';
 import { ICoreState } from '@user/data-state';
 import {
@@ -104,9 +105,9 @@ export async function openQuickShop(
             return false;
         }
         controller.open(ShopUI, {
-            shop: shopState,
-            heroState: state.hero,
-            shopSystem: shopPlugin.plugin.shop
+            shop: markRaw(shopState),
+            heroState: markRaw(state.hero),
+            shopSystem: markRaw(shopPlugin.plugin.shop)
         });
         return true;
     }

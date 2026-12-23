@@ -228,6 +228,9 @@ describe('remaining client audio and screen/viewport effect events', () => {
             stopFlash: vi.fn(),
             stopVibrate: vi.fn(),
             playFloorTransition: vi.fn().mockResolvedValue(undefined),
+            fadeInFloorTransition: vi.fn().mockResolvedValue(undefined),
+            fadeOutFloorTransition: vi.fn().mockResolvedValue(undefined),
+            isFloorTransitioning: vi.fn().mockReturnValue(false),
             stopFloorTransition: vi.fn(),
             saveState: vi
                 .fn()
@@ -603,7 +606,11 @@ describe('remaining client system panel and lifecycle events', () => {
             weather: { clearWeather: vi.fn() },
             mainUIController: { closeAll: vi.fn() },
             sceneController: { closeAll: vi.fn(), open: vi.fn() },
-            replaySystem: { sandbox: null }
+            replaySystem: { sandbox: null },
+            save: {
+                getUndoStack: vi.fn().mockReturnValue([]),
+                load: vi.fn().mockResolvedValue(null)
+            }
         } as unknown as IClientCore;
 
         const screenEffect = {

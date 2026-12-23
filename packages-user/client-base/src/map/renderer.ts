@@ -59,6 +59,33 @@ const enum BackgroundType {
     Tile
 }
 
+/** 背景纹理 LRU 缓存容量，用于多楼层缩略图切换时直接复用 WebGLTexture */
+const BACKGROUND_CACHE_LIMIT = 12;
+
+interface IBackgroundTextureEntry {
+    /** 已上传完毕的 WebGL2 背景纹理数组 */
+    readonly texture: WebGLTexture;
+    /** 纹理像素宽度 */
+    readonly width: number;
+    /** 纹理像素高度 */
+    readonly height: number;
+    /** 纹理数组层数（帧数） */
+    readonly depth: number;
+    /** 背景总帧数 */
+    readonly frames: number;
+}
+
+interface IBackgroundUploadResult {
+    /** 纹理像素宽度 */
+    readonly width: number;
+    /** 纹理像素高度 */
+    readonly height: number;
+    /** 纹理数组层数（帧数） */
+    readonly depth: number;
+    /** 背景总帧数 */
+    readonly frames: number;
+}
+
 export class MapRenderer implements IMapRenderer, IMapDataGetter {
     //#region 实例属性
 
@@ -124,6 +151,19 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     private backgroundDirty: boolean = false;
     /** 背景图是否正在更新 */
     private backgroundPending: boolean = false;
+    /** 背景纹理 LRU 缓存（按背景键索引，避免同背景重复切片上传与 GPU 同步阻塞） */
+    private readonly bgTextureCache: Map<string, IBackgroundTextureEntry> =
+        new Map();
+    /** 静态背景图像源对象到唯一编号的映射，用于生成稳定缓存键 */
+    private readonly bgSourceIds: WeakMap<object, number> = new WeakMap();
+    /** 静态背景图像源递增编号 */
+    private bgSourceSeq: number = 1;
+    /** 当前已激活的背景缓存键 */
+    private activeBgKey: string | null = null;
+    /** 当前已激活的缓存背景纹理（为空时回退至 contextData.backgroundTexture） */
+    private activeBgTexture: WebGLTexture | null = null;
+    /** 当前正在异步上传中的背景缓存键 */
+    private pendingBgKey: string | null = null;
     /** 背景顶点数组 */
     private backgroundVertex: Float32Array = new Float32Array(4 * 4);
 
@@ -607,13 +647,159 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         }
     }
 
+    private getBgSourceId(source: object): number {
+        const existing = this.bgSourceIds.get(source);
+        if (existing !== undefined) return existing;
+        const id = this.bgSourceSeq++;
+        this.bgSourceIds.set(source, id);
+        return id;
+    }
+
+    private computeStaticBgKey(renderable: ITextureRenderable): string {
+        const id = this.getBgSourceId(renderable.source);
+        const { x, y, w, h } = renderable.rect;
+        return `static:${id}:${x},${y},${w},${h}`;
+    }
+
+    private resolveCurrentBgKey(): string | null {
+        if (this.backgroundType === BackgroundType.Tile) {
+            return `tile:${this.tileBack}`;
+        }
+        if (this.backgroundType === BackgroundType.Static && this.staticBack) {
+            return this.computeStaticBgKey(this.staticBack);
+        }
+        return null;
+    }
+
+    private applyBackgroundTexParams(
+        gl: WebGL2RenderingContext,
+        texture: WebGLTexture
+    ): void {
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+        switch (this.backRepeatModeX) {
+            case MapBackgroundRepeat.Repeat: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_S,
+                    gl.REPEAT
+                );
+                break;
+            }
+            case MapBackgroundRepeat.RepeatMirror: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_S,
+                    gl.MIRRORED_REPEAT
+                );
+                break;
+            }
+            case MapBackgroundRepeat.ClampToEdge: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_S,
+                    gl.CLAMP_TO_EDGE
+                );
+                break;
+            }
+        }
+        switch (this.backRepeatModeY) {
+            case MapBackgroundRepeat.Repeat: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_T,
+                    gl.REPEAT
+                );
+                break;
+            }
+            case MapBackgroundRepeat.RepeatMirror: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_T,
+                    gl.MIRRORED_REPEAT
+                );
+                break;
+            }
+            case MapBackgroundRepeat.ClampToEdge: {
+                gl.texParameteri(
+                    gl.TEXTURE_2D_ARRAY,
+                    gl.TEXTURE_WRAP_T,
+                    gl.CLAMP_TO_EDGE
+                );
+                break;
+            }
+        }
+        gl.texParameteri(
+            gl.TEXTURE_2D_ARRAY,
+            gl.TEXTURE_MAG_FILTER,
+            gl.NEAREST
+        );
+        gl.texParameteri(
+            gl.TEXTURE_2D_ARRAY,
+            gl.TEXTURE_MIN_FILTER,
+            gl.NEAREST
+        );
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+    }
+
+    private tryUseCachedBackground(key: string): boolean {
+        const entry = this.bgTextureCache.get(key);
+        if (!entry) return false;
+        this.bgTextureCache.delete(key);
+        this.bgTextureCache.set(key, entry);
+        this.activeBgKey = key;
+        this.activeBgTexture = entry.texture;
+        this.contextData.backgroundWidth = entry.width;
+        this.contextData.backgroundHeight = entry.height;
+        this.contextData.backgroundDepth = entry.depth;
+        this.backgroundFrameCount = entry.frames;
+        this.backgroundDirty = false;
+        this.applyBackgroundTexParams(this.gl, entry.texture);
+        this.updateBackgroundVertex(
+            this.gl,
+            this.contextData,
+            entry.width,
+            entry.height
+        );
+        this.updateRequired = true;
+        return true;
+    }
+
+    private storeCachedBackground(
+        key: string,
+        entry: IBackgroundTextureEntry
+    ): void {
+        const existing = this.bgTextureCache.get(key);
+        if (existing) {
+            this.bgTextureCache.delete(key);
+            if (existing.texture !== entry.texture) {
+                this.gl.deleteTexture(existing.texture);
+            }
+        }
+        this.bgTextureCache.set(key, entry);
+        while (this.bgTextureCache.size > BACKGROUND_CACHE_LIMIT) {
+            const oldest = this.bgTextureCache.entries().next().value;
+            if (!oldest) break;
+            const [oldKey, oldEntry] = oldest;
+            if (oldKey === this.activeBgKey) {
+                this.bgTextureCache.delete(oldKey);
+                this.bgTextureCache.set(oldKey, oldEntry);
+                break;
+            }
+            this.bgTextureCache.delete(oldKey);
+            this.gl.deleteTexture(oldEntry.texture);
+        }
+    }
+
     setStaticBackground(renderable: ITextureRenderable): void {
+        const key = this.computeStaticBgKey(renderable);
         this.backgroundType = BackgroundType.Static;
         this.staticBack = renderable;
         this.dynamicBack = null;
         this.tileBack = 0;
         this.backLastFrame = this.getTimestamp();
         this.backgroundFrameCount = 1;
+        if (this.tryUseCachedBackground(key)) return;
+        if (this.backgroundPending && this.pendingBgKey === key) return;
         this.backgroundDirty = true;
         this.checkBackground(this.gl, this.contextData);
     }
@@ -624,6 +810,8 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.dynamicBack = array;
         this.staticBack = null;
         this.tileBack = 0;
+        this.activeBgKey = null;
+        this.activeBgTexture = null;
         this.backLastFrame = this.getTimestamp();
         this.backgroundFrameCount = array.length;
         this.backgroundDirty = true;
@@ -631,26 +819,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     setTileBackground(tile: number): void {
-        if (
-            this.backgroundType === BackgroundType.Tile &&
-            this.tileBack === tile &&
-            !this.backgroundDirty &&
-            !this.backgroundPending &&
-            this.contextData.backgroundWidth > 0
-        ) {
-            this.updateBackgroundVertex(
-                this.gl,
-                this.contextData,
-                this.contextData.backgroundWidth,
-                this.contextData.backgroundHeight
-            );
-            return;
-        }
+        const key = `tile:${tile}`;
         this.backgroundType = BackgroundType.Tile;
         this.tileBack = tile;
         this.staticBack = null;
         this.dynamicBack = null;
         this.backLastFrame = this.getTimestamp();
+        if (this.tryUseCachedBackground(key)) return;
+        if (this.backgroundPending && this.pendingBgKey === key) return;
         this.backgroundDirty = true;
         this.checkBackground(this.gl, this.contextData);
     }
@@ -678,6 +854,15 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         }
         if (!isNil(config.frameSpeed)) {
             this.backFrameSpeed = config.frameSpeed;
+        }
+        if (
+            (!isNil(config.repeatX) || !isNil(config.repeatY)) &&
+            this.contextData.backgroundWidth > 0
+        ) {
+            this.applyBackgroundTexParams(
+                this.gl,
+                this.activeBgTexture ?? this.contextData.backgroundTexture
+            );
         }
         this.updateBackgroundVertex(
             this.gl,
@@ -1045,6 +1230,13 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         gl.deleteShader(data.backFragShader);
         gl.deleteTexture(data.tileTexture);
         gl.deleteTexture(data.backgroundTexture);
+        for (const entry of this.bgTextureCache.values()) {
+            gl.deleteTexture(entry.texture);
+        }
+        this.bgTextureCache.clear();
+        this.activeBgKey = null;
+        this.activeBgTexture = null;
+        this.pendingBgKey = null;
         gl.deleteTexture(data.pingTexture2D);
         gl.deleteTexture(data.pongTexture2D);
         gl.deleteFramebuffer(data.pingFramebuffer);
@@ -1231,37 +1423,28 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     /**
      * 传递静态背景图
      * @param gl 画布上下文
-     * @param data 上下文数据
+     * @param texture 目标纹理数组对象
      * @param source 图像源
      */
     private texStaticBackground(
         gl: WebGL2RenderingContext,
-        data: IContextData,
+        texture: WebGLTexture,
         source: ImageBitmap
-    ) {
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, data.backgroundTexture);
+    ): IBackgroundUploadResult {
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
         const { width: w, height: h } = source;
-        if (
-            w !== data.backgroundWidth ||
-            h !== data.backgroundHeight ||
-            data.backgroundDepth !== 1
-        ) {
-            gl.texImage3D(
-                gl.TEXTURE_2D_ARRAY,
-                0,
-                gl.RGBA8,
-                w,
-                h,
-                1,
-                0,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                null
-            );
-            data.backgroundWidth = w;
-            data.backgroundHeight = h;
-            data.backgroundDepth = 1;
-        }
+        gl.texImage3D(
+            gl.TEXTURE_2D_ARRAY,
+            0,
+            gl.RGBA8,
+            w,
+            h,
+            1,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null
+        );
         gl.texSubImage3D(
             gl.TEXTURE_2D_ARRAY,
             0,
@@ -1276,48 +1459,40 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             source
         );
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        return { width: w, height: h, depth: 1, frames: 1 };
     }
 
     /**
      * 传递动态背景图
      * @param gl 画布上下文
-     * @param data 上下文数据
+     * @param texture 目标纹理数组对象
      * @param width 图像源宽度
      * @param height 图像源高度
      * @param source 图像源列表，要求图像源尺寸一致
      */
     private texDynamicBackground(
         gl: WebGL2RenderingContext,
-        data: IContextData,
+        texture: WebGLTexture,
         width: number,
         height: number,
         source: ImageBitmap[]
-    ) {
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, data.backgroundTexture);
+    ): IBackgroundUploadResult {
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
         const w = width;
         const h = height;
         const depth = source.length;
-        if (
-            w !== data.backgroundWidth ||
-            h !== data.backgroundHeight ||
-            data.backgroundDepth !== depth
-        ) {
-            gl.texImage3D(
-                gl.TEXTURE_2D_ARRAY,
-                0,
-                gl.RGBA8,
-                w,
-                h,
-                depth,
-                0,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                null
-            );
-            data.backgroundWidth = w;
-            data.backgroundHeight = h;
-            data.backgroundDepth = depth;
-        }
+        gl.texImage3D(
+            gl.TEXTURE_2D_ARRAY,
+            0,
+            gl.RGBA8,
+            w,
+            h,
+            depth,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null
+        );
         source.forEach((v, i) => {
             gl.texSubImage3D(
                 gl.TEXTURE_2D_ARRAY,
@@ -1334,6 +1509,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             );
         });
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        return { width: w, height: h, depth, frames: depth };
     }
 
     /**
@@ -1397,14 +1573,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     /**
      * 使用静态图片作为背景
      * @param gl WebGL2 上下文
-     * @param data 上下文数据
+     * @param texture 目标纹理数组对象
      * @param renderable 可渲染对象
      */
     private async useStaticBackground(
         gl: WebGL2RenderingContext,
-        data: IContextData,
+        texture: WebGLTexture,
         renderable: ITextureRenderable
-    ) {
+    ): Promise<IBackgroundUploadResult> {
         const { rect, source } = renderable;
         const { x, y, w, h } = rect;
         if (
@@ -1413,38 +1589,36 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             source instanceof ImageBitmap
         ) {
             // 如果图块的纹理直接就是整个图像源，那么直接传递，就不需要再创建位图了
-            this.texStaticBackground(gl, data, source);
-        } else {
-            // 否则需要单独创建位图
-            const image = await createImageBitmap(source, x, y, w, h);
-            this.texStaticBackground(gl, data, image);
+            return this.texStaticBackground(gl, texture, source);
         }
-        // 更新顶点数组
-        this.updateBackgroundVertex(gl, data, w, h);
-        this.backgroundFrameCount = 1;
+        // 否则需要单独创建位图，上传完成后及时释放临时位图
+        const image = await createImageBitmap(source, x, y, w, h);
+        const result = this.texStaticBackground(gl, texture, image);
+        image.close();
+        return result;
     }
 
     /**
      * 使用动态图片作为背景
      * @param gl WebGL2 上下文
-     * @param data 上下文数据
+     * @param texture 目标纹理数组对象
      * @param renderable 可渲染对象列表
      */
     private async useDynamicBackground(
         gl: WebGL2RenderingContext,
-        data: IContextData,
+        texture: WebGLTexture,
         renderable: ITextureRenderable[]
-    ) {
+    ): Promise<IBackgroundUploadResult | null> {
         if (renderable.length === 0) {
             // 纹理不包含动画可渲染数据
             logger.error(36);
-            return;
+            return null;
         }
         const { w, h } = renderable[0].rect;
         if (renderable.some(v => v.rect.w !== w || v.rect.h !== h)) {
             // 如果纹理每帧尺寸不一致
             logger.error(37);
-            return;
+            return null;
         }
         const images = await Promise.all(
             renderable.map(v => {
@@ -1452,45 +1626,51 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
                 return createImageBitmap(v.source, x, y, w, h);
             })
         );
-        this.texDynamicBackground(gl, data, w, h, images);
-        this.updateBackgroundVertex(gl, data, w, h);
+        const result = this.texDynamicBackground(gl, texture, w, h, images);
+        for (const image of images) {
+            image.close();
+        }
+        return result;
     }
 
     /**
      * 使用图块作为背景，当绑定过 VAO 与纹理后再调用此方法
      * @param gl 画布上下文
-     * @param data 上下文数据
+     * @param texture 目标纹理数组对象
      * @param tile 使用的背景图块
      */
     private useTileBackground(
         gl: WebGL2RenderingContext,
-        data: IContextData,
+        texture: WebGLTexture,
         tile: number
-    ): Promise<void> {
+    ): Promise<IBackgroundUploadResult | null> {
         // 图块背景
         const tex = this.manager.getTile(tile);
         if (!tex) {
             // 图块不存在
             logger.error(35);
-            return Promise.resolve();
+            return Promise.resolve(null);
         }
-        this.backgroundFrameCount = tex.frames;
         if (tex.frames === 1) {
             // 对于一帧图块，只需要传递一个纹理
             if (tex.tileType === TileType.Autotile) {
                 const renderable = this.autotile.render(tex, 0b1111_1111)!;
-                return this.useStaticBackground(gl, data, renderable);
+                return this.useStaticBackground(gl, texture, renderable);
             } else {
-                return this.useStaticBackground(gl, data, tex.texture.render());
+                return this.useStaticBackground(
+                    gl,
+                    texture,
+                    tex.texture.render()
+                );
             }
         } else {
             // 多帧图块
             if (tex.tileType === TileType.Autotile) {
                 const gen = this.autotile.renderAnimated(tex, 0b1111_1111);
-                return this.useDynamicBackground(gl, data, [...gen]);
+                return this.useDynamicBackground(gl, texture, [...gen]);
             } else {
                 const gen = this.tileAnimater.once(tex.texture, tex.frames);
-                return this.useDynamicBackground(gl, data, [...gen]);
+                return this.useDynamicBackground(gl, texture, [...gen]);
             }
         }
     }
@@ -1500,93 +1680,91 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         data: IContextData
     ) {
         if (!this.backgroundDirty || this.backgroundPending) return;
+        const targetType = this.backgroundType;
+        const targetTile = this.tileBack;
+        const targetStatic = this.staticBack;
+        const targetDynamic = this.dynamicBack;
+        const targetKey = this.resolveCurrentBgKey();
+        if (targetKey !== null && this.tryUseCachedBackground(targetKey)) {
+            return;
+        }
         this.backgroundDirty = false;
         this.backgroundPending = true;
-        const { backgroundTexture } = data;
-        // 根据背景类型使用不同贴图
-        switch (this.backgroundType) {
+        this.pendingBgKey = targetKey;
+
+        const targetTexture =
+            targetKey !== null ? gl.createTexture() : data.backgroundTexture;
+        let uploaded: IBackgroundUploadResult | null = null;
+        switch (targetType) {
             case BackgroundType.Tile: {
-                await this.useTileBackground(gl, data, this.tileBack);
+                uploaded = await this.useTileBackground(
+                    gl,
+                    targetTexture,
+                    targetTile
+                );
                 break;
             }
             case BackgroundType.Static: {
-                if (!this.staticBack) return;
-                await this.useStaticBackground(gl, data, this.staticBack);
+                if (targetStatic) {
+                    uploaded = await this.useStaticBackground(
+                        gl,
+                        targetTexture,
+                        targetStatic
+                    );
+                }
                 break;
             }
             case BackgroundType.Dynamic: {
-                if (!this.dynamicBack) return;
-                await this.useDynamicBackground(gl, data, this.dynamicBack);
+                if (targetDynamic) {
+                    uploaded = await this.useDynamicBackground(
+                        gl,
+                        targetTexture,
+                        targetDynamic
+                    );
+                }
                 break;
             }
         }
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, backgroundTexture);
-        // 重复模式
-        switch (this.backRepeatModeX) {
-            case MapBackgroundRepeat.Repeat: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_S,
-                    gl.REPEAT
-                );
-                break;
+
+        if (uploaded) {
+            this.applyBackgroundTexParams(gl, targetTexture);
+            if (targetKey !== null) {
+                this.storeCachedBackground(targetKey, {
+                    texture: targetTexture,
+                    ...uploaded
+                });
             }
-            case MapBackgroundRepeat.RepeatMirror: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_S,
-                    gl.MIRRORED_REPEAT
+            const currentKey = this.resolveCurrentBgKey();
+            const stillCurrent =
+                targetKey !== null
+                    ? currentKey === targetKey
+                    : this.backgroundType === BackgroundType.Dynamic &&
+                      this.dynamicBack === targetDynamic;
+            if (stillCurrent) {
+                this.activeBgKey = targetKey;
+                this.activeBgTexture =
+                    targetKey !== null ? targetTexture : null;
+                data.backgroundWidth = uploaded.width;
+                data.backgroundHeight = uploaded.height;
+                data.backgroundDepth = uploaded.depth;
+                this.backgroundFrameCount = uploaded.frames;
+                this.updateBackgroundVertex(
+                    gl,
+                    data,
+                    uploaded.width,
+                    uploaded.height
                 );
-                break;
+                this.updateRequired = true;
             }
-            case MapBackgroundRepeat.ClampToEdge: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_S,
-                    gl.CLAMP_TO_EDGE
-                );
-                break;
-            }
+        } else if (targetKey !== null) {
+            gl.deleteTexture(targetTexture);
         }
-        switch (this.backRepeatModeY) {
-            case MapBackgroundRepeat.Repeat: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_T,
-                    gl.REPEAT
-                );
-                break;
-            }
-            case MapBackgroundRepeat.RepeatMirror: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_T,
-                    gl.MIRRORED_REPEAT
-                );
-                break;
-            }
-            case MapBackgroundRepeat.ClampToEdge: {
-                gl.texParameteri(
-                    gl.TEXTURE_2D_ARRAY,
-                    gl.TEXTURE_WRAP_T,
-                    gl.CLAMP_TO_EDGE
-                );
-                break;
-            }
-        }
-        gl.texParameteri(
-            gl.TEXTURE_2D_ARRAY,
-            gl.TEXTURE_MAG_FILTER,
-            gl.NEAREST
-        );
-        gl.texParameteri(
-            gl.TEXTURE_2D_ARRAY,
-            gl.TEXTURE_MIN_FILTER,
-            gl.NEAREST
-        );
+
         this.backgroundPending = false;
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
-        this.updateRequired = true;
+        this.pendingBgKey = null;
+        if (this.backgroundDirty) {
+            void this.checkBackground(gl, data);
+        }
     }
 
     render(): IMapRenderResult {
@@ -1691,7 +1869,10 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
                 this.transform.mat
             );
         }
-        gl.bindTexture(gl.TEXTURE_2D_ARRAY, backgroundTexture);
+        gl.bindTexture(
+            gl.TEXTURE_2D_ARRAY,
+            this.activeBgTexture ?? backgroundTexture
+        );
         gl.bindVertexArray(backVAO);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.bindVertexArray(null);

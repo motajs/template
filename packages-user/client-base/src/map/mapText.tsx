@@ -253,6 +253,7 @@ export const MapText = defineComponent<IMapTextProps>(props => {
         return (
             <custom
                 nocache
+                noevent
                 loc={props.loc}
                 render={render}
                 bindings={[counter.value]}

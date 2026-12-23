@@ -6,7 +6,7 @@ import { IClientCore } from '@user/client-modules';
 import { ReplayCode, ReplayCommandResult } from '@user/data-common';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
-import { watch } from 'vue';
+import { markRaw, watch } from 'vue';
 import { formatText } from '@/data/misc';
 import { consumePassiveReplay } from '@/data/replay';
 import { IShopPlugin } from '@/data/plugin/shop';
@@ -843,9 +843,9 @@ export class EventOpenShop implements BuiltInFunction<
         }
 
         const ins = this.state.mainUIController.open(clientShop.plugin.ShopUI, {
-            shop: shopState,
-            heroState: this.state.hero,
-            shopSystem: dataShop.plugin.shop
+            shop: markRaw(shopState),
+            heroState: markRaw(this.state.hero),
+            shopSystem: markRaw(dataShop.plugin.shop)
         });
         await waitUIClose(this.state.mainUIController, ins);
         dataShop.plugin.shop.closeShop();
@@ -915,24 +915,25 @@ export async function triggerGameLose(
         text: reason ? formatText(reason, state) : '你失败了！'
     });
 
-    const hasAutosave = (state.save?.getUndoStack?.().length ?? 0) > 0;
-    if (hasAutosave) {
+    const undoStack = state.save.getUndoStack();
+    const memoryAuto =
+        undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
+    const latestAuto = memoryAuto ?? (await state.save.load(-1));
+    if (latestAuto) {
         const loadAuto = await getConfirm(
             state.mainUIController,
             '是否读取最近的自动存档？',
             [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0],
-            [0.5, 0.5]
+            [0.5, 0.5],
+            { defaultYes: true }
         );
         if (loadAuto) {
-            const saved = state.save.undoAutosave(state);
-            if (saved) {
-                await state.eventSystem.abortAll();
-                clearTextboxQueue(state);
-                await applySaveToState(state, saved);
-                state.soundPlayer.play('load.opus');
-                state.emitTip('已读取自动存档！');
-                return;
-            }
+            await state.eventSystem.abortAll();
+            clearTextboxQueue(state);
+            await applySaveToState(state, latestAuto);
+            state.soundPlayer.play('load.opus');
+            state.emitTip('已读取自动存档！');
+            return;
         }
     }
 

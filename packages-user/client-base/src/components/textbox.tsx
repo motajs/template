@@ -18,7 +18,7 @@ import {
     ITextContentTyperHooks
 } from './textboxTyper';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { DefaultProps, lwh, useRendererRoot, xywh } from '@motajs/render-vue';
+import { DefaultProps, useRendererRoot, xywh } from '@motajs/render-vue';
 import { Icon } from './icon';
 import { ITextureManager } from '../material';
 import { Background } from './background';
@@ -372,7 +372,7 @@ export const Textbox = defineComponent<
         () => props.titleFont ?? Font.defaults({ size: 24 })
     );
 
-    const [loc, width, height] = lwh(props);
+    const [x, y, width, height] = xywh(props);
 
     const content = ref<TextContentExpose>();
 
@@ -380,11 +380,27 @@ export const Textbox = defineComponent<
     const tw = ref(titlePadding.value * 2);
     /** 标题高度 */
     const th = ref(titlePadding.value * 2);
+    /** 正文排版计算出的实际高度 */
+    const measuredContentHeight = ref(0);
+    /** 对话框实际高度（按正文高度自动增高，避免换行后削底） */
+    const boxHeight = computed(() =>
+        Math.max(
+            height.value,
+            contentY.value + padding.value * 2 + measuredContentHeight.value
+        )
+    );
+    /** 对话框容器定位 */
+    const loc = computed<ElementLocator>(() => [
+        x.value,
+        y.value,
+        width.value,
+        boxHeight.value
+    ]);
     /** 背景内容的高度 */
-    const backHeight = computed(() => height.value - contentY.value);
+    const backHeight = computed(() => boxHeight.value - contentY.value);
     /** 正文的高度 */
     const contentHeight = computed(
-        () => height.value - padding.value * 2 - contentY.value
+        () => boxHeight.value - padding.value * 2 - contentY.value
     );
     /** 图标信息 */
     const iconData = computed(() => {
@@ -429,6 +445,11 @@ export const Textbox = defineComponent<
     const onUpdateTitleSize = (width: number, height: number) => {
         tw.value = width + titlePadding.value * 2;
         th.value = height + titlePadding.value * 2;
+    };
+
+    const onUpdateContentHeight = (nextHeight: number) => {
+        measuredContentHeight.value = nextHeight;
+        emit('updateHeight', nextHeight);
     };
 
     const onTypeStart = () => {
@@ -515,6 +536,7 @@ export const Textbox = defineComponent<
                     contentWidth.value,
                     contentHeight.value
                 ]}
+                onUpdateHeight={onUpdateContentHeight}
                 onTypeEnd={onTypeEnd}
                 onTypeStart={onTypeStart}
             ></TextContent>

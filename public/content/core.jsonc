@@ -121,21 +121,21 @@
         "quickShops": [
             {
                 "id": "shop1",
-                "title": "贪婪之神（钥匙店）",
+                "title": "钥匙商店",
                 "type": 0,
                 "target": "shop1",
                 "enabled": true
             },
             {
                 "id": "expShop",
-                "title": "经验商店（经验结算）",
+                "title": "经验商店",
                 "type": 0,
                 "target": "expShop",
                 "enabled": true
             },
             {
                 "id": "sampleTest:quickEventShop",
-                "title": "测试属性加点祭坛（事件商店）",
+                "title": "属性加点祭坛",
                 "type": 1,
                 "target": "sampleTest:quickEventShop",
                 "enabled": true

@@ -41,16 +41,68 @@ const BASIC_TIPS: readonly [string, string][] = [
     ['浏览地图滚轮', '上下切换楼层，Alt+滚轮缩放视角']
 ];
 
+/** 数字键显示顺序（与键盘主行 1~9, 0 一致） */
+const DIGIT_ORDER: readonly KeyCode[] = [
+    KeyCode.Digit1,
+    KeyCode.Digit2,
+    KeyCode.Digit3,
+    KeyCode.Digit4,
+    KeyCode.Digit5,
+    KeyCode.Digit6,
+    KeyCode.Digit7,
+    KeyCode.Digit8,
+    KeyCode.Digit9,
+    KeyCode.Digit0
+];
+
+/** 尝试将同修饰键前缀的连续数字键组合折叠为简写（如 Alt + 1~0） */
+function tryCollapseDigitRange(
+    combos: readonly (readonly KeyCode[])[]
+): string | null {
+    if (combos.length < 3) return null;
+    const prefixLen = combos[0].length - 1;
+    if (prefixLen < 0) return null;
+    const prefix = combos[0].slice(0, prefixLen);
+    const digitIndices: number[] = [];
+    for (const keys of combos) {
+        if (keys.length !== prefixLen + 1) return null;
+        for (let i = 0; i < prefixLen; i++) {
+            if (keys[i] !== prefix[i]) return null;
+        }
+        const digitIdx = DIGIT_ORDER.indexOf(keys[prefixLen]);
+        if (digitIdx < 0) return null;
+        digitIndices.push(digitIdx);
+    }
+    const sorted = [...digitIndices].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i] !== sorted[i - 1] + 1) return null;
+    }
+    const first = KeyCodeUtils.toString(DIGIT_ORDER[sorted[0]]);
+    const last = KeyCodeUtils.toString(DIGIT_ORDER[sorted[sorted.length - 1]]);
+    const prefixText =
+        prefix.length > 0
+            ? `${prefix.map(k => KeyCodeUtils.toString(k)).join(' + ')} + `
+            : '';
+    return `${prefixText}${first}~${last}`;
+}
+
 /** 将一组按键组合格式化为可读快捷键文本 */
 function formatCommandHotkeys(command: IHotkeyCommand): string {
-    const parts: string[] = [];
+    const combos: KeyCode[][] = [];
     for (const [, keys] of command.iterateKeyCombinations()) {
         if (keys.length === 0) continue;
-        parts.push(
-            keys.map((k: KeyCode) => KeyCodeUtils.toString(k)).join(' + ')
-        );
+        combos.push(keys.slice());
     }
-    return parts.length > 0 ? parts.join(' / ') : '未绑定';
+    if (combos.length === 0) return '未绑定';
+    const collapsed = tryCollapseDigitRange(combos);
+    if (collapsed) return collapsed;
+    const parts = combos.map(keys =>
+        keys.map((k: KeyCode) => KeyCodeUtils.toString(k)).join(' + ')
+    );
+    if (parts.length > 3) {
+        return `${parts.slice(0, 3).join(' / ')} 等${parts.length}组`;
+    }
+    return parts.join(' / ');
 }
 
 export interface HelpProps extends IGameUIPropsBase, DefaultProps {}

@@ -5,13 +5,8 @@ import {
     defineSubPageSetting
 } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
-import {
-    ignoreCurrentReplaySafety,
-    ItemCategory,
-    SaveCompression,
-    TileType
-} from '@user/data-common';
-import { ILayerLocation } from '@user/data-base';
+import { ignoreCurrentReplaySafety, SaveCompression } from '@user/data-common';
+import { createPathCostFunction } from '@/data/hero';
 import { HotkeySettingsUI } from '../ui/hotkey';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
@@ -73,9 +68,6 @@ export const SETTING_AUTOSAVE_LIMIT = 'system.autosaveLimit';
 /** 录像路线折叠开关设置项 id */
 export const SETTING_ROUTE_FOLDING = 'system.routeFolding';
 
-/** 启用血瓶绕路时，给加血消耗/拾取道具格赋予的额外寻路代价 */
-const POTION_DETOUR_COST = 1000;
-
 /**
  * 将当前设置系统状态持久化到全局存储
  */
@@ -86,33 +78,12 @@ function persistSettings(state: IClientCore): void {
 }
 
 /**
- * 判断地图某格是否为会增加勇士生命值的拾取类血瓶道具（用于血瓶绕路代价函数）
- */
-function isHpRestoreTile(state: IClientCore, block: ILayerLocation): boolean {
-    const num = block.tile;
-    if (num <= 0) return false;
-    if (state.tileStore.getType(num) !== TileType.Item) return false;
-    const raw = state.itemStore.getData(num);
-    if (!raw || raw.category !== ItemCategory.Pick || !raw.effect?.attrEffect) {
-        return false;
-    }
-    const isolated = state.hero.getIsolatedAttribute();
-    const beforeHp = isolated.getBaseAttribute('hp');
-    raw.effect.attrEffect(isolated, state.hero.location.map?.ratio ?? 1, raw);
-    return isolated.getBaseAttribute('hp') > beforeHp;
-}
-
-/**
- * 根据设置开关应用或清除血瓶绕路寻路代价函数
+ * 根据设置开关应用默认资源绕路或血瓶强绕路寻路代价函数
  */
 function applyPotionDetour(state: IClientCore, enabled: boolean): void {
-    if (!enabled) {
-        state.pathfinding.finder.useCostFunction(null);
-        return;
-    }
-    state.pathfinding.finder.useCostFunction(block => {
-        return isHpRestoreTile(state, block) ? POTION_DETOUR_COST : 1;
-    });
+    state.pathfinding.finder.useCostFunction(
+        createPathCostFunction(state, enabled)
+    );
 }
 
 /**

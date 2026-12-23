@@ -5,7 +5,8 @@ import {
     markRaw,
     onMounted,
     onUnmounted,
-    ref
+    ref,
+    toRaw
 } from 'vue';
 import { Font } from '@motajs/render';
 import {
@@ -87,11 +88,11 @@ const INFO_LEFT = LIST_WIDTH;
 /** 右侧信息区域的宽度 */
 const INFO_WIDTH = MAIN_WIDTH - INFO_LEFT;
 /** 道具名称的纵坐标 */
-const NAME_TOP = MODE_BAR_HEIGHT + 10;
+const NAME_TOP = MODE_BAR_HEIGHT + 8;
 /** 道具描述区域的顶部纵坐标 */
-const DESC_TOP = NAME_TOP + 26;
+const DESC_TOP = NAME_TOP + 24;
 /** 道具描述区域的高度 */
-const DESC_HEIGHT = 116;
+const DESC_HEIGHT = 96;
 /** 价格信息区域每行的高度 */
 const INFO_ROW_HEIGHT = 20;
 /** 价格信息区域的顶部纵坐标 */
@@ -99,9 +100,9 @@ const PRICE_TOP = DESC_TOP + DESC_HEIGHT + 6;
 /** 购买数量标题的纵坐标 */
 const COUNT_LABEL_Y = PRICE_TOP + INFO_ROW_HEIGHT * 5 + 10;
 /** 数量按钮所在行的纵坐标 */
-const COUNT_ROW_Y = COUNT_LABEL_Y + 24;
+const COUNT_ROW_Y = COUNT_LABEL_Y + 22;
 /** 确认按钮的纵坐标 */
-const CONFIRM_Y = COUNT_ROW_Y + 42;
+const CONFIRM_Y = COUNT_ROW_Y + 26;
 /** 数量按钮每次大步进的数量 */
 const COUNT_STEP = 10;
 
@@ -113,13 +114,15 @@ const textFont = Font.defaults({ size: 12 });
 /** 商店界面组件 */
 export const Shop = defineComponent<IShopProps>(props => {
     /** 商店状态对象 */
-    const shop = props.shop;
+    const shop = toRaw(props.shop);
     /** 勇士状态对象 */
-    const hero = props.heroState;
+    const hero = toRaw(props.heroState);
+    /** 商店系统对象 */
+    const shopSystem = toRaw(props.shopSystem);
 
     // 打开数据端当前商店，使其成为购买 / 售出交易的作用对象，卸载时关闭；默认选中首项方便键盘操作
     onMounted(() => {
-        props.shopSystem.openShop(shop);
+        shopSystem.openShop(shop);
         if (selected.value < 0 && entries.value.length > 0) {
             selectItem(entries.value[0].num);
         }
@@ -127,7 +130,7 @@ export const Shop = defineComponent<IShopProps>(props => {
     });
     onUnmounted(() => {
         window.removeEventListener('keydown', handleTabSwitch);
-        props.shopSystem.closeShop();
+        shopSystem.closeShop();
     });
 
     /** 当前的购买 / 售出模式 */
@@ -136,6 +139,8 @@ export const Shop = defineComponent<IShopProps>(props => {
     const selected = ref(-1);
     /** 当前购买 / 售出数量 */
     const count = ref(0);
+    /** 交易版本号，成交后递增以触发库存与持有数重算 */
+    const tradeVersion = ref(0);
     /** 按道具图块数字分别记忆的购买数量 */
     const buyCounts = new Map<number, number>();
     /** 按道具图块数字分别记忆的售出数量 */
@@ -152,6 +157,7 @@ export const Shop = defineComponent<IShopProps>(props => {
 
     /** 商店道具列表，按图块数字升序排列 */
     const entries = computed<IShopItemEntry[]>(() => {
+        void tradeVersion.value;
         const list: IShopItemEntry[] = [];
         for (const pair of shop.iterateItems()) {
             const num = pair[0];
@@ -261,9 +267,10 @@ export const Shop = defineComponent<IShopProps>(props => {
         if (selected.value < 0 || count.value === 0) return;
         const result =
             mode.value === 'buy'
-                ? props.shopSystem.buyItem(selected.value, count.value)
-                : props.shopSystem.sellItem(selected.value, count.value);
+                ? shopSystem.buyItem(selected.value, count.value)
+                : shopSystem.sellItem(selected.value, count.value);
         if (result === ShopTradeResult.Success) {
+            tradeVersion.value++;
             props.state.soundPlayer.play('shop.opus');
             triggerAutosaveIfAllowed(props.state, false);
         } else {
@@ -560,9 +567,13 @@ export const Shop = defineComponent<IShopProps>(props => {
                     onClick={() => adjustCount(COUNT_STEP)}
                 />
                 {/* 购买 / 售出确认按钮 */}
-                <container loc={[INFO_LEFT, CONFIRM_Y, INFO_WIDTH, 30]}>
+                <container
+                    loc={[INFO_LEFT + 14, CONFIRM_Y, INFO_WIDTH - 28, 30]}
+                    cursor="pointer"
+                    onClick={confirm}
+                >
                     <g-rectr
-                        loc={[14, 0, INFO_WIDTH - 28, 30]}
+                        loc={[0, 0, INFO_WIDTH - 28, 30]}
                         circle={[15]}
                         fill
                         stroke
@@ -572,12 +583,10 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={mode.value === 'buy' ? '确认购买' : '确认售出'}
-                        loc={[INFO_WIDTH / 2, 15]}
+                        loc={[(INFO_WIDTH - 28) / 2, 15]}
                         anc={[0.5, 0.5]}
                         font={titleFont}
-                        cursor="pointer"
                         fillStyle="#ffffff"
-                        onClick={confirm}
                     />
                 </container>
                 {/* 右下角退出按钮 */}

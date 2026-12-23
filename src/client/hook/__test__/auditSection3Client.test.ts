@@ -76,6 +76,9 @@ import {
     renderFloorDamageToTextManager
 } from '../damage';
 import { EventSetHeroOpacity } from '../../event/hero';
+import { ScreenEffectController } from '../../effect/screen';
+import { ClientFloorChangeHooks } from '../floor';
+import { MAIN_CLIENT_PLUGIN_ID } from '../../constant';
 
 function createFakeExcitation() {
     const listeners = new Set<{ excited: (ts: number) => void }>();
@@ -261,5 +264,108 @@ describe('Section 3 Audit — Client Features', () => {
         // time <= 0 时立即同步生效
         ev.func({ opacity: 0.9 }, env);
         expect(currentAlpha).toBeCloseTo(0.9, 5);
+    });
+
+    // 验证切层过渡在屏幕完全变黑瞬间才切换楼层与勇士坐标，且淡出结束前始终处于锁定态
+    it('switches floor and hero position only at full black and unlocks after fade-out completes', async () => {
+        const excitation = createFakeExcitation();
+        const screenEffect = new ScreenEffectController(excitation as never);
+        const state = createMinimalCoreState();
+        const makeMap = (floorId: string, title: string) =>
+            state.maps.fromRaw({
+                floorId,
+                title,
+                width: 5,
+                ratio: 1,
+                defaultGround: 'ground',
+                map: { 0: new Array(25).fill(0) },
+                layerAlias: { 0: 'event' },
+                images: [],
+                events: {},
+                canFlyTo: true,
+                canFlyFrom: true,
+                canUseQuickShop: true,
+                cannotViewMap: false,
+                cannotMoveDirectly: false,
+                underGround: false
+            })!;
+        const f0 = makeMap('F0', '0 层');
+        const f1 = makeMap('F1', '1 层');
+        state.hero.location.setPos(1, 1);
+        state.hero.location.setFloor(f0, true);
+
+        const client = Object.assign(state, {
+            mainMapRenderer: { setGameMap: vi.fn() },
+            doorRenderer: { bindLayer: vi.fn() },
+            dynamicTileRenderer: { bindLayer: vi.fn() },
+            animationManager: { clearOnFloorChange: vi.fn() },
+            weather: { onFloorChange: vi.fn(), setWeather: vi.fn() },
+            heroRenderer: { stopAnimate: vi.fn() },
+            soundPlayer: { play: vi.fn() },
+            bgmPlayer: { play: vi.fn() },
+            mainSettings: {
+                getSetting: () => ({ getValue: () => 500 })
+            },
+            getClientPlugin: (id: string) =>
+                id === MAIN_CLIENT_PLUGIN_ID
+                    ? {
+                          plugin: {
+                              screenEffect,
+                              viewportController: { resumeFollow: vi.fn() }
+                          }
+                      }
+                    : null
+        }) as unknown as IClientCore;
+
+        const floorHooks = new ClientFloorChangeHooks(client);
+        floorHooks.init();
+        state.hero.addHook(floorHooks);
+        state.hero.location.addHook(floorHooks);
+
+        let done = false;
+        const changePromise = state.hero
+            .changeFloor({
+                target: f1,
+                x: 4,
+                y: 3,
+                face: FaceDirection.Up
+            })
+            .then(() => {
+                done = true;
+            });
+
+        // 淡入中途（60ms / 120ms）：尚未全黑，楼层与勇士坐标不应变化且处于过渡锁定态
+        excitation.tick(1000);
+        excitation.tick(1060);
+        expect(screenEffect.isFloorTransitioning()).toBe(true);
+        expect(screenEffect.floorTransitionAlpha.value).toBeCloseTo(0.5, 2);
+        expect(state.hero.location.floorId).toBe('F0');
+        expect(state.hero.location.x).toBe(1);
+        expect(done).toBe(false);
+
+        // 到达全黑瞬间（120ms）：切换楼层与坐标，同时进入停留与淡出阶段，仍保持锁定
+        excitation.tick(1120);
+        for (let i = 0; i < 6; i++) {
+            await Promise.resolve();
+        }
+        expect(screenEffect.floorTransitionAlpha.value).toBe(1);
+        expect(state.hero.location.floorId).toBe('F1');
+        expect(state.hero.location.x).toBe(4);
+        expect(state.hero.location.y).toBe(3);
+        expect(screenEffect.isFloorTransitioning()).toBe(true);
+        expect(done).toBe(false);
+
+        // 淡出中途（200ms / 380ms）：尚未结束，仍处于锁定态
+        excitation.tick(1200);
+        excitation.tick(1400);
+        expect(screenEffect.isFloorTransitioning()).toBe(true);
+        expect(done).toBe(false);
+
+        // 淡出完成（380ms）：透明归零、解锁操作、changeFloor Promise 兑现
+        excitation.tick(1580);
+        await changePromise;
+        expect(screenEffect.floorTransitionAlpha.value).toBe(0);
+        expect(screenEffect.isFloorTransitioning()).toBe(false);
+        expect(done).toBe(true);
     });
 });

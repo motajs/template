@@ -1,6 +1,8 @@
 import {
     IGameMap,
+    IHeroChangeFloorInfo,
     IHeroLocationHooks,
+    IHeroStateHooks,
     IMapLayer,
     IMapLayerHookController
 } from '@user/data-base';
@@ -15,11 +17,17 @@ import { isEventBgmKeep } from '../misc/audioVolume';
 /**
  * 渲染端楼层切换钩子：同步主地图渲染器、门/动态图块渲染器、开门音效、楼层天气/色调、大地图摄像机跟随、切层过渡与 BGM
  */
-export class ClientFloorChangeHooks implements IHeroLocationHooks {
+export class ClientFloorChangeHooks
+    implements IHeroLocationHooks, IHeroStateHooks
+{
     /** 当前事件层的开门音效钩子控制器 */
     private doorSoundHook: IMapLayerHookController | null = null;
     /** 上一次所在楼层 id，用于在真实切层时播放切层音效与过渡动画 */
     private lastFloorId: string | null = null;
+    /** 正在通过 hero.changeFloor 驱动切层过渡时的待淡出总时长 */
+    private pendingTransitionDuration: number = 0;
+    /** 标记本次切层已由 onBeforeChangeFloor 接管过渡与音效 */
+    private handledByChangeFloor: boolean = false;
 
     constructor(readonly state: IClientCore) {}
 
@@ -92,6 +100,67 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
         }
     }
 
+    /**
+     * 计算本次切层的过渡动画总时长（优先单次事件覆写，其次系统设置）
+     */
+    private resolveTransitionDuration(
+        overrideDuration: number | undefined
+    ): number {
+        const durationSetting = this.state.mainSettings.getSetting(
+            SETTING_FLOOR_CHANGE_TIME
+        );
+        const rawDuration = durationSetting?.getValue();
+        const defaultDuration =
+            typeof rawDuration === 'number' ? rawDuration : 500;
+        return overrideDuration !== undefined
+            ? overrideDuration
+            : defaultDuration;
+    }
+
+    async onBeforeChangeFloor(info: IHeroChangeFloorInfo): Promise<void> {
+        const state = this.state;
+        this.handledByChangeFloor = true;
+        this.pendingTransitionDuration = 0;
+        state.heroRenderer.stopAnimate();
+
+        const overrideDuration = consumeNextFloorTransitionTime(state);
+        const isRealSwitch =
+            this.lastFloorId !== null &&
+            this.lastFloorId !== info.target.floorId;
+        if (!isRealSwitch) return;
+
+        state.soundPlayer.play('floor.opus');
+        if (state.replaySystem.replaying) return;
+
+        const clientPlugin = state.getClientPlugin<IMainClientPlugin>(
+            MAIN_CLIENT_PLUGIN_ID
+        );
+        if (!clientPlugin) return;
+
+        const duration = this.resolveTransitionDuration(overrideDuration);
+        if (duration <= 0) return;
+
+        this.pendingTransitionDuration = duration;
+        await clientPlugin.plugin.screenEffect.fadeInFloorTransition(
+            info.target.title,
+            duration
+        );
+    }
+
+    async onAfterChangeFloor(): Promise<void> {
+        const duration = this.pendingTransitionDuration;
+        this.pendingTransitionDuration = 0;
+        this.handledByChangeFloor = false;
+        if (duration <= 0) return;
+
+        const clientPlugin = this.state.getClientPlugin<IMainClientPlugin>(
+            MAIN_CLIENT_PLUGIN_ID
+        );
+        if (!clientPlugin) return;
+
+        await clientPlugin.plugin.screenEffect.fadeOutFloorTransition(duration);
+    }
+
     onSetFloor(map: IGameMap | null, silent: boolean = false): void {
         const state = this.state;
         const prevFloorId = this.lastFloorId;
@@ -108,31 +177,26 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
 
         this.applyFloorVisuals(map);
 
-        const overrideDuration = consumeNextFloorTransitionTime(state);
-        const isRealSwitch =
-            !silent && prevFloorId !== null && prevFloorId !== map.floorId;
-        if (isRealSwitch) {
-            state.soundPlayer.play('floor.opus');
-            if (!state.replaySystem.replaying) {
-                const clientPlugin = state.getClientPlugin<IMainClientPlugin>(
-                    MAIN_CLIENT_PLUGIN_ID
-                );
-                if (clientPlugin) {
-                    const durationSetting = state.mainSettings.getSetting(
-                        SETTING_FLOOR_CHANGE_TIME
-                    );
-                    const rawDuration = durationSetting?.getValue();
-                    const defaultDuration =
-                        typeof rawDuration === 'number' ? rawDuration : 500;
-                    const duration =
-                        overrideDuration !== undefined
-                            ? overrideDuration
-                            : defaultDuration;
-                    if (duration > 0) {
-                        clientPlugin.plugin.screenEffect.playFloorTransition(
-                            map.title,
-                            duration
+        if (!this.handledByChangeFloor) {
+            const overrideDuration = consumeNextFloorTransitionTime(state);
+            const isRealSwitch =
+                !silent && prevFloorId !== null && prevFloorId !== map.floorId;
+            if (isRealSwitch) {
+                state.soundPlayer.play('floor.opus');
+                if (!state.replaySystem.replaying) {
+                    const clientPlugin =
+                        state.getClientPlugin<IMainClientPlugin>(
+                            MAIN_CLIENT_PLUGIN_ID
                         );
+                    if (clientPlugin) {
+                        const duration =
+                            this.resolveTransitionDuration(overrideDuration);
+                        if (duration > 0) {
+                            clientPlugin.plugin.screenEffect.playFloorTransition(
+                                map.title,
+                                duration
+                            );
+                        }
                     }
                 }
             }

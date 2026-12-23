@@ -7,12 +7,13 @@ import {
 } from '@user/data-system';
 
 /**
- * 寻路楼层同步钩子：切层、读档与重置时实时把寻路器的目标图层切到当前楼层事件层
+ * 寻路楼层同步钩子：切层、读档与重置时立即中断旧楼层残留寻路，并将寻路器目标图层切到当前楼层事件层
  */
 export class PathfindingFloorHooks implements IHeroLocationHooks {
     constructor(readonly state: ICoreState) {}
 
     onSetFloor(map: IGameMap | null): void {
+        this.state.pathfinding.interrupt();
         this.state.pathfinding.finder.useMapLayer(map ? map.eventLayer : null);
     }
 }

@@ -15,6 +15,7 @@ export function initializeClientHooks(state: IClientCore): () => void {
     // 切层钩子需先于显伤注册，确保主地图渲染器先完成分块重建，再刷新地图显伤
     const floorHooks = new ClientFloorChangeHooks(state);
     floorHooks.init();
+    const heroStateHook = state.hero.addHook(floorHooks);
     const floorHook = state.hero.location.addHook(floorHooks);
     const itemHook = state.hero.items.addHook(new ClientHeroItemHooks(state));
     const combatHook = state.combat.addHook(new ClientCombatHooks(state));
@@ -43,6 +44,7 @@ export function initializeClientHooks(state: IClientCore): () => void {
     });
 
     return () => {
+        heroStateHook.unload();
         floorHook.unload();
         floorHooks.destroy();
         itemHook.unload();

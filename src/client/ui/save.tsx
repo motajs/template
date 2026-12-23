@@ -263,8 +263,8 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
 
 export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
     (props, { emit }) => {
-        const font = Font.defaults({ size: 18 });
-        const pageFont = Font.defaults({ size: 14 });
+        const font = Font.defaults({ size: 13 });
+        const pageFont = Font.defaults({ size: 12 });
 
         /** 当前页上被选中的存档的posIndex */
         const selected = ref(0);
@@ -314,18 +314,18 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
 
         const favLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
-            return [pad + 82, height.value - 13];
+            return [pad + 64, height.value - 13];
         });
 
         const favFilterLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
-            return [pad + 128, height.value - 13];
+            return [pad + 102, height.value - 13];
         });
 
         const clearAllLoc = computed<ElementLocator>(() => {
             const pad = (width.value - grid.value.width) / 2;
             const right = width.value - pad;
-            return [right - 88, height.value - 13];
+            return [right - 64, height.value - 13];
         });
 
         const exitLoc = computed<ElementLocator>(() => {

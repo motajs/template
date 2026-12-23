@@ -685,13 +685,14 @@ export const Choices = defineComponent<
                         const disabled = opt?.need === false;
                         const fillStyle = disabled
                             ? '#888888'
-                            : (opt?.color ?? props.selFill);
+                            : (opt?.color ?? props.selFill ?? '#ffffff');
                         const iconNum = resolveChoiceIcon(v);
                         const [cx = 0, cy = 0] = getChoiceLoc(i);
                         const iconSize = Math.min(20, selFont.value.size + 4);
                         const textWidth = choiceSize[i]?.[0] ?? 0;
                         const textNode = (
                             <text
+                                key={`choice-${page}-${String(v[0])}`}
                                 text={v[1]}
                                 loc={[iconNum ? cx + iconSize / 2 + 2 : cx, cy]}
                                 anc={[0.5, 0.5]}
@@ -714,12 +715,14 @@ export const Choices = defineComponent<
                             const iconX = cx - textWidth / 2 + iconSize / 2;
                             return [
                                 <Icon
+                                    key={`icon-${page}-${String(v[0])}`}
                                     icon={iconNum}
                                     materials={state.materials}
                                     loc={[iconX, cy, iconSize, iconSize]}
                                     anc={[0.5, 0.5]}
                                     alpha={disabled ? 0.5 : 1}
                                     zIndex={5}
+                                    noanti
                                     noevent
                                 />,
                                 textNode

@@ -95,8 +95,8 @@ async function handleHubShopNpc(
         text: `当前伤害格禁快捷商店（disableShopOnDamage）：${lockOnDamage ? '开启' : '关闭'}`,
         flagKey: 'testChoice',
         choices: [
-            ['openExp', '打开经验商店（验证经验结算与持币量钳位）'],
-            ['toggleLock', '切换 disableShopOnDamage 开关'],
+            ['openExp', '打开经验商店'],
+            ['toggleLock', '切换伤害格禁商店'],
             ['cancel', '取消']
         ]
     });
@@ -118,28 +118,31 @@ async function handleQuickEventShop(
 ): Promise<void> {
     const state = env.state as ICoreState;
     const attr = state.hero.getModifiableAttribute();
-    await callBuiltIn(env, 'choices', {
-        title: '测试属性加点祭坛',
-        text: '消耗 25 金币提升属性（用于验证快捷商店的事件商店类型与录像回放）：',
-        flagKey: 'testChoice',
-        choices: [
-            ['atk', '攻击 +10（25 金币）'],
-            ['def', '防御 +10（25 金币）'],
-            ['hp', '生命 +500（25 金币）'],
-            ['cancel', '离开']
-        ]
-    });
-    const choice = state.flags.getFieldValue<string>('testChoice');
-    if (choice === 'cancel' || !choice) return;
-    if (attr.getBaseAttribute('money') < 25) {
-        await callBuiltIn(env, 'tip', { text: '金币不足 25！' });
-        return;
+    while (true) {
+        const money = attr.getBaseAttribute('money');
+        await callBuiltIn(env, 'choices', {
+            title: '测试属性加点祭坛',
+            text: `当前金币：${money}，每次消耗 25 金币提升属性：`,
+            flagKey: 'testChoice',
+            choices: [
+                ['atk', '攻击 +10（25 金币）'],
+                ['def', '防御 +10（25 金币）'],
+                ['hp', '生命 +500（25 金币）'],
+                ['cancel', '离开']
+            ]
+        });
+        const choice = state.flags.getFieldValue<string>('testChoice');
+        if (choice === 'cancel' || !choice) break;
+        if (attr.getBaseAttribute('money') < 25) {
+            await callBuiltIn(env, 'tip', { text: '金币不足 25！' });
+            continue;
+        }
+        attr.add('money', -25);
+        if (choice === 'atk') attr.add('atk', 10);
+        else if (choice === 'def') attr.add('def', 10);
+        else if (choice === 'hp') attr.add('hp', 500);
+        await callBuiltIn(env, 'tip', { text: '属性强化成功！' });
     }
-    attr.add('money', -25);
-    if (choice === 'atk') attr.add('atk', 10);
-    else if (choice === 'def') attr.add('def', 10);
-    else if (choice === 'hp') attr.add('hp', 500);
-    await callBuiltIn(env, 'tip', { text: '属性强化成功！' });
 }
 
 /** 确定性随机 rand 测试员（sampleTestHub: 6,6） */
@@ -169,23 +172,15 @@ async function handleHubSaveEndNpc(
         text: `当前 forbidSave：${forbid ? '禁止手动存档' : '允许'}（含彩色/禁用/图标选项演示）`,
         flagKey: 'testChoice',
         choices: [
-            ['toggleForbid', '切换 forbidSave 开关', { color: '#ffdd66' }],
+            ['toggleForbid', '切换禁手动存档', { color: '#ffdd66' }],
             [
                 'callSaveBypass',
-                '剧情存盘点 callSave（绕过 forbidSave）',
+                '剧情存盘 callSave',
                 { icon: 'yellowKey', color: '#88ff88' }
             ],
-            [
-                'disabledDemo',
-                '不可选演示项（need: false 灰显）',
-                { need: false }
-            ],
-            [
-                'triggerLose',
-                '触发战败（测试读自动档提示）',
-                { color: '#ff8888' }
-            ],
-            ['triggerWin', '触发胜利结局（norank）', { color: '#66ccff' }],
+            ['disabledDemo', '禁用项（不可选）', { need: false }],
+            ['triggerLose', '触发战败流程', { color: '#ff8888' }],
+            ['triggerWin', '触发胜利结局', { color: '#66ccff' }],
             ['cancel', '返回']
         ]
     });
@@ -219,10 +214,10 @@ async function handleHubStatusNpc(
         text: '测试百分比虚弱、固定值虚弱以及中毒状态下单击瞬移扣毒逻辑：',
         flagKey: 'testChoice',
         choices: [
-            ['weakPct', '施加 25% 比例虚弱（weakValue = 0.25）'],
-            ['weakFixed', '施加固定值虚弱 -20 攻防（weakValue = 20）'],
-            ['poison', '施加中毒（每步 50 伤害，测单击瞬移不双倍扣毒）'],
-            ['clear', '清除所有虚弱与中毒状态'],
+            ['weakPct', '比例虚弱 25%'],
+            ['weakFixed', '固定虚弱 -20'],
+            ['poison', '施加中毒 50/步'],
+            ['clear', '清除全部异常'],
             ['cancel', '取消']
         ]
     });
@@ -355,12 +350,12 @@ async function handleCombatSwitchNpc(
         text: `zoneSquare=${zoneSquare} | allowDeadZone=${allowDeadZone} | betweenDamageMax=${betweenMax} | enableAddPoint=${addPoint}`,
         flagKey: 'testChoice',
         choices: [
-            ['zoneSquare', '切换 zoneSquare（阻击/捕捉 4 向 <-> 8 向）'],
-            ['allowDeadZone', '切换 allowDeadZone（死区拦截开关）'],
-            ['betweenMax', '切换 betweenDamageMax（夹击不超怪伤）'],
-            ['addPoint', '切换 enableAddPoint（打怪获得加点）'],
-            ['lowHp', '将生命临时降至 50（配合测血网/领域死区拦截）'],
-            ['fullHp', '恢复生命至 10000'],
+            ['zoneSquare', '切换九宫格范围'],
+            ['allowDeadZone', '切换死区拦截'],
+            ['betweenMax', '切换夹击封顶'],
+            ['addPoint', '切换打怪加点'],
+            ['lowHp', '生命降至 50'],
+            ['fullHp', '恢复生命 10000'],
             ['cancel', '返回']
         ]
     });
@@ -399,8 +394,8 @@ async function handleItemsSteelDoorNpc(
         text: `当前 steelDoorWithoutKey：${bypass ? '免钥匙开启' : '需要铁门钥匙'}`,
         flagKey: 'testChoice',
         choices: [
-            ['toggle', '切换 steelDoorWithoutKey'],
-            ['clearSteelKey', '清空背包中的铁门钥匙（便于实测免钥匙）'],
+            ['toggle', '切换铁门免钥匙'],
+            ['clearSteelKey', '清空铁门钥匙'],
             ['cancel', '取消']
         ]
     });
@@ -541,9 +536,9 @@ async function handleEventsMapLayerNpc(
         text: `当前 bg 层(8..10,7) 蓝墙状态：${bgHidden ? '已隐藏（可通行）' : '显示中（阻挡通行）'}`,
         flagKey: 'testChoice',
         choices: [
-            ['replaceToGem', 'replaceBlock：把本层黄墙换成红宝石'],
-            ['replaceToWall', 'replaceBlock：把本层红宝石换回黄墙'],
-            ['toggleBg', 'hideBgFgMap / showBgFgMap 切换 bg 层蓝墙'],
+            ['replaceToGem', '黄墙全换红宝石'],
+            ['replaceToWall', '红宝石换回黄墙'],
+            ['toggleBg', '切换 bg 蓝墙显隐'],
             ['cancel', '返回']
         ]
     });
@@ -580,15 +575,12 @@ async function handleEventsFxAudioNpc(
         text: '选择要验证的视觉、音频或状态栏指令：',
         flagKey: 'testChoice',
         choices: [
-            ['curtainOn', '开启跨层紫色幕布（setCurtain keep=true）'],
+            ['curtainOn', '开启跨层紫色幕布'],
             ['curtainOff', '清除幕布'],
-            [
-                'flashVibrate',
-                '闪屏 + 震动 + 音效等待（waitAsync includeSound）'
-            ],
-            ['lightRain', '开启跟随灯光 + 下雨天气'],
+            ['flashVibrate', '闪屏震动 + 音效'],
+            ['lightRain', '开启灯光 + 下雨'],
             ['clearFx', '清除灯光与天气'],
-            ['hideBar', '隐藏状态栏与工具栏 2 秒后恢复'],
+            ['hideBar', '隐藏状态栏 2 秒'],
             ['cancel', '返回']
         ]
     });
@@ -666,12 +658,9 @@ async function handleUnderActiveNpc(
         text: `sampleTestEvents=${isActive ? '已激活' : '未激活'} | 平面楼传=${recordLoc ? '开启' : '关闭'}`,
         flagKey: 'testChoice',
         choices: [
-            ['toggleActive', '切换 sampleTestEvents 激活状态（按 G 核对楼传）'],
-            [
-                'toggleFlyMode',
-                '切换平面楼传（关闭后可验证地下层飞往 upFloor (2,2)）'
-            ],
-            ['waitCoord', '测试大地图 wait 点击坐标（验证视口偏移）'],
+            ['toggleActive', '切换事件层激活'],
+            ['toggleFlyMode', '切换平面楼传'],
+            ['waitCoord', '测大地图点击坐标'],
             ['cancel', '返回']
         ]
     });

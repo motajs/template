@@ -147,14 +147,18 @@ function createFakeState() {
         pathfinding: {
             finder: {
                 useMapLayer: vi.fn()
-            }
+            },
+            interrupt: vi.fn().mockResolvedValue(undefined)
         },
         enemyContext: {
             clearCache: vi.fn()
         }
     }) as unknown as ICoreState & {
         hero: typeof hero;
-        pathfinding: { finder: { useMapLayer: ReturnType<typeof vi.fn> } };
+        pathfinding: {
+            finder: { useMapLayer: ReturnType<typeof vi.fn> };
+            interrupt: ReturnType<typeof vi.fn>;
+        };
     };
 
     return { state, tileStore, itemStore, flags, attribute, items, saveables };
@@ -238,11 +242,13 @@ describe('P0 pathfinding floor sync', () => {
         const layer = { id: 'layer-1' };
 
         hook.onSetFloor({ eventLayer: layer } as never);
+        expect(state.pathfinding.interrupt).toHaveBeenCalledTimes(1);
         expect(state.pathfinding.finder.useMapLayer).toHaveBeenCalledWith(
             layer
         );
 
         hook.onSetFloor(null);
+        expect(state.pathfinding.interrupt).toHaveBeenCalledTimes(2);
         expect(state.pathfinding.finder.useMapLayer).toHaveBeenLastCalledWith(
             null
         );

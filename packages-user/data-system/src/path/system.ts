@@ -5,13 +5,19 @@ import {
     ITileLocator,
     logger
 } from '@motajs/common';
-import { ignoreReplay, IObjectMovable, IObjectMover } from '@user/data-common';
+import {
+    ignoreReplay,
+    IMoverController,
+    IObjectMovable,
+    IObjectMover
+} from '@user/data-common';
 import { IStateBase } from '@user/data-base';
 import { PathFinder } from './finder';
 import {
     IPathFinder,
     IPathfindingController,
     IPathfindingResult,
+    IPathfindingStep,
     IPathfindingSystem,
     IPathfindingSystemHooks,
     PathFallbackPolicy,
@@ -104,6 +110,73 @@ export class PathfindingSystem
         return result;
     }
 
+    /**
+     * 先瞬移至目标前一格并触发瞬移钩子，随后朝目标方向迈出最后一步以触发交互或踏入目标格
+     */
+    private startTeleportThenStep(
+        fullPath: IPathfindingResult,
+        prefixPath: IPathfindingResult,
+        lastStep: IPathfindingStep
+    ): IPathfindingController | null {
+        const mover = this.mover;
+        if (!mover) return null;
+        const current = this.current;
+        if (current && !current.controller.done) return null;
+
+        mover.tp(lastStep.from.x, lastStep.from.y);
+        this.forEachHook(hook => hook.onBeforeTeleportTo?.(prefixPath, this));
+
+        const tpController = mover.start();
+        if (!tpController) return null;
+
+        const { promise, resolve } = Promise.withResolvers<void>();
+        let stopped = false;
+        let activeController: Readonly<IMoverController> = tpController;
+
+        const composite: IMoverController = {
+            done: false,
+            onEnd: promise,
+            push: (...steps) => activeController.push(...steps),
+            insert: (...steps) => activeController.insert(...steps),
+            stop: () => {
+                stopped = true;
+                void activeController.stop();
+                return promise;
+            }
+        };
+
+        const result: IPathfindingController = {
+            controller: composite,
+            path: fullPath
+        };
+        this.current = result;
+
+        tpController.onEnd.then(() => {
+            this.forEachHook(hook =>
+                hook.onAfterTeleportTo?.(prefixPath, this)
+            );
+            if (stopped || this.current !== result) {
+                composite.done = true;
+                resolve();
+                return;
+            }
+            mover.step(lastStep.dir);
+            const stepController = mover.start();
+            if (!stepController) {
+                composite.done = true;
+                resolve();
+                return;
+            }
+            activeController = stepController;
+            stepController.onEnd.then(() => {
+                composite.done = true;
+                resolve();
+            });
+        });
+
+        return result;
+    }
+
     @ignoreReplay(
         'Pathfinding move delegates async step recording to HeroMover.'
     )
@@ -119,11 +192,24 @@ export class PathfindingSystem
     teleportTo(target: ITileLocator): IPathfindingController | null {
         const path = this.getPath(target);
         if (path.status !== PathfindingStatus.Success) return null;
-        if (!this.policy || this.policy(path.path)) {
+        if (!this.policy) {
             return this.startMove(path, false);
-        } else {
+        }
+        if (!this.policy(path.path)) {
             return this.startMove(path, true);
         }
+        if (path.path.length >= 3) {
+            const prefix = path.path.slice(0, -1);
+            if (!this.policy(prefix)) {
+                const prefixPath: IPathfindingResult = {
+                    status: PathfindingStatus.Success,
+                    path: prefix
+                };
+                const lastStep = path.path[path.path.length - 1];
+                return this.startTeleportThenStep(path, prefixPath, lastStep);
+            }
+        }
+        return this.startMove(path, false);
     }
 
     getCurrentTarget(): Readonly<ITileLocator> | null {

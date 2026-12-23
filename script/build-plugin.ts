@@ -10,9 +10,7 @@ const SPECIFIER_BANS: ReadonlyArray<readonly [RegExp, string]> = [
     [/^@motajs\/system(?:[/-]|$)/, '@motajs/system'],
     [/^@motajs\/audio(?:[/-]|$)/, '@motajs/audio'],
     [/^vue(?:\/|$)/, 'vue'],
-    [/^@vue\//, '@vue/'],
-    [/^ant-design-vue(?:\/|$)/, 'ant-design-vue'],
-    [/^@ant-design\/icons-vue(?:\/|$)/, '@ant-design/icons-vue']
+    [/^@vue\//, '@vue/']
 ];
 
 /** 数据端构建中禁止出现的渲染端模块解析路径，第一项为匹配规则，第二项为报错时的命中标记 */
@@ -23,10 +21,7 @@ const PATH_BANS: ReadonlyArray<readonly [RegExp, string]> = [
     [/[/\\]packages[/\\]system(?:[/\\-]|$)/, 'packages/system'],
     [/[/\\]packages[/\\]audio(?:[/\\-]|$)/, 'packages/audio'],
     [/[/\\]src[/\\]client(?:[/\\]|$)/, 'src/client'],
-    [
-        /[/\\]node_modules[/\\](?:vue|@vue|ant-design-vue|@ant-design)(?:[/\\]|$)/,
-        'node_modules'
-    ]
+    [/[/\\]node_modules[/\\](?:vue|@vue)(?:[/\\]|$)/, 'node_modules']
 ];
 
 /**

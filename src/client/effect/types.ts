@@ -140,6 +140,24 @@ export interface IScreenEffectController extends ISaveableContent<IScreenEffectS
     playFloorTransition(title: string, duration?: number): Promise<void>;
 
     /**
+     * 播放切层过渡前半段（淡入至完全黑屏并显示楼层标题），全黑瞬间 resolve，供调用方在全黑期间切换楼层与勇士位置
+     * @param title 目标楼层标题
+     * @param duration 整段切层过渡总时长（毫秒），默认 500
+     */
+    fadeInFloorTransition(title: string, duration?: number): Promise<void>;
+
+    /**
+     * 播放切层过渡后半段（全黑停留展示标题后淡出至透明），完全淡出后 resolve
+     * @param duration 整段切层过渡总时长（毫秒），默认 500
+     */
+    fadeOutFloorTransition(duration?: number): Promise<void>;
+
+    /**
+     * 当前是否正处于切层黑屏过渡期间（含淡入、全黑保持与淡出阶段）
+     */
+    isFloorTransitioning(): boolean;
+
+    /**
      * 立即中止切层过渡动画并清零不透明度
      */
     stopFloorTransition(): void;

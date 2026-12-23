@@ -104,11 +104,19 @@ interface IVibrateTask {
     readonly resolve: () => void;
 }
 
+const enum FloorTransitionPhase {
+    Full,
+    FadeIn,
+    FadeOut
+}
+
 interface IFloorTransitionTask {
     /** 起始时间戳（毫秒） */
     startTime: number;
-    /** 总时长（毫秒） */
+    /** 阶段或总时长（毫秒） */
     readonly duration: number;
+    /** 过渡阶段类型 */
+    readonly phase: FloorTransitionPhase;
     /** 结束回调 */
     readonly resolve: () => void;
 }
@@ -234,6 +242,35 @@ export class ScreenEffectController
             task.startTime = time;
         }
         const elapsed = time - task.startTime;
+        if (task.phase === FloorTransitionPhase.FadeIn) {
+            const fadeInDuration = task.duration * 0.24;
+            if (elapsed >= fadeInDuration) {
+                this.floorTransitionAlpha.value = 1;
+                this.floorTransitionTask = null;
+                task.resolve();
+                return;
+            }
+            this.floorTransitionAlpha.value = elapsed / fadeInDuration;
+            return;
+        }
+        if (task.phase === FloorTransitionPhase.FadeOut) {
+            const holdDuration = task.duration * 0.32;
+            const fadeOutDuration = task.duration * 0.44;
+            const totalDuration = holdDuration + fadeOutDuration;
+            if (elapsed >= totalDuration) {
+                this.floorTransitionAlpha.value = 0;
+                this.floorTransitionTask = null;
+                task.resolve();
+                return;
+            }
+            if (elapsed < holdDuration) {
+                this.floorTransitionAlpha.value = 1;
+            } else {
+                this.floorTransitionAlpha.value =
+                    1 - (elapsed - holdDuration) / fadeOutDuration;
+            }
+            return;
+        }
         if (elapsed >= task.duration) {
             this.floorTransitionAlpha.value = 0;
             this.floorTransitionTask = null;
@@ -414,9 +451,59 @@ export class ScreenEffectController
             this.floorTransitionTask = {
                 startTime: -1,
                 duration,
+                phase: FloorTransitionPhase.Full,
                 resolve
             };
         });
+    }
+
+    fadeInFloorTransition(
+        title: string,
+        duration: number = 500
+    ): Promise<void> {
+        this.stopFloorTransition();
+        this.floorTransitionTitle.value = title;
+        if (duration <= 0) {
+            this.floorTransitionAlpha.value = 0;
+            return Promise.resolve();
+        }
+        this.floorTransitionAlpha.value = 0;
+        return new Promise<void>(resolve => {
+            this.floorTransitionTask = {
+                startTime: -1,
+                duration,
+                phase: FloorTransitionPhase.FadeIn,
+                resolve
+            };
+        });
+    }
+
+    fadeOutFloorTransition(duration: number = 500): Promise<void> {
+        if (this.floorTransitionTask) {
+            const prev = this.floorTransitionTask;
+            this.floorTransitionTask = null;
+            prev.resolve();
+        }
+        if (duration <= 0) {
+            this.floorTransitionAlpha.value = 0;
+            return Promise.resolve();
+        }
+        this.floorTransitionAlpha.value = 1;
+        return new Promise<void>(resolve => {
+            this.floorTransitionTask = {
+                startTime: -1,
+                duration,
+                phase: FloorTransitionPhase.FadeOut,
+                resolve
+            };
+        });
+    }
+
+    isFloorTransitioning(): boolean {
+        return (
+            this.floorTransitionTask !== null ||
+            this.floorTransitionAlpha.value > 0
+        );
     }
 
     stopFloorTransition(): void {

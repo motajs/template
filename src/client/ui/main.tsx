@@ -27,7 +27,8 @@ import {
     ElementLocator,
     IActionEvent,
     IWheelEvent,
-    MotaOffscreenCanvas2D
+    MotaOffscreenCanvas2D,
+    Transform
 } from '@motajs/render';
 import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
@@ -79,6 +80,11 @@ import { openReplay, openSettings, returnToGameTitle } from './menu';
 import { openStatistics } from './statistics';
 import { HelpUI } from './help';
 import { getConfirm } from './choices';
+import {
+    MapClickRippleKind,
+    MapPathFeedbackController,
+    PathFeedbackLayer
+} from './pathFeedback';
 import { ImageOverlayLayer } from './imageOverlay';
 import { useItemInteractive, useSmartItemInteractive } from './itemInteract';
 
@@ -342,13 +348,28 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
     });
 
+    /** 地图点击圆圈与瞬移虚线轨迹反馈控制器 */
+    const pathFeedback = new MapPathFeedbackController(state.rafExcitation);
+    const pathFeedbackHook = state.pathfinding.addHook({
+        onBeforeTeleportTo: result => {
+            pathFeedback.showTeleportTrail(result.path);
+        }
+    });
+
     /** 灯光遮罩刷新计数（勇士移动或切层时触发重绘） */
     const lightTick = ref(0);
     const lightMoveHook = state.hero.location.mover.addHook({
         onStepEnd: async () => {
+            pathFeedback.advanceWalkGuide(
+                state.hero.location.x,
+                state.hero.location.y
+            );
             if (screenEffect?.light.value) {
                 lightTick.value++;
             }
+        },
+        onMoveEnd: async () => {
+            pathFeedback.clearWalkGuide();
         },
         onSetPos: () => {
             if (screenEffect?.light.value) {
@@ -358,6 +379,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     });
     const lightFloorHook = state.hero.location.addHook({
         onSetFloor: () => {
+            pathFeedback.clearAll();
             if (screenEffect?.light.value) {
                 lightTick.value++;
             }
@@ -460,11 +482,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         return latestDir;
     };
 
-    /** 判断当前是否应锁定玩家主动操作（动态图块移动中、事件执行中或存在模态文本框） */
+    /** 判断当前是否应锁定玩家主动操作（动态图块移动中、事件执行中、切层黑屏过渡中或存在模态文本框） */
     const isActionLocked = (): boolean => {
         return (
             state.dynamicTileRenderer.isMoving() ||
             state.eventSystem.executor.executing ||
+            Boolean(screenEffect?.isFloorTransitioning()) ||
             hasActiveTextbox(state)
         );
     };
@@ -506,6 +529,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         moverHook.unload();
         lightMoveHook.unload();
         lightFloorHook.unload();
+        pathFeedbackHook.unload();
+        pathFeedback.destroy();
     });
 
     //#endregion
@@ -574,10 +599,20 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         if (isActionLocked()) return;
-        const offsetX = viewportController ? viewportController.offsetX : 0;
-        const offsetY = viewportController ? viewportController.offsetY : 0;
-        const x = Math.floor((ev.offsetX + offsetX) / CELL_WIDTH);
-        const y = Math.floor((ev.offsetY + offsetY) / CELL_HEIGHT);
+        const { renderWidth, renderHeight } = mainMapRenderer;
+        const [a, b, , c, d, , e, f] = mainMapRenderer.transform.mat;
+        const ratioX = renderHeight > 0 ? renderWidth / renderHeight : 1;
+        const ratioY = renderWidth > 0 ? renderHeight / renderWidth : 1;
+        const tx = ((1 - a + c + e) * renderWidth) / 2;
+        const ty = ((1 + b - d - f) * renderHeight) / 2;
+        const viewTransform = new Transform();
+        viewTransform.setTransform(a, -b * ratioY, -c * ratioX, d, tx, ty);
+        const [mapPx, mapPy] = viewTransform.untransformed(
+            ev.offsetX,
+            ev.offsetY
+        );
+        const x = Math.floor(mapPx / CELL_WIDTH);
+        const y = Math.floor(mapPy / CELL_HEIGHT);
         const map = state.hero.location.map;
         if (!map) return;
         if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
@@ -595,14 +630,32 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const forbidTeleport =
             Boolean(attached?.cannotMoveDirectly) ||
             state.flags.getFieldValueDefaults('cannotMoveDirectly', false);
-        if (
+        const useTeleport =
             !forbidTeleport &&
-            state.flags.getFieldValueDefaults('enableTeleport', true)
-        ) {
-            state.pathfinding.teleportTo({ x, y });
+            state.flags.getFieldValueDefaults('enableTeleport', true);
+        let didTeleport = false;
+        const tpProbe = useTeleport
+            ? state.pathfinding.addHook({
+                  onBeforeTeleportTo: () => {
+                      didTeleport = true;
+                  }
+              })
+            : null;
+        const result = useTeleport
+            ? state.pathfinding.teleportTo({ x, y })
+            : state.pathfinding.moveTo({ x, y });
+        tpProbe?.unload();
+
+        if (!result) {
+            pathFeedback.triggerRipple(x, y, MapClickRippleKind.Blocked);
             return;
         }
-        state.pathfinding.moveTo({ x, y });
+        pathFeedback.triggerRipple(x, y, MapClickRippleKind.Valid);
+        if (didTeleport) {
+            pathFeedback.showTeleportTrail(result.path.path);
+        } else {
+            pathFeedback.setWalkGuide(result.path.path);
+        }
     };
 
     const wheelMap = (ev: IWheelEvent) => {
@@ -832,6 +885,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         manager={state.mainMapTextManager}
                         renderer={mainMapRenderer}
                     />
+                    <PathFeedbackLayer
+                        controller={pathFeedback}
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        zIndex={1}
+                    />
                     {imageOverlay ? (
                         <ImageOverlayLayer
                             controller={imageOverlay}
@@ -873,7 +931,11 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         bindings={[screenEffect.light.value, lightTick.value]}
                     />
                 ) : null}
-                <container loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]} zIndex={10}>
+                <container
+                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    zIndex={10}
+                    noevent
+                >
                     {state.mainTextboxManager.ui.render()}
                 </container>
                 {screenEffect ? (

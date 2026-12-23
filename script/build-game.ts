@@ -101,7 +101,6 @@ async function buildClient(outDir: string) {
                     chunkFileNames: 'chunks/[name].[hash].js',
                     assetFileNames: 'assets/[name].[hash][extname]',
                     manualChunks: {
-                        antdv: ['ant-design-vue', '@ant-design/icons-vue'],
                         audio: [
                             'codec-parser',
                             'opus-decoder',

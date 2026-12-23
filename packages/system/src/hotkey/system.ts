@@ -422,6 +422,7 @@ export class HotkeySystem
             if (!pending) {
                 // 如果之前没有这个按键指令，那么加入执行列表，如果有的话就不管了
                 this.addPending(command, index, keys);
+                if (this.getScope() !== scope) break;
                 continue;
             }
         }
@@ -473,6 +474,7 @@ export class HotkeySystem
             }
             if (pending.command.timeout === 0) {
                 this.emit(pending);
+                if (this.getScope() !== scope) break;
             } else {
                 // KeyUp 的 timeout 从抬起时刻开始计时
                 pending.start = this.excitation?.payload() ?? 0;

@@ -588,6 +588,32 @@ describe('pathfinding system', () => {
         expect(teleportFixture.tile.x).toBe(2);
     });
 
+    // 验证终点格触发回退而前缀路径可安全瞬移时，先瞬移至目标前一格再向目标迈出最后一步
+    it('teleports to the tile before target and steps into it when only the final tile triggers fallback', async () => {
+        const fixture = createSystem([1, 1, 1, 5], 4);
+        injectPredicate(fixture);
+        const hookSteps: number[] = [];
+        fixture.system.addHook({
+            onAfterTeleportTo: result => {
+                hookSteps.push(result.path.length);
+            }
+        });
+        fixture.system.useFallbackPolicy(steps =>
+            steps.some(step => step.to.x === 3 && step.to.y === 0)
+        );
+
+        const result = fixture.system.teleportTo({ x: 3, y: 0 });
+
+        expect(result).not.toBeNull();
+        await result!.controller.onEnd;
+        expect(hookSteps).toEqual([2]);
+        expect(fixture.tile.setPosCalls).toEqual([
+            { x: 2, y: 0 },
+            { x: 3, y: 0 }
+        ]);
+        expect(fixture.tile.x).toBe(3);
+    });
+
     // 验证未绑定地图状态或移动对象时告警新码 173 并返回空结果
     it('warns the guard code and returns empty results when unbound', () => {
         const system = new modules.PathfindingSystem({} as never);

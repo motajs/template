@@ -22,6 +22,7 @@ import commonEventsRaw from '../../../../public/content/events/common.jsonc?raw'
 import sample0EventsRaw from '../../../../public/content/events/sample0.jsonc?raw';
 import sample1EventsRaw from '../../../../public/content/events/sample1.jsonc?raw';
 import sample2EventsRaw from '../../../../public/content/events/sample2.jsonc?raw';
+import sampleTestEventsRaw from '../../../../public/content/events/sampleTest.jsonc?raw';
 import sample0MapRaw from '../../../../public/content/maps/sample0.jsonc?raw';
 import sample1MapRaw from '../../../../public/content/maps/sample1.jsonc?raw';
 import sample2MapRaw from '../../../../public/content/maps/sample2.jsonc?raw';
@@ -481,7 +482,8 @@ const EVENT_GROUP_RAW_MAP: Record<string, string> = {
     common: commonEventsRaw,
     sample0: sample0EventsRaw,
     sample1: sample1EventsRaw,
-    sample2: sample2EventsRaw
+    sample2: sample2EventsRaw,
+    sampleTest: sampleTestEventsRaw
 };
 
 const SAMPLE_MAP_RAW_LIST: readonly [string, string][] = [
