@@ -8,6 +8,7 @@ import {
     IMapDamageInfo
 } from '@user/data-system';
 import { IMapDamageTriggerHooks } from '@/data/enemy';
+import { triggerAutosaveIfAllowed } from './autosave';
 
 /** 默认战斗特效动画名称 */
 const DEFAULT_COMBAT_ANIMATION = 'hand';
@@ -40,10 +41,60 @@ export class ClientCombatHooks implements ICombatFlowHooks<
     ): Promise<void> {
         const state = this.state;
 
-        // 战前自动存档并异步落盘，便于随时撤回及在自动存档栏预览/跨刷新读取
-        if (!state.replaySystem.replaying) {
-            state.save.autosave(state);
-            void state.save.saveAutosaveToDB?.();
+        // 战前自动存档并异步落盘，便于随时撤回及在自动存档栏预览/跨刷新读取（遵守 forbidSave）
+        triggerAutosaveIfAllowed(state, true);
+
+        const locator = info.handler.locator;
+        const hasMapLocator =
+            locator !== null && locator.x >= 0 && locator.y >= 0;
+
+        // 支援怪（24）战前跳跃聚拢动画（使用临时动态图块副本，不破坏怪物上下文）
+        const guards = info.handler.enemy.getAttribute('guard');
+        if (
+            !state.replaySystem.replaying &&
+            hasMapLocator &&
+            guards.size > 0 &&
+            info.handler.context.floor
+        ) {
+            const layer = state.maps.getMap(
+                info.handler.context.floor
+            )?.eventLayer;
+            if (layer) {
+                const jumpTasks: Promise<void>[] = [];
+                for (const guardView of guards) {
+                    const gLoc =
+                        info.handler.context.getEnemyLocatorByView(guardView);
+                    if (!gLoc) continue;
+                    const dyn = layer.createDynamic(
+                        guardView.getBaseEnemy().code,
+                        gLoc.x,
+                        gLoc.y
+                    );
+                    if (!dyn) continue;
+                    state.mainMapRenderer.vertex?.setStaticAlpha(
+                        layer,
+                        gLoc.x,
+                        gLoc.y,
+                        0
+                    );
+                    dyn.mover.speed(300);
+                    dyn.mover.jump(locator.x, locator.y, false);
+                    const ctrl = dyn.mover.start();
+                    if (ctrl) {
+                        jumpTasks.push(
+                            ctrl.onEnd.then(async () => {
+                                await layer.deleteDynamic(dyn);
+                            })
+                        );
+                    } else {
+                        jumpTasks.push(layer.deleteDynamic(dyn));
+                    }
+                }
+                if (jumpTasks.length > 0) {
+                    state.soundPlayer.play('jump.opus');
+                    await Promise.all(jumpTasks);
+                }
+            }
         }
 
         // 优先读取第一个装备栏装备配置的战斗特效动画，未装备或未配置时回退至默认 hand
@@ -57,9 +108,6 @@ export class ClientCombatHooks implements ICombatFlowHooks<
 
         if (state.replaySystem.replaying || !animData) return;
 
-        const locator = info.handler.locator;
-        const hasMapLocator =
-            locator !== null && locator.x >= 0 && locator.y >= 0;
         state.animationManager.play({
             name: animName,
             target: hasMapLocator ? AnimationTarget.Map : AnimationTarget.Hero,

@@ -256,6 +256,13 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         }
         if (hardName) {
             props.state.flags.setFieldValue('hard', hardName);
+            const level = coreConfig?.levelChoose.find(
+                v => v.name === hardName
+            );
+            if (level) {
+                props.state.flags.setFieldValue('hardTitle', level.title);
+                props.state.flags.setFieldValue('hardColor', level.color);
+            }
         }
         props.controller.close(props.instance);
         props.controller.open(MainSceneUI, {});
@@ -347,6 +354,11 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
             clickButton(hard[selected.value].code, selected.value);
         } else {
             clickButton(buttons[selected.value].code, selected.value);
+        }
+    });
+    key.implement('@common/exit', () => {
+        if (selectHard.value) {
+            toggleHard();
         }
     });
 

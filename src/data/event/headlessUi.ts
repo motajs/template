@@ -12,7 +12,10 @@ interface IHeadlessTipParam {
 }
 
 interface IHeadlessChoicesParam {
-    readonly choices: readonly (readonly [string | number, string])[];
+    readonly choices: readonly (
+        | readonly [string | number, string]
+        | readonly [string | number, string, { readonly need?: boolean }]
+    )[];
     readonly flagKey?: string;
 }
 
@@ -83,9 +86,11 @@ export class HeadlessEventChoices implements BuiltInFunction<
             ReplayCode.Choice,
             params => {
                 const raw = params[0];
+                const matched = param.choices.find(item => item[0] === raw);
                 const valid =
                     (typeof raw === 'string' || typeof raw === 'number') &&
-                    param.choices.some(item => item[0] === raw);
+                    Boolean(matched) &&
+                    matched?.[2]?.need !== false;
                 if (!valid) {
                     return {
                         status: ReplayCommandResult.Failed,

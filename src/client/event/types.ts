@@ -104,6 +104,8 @@ export interface IChoicesEventParam<T extends ChoiceKey = ChoiceKey> {
     readonly title?: string;
     /** 默认选中索引 */
     readonly selected?: number;
+    /** 超时时长（毫秒），超时后自动确认当前选中项 */
+    readonly timeout?: number;
     /** 可选写入的全局 flag 键名 */
     readonly flagKey?: string;
 }
@@ -145,7 +147,10 @@ export interface IWaitEventParam {
 
 export interface ICallBookEventParam {}
 
-export interface ICallSaveEventParam {}
+export interface ICallSaveEventParam {
+    /** 是否绕过禁存档限制（剧情存盘点默认绕过，默认 true；设为 false 时遵循 forbidSave） */
+    readonly ignoreForbid?: boolean;
+}
 
 export interface ICallLoadEventParam {}
 
@@ -159,6 +164,8 @@ export interface IRestartEventParam {}
 export interface IOpenShopEventParam {
     /** 商店 id */
     readonly id: string;
+    /** 是否在解锁启用后打开商店界面，默认 true；设为 false 时仅解锁商店（含快捷商店条目） */
+    readonly open?: boolean;
 }
 
 export interface IWinEventParam {
@@ -182,10 +189,12 @@ export interface IExitEventParam {}
 //#region 音频控制
 
 export interface IPlayBgmEventParam {
-    /** BGM 名称 */
+    /** BGM 名称，空字符串时停止当前 BGM */
     readonly name: string;
     /** 起始播放时刻（秒），默认 0 */
     readonly when?: number;
+    /** 切换楼层时是否保持当前 BGM 不被楼层默认 BGM 覆盖，默认 false */
+    readonly keep?: boolean;
 }
 
 export interface IPauseBgmEventParam {}

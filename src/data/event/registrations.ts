@@ -37,6 +37,7 @@ import {
     EventSetFloor,
     EventSetGlobalFlag,
     EventSetGlobalValue,
+    EventSetValue,
     EventShowStatusBar
 } from './gameplay';
 import {
@@ -94,6 +95,7 @@ export function createEventRegistrations(): BuiltInFunction[] {
         // 怪物、楼层与全局状态
         new EventSetEnemy(),
         new EventSetFloor(),
+        new EventSetValue(),
         new EventSetGlobalValue(),
         new EventSetGlobalFlag(),
         new EventShowStatusBar(),

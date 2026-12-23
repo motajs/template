@@ -1,0 +1,163 @@
+import { IGameMap, IMapLayer, IMapLayerHookController } from '@user/data-base';
+import { IClientBase } from '@user/client-base';
+import { IClientCore } from '@user/client-modules';
+
+/** 自动存档定期异步落盘间隔（毫秒），仅存在脏快照时才触发写入 */
+const AUTOSAVE_FLUSH_INTERVAL = 30_000;
+
+/** 按客户端实例追踪自动存档栈是否存在尚未落盘到 IndexedDB 的更新 */
+const dirtyMap = new WeakMap<IClientBase, boolean>();
+
+/**
+ * 判断当前是否禁止存档（检查全局 `flags.forbidSave`）
+ */
+export function isAutosaveForbidden(state: IClientBase): boolean {
+    return Boolean(state.flags.getFieldValueDefaults('forbidSave', false));
+}
+
+/**
+ * 标记当前客户端存在待落盘的自动存档变更
+ */
+export function markAutosaveDirty(state: IClientBase): void {
+    dirtyMap.set(state, true);
+}
+
+/**
+ * 若存在待落盘的自动存档，则立即异步写入 IndexedDB
+ */
+export function flushAutosaveToDB(state: IClientBase): void {
+    if (!dirtyMap.get(state)) return;
+    dirtyMap.set(state, false);
+    void state.save.saveAutosaveToDB();
+}
+
+/**
+ * 在非回放、非验证、且未禁止存档时记录一条内存自动存档，可选立即落盘
+ */
+export function triggerAutosaveIfAllowed(
+    state: IClientBase,
+    persistNow: boolean = false
+): boolean {
+    if (state.replaySystem.replaying || state.verifyMode) return false;
+    if (isAutosaveForbidden(state)) return false;
+    state.save.autosave(state);
+    dirtyMap.set(state, true);
+    if (persistNow) {
+        flushAutosaveToDB(state);
+    }
+    return true;
+}
+
+/**
+ * 渲染端自动存档扩展钩子：
+ * 1. 在切层、开门与拾取道具后自动记录撤回快照（严格遵守 `forbidSave` 与非回放条件）；
+ * 2. 监听窗口 `blur` / `visibilitychange` 与低频定时器，防丢落盘到 IndexedDB。
+ */
+export class ClientAutosaveHooks {
+    /** 当前楼层事件层开门钩子 */
+    private doorHook: IMapLayerHookController | null = null;
+    /** 上一次所在楼层 id */
+    private lastFloorId: string | null = null;
+    /** 拾取道具微任务合并标志（避免一次事件给多个道具时连存多份） */
+    private itemSaveScheduled: boolean = false;
+    /** 定期落盘定时器 */
+    private flushTimer: ReturnType<typeof setInterval> | null = null;
+    /** 清理回调集合 */
+    private readonly cleanups: (() => void)[] = [];
+
+    constructor(private readonly state: IClientCore) {}
+
+    private bindDoorLayer(layer: IMapLayer | null): void {
+        if (this.doorHook) {
+            this.doorHook.unload();
+            this.doorHook = null;
+        }
+        if (!layer) return;
+        this.doorHook = layer.addHook({
+            onOpenDoor: async () => {
+                triggerAutosaveIfAllowed(this.state, false);
+            }
+        });
+    }
+
+    private handleFloorChange(map: IGameMap | null, silent?: boolean): void {
+        const prev = this.lastFloorId;
+        this.lastFloorId = map ? map.floorId : null;
+        this.bindDoorLayer(map ? map.eventLayer : null);
+        if (!silent && map && prev !== null && prev !== map.floorId) {
+            triggerAutosaveIfAllowed(this.state, false);
+        }
+    }
+
+    private scheduleItemAutosave(): void {
+        if (this.itemSaveScheduled) return;
+        this.itemSaveScheduled = true;
+        queueMicrotask(() => {
+            this.itemSaveScheduled = false;
+            triggerAutosaveIfAllowed(this.state, false);
+        });
+    }
+
+    init(): void {
+        const initFloor = this.state.hero.location.map;
+        this.lastFloorId = initFloor ? initFloor.floorId : null;
+        this.bindDoorLayer(initFloor ? initFloor.eventLayer : null);
+
+        const floorCtrl = this.state.hero.location.addHook({
+            onSetFloor: (map, silent) => {
+                this.handleFloorChange(map, silent);
+            }
+        });
+        const itemCtrl = this.state.hero.items.addHook({
+            onAddItem: (_num, count) => {
+                if (count > 0) {
+                    this.scheduleItemAutosave();
+                }
+            }
+        });
+        this.cleanups.push(
+            () => floorCtrl.unload(),
+            () => itemCtrl.unload()
+        );
+
+        const onBlur = () => {
+            flushAutosaveToDB(this.state);
+        };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') {
+                flushAutosaveToDB(this.state);
+            }
+        };
+
+        window.addEventListener('blur', onBlur);
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        this.cleanups.push(
+            () => window.removeEventListener('blur', onBlur),
+            () =>
+                document.removeEventListener(
+                    'visibilitychange',
+                    onVisibilityChange
+                )
+        );
+
+        this.flushTimer = setInterval(() => {
+            flushAutosaveToDB(this.state);
+        }, AUTOSAVE_FLUSH_INTERVAL);
+    }
+
+    destroy(): void {
+        if (this.flushTimer !== null) {
+            clearInterval(this.flushTimer);
+            this.flushTimer = null;
+        }
+        if (this.doorHook) {
+            this.doorHook.unload();
+            this.doorHook = null;
+        }
+        for (const fn of this.cleanups) {
+            fn();
+        }
+        this.cleanups.length = 0;
+        this.lastFloorId = null;
+    }
+}

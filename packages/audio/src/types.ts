@@ -726,6 +726,12 @@ export interface ISoundPlayer {
      * 停止播放所有音效
      */
     stopAllSounds(): void;
+
+    /**
+     * 等待指定播放 id 对应的音效自然结束或被停止（若已结束则立即兑现）
+     * @param num `play()` 返回的音效播放 id
+     */
+    waitSound(num: number): Promise<void>;
 }
 
 //#endregion

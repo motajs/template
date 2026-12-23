@@ -17,6 +17,7 @@ import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { formatNumber } from '@/client/misc';
 import { resolveItemText } from '@/data/misc';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
+import { useItemInteractive } from './itemInteract';
 
 interface IHeroAttrItem {
     /** 勇士属性的键名 */
@@ -116,19 +117,23 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
         return list[index.value] ?? null;
     });
 
-    /** 使用当前选中的道具 */
+    /** 使用当前选中的道具（回放期间只读禁用；对称飞与生命魔杖走交互预览/批量输入） */
     const useSelected = () => {
+        if (props.state.replaySystem.sandbox) {
+            tipRef.value?.drawTip('回放期间道具栏为只读状态！');
+            return;
+        }
         const item = selectedItem.value;
         if (!item) return;
         const canUse = item.raw.effect?.canUse?.(item.raw, props.state) ?? true;
-        if (!canUse) {
+        if (!canUse && item.id !== 'centerFly') {
             tipRef.value?.drawTip('当前无法使用道具！', item.num);
             return;
         }
         const hold = props.controller.keep();
         props.controller.close(props.instance);
         nextTick(() => {
-            hero.items.useItem(item.num);
+            useItemInteractive(props.controller, props.state, item.num);
             hold.safelyUnload();
         });
     };
@@ -194,7 +199,8 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
         .implement('@common/select-down', () => moveRow(1))
         .implement('@common/confirm', useSelected)
         .implement('@common/exit', exit)
-        .implement('@ui/toolbox', exit);
+        .implement('@ui/toolbox', exit)
+        .implement('@ui/command', toEquip);
 
     return () => {
         const current = selectedItem.value;

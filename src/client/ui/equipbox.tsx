@@ -255,8 +255,12 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         }
     };
 
-    /** 穿戴装备到指定槽位并执行可能的穿戴事件与音效 */
+    /** 穿戴装备到指定槽位并执行可能的穿戴事件与音效（回放期间只读禁用） */
     const doEquip = (uid: number, slot: number) => {
+        if (props.state.replaySystem.sandbox) {
+            props.state.emitTip('回放期间装备栏为只读状态！');
+            return;
+        }
         equipWithEvents(props.state, uid, slot, true, false).then(res => {
             if (res.equipped) {
                 props.state.soundPlayer.play('equip.opus');
@@ -264,8 +268,12 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         });
     };
 
-    /** 卸下指定槽位的装备并执行可能的卸下事件与音效 */
+    /** 卸下指定槽位的装备并执行可能的卸下事件与音效（回放期间只读禁用） */
     const doUnequip = (slot: number) => {
+        if (props.state.replaySystem.sandbox) {
+            props.state.emitTip('回放期间装备栏为只读状态！');
+            return;
+        }
         const uid = hero.equip.getEquipped(slot);
         if (isNil(uid)) return;
         props.state.soundPlayer.play('equip.opus');
@@ -357,7 +365,8 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         .implement('@common/select-down', () => moveSelection(1))
         .implement('@common/confirm', confirmSelected)
         .implement('@common/exit', exit)
-        .implement('@ui/command', exit);
+        .implement('@ui/command', exit)
+        .implement('@ui/toolbox', toTool);
 
     /** 把指针移动转发给拖拽跟踪，组件需要的是无参事件处理器 */
     const onMove = (ev: IActionEvent) => {

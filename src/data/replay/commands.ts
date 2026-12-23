@@ -9,7 +9,12 @@ import {
 } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { logger } from '@motajs/common';
-import { flyToFloor, pickNextItem, turnHeroDirection } from '../hero';
+import {
+    flyToFloor,
+    pickNextItem,
+    turnHeroDirection,
+    waitLastItemUseEvent
+} from '../hero';
 import {
     IShopPlugin,
     ShopTradeResult,
@@ -184,6 +189,7 @@ export class ReplayUseItem extends BaseReplayCommand implements IReplayCommand {
             logger.error(2006, item.toString());
             return ReplayCommandResult.Failed;
         }
+        await waitLastItemUseEvent(this.state as ICoreState);
         return ReplayCommandResult.Success;
     }
 }

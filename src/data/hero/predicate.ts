@@ -1,6 +1,7 @@
 import { IPassCheckHandler, IPassPredicate } from '@user/data-base';
 import { FaceDirection, FaceGroup, PassBit } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
+import { getMapAttachedData } from '../map';
 
 export interface DefaultPassPredicate extends IPassPredicate {}
 
@@ -41,6 +42,18 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
 
         const { x, y } = currLoc;
         const { x: nx, y: ny } = nextLoc;
+        // 楼层坐标级通行覆盖（cannotMove / cannotMoveIn）
+        const attached = getMapAttachedData(map);
+        if (attached) {
+            const leaveBlocked = attached.cannotMove?.[`${x},${y}`];
+            if (leaveBlocked && leaveBlocked.includes(degraded)) {
+                return false;
+            }
+            const enterBlocked = attached.cannotMoveIn?.[`${nx},${ny}`];
+            if (enterBlocked && enterBlocked.includes(degraded)) {
+                return false;
+            }
+        }
         const leaveMask = this.directionToPassBit(direction);
         const enterMask = this.directionToPassBit(face.opposite(direction));
         let canLeave = true;

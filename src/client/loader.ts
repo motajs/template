@@ -24,6 +24,8 @@ export interface ITextureListEntry {
     readonly identifier?: number | IIndexedIdentifier;
     /** 自动元件类型 */
     readonly autotileType?: AutotileType;
+    /** 自动元件跨图块连接目标列表（图块数字或 id） */
+    readonly connections?: readonly (number | string)[];
     /** Tileset 格子宽度 */
     readonly cellWidth?: number;
     /** Tileset 格子高度 */
@@ -217,6 +219,20 @@ export class ClientLoaderHook implements IClientLoaderHook {
                         entry.identifier,
                         entry.autotileType
                     );
+                    if (entry.connections && entry.connections.length > 0) {
+                        for (const target of entry.connections) {
+                            const targetNum =
+                                typeof target === 'number'
+                                    ? target
+                                    : state.tileStore.num(target);
+                            if (targetNum !== undefined) {
+                                state.materials.autotile.setConnection(
+                                    entry.identifier,
+                                    targetNum
+                                );
+                            }
+                        }
+                    }
                     autotiles.push(entry.identifier);
                 } else if (
                     entry.type === 'tileset' &&

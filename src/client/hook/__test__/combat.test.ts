@@ -48,6 +48,7 @@ function createMockClientState(options: {
     const state = {
         replaySystem: { replaying: options.replaying ?? false },
         save: { autosave, saveAutosaveToDB },
+        flags: { getFieldValueDefaults: () => false },
         soundPlayer: { play: playSound },
         animationManager: {
             getAnimation: (name: string) => animMap.get(name) ?? null,
@@ -71,7 +72,9 @@ describe('ClientCombatHooks', () => {
             damage: 20,
             turn: 2,
             handler: {
-                locator: { x: 3, y: 4 }
+                locator: { x: 3, y: 4 },
+                enemy: { getAttribute: () => new Set() },
+                context: { floor: null }
             }
         } as never);
 
@@ -98,7 +101,9 @@ describe('ClientCombatHooks', () => {
             damage: 20,
             turn: 2,
             handler: {
-                locator: { x: 3, y: 4 }
+                locator: { x: 3, y: 4 },
+                enemy: { getAttribute: () => new Set() },
+                context: { floor: null }
             }
         } as never);
 

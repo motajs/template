@@ -7,15 +7,27 @@ import {
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { getMapAttachedData } from '../map';
+import { openDoorWithEvents } from './door';
 import { changeFloorWithEvents, executeEventById } from './floor';
 
-/** 可被破墙镐和地震卷轴破坏的墙体图块 id 列表 */
-const DESTRUCTIBLE_WALL_IDS = [
+/** 未声明 `canBreak` 时默认可被破墙镐和地震卷轴破坏的墙体图块 id 列表 */
+const DESTRUCTIBLE_WALL_IDS: ReadonlySet<string> = new Set([
     'yellowWall',
     'whiteWall',
     'blueWall',
     'magentaWall'
-];
+]);
+
+/** 判断指定图块数字是否可被破墙镐或地震卷轴破坏（优先读取图块 `canBreak` 属性） */
+export function isTileBreakable(state: ICoreState, num: number): boolean {
+    if (num <= 0) return false;
+    const raw = state.tileStore.getData(num);
+    if (!raw) return false;
+    if (raw.canBreak !== undefined) {
+        return raw.canBreak;
+    }
+    return DESTRUCTIBLE_WALL_IDS.has(raw.id);
+}
 
 /** 可被冰冻徽章冻结消除的熔岩图块 id 列表 */
 const FREEZABLE_LAVA_IDS = ['lava', 'blueLava', 'lavaNet'];
@@ -97,19 +109,25 @@ export function canUseBigKey(state: ICoreState): boolean {
     return hasAnyTileOnLayer(layer, targets);
 }
 
-/** 使用大黄门钥匙：开启当前楼层全部黄门 */
-export function useBigKey(state: ICoreState): void {
+/** 使用大黄门钥匙：开启当前楼层全部黄门（带开门动画与 `OnAfterOpenDoor` 触发） */
+export async function useBigKey(state: ICoreState): Promise<void> {
     const layer = state.hero.location.map?.eventLayer;
     if (!layer) return;
     const doorNum = state.tileStore.num('yellowDoor');
     if (doorNum === undefined) return;
     const width = layer.width;
     const data = layer.getMapData();
+    const tasks: Promise<boolean>[] = [];
     for (let i = 0; i < data.length; i++) {
         if (data[i] !== doorNum) continue;
         const x = i % width;
         const y = Math.floor(i / width);
-        layer.removeBlock(x, y);
+        tasks.push(
+            openDoorWithEvents(state, state.eventSystem, layer, x, y, false)
+        );
+    }
+    if (tasks.length > 0) {
+        await Promise.all(tasks);
     }
 }
 
@@ -119,7 +137,7 @@ export function canUsePickaxe(state: ICoreState): boolean {
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return false;
     const tile = layer.getBlock(front[0], front[1]);
-    return collectTileNumbers(state, DESTRUCTIBLE_WALL_IDS).has(tile);
+    return isTileBreakable(state, tile);
 }
 
 /** 使用破墙镐：破坏勇士面前的墙 */
@@ -140,12 +158,19 @@ export function canUseIcePickaxe(state: ICoreState): boolean {
     return layer.getBlock(front[0], front[1]) === iceNum;
 }
 
-/** 使用破冰镐：破坏勇士面前的冰墙 */
-export function useIcePickaxe(state: ICoreState): void {
+/** 使用破冰镐：破坏勇士面前的冰墙（带开门动画与 `OnAfterOpenDoor` 触发） */
+export async function useIcePickaxe(state: ICoreState): Promise<void> {
     const layer = state.hero.location.map?.eventLayer;
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return;
-    layer.removeBlock(front[0], front[1]);
+    await openDoorWithEvents(
+        state,
+        state.eventSystem,
+        layer,
+        front[0],
+        front[1],
+        false
+    );
 }
 
 /** 判断勇士面前是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
@@ -207,19 +232,21 @@ export function useFreezeBadge(state: ICoreState): void {
 export function canUseEarthquake(state: ICoreState): boolean {
     const layer = state.hero.location.map?.eventLayer;
     if (!layer) return false;
-    const targets = collectTileNumbers(state, DESTRUCTIBLE_WALL_IDS);
-    return hasAnyTileOnLayer(layer, targets);
+    const data = layer.getMapData();
+    for (let i = 0; i < data.length; i++) {
+        if (isTileBreakable(state, data[i])) return true;
+    }
+    return false;
 }
 
 /** 使用地震卷轴：破坏当前楼层全部可破坏墙体 */
 export function useEarthquake(state: ICoreState): void {
     const layer = state.hero.location.map?.eventLayer;
     if (!layer) return;
-    const targets = collectTileNumbers(state, DESTRUCTIBLE_WALL_IDS);
     const width = layer.width;
     const data = layer.getMapData();
     for (let i = 0; i < data.length; i++) {
-        if (!targets.has(data[i])) continue;
+        if (!isTileBreakable(state, data[i])) continue;
         const x = i % width;
         const y = Math.floor(i / width);
         layer.removeBlock(x, y);
@@ -310,11 +337,23 @@ export function canUseJumpShoes(state: ICoreState): boolean {
     return isEmptyLandingSpot(state, map.floorId, target[0], target[1]);
 }
 
-/** 使用跳跃靴：跳跃至前方两格处 */
-export function useJumpShoes(state: ICoreState): void {
+/** 使用跳跃靴：播放跳跃动画并落至前方两格处 */
+export async function useJumpShoes(state: ICoreState): Promise<void> {
     const target = getFrontCoord(state, 2);
     if (!target) return;
-    state.hero.location.setPos(target[0], target[1]);
+    const loc = state.hero.location;
+    const mover = loc.mover;
+    const prevIgnore = mover.getConfig().ignoreTerrain;
+    mover.config({ ignoreTerrain: true });
+    mover.jump(target[0], target[1], false);
+    const ctrl = mover.start();
+    if (ctrl) {
+        await ctrl.onEnd;
+    }
+    mover.config({ ignoreTerrain: prevIgnore });
+    if (loc.x !== target[0] || loc.y !== target[1]) {
+        loc.setPos(target[0], target[1]);
+    }
 }
 
 //#endregion
@@ -384,9 +423,10 @@ export function usePack(state: ICoreState): void {
     state.hero.getModifiableAttribute().add('money', 500);
 }
 
-/** 使用生命魔杖：恢复 100 点生命值 */
-export function useLifeWand(state: ICoreState): void {
-    state.hero.getModifiableAttribute().add('hp', 100);
+/** 使用生命魔杖：恢复 `100 * count` 点生命值 */
+export function useLifeWand(state: ICoreState, count: number = 1): void {
+    const times = Math.max(1, Math.floor(count));
+    state.hero.getModifiableAttribute().add('hp', 100 * times);
 }
 
 /** 判断主动技能二倍斩能否开启或关闭 */
@@ -412,6 +452,19 @@ export function useSkillDoubleStrike(state: ICoreState): void {
 
 //#endregion
 
+/** 按核心状态追踪最近一次由 `HeroItemUseEventHooks` 触发的道具使用事件任务 */
+const pendingItemUseEventMap = new WeakMap<ICoreState, Promise<unknown>>();
+
+/**
+ * 等待最近一次通过 `useItem` 触发的道具 `useEvent` 执行完毕（供录像回放与交互入口同步等待）
+ * @param state 数据端主对象
+ */
+export async function waitLastItemUseEvent(state: ICoreState): Promise<void> {
+    const pending = pendingItemUseEventMap.get(state);
+    if (!pending) return;
+    await pending;
+}
+
 /**
  * 道具使用事件钩子：使用带有 `effect.useEvent` 的永久或消耗道具时自动执行对应事件
  */
@@ -422,6 +475,12 @@ export class HeroItemUseEventHooks implements IHeroItemsHooks {
         const raw = this.state.itemStore.getData(num);
         const eventId = raw?.effect?.useEvent;
         if (!eventId) return;
-        void executeEventById(this.state, eventId, { itemNum: num });
+        const task = executeEventById(this.state, eventId, { itemNum: num });
+        pendingItemUseEventMap.set(this.state, task);
+        void task.finally(() => {
+            if (pendingItemUseEventMap.get(this.state) === task) {
+                pendingItemUseEventMap.delete(this.state);
+            }
+        });
     }
 }

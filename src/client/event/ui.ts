@@ -12,6 +12,7 @@ import { consumePassiveReplay } from '@/data/replay';
 import { IShopPlugin } from '@/data/plugin/shop';
 import { IClientShopPlugin } from '../plugin/shop';
 import { getStateReseter } from '../misc';
+import { isAutosaveForbidden, markAutosaveDirty } from '../hook/autosave';
 import {
     FULL_LOC,
     HALF_HEIGHT,
@@ -19,9 +20,14 @@ import {
     POP_BOX_WIDTH
 } from '../uiConstant';
 import { BookUI } from '../ui/book';
-import { ChoiceKey, getChoice, getConfirm } from '../ui/choices';
+import { ChoiceItem, ChoiceKey, getChoice, getConfirm } from '../ui/choices';
 import { getInput, getInputNumber } from '../ui/inputBox';
-import { isSaveForbidden, saveLoad, saveSave } from '../ui/save';
+import {
+    applySaveToState,
+    isSaveForbidden,
+    saveLoad,
+    saveSave
+} from '../ui/save';
 import { showScrollText } from '../ui/scrollText';
 import { clearTextboxQueue, showTextbox } from '../ui/textbox';
 import { GameTitleUI } from '../ui/title';
@@ -297,9 +303,11 @@ export class EventChoices implements BuiltInFunction<
             ReplayCode.Choice,
             params => {
                 const raw = params[0];
+                const matched = param.choices.find(item => item[0] === raw);
                 const valid =
                     (typeof raw === 'string' || typeof raw === 'number') &&
-                    param.choices.some(item => item[0] === raw);
+                    Boolean(matched) &&
+                    matched?.[2]?.need !== false;
                 if (!valid) {
                     return {
                         status: ReplayCommandResult.Failed,
@@ -317,10 +325,13 @@ export class EventChoices implements BuiltInFunction<
             return passive.value;
         }
 
-        const formattedChoices = param.choices.map(
-            ([key, label]) =>
-                [key, formatText(label, this.state)] as [ChoiceKey, string]
-        );
+        const formattedChoices: ChoiceItem[] = param.choices.map(item => {
+            const label = formatText(item[1], this.state);
+            if (item[2]) {
+                return [item[0], label, item[2]];
+            }
+            return [item[0], label];
+        });
         const selected = await getChoice(
             this.state.mainUIController,
             formattedChoices,
@@ -331,7 +342,8 @@ export class EventChoices implements BuiltInFunction<
                 title: param.title
                     ? formatText(param.title, this.state)
                     : void 0,
-                selected: param.selected
+                selected: param.selected,
+                timeout: param.timeout
             }
         );
         this.state.replaySystem.record(ReplayCode.Choice, selected);
@@ -619,13 +631,19 @@ export class EventCallSave implements BuiltInFunction<
 
     constructor(private readonly state: IClientCore) {}
 
-    async func() {
+    async func(param?: ICallSaveEventParam) {
         if (isReplaying(this.state)) return false;
-        if (isSaveForbidden(this.state)) {
+        const ignoreForbid = param?.ignoreForbid ?? true;
+        if (!ignoreForbid && isSaveForbidden(this.state)) {
             this.state.emitTip('当前禁止存档！');
             return false;
         }
-        return saveSave(this.state.mainUIController, FULL_LOC);
+        return saveSave(
+            this.state.mainUIController,
+            FULL_LOC,
+            undefined,
+            ignoreForbid
+        );
     }
 }
 
@@ -653,7 +671,9 @@ export class EventAutoSave implements BuiltInFunction<
 
     async func(param: IAutoSaveEventParam) {
         if (isReplaying(this.state)) return;
+        if (isAutosaveForbidden(this.state)) return;
         this.state.save.autosave(this.state);
+        markAutosaveDirty(this.state);
         if (param.saveToDB) {
             await this.state.save.saveAutosaveToDB();
         }
@@ -700,12 +720,22 @@ export class EventOpenShop implements BuiltInFunction<
     async func(param: IOpenShopEventParam) {
         const dataShop =
             this.state.getDataPlugin<IShopPlugin>('data-shop-plugin');
-        const clientShop =
-            this.state.getClientPlugin<IClientShopPlugin>('client-shop-plugin');
-        if (!dataShop || !clientShop) return;
+        if (!dataShop) return;
 
         const shopState = dataShop.plugin.manager.getShop(param.id);
-        if (!shopState || !shopState.enabled) return;
+        // 同步解锁目标商店与快捷商店注册表条目
+        if (shopState && !shopState.enabled) {
+            shopState.enable();
+        }
+        dataShop.plugin.quickShop?.enable(param.id);
+
+        if (param.open === false) {
+            return;
+        }
+
+        const clientShop =
+            this.state.getClientPlugin<IClientShopPlugin>('client-shop-plugin');
+        if (!clientShop || !shopState || !shopState.enabled) return;
 
         dataShop.plugin.shop.openShop(shopState);
         if (isReplaying(this.state)) {
@@ -785,6 +815,27 @@ export async function triggerGameLose(
         title: '游戏结束',
         text: reason ? formatText(reason, state) : '你失败了！'
     });
+
+    const hasAutosave = (state.save?.getUndoStack?.().length ?? 0) > 0;
+    if (hasAutosave) {
+        const loadAuto = await getConfirm(
+            state.mainUIController,
+            '是否读取最近的自动存档？',
+            [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0],
+            [0.5, 0.5]
+        );
+        if (loadAuto) {
+            const saved = state.save.undoAutosave(state);
+            if (saved) {
+                await state.eventSystem.abortAll();
+                clearTextboxQueue(state);
+                await applySaveToState(state, saved);
+                state.soundPlayer.play('load.opus');
+                state.emitTip('已读取自动存档！');
+                return;
+            }
+        }
+    }
 
     await state.eventSystem.abortAll();
     clearTextboxQueue(state);

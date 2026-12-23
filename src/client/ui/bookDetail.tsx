@@ -28,6 +28,7 @@ import { IReadonlyEnemy, ISpecial } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { formatNumber } from '@/client/misc';
+import { ISpecial9Value } from '@/data/enemy';
 import { DefaultProps } from '@motajs/render-vue';
 import { EnemyOne } from './enemyOne';
 
@@ -79,14 +80,16 @@ const criticalFont = Font.defaults({ size: 12 });
 const CONTENT_PAD_X = 24;
 /** 顶部摘要属性的高度 */
 const SUMMARY_HEIGHT = 80;
+/** 摘要下方附加信息条高度（回合/坐标/吸血安全血线/模仿提示） */
+const META_BAR_HEIGHT = 22;
 /** 顶部摘要属性与特殊属性区的间隔 */
 const SUMMARY_INTERVAL = 16;
 /** 摘要与特殊属性区的分割线 */
 const SUMMARY_SPECIAL_DIVIDER: [number, number, number, number] = [
     CONTENT_PAD_X,
-    SUMMARY_HEIGHT + SUMMARY_INTERVAL / 2,
+    SUMMARY_HEIGHT + META_BAR_HEIGHT + SUMMARY_INTERVAL / 2,
     MAIN_WIDTH - CONTENT_PAD_X,
-    SUMMARY_HEIGHT + SUMMARY_INTERVAL / 2
+    SUMMARY_HEIGHT + META_BAR_HEIGHT + SUMMARY_INTERVAL / 2
 ];
 
 /** 底部按钮区预留高度 */
@@ -113,7 +116,7 @@ const SPECIAL_LEFT = CONTENT_PAD_X;
 /** 特殊属性列表区域的宽度 */
 const SPECIAL_WIDTH = MAIN_WIDTH - CONTENT_PAD_X * 2;
 /** 特殊属性列表区域的起始纵坐标 */
-const SPECIAL_TOP = SUMMARY_HEIGHT + SUMMARY_INTERVAL;
+const SPECIAL_TOP = SUMMARY_HEIGHT + META_BAR_HEIGHT + SUMMARY_INTERVAL;
 /** 底部临界表区域的起始纵坐标 */
 const CRITICAL_TOP = MAIN_HEIGHT - FOOTER_HEIGHT - CRITICAL_HEIGHT;
 /** 特殊属性列表区域的高度 */
@@ -243,18 +246,73 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
         }));
     });
 
-    /** 获取临界生成器 */
+    /** 当前怪物的战斗详情摘要（回合数、坐标、吸血安全血线、模仿防御提示与附加描述） */
+    const metaSummary = computed(() => {
+        const target = current.value;
+        if (!target) return '';
+        const ctx = props.context ?? props.state.enemyContext;
+        const damageSystem = ctx.getDamageSystem();
+        const parts: string[] = [];
+
+        const info =
+            props.view && mode.value === DetailMode.Computed
+                ? damageSystem?.getDamageInfo(props.view)
+                : damageSystem?.getDamageInfoByComputed(target);
+        if (info && Number.isFinite(info.damage)) {
+            parts.push(`回合: ${info.turn}`);
+        }
+
+        const loc =
+            props.locator ??
+            (props.view ? ctx.getEnemyLocatorByView(props.view) : null);
+        if (loc) {
+            parts.push(`坐标: (${loc.x}, ${loc.y})`);
+        }
+
+        const vampire = target.getSpecial<ISpecial9Value>(9);
+        if (vampire && info && Number.isFinite(info.damage)) {
+            const ratio = vampire.value.vampire / 100;
+            const heroHp = ctx.state.hero
+                .getAttribute()
+                .getFinalAttribute('hp');
+            const nonVampDmg =
+                info.damage - Math.floor(ratio * Math.max(0, heroHp));
+            if (ratio < 1) {
+                const minHp = Math.max(
+                    1,
+                    Math.floor(Math.max(0, nonVampDmg) / (1 - ratio)) + 1
+                );
+                parts.push(`吸血安全血线: ${formatNumber(minHp)}`);
+            }
+        }
+
+        if (target.hasSpecial(8)) {
+            parts.push('模仿: 防御临界有效');
+        }
+
+        const desc = (target.getAttribute as (k: string) => unknown)(
+            'description'
+        );
+        if (typeof desc === 'string' && desc.length > 0) {
+            parts.push(desc);
+        }
+
+        return parts.join('  |  ');
+    });
+
+    /** 获取临界生成器（模仿怪按防御维度计算临界） */
     const getCriticalGenerator = (
         damage: IDamageSystem<IEnemyAttr, IHeroAttr>,
         target: IReadonlyEnemy<IEnemyAttr>
     ) => {
+        const attrKey = target.hasSpecial(8) ? 'def' : 'atk';
         if (mode.value === DetailMode.Base) {
             const locator = props.locator ?? null;
-            return damage.calculateEnemyCritical(target, 'atk', locator);
+            return damage.calculateEnemyCritical(target, attrKey, locator);
         } else if (props.view) {
-            return damage.calculateViewCritical(props.view, 'atk');
+            return damage.calculateViewCritical(props.view, attrKey);
         } else {
-            return damage.calculateEnemyCritical(target, 'atk', null);
+            return damage.calculateEnemyCritical(target, attrKey, null);
         }
     };
 
@@ -331,6 +389,15 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
                 selected={false}
                 materials={props.state.materials}
             />
+            <text
+                text={metaSummary.value}
+                hidden={!metaSummary.value}
+                loc={[CONTENT_PAD_X, SUMMARY_HEIGHT + META_BAR_HEIGHT / 2]}
+                anc={[0, 0.5]}
+                font={criticalFont}
+                fillStyle="#b8d4ff"
+                noevent
+            />
             <g-line
                 line={SUMMARY_SPECIAL_DIVIDER}
                 lineDash={[1, 1]}
@@ -375,7 +442,7 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
             />
             <container loc={CRITICAL_LOC}>
                 <text
-                    text="加攻"
+                    text={current.value?.hasSpecial(8) ? '加防' : '加攻'}
                     loc={[0, CRITICAL_HEIGHT * 0.25 + criticalFont.size / 2]}
                     anc={[0, 1]}
                     font={criticalFont}

@@ -21,7 +21,7 @@ import {
     ValueModifier
 } from '@user/data-base';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
-import { customEvents } from '@/content/event';
+import { customEvents, eventExpressions } from '@/content/event';
 import * as itemEffects from '@/content/item';
 import {
     ICombatWeakHandler,
@@ -29,7 +29,7 @@ import {
     initializeEnemy
 } from './enemy';
 import { initializeReplay } from './replay';
-import { registerCoreDataEvents } from './event';
+import { hydrateEventStatements, registerCoreDataEvents } from './event';
 import { IHookable, logger } from '@motajs/common';
 import { DefaultHeroMoveTopImpl, PathPassPredicateImpl } from './hero';
 import {
@@ -224,7 +224,11 @@ export class MainDataPlugin implements IDataMainPlugin {
         const interpreter = state.eventSystem.executor.interpreter;
         for (const group of this.loaderHook.getLoadedEvents()) {
             for (const [id, raw] of Object.entries(group)) {
-                const event = new GameEvent(interpreter, raw.statements);
+                const statements = hydrateEventStatements(
+                    raw.statements,
+                    eventExpressions
+                );
+                const event = new GameEvent(interpreter, statements);
                 event.setTrigger(parseEventTrigger(raw.trigger));
                 state.eventStore.addEvent(id, event);
             }

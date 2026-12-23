@@ -41,6 +41,8 @@ export class ReplaySandbox
     private needPause: boolean = false;
     /** 当前录像是否播放完毕 */
     private ending: boolean = false;
+    /** 当前结束是否源于自然播完全部录像步（而非外部手动 stop） */
+    private completedNormally: boolean = false;
 
     /** 暂停 `Promise` 的 `resolve` 函数 */
     private pauseResolve: () => void = () => {};
@@ -222,6 +224,7 @@ export class ReplaySandbox
             if (success) {
                 this.last = -1;
                 this.ending = true;
+                this.completedNormally = true;
             }
             return {
                 step: null,
@@ -349,12 +352,16 @@ export class ReplaySandbox
         if (this.ending) {
             this.ended = true;
             this.forEachHook(hook => hook.onStopReplay?.());
-            this.finishLoop(true, false);
+            const result = this.finishLoop(true, false);
+            if (this.completedNormally) {
+                this.forEachHook(hook => hook.onCompleteReplay?.(result));
+            }
             return;
         }
         if (failed) {
             this.pausing = true;
-            this.finishLoop(false, false);
+            const result = this.finishLoop(false, false);
+            this.forEachHook(hook => hook.onReplayError?.(result));
             return;
         }
         this.finishLoop(true, interrupted);
@@ -496,6 +503,13 @@ export class ReplaySandbox
         } else if (this.ending && !this.ended) {
             this.ended = true;
             this.forEachHook(hook => hook.onStopReplay?.());
+            const result = this.finishLoop(true, false);
+            if (this.completedNormally) {
+                this.forEachHook(hook => hook.onCompleteReplay?.(result));
+            }
+        } else if (!this.ended && res.step) {
+            const result = this.finishLoop(false, false);
+            this.forEachHook(hook => hook.onReplayError?.(result));
         }
         return res.success;
     }

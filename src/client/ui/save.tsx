@@ -815,7 +815,8 @@ export function isSaveForbidden(state: IClientBase): boolean {
 export async function saveSave(
     controller: IUIController<IGameUIPropsBase>,
     loc: ElementLocator,
-    props?: ISaveProps
+    props?: ISaveProps,
+    ignoreForbid: boolean = false
 ) {
     const validate = (index: number): SaveValidation => {
         if (index === -1) {
@@ -835,7 +836,7 @@ export async function saveSave(
         state.soundPlayer.play('cancel.opus');
         return false;
     }
-    if (isSaveForbidden(state)) {
+    if (!ignoreForbid && isSaveForbidden(state)) {
         state.soundPlayer.play('error.opus');
         state.emitTip('当前禁止存档！');
         return false;

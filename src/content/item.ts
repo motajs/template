@@ -25,7 +25,6 @@ import {
     useFreezeBadge,
     useIcePickaxe,
     useJumpShoes,
-    useLifeWand,
     usePack,
     usePickaxe,
     usePoisonWine,
@@ -460,9 +459,8 @@ export const item109: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item110: ItemEffect = {
-    useEffect(_item, state) {
-        useLifeWand(state);
-    }
+    manualConsume: true,
+    useEvent: 'useLifeWand'
 };
 
 // --- SYSTEM ITEM SPLIT --- //

@@ -107,13 +107,19 @@ export interface IEventAsyncManager {
      * 登记一个后台异步任务，任务兑现或拒绝后会自动移出登记表
      * @param task 后台任务对应的 Promise
      * @param cancel 可选的取消回调，在调用 stopAll 时触发
+     * @param tag 可选任务分类标签（如 `'animate'`），供 `waitAll` 按标签过滤
      */
-    track(task: Promise<unknown>, cancel?: EventAsyncCanceler): void;
+    track(
+        task: Promise<unknown>,
+        cancel?: EventAsyncCanceler,
+        tag?: string
+    ): void;
 
     /**
      * 等待所有已登记的后台异步任务全部完成
+     * @param excludeTags 可选要排除等待的任务分类标签列表
      */
-    waitAll(): Promise<void>;
+    waitAll(excludeTags?: readonly string[]): Promise<void>;
 
     /**
      * 触发全部已登记任务的取消回调并清空登记表

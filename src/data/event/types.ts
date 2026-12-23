@@ -118,6 +118,8 @@ export interface IOpenDoorEventParam {
     readonly x: number;
     /** 门纵坐标 */
     readonly y: number;
+    /** 是否校验并消耗对应钥匙，默认 false（事件强制开门） */
+    readonly needKey?: boolean;
     /** 可选目标楼层 id */
     readonly floorId?: string;
     /** 是否在后台异步执行 */
@@ -226,14 +228,18 @@ export interface IChangePosEventParam {
 }
 
 export interface IChangeFloorEventParam {
-    /** 目标楼层 id */
+    /** 目标楼层 id，支持相对别名 `:before`（上一层）、`:next`（下一层）、`:now`（当前层） */
     readonly floorId: string;
-    /** 目标横坐标 */
-    readonly x: number;
-    /** 目标纵坐标 */
-    readonly y: number;
+    /** 目标横坐标（指定 stair 或省略时自动推算） */
+    readonly x?: number;
+    /** 目标纵坐标（指定 stair 或省略时自动推算） */
+    readonly y?: number;
+    /** 未显式指定坐标时，自动落点到目标楼层对应的楼梯位置 */
+    readonly stair?: 'upFloor' | 'downFloor';
     /** 可选目标朝向，不填保持当前朝向 */
     readonly direction?: FaceDirection;
+    /** 可选单次切层过渡动画时长（毫秒，0 表示跳过过渡），缺省使用系统设置 */
+    readonly time?: number;
 }
 
 export interface IUseItemEventParam {
@@ -295,6 +301,17 @@ export interface IDisableShopEventParam {
     readonly id: string;
     /** 是否启用商店，默认 false（禁用） */
     readonly enabled?: boolean;
+}
+
+export type SetValueOperator = '=' | '+=' | '-=' | '*=' | '/=' | '%=';
+
+export interface ISetValueEventParam {
+    /** 目标键名：支持 `status:<属性名>`、`item:<道具id>`、`flag:<键名>` 或直接填 Flag 键名 */
+    readonly name: string;
+    /** 赋值或运算的右值 */
+    readonly value: unknown;
+    /** 运算符，默认 `'='` */
+    readonly operator?: SetValueOperator;
 }
 
 export interface ISetGlobalValueEventParam {
@@ -364,9 +381,16 @@ export interface ISleepEventParam {
     readonly time: number;
     /** 是否在后台异步执行 */
     readonly async?: boolean;
+    /** 为 true 时不可通过按住 Ctrl 快进跳过 */
+    readonly noSkip?: boolean;
 }
 
-export interface IWaitAsyncEventParam {}
+export interface IWaitAsyncEventParam {
+    /** 为 true 时不等待后台播放的动画（animate）任务 */
+    readonly excludeAnim?: boolean;
+    /** 为 true 时一并等待当前正在播放的音效结束 */
+    readonly includeSound?: boolean;
+}
 
 export interface IStopAsyncEventParam {}
 

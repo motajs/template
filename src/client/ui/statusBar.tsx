@@ -104,6 +104,7 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     const lvIcon = materials.getImageByAlias('icon-lv.png');
 
     // 当前的状态值
+    const heroName = ref(hero.getFinalAttribute('name'));
     const hp = ref(hero.getFinalAttribute('hp'));
     const hpmax = ref(hero.getFinalAttribute('hpmax'));
     const mana = ref(hero.getFinalAttribute('mana'));
@@ -114,6 +115,20 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     const money = ref(hero.getFinalAttribute('money'));
     const exp = ref(hero.getFinalAttribute('exp'));
     const lv = ref(hero.getFinalAttribute('level'));
+    const point = ref(p.state.flags.getFieldValueDefaults<number>('point', 0));
+    const skillId = ref(
+        p.state.flags.getFieldValueDefaults<number>('skill', 0)
+    );
+    const skillName = ref(
+        p.state.flags.getFieldValueDefaults<string>('skillName', '')
+    );
+    const hardTitle = ref(
+        p.state.flags.getFieldValueDefaults<string>('hardTitle', '') ||
+            p.state.flags.getFieldValueDefaults<string>('hard', '')
+    );
+    const hardColor = ref(
+        p.state.flags.getFieldValueDefaults<string>('hardColor', '#ffffff')
+    );
 
     // 钥匙与道具
     const yellowKey = ref(item.itemCount('yellowKey'));
@@ -139,6 +154,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     const heroAttrHook: IHeroAttributeHooks<IHeroAttr> = {
         onUpdateAttribute(name, value) {
             switch (name) {
+                case 'name':
+                    heroName.value = String(value ?? '');
+                    break;
                 case 'hp':
                     hp.value = value as number;
                     break;
@@ -233,6 +251,37 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         }
     };
 
+    const pointHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            point.value = typeof value === 'number' ? value : 0;
+        }
+    };
+
+    const skillHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            skillId.value = typeof value === 'number' ? value : 0;
+        }
+    };
+
+    const skillNameHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            skillName.value = typeof value === 'string' ? value : '';
+        }
+    };
+
+    const hardTitleHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            hardTitle.value = typeof value === 'string' ? value : '';
+        }
+    };
+
+    const hardColorHook: IFlagCommonFieldHooks<unknown> = {
+        onSetValue(value) {
+            hardColor.value =
+                typeof value === 'string' && value ? value : '#ffffff';
+        }
+    };
+
     /** Flag 系统本身的钩子，用来在创建对应的字段时自动添加钩子 */
     const flagHook: IFlagSystemHooks = {
         onInsertField(key, field) {
@@ -249,6 +298,32 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                     curse.value = Boolean(field.get());
                     field.addHook(curseHook);
                     break;
+                case 'point':
+                    point.value = Number(field.get() ?? 0);
+                    field.addHook(pointHook);
+                    break;
+                case 'skill':
+                    skillId.value = Number(field.get() ?? 0);
+                    field.addHook(skillHook);
+                    break;
+                case 'skillName':
+                    skillName.value = String(field.get() ?? '');
+                    field.addHook(skillNameHook);
+                    break;
+                case 'hardTitle':
+                case 'hard':
+                    if (
+                        key === 'hardTitle' ||
+                        !p.state.flags.getFieldValue('hardTitle')
+                    ) {
+                        hardTitle.value = String(field.get() ?? '');
+                    }
+                    field.addHook(hardTitleHook);
+                    break;
+                case 'hardColor':
+                    hardColor.value = String(field.get() ?? '#ffffff');
+                    field.addHook(hardColorHook);
+                    break;
             }
         },
         onDeleteField(key) {
@@ -262,12 +337,33 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                 case 'curse':
                     curse.value = false;
                     break;
+                case 'point':
+                    point.value = 0;
+                    break;
+                case 'skill':
+                    skillId.value = 0;
+                    break;
+                case 'skillName':
+                    skillName.value = '';
+                    break;
+                case 'hardTitle':
+                case 'hard':
+                    hardTitle.value = '';
+                    break;
+                case 'hardColor':
+                    hardColor.value = '#ffffff';
+                    break;
             }
         },
         onClearFields() {
             poison.value = false;
             weak.value = false;
             curse.value = false;
+            point.value = 0;
+            skillId.value = 0;
+            skillName.value = '';
+            hardTitle.value = '';
+            hardColor.value = '#ffffff';
         }
     };
 
@@ -309,6 +405,31 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
             curse.value = Boolean(curseField.get());
             curseField.addHook(curseHook);
         }
+        const pointField = p.state.flags.getField('point');
+        if (pointField) {
+            point.value = Number(pointField.get() ?? 0);
+            pointField.addHook(pointHook);
+        }
+        const skillField = p.state.flags.getField('skill');
+        if (skillField) {
+            skillId.value = Number(skillField.get() ?? 0);
+            skillField.addHook(skillHook);
+        }
+        const skillNameField = p.state.flags.getField('skillName');
+        if (skillNameField) {
+            skillName.value = String(skillNameField.get() ?? '');
+            skillNameField.addHook(skillNameHook);
+        }
+        const hardTitleField = p.state.flags.getField('hardTitle');
+        if (hardTitleField) {
+            hardTitle.value = String(hardTitleField.get() ?? '');
+            hardTitleField.addHook(hardTitleHook);
+        }
+        const hardColorField = p.state.flags.getField('hardColor');
+        if (hardColorField) {
+            hardColor.value = String(hardColorField.get() ?? '#ffffff');
+            hardColorField.addHook(hardColorHook);
+        }
         p.state.hero.location.addHook(locationHook);
         p.state.replaySystem.addHook(replayHook);
     });
@@ -320,6 +441,11 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         p.state.flags.getField('poison')?.removeHook(poisonHook);
         p.state.flags.getField('weak')?.removeHook(weakHook);
         p.state.flags.getField('curse')?.removeHook(curseHook);
+        p.state.flags.getField('point')?.removeHook(pointHook);
+        p.state.flags.getField('skill')?.removeHook(skillHook);
+        p.state.flags.getField('skillName')?.removeHook(skillNameHook);
+        p.state.flags.getField('hardTitle')?.removeHook(hardTitleHook);
+        p.state.flags.getField('hardColor')?.removeHook(hardColorHook);
         p.state.hero.location.removeHook(locationHook);
         p.state.replaySystem.removeHook(replayHook);
     });
@@ -328,9 +454,15 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     const font1 = Font.defaults({ size: 18 });
     /** 加粗字体 */
     const font2 = Font.defaults({ size: 18, weight: 700 });
+    /** 难度徽标小字体 */
+    const hardFont = Font.defaults({ size: 12, weight: 700 });
 
     /** 楼层名 */
     const floorName = computed(() => currMap.value?.title ?? '');
+    /** 是否显示楼层名（未配置列表时默认显示，否则由 `enableFloor` 控制） */
+    const clientConfig = p.state.loader.getConfig<IClientConfig>('client');
+    const list = clientConfig ? clientConfig.statusBarItems : [];
+    const showFloor = list.length === 0 || list.includes('enableFloor');
 
     //#endregion
 
@@ -345,13 +477,19 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
     // 如果你想修改状态栏显示，不建议修改这里的内容，而建议直接新增标签
     // 这里的内容是为使用样板默认状态栏的人准备的，对于新增属性来说过于复杂，而且功能有限，对于新手来说也难以理解
 
-    const clientConfig = p.state.loader.getConfig<IClientConfig>('client');
-    const list = clientConfig ? clientConfig.statusBarItems : [];
-
-    /** 钥匙显示文字 */
     const key = (num: number) => {
         return num.toString().padStart(2, '0');
     };
+
+    // 勇士名称
+    if (list.includes('enableName')) {
+        statusInfo.push({
+            icon: lvIcon,
+            value: computed(() => heroName.value),
+            font: font1,
+            color: '#fff'
+        });
+    }
 
     // 等级
     if (list.includes('enableLv')) {
@@ -478,6 +616,29 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         }
     }
 
+    // 加点
+    if (list.includes('enableAddPoint')) {
+        statusInfo.push({
+            icon: lvIcon,
+            value: computed(() => `点 ${formatNumber(point.value)}`),
+            font: font1,
+            color: '#ffd966'
+        });
+    }
+
+    // 主动技能
+    if (list.includes('enableSkill')) {
+        statusInfo.push({
+            icon: manaIcon,
+            value: computed(() => {
+                if (skillName.value) return skillName.value;
+                return skillId.value === 1 ? '二倍斩' : '无';
+            }),
+            font: font1,
+            color: '#99ddff'
+        });
+    }
+
     // 钥匙
     if (list.includes('enableKeys')) {
         const keys: KeyLikeItem[] = [];
@@ -581,12 +742,23 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
             <text
                 id="floor-title"
                 text={floorName.value}
+                hidden={!showFloor}
                 loc={[HALF_STATUS_WIDTH, TITLE_Y]}
                 anc={[0.5, 0.5]}
                 font={font1}
                 cursor="pointer"
                 onClick={viewMap}
             ></text>
+            <text
+                id="hard-title"
+                text={hardTitle.value}
+                hidden={!hardTitle.value}
+                loc={[STATUS_BAR_WIDTH - 6, TITLE_Y]}
+                anc={[1, 0.5]}
+                font={hardFont}
+                fillStyle={hardColor.value}
+                noevent
+            />
             <g-line
                 lineWidth={1}
                 strokeStyle="#888"

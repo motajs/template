@@ -279,13 +279,6 @@ export const flowAnalyzePass = (program: Block): BlockFlowNode => {
     return root;
 };
 
-const emitJITExpression = (expression: Expression) => {
-    const code = expression.toString();
-    // const [parameterList, rawBody] = code.split("=>");
-    // const body = rawBody.trim();
-    return `(${code})(scope)`;
-};
-
 export type BuiltInExecutor = (
     name: string,
     parameters: Record<string, any>,
@@ -305,6 +298,10 @@ export const nodeGenPass = (
     const emitJITNode = (nodes: FlowNode[]) => {
         const entry = nodes[0];
         const consts: unknown[] = [];
+        const emitJITExpression = (expression: Expression) => {
+            const idx = consts.push(expression) - 1;
+            return `helper.consts[${idx}](scope)`;
+        };
         const emitJITCode = (node: FlowNode): string => {
             switch (node.type) {
                 case FlowNodeType.Normal: {

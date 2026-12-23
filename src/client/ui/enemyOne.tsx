@@ -27,7 +27,12 @@ import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { isNil } from 'lodash-es';
 import { DefaultProps } from '@motajs/render-vue';
 import { IClientCore } from '@user/client-modules';
-import { formatNumber, SETTING_DEF_DAMAGE_BY_RATIO } from '@/client/misc';
+import {
+    DEFAULT_DAMAGE_COLOR_CONFIG,
+    formatNumber,
+    getDamageColor,
+    SETTING_DEF_DAMAGE_BY_RATIO
+} from '@/client/misc';
 
 /** 怪物主信息组件的 props */
 export interface IEnemyOneProps extends DefaultProps {
@@ -256,6 +261,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         if (!system || !enemy) {
             return {
                 damage: '无法战斗',
+                damageColor: DEFAULT_DAMAGE_COLOR_CONFIG.fatal,
                 critical: '0',
                 reduce: '0',
                 reduceLabel: '减伤',
@@ -288,6 +294,9 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         const critical = getCritical(system);
         const first = critical.next();
         const hero = state.hero.getAttribute();
+        const heroHp = hero.getFinalAttribute('hp');
+        const colorOf = (dmg: number) =>
+            getDamageColor(dmg, heroHp, DEFAULT_DAMAGE_COLOR_CONFIG);
         const isolated = state.hero.getIsolatedAttribute();
         const step = defStep.value;
         isolated.add('def', step);
@@ -302,6 +311,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     : '0';
                 return {
                     damage: '无法战斗',
+                    damageColor: colorOf(Infinity),
                     critical: format(value.nextDiff),
                     reduce: nextDamage,
                     reduceLabel: '破伤',
@@ -315,6 +325,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     : value.baseInfo.damage;
             return {
                 damage: format(value.baseInfo.damage),
+                damageColor: colorOf(value.baseInfo.damage),
                 critical: format(value.nextDiff),
                 reduce: format(-value.damageDiff),
                 reduceLabel: '减伤',
@@ -334,6 +345,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     // 还没破防，说明可能是特殊机制怪，那么就直接按 0 算
                     return {
                         damage: '无法战斗',
+                        damageColor: colorOf(Infinity),
                         critical: '0',
                         reduce: '0',
                         reduceLabel: '减伤',
@@ -342,11 +354,13 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     };
                 } else {
                     // 破防了，那么显示破防临界
+                    const rawCurr = curr?.damage ?? Infinity;
                     return {
                         damage:
                             isNil(curr?.damage) || !isFinite(curr.damage)
                                 ? '无法战斗'
                                 : format(curr.damage),
+                        damageColor: colorOf(rawCurr),
                         critical: format(
                             def + 1 - hero.getFinalAttribute('atk')
                         ),
@@ -362,6 +376,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     // 先计算当前伤害，但是如果没有，那么可能是机制怪
                     return {
                         damage: '无法战斗',
+                        damageColor: colorOf(Infinity),
                         critical: '0',
                         reduce: '0',
                         reduceLabel: '减伤',
@@ -372,6 +387,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     const def = def1?.damage ?? curr.damage;
                     return {
                         damage: format(curr.damage),
+                        damageColor: colorOf(curr.damage),
                         critical: '0',
                         reduce: '0',
                         reduceLabel: '减伤',
@@ -410,7 +426,11 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 value: format(enemy.value?.getAttribute('exp') ?? 0),
                 color: 'lawngreen'
             },
-            { label: '伤害', value: damageData.value.damage, color: 'red' },
+            {
+                label: '伤害',
+                value: damageData.value.damage,
+                color: damageData.value.damageColor
+            },
             {
                 label: '临界',
                 value: damageData.value.critical,

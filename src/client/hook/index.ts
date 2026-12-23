@@ -1,3 +1,4 @@
+export * from './autosave';
 export * from './combat';
 export * from './damage';
 export * from './floor';

@@ -129,6 +129,18 @@ export interface IReplaySandboxHooks extends IHookBase {
      * 当继续播放时触发
      */
     onResumeReplay?(): void;
+
+    /**
+     * 当录像自然播完全部步骤结束时触发
+     * @param result 本次播放运行结果
+     */
+    onCompleteReplay?(result: IReplayRunResult): void;
+
+    /**
+     * 当录像播放遇到失败步骤并暂停时触发
+     * @param result 本次播放运行结果（含失败步信息）
+     */
+    onReplayError?(result: IReplayRunResult): void;
 }
 
 export interface IReplayArraySnapshot {

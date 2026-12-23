@@ -424,6 +424,7 @@
     {
         "num": 36,
         "id": "yellowWall",
+        "canBreak": true,
         "events": {},
         "type": 3,
         "eventPass": false,
@@ -436,6 +437,7 @@
     {
         "num": 37,
         "id": "whiteWall",
+        "canBreak": true,
         "events": {},
         "type": 3,
         "eventPass": false,
@@ -448,6 +450,7 @@
     {
         "num": 38,
         "id": "blueWall",
+        "canBreak": true,
         "events": {},
         "type": 3,
         "eventPass": false,
@@ -788,6 +791,7 @@
     {
         "num": 64,
         "id": "magentaWall",
+        "canBreak": true,
         "events": {},
         "type": 3,
         "eventPass": false,

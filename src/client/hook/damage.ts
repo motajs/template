@@ -4,15 +4,18 @@ import {
     IFlagCommonFieldHooks,
     IGameMap,
     IMapLayer,
-    IMapLayerHooks
+    IMapLayerHooks,
+    IReadonlyEnemy
 } from '@user/data-base';
 import {
+    IEnemyAttr,
     IHeroAttr,
     IItemRawData,
     ItemCategory,
     TileType
 } from '@user/data-common';
-import { IMapDamageInfo } from '@user/data-system';
+import { IMapDamageInfo, IReadonlyEnemyContext } from '@user/data-system';
+import { IClientBase, IMapRenderer, IMapTextManager } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import {
     DEFAULT_DAMAGE_COLOR_CONFIG,
@@ -28,6 +31,35 @@ import {
     SETTING_DISPLAY_ITEM_DETAIL
 } from '../misc';
 import { DAMAGE_FONT } from '../uiConstant';
+
+/**
+ * 怪物伤害显伤特殊后缀解析函数（便于作者按怪物特殊属性自定义附加符号，如 `+`/`-`/`^`）
+ */
+export type EnemyDamageSuffixResolver = (
+    enemy: IReadonlyEnemy<IEnemyAttr>,
+    state: IClientBase
+) => string;
+
+/**
+ * 默认的怪物伤害后缀函数（与旧样板一致：自爆 `+`、退化 `-`、吸血 `^`）
+ */
+export function defaultEnemyDamageSuffixResolver(
+    enemy: IReadonlyEnemy<IEnemyAttr>
+): string {
+    let suffix = '';
+    if (enemy.hasSpecial(17)) suffix += '+';
+    if (enemy.hasSpecial(19)) suffix += '-';
+    if (enemy.hasSpecial(9)) suffix += '^';
+    return suffix;
+}
+
+/**
+ * 判断当前是否允许显示怪物手册与怪物显伤（持有 `book` 道具，或开启 `flags.alwaysShowBook` 豁免）
+ */
+export function hasBookOrExempt(state: IClientBase): boolean {
+    if (state.flags.getFieldValueDefaults('alwaysShowBook', false)) return true;
+    return state.hero.items.itemCount('book') > 0;
+}
 
 export interface IMapDamageColorConfig {
     /** 怪物战斗伤害颜色分档配置 */
@@ -46,6 +78,8 @@ export interface IMapDamageColorConfig {
     readonly extraCatch: string;
     /** 阻击标记颜色 */
     readonly extraRepulse: string;
+    /** 可自定义怪物伤害特殊后缀解析函数，默认使用 {@link defaultEnemyDamageSuffixResolver} */
+    readonly suffixResolver?: EnemyDamageSuffixResolver;
 }
 
 /** 默认的地图显伤颜色配置 */
@@ -87,7 +121,8 @@ const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'betweenDamageMax',
     'currHatred',
     'curse',
-    'lavaDamage'
+    'lavaDamage',
+    'alwaysShowBook'
 ]);
 
 /**
@@ -128,7 +163,7 @@ function resolveMapDamageDisplay(
  * @param colorConfig 道具显伤颜色配置
  */
 function resolveItemEntries(
-    state: IClientCore,
+    state: IClientBase,
     item: IItemRawData<IHeroAttr>,
     ratio: number,
     colorConfig: IItemDetailColorConfig
@@ -210,6 +245,211 @@ function isTileImpassable(map: IGameMap, x: number, y: number): boolean {
     return false;
 }
 
+export interface IFloorDamageRenderOptions {
+    /** 客户端状态对象 */
+    readonly state: IClientBase;
+    /** 目标楼层地图 */
+    readonly map: IGameMap;
+    /** 目标楼层的怪物上下文 */
+    readonly context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr>;
+    /** 地图渲染器 */
+    readonly renderer: IMapRenderer;
+    /** 目标地图文字管理器 */
+    readonly textManager: IMapTextManager;
+    /** 显伤颜色与后缀配置 */
+    readonly colors?: IMapDamageColorConfig;
+    /** 是否显示怪物伤害 */
+    readonly showEnemyDamage: boolean;
+    /** 是否显示怪物临界 */
+    readonly showCritical: boolean;
+    /** 是否显示领域/激光/夹击/阻击/血网等额外地图伤害 */
+    readonly showExtraDamage: boolean;
+    /** 是否显示宝石/血瓶/装备属性显伤 */
+    readonly showItemDetail: boolean;
+    /** 自定义怪物伤害后缀解析函数 */
+    readonly suffixResolver?: EnemyDamageSuffixResolver;
+}
+
+/**
+ * 统一的楼层显伤渲染工具（供主地图 `ClientMapDamageDisplay` 与 `ViewMap` 非当前层预览共用）
+ */
+export function renderFloorDamageToTextManager(
+    options: IFloorDamageRenderOptions
+): void {
+    const {
+        state,
+        map,
+        context,
+        renderer,
+        textManager,
+        showEnemyDamage,
+        showCritical,
+        showExtraDamage,
+        showItemDetail
+    } = options;
+    const colors = options.colors ?? DEFAULT_MAP_DAMAGE_COLOR_CONFIG;
+    const suffixResolver =
+        options.suffixResolver ??
+        colors.suffixResolver ??
+        defaultEnemyDamageSuffixResolver;
+
+    textManager.clear();
+    if (renderer.mapWidth <= 0 || renderer.mapHeight <= 0) return;
+
+    const { mapWidth, mapHeight, cellWidth, cellHeight } = renderer;
+
+    if ((showEnemyDamage || showCritical) && hasBookOrExempt(state)) {
+        const damageSystem = context.getDamageSystem();
+        if (damageSystem) {
+            const heroHp = state.hero.getAttribute().getFinalAttribute('hp');
+            for (const [locator, view] of context.iterateEnemy()) {
+                const { x, y } = locator;
+                if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
+                const area = textManager.requireBlockArea(x, y);
+                if (!area) continue;
+
+                const damageInfo = damageSystem.getDamageInfo(view);
+                const damage = damageInfo?.damage ?? Infinity;
+                const computedEnemy = view.getComputedEnemy();
+
+                if (showEnemyDamage) {
+                    const suffix = Number.isFinite(damage)
+                        ? suffixResolver(computedEnemy, state)
+                        : '';
+                    const text = Number.isFinite(damage)
+                        ? `${formatNumber(damage, 4)}${suffix}`
+                        : '???';
+                    const color = getDamageColor(damage, heroHp, colors.enemy);
+                    area.addTextRenderable({
+                        text,
+                        font: DAMAGE_FONT,
+                        fill: true,
+                        stroke: true,
+                        fillStyle: color,
+                        strokeStyle: colors.stroke,
+                        px: 1,
+                        py: cellHeight,
+                        textAlign: 'left',
+                        textBaseline: 'bottom'
+                    });
+                }
+
+                if (showCritical) {
+                    const firstCritical = damageSystem
+                        .calculateViewCritical(view, 'atk')
+                        .next().value;
+                    const criText = formatNumber(
+                        firstCritical?.nextDiff ?? 0,
+                        4
+                    );
+                    const criPy = cellHeight - 10;
+                    area.addTextRenderable({
+                        text: criText,
+                        font: DAMAGE_FONT,
+                        fill: true,
+                        stroke: true,
+                        fillStyle: colors.critical,
+                        strokeStyle: colors.stroke,
+                        px: 1,
+                        py: criPy,
+                        textAlign: 'left',
+                        textBaseline: 'bottom'
+                    });
+                }
+            }
+        }
+    }
+
+    if (showExtraDamage) {
+        const mapDamage = context.getMapDamage();
+        if (mapDamage) {
+            for (const locator of mapDamage.iterateDamagedLocations()) {
+                const { x, y } = locator;
+                if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
+                if (context.getEnemyByLoc(x, y)) continue;
+                if (isTileImpassable(map, x, y)) continue;
+
+                const reduced = mapDamage.getReducedDamage(locator);
+                if (!reduced) continue;
+                const display = resolveMapDamageDisplay(reduced, colors);
+                if (!display) continue;
+                const area = textManager.requireBlockArea(x, y);
+                if (!area) continue;
+
+                area.addTextRenderable({
+                    text: display.text,
+                    font: DAMAGE_FONT,
+                    fill: true,
+                    stroke: true,
+                    fillStyle: display.color,
+                    strokeStyle: colors.stroke,
+                    px: cellWidth / 2,
+                    py: cellHeight / 2,
+                    textAlign: 'center',
+                    textBaseline: 'middle'
+                });
+            }
+        }
+    }
+
+    if (showItemDetail && map.eventLayer) {
+        const layer = map.eventLayer;
+        const data = layer.getMapData();
+        const layerWidth = layer.width;
+        const layerHeight = layer.height;
+        const ratio = map.ratio;
+        const itemDetailCache = new Map<number, IItemDetailEntry[] | null>();
+
+        for (let y = 0; y < layerHeight && y < mapHeight; y++) {
+            const rowOffset = y * layerWidth;
+            for (let x = 0; x < layerWidth && x < mapWidth; x++) {
+                const tileNum = data[rowOffset + x];
+                if (tileNum <= 0) continue;
+
+                const entries = itemDetailCache.getOrInsertComputed(
+                    tileNum,
+                    () => {
+                        if (state.tileStore.getType(tileNum) !== TileType.Item)
+                            return null;
+                        const item = state.itemStore.getData(tileNum);
+                        if (!item) return null;
+                        return resolveItemEntries(
+                            state,
+                            item,
+                            ratio,
+                            colors.itemDetail
+                        );
+                    }
+                );
+                if (!entries) continue;
+
+                const area = textManager.requireBlockArea(x, y);
+                if (!area) continue;
+
+                const lineStep =
+                    entries.length > 3
+                        ? Math.floor((cellHeight - 8) / (entries.length - 1))
+                        : 10;
+                for (let i = 0; i < entries.length; i++) {
+                    const entry = entries[i];
+                    area.addTextRenderable({
+                        text: entry.text,
+                        font: DAMAGE_FONT,
+                        fill: true,
+                        stroke: true,
+                        fillStyle: entry.color,
+                        strokeStyle: colors.stroke,
+                        px: 1,
+                        py: cellHeight - 1 - i * lineStep,
+                        textAlign: 'left',
+                        textBaseline: 'bottom'
+                    });
+                }
+            }
+        }
+    }
+}
+
 export interface IClientMapDamageDisplay {
     /**
      * 绑定全部监听钩子并触发首次地图显伤刷新
@@ -220,6 +460,12 @@ export interface IClientMapDamageDisplay {
      * 卸载全部监听钩子
      */
     destroy(): void;
+
+    /**
+     * 替换怪物伤害特殊后缀解析函数并立即刷新显伤
+     * @param resolver 自定义后缀函数，传 `null` 恢复默认规则
+     */
+    setDamageSuffixResolver(resolver: EnemyDamageSuffixResolver | null): void;
 }
 
 /**
@@ -244,6 +490,8 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
     private pendingInvalidate: boolean = false;
     /** 显伤颜色配置 */
     private readonly colors: IMapDamageColorConfig;
+    /** 当前怪物伤害后缀解析函数 */
+    private suffixResolver: EnemyDamageSuffixResolver;
 
     constructor(
         readonly state: IClientCore,
@@ -253,6 +501,13 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
             ...DEFAULT_MAP_DAMAGE_COLOR_CONFIG,
             ...colorConfig
         };
+        this.suffixResolver =
+            this.colors.suffixResolver ?? defaultEnemyDamageSuffixResolver;
+    }
+
+    setDamageSuffixResolver(resolver: EnemyDamageSuffixResolver | null): void {
+        this.suffixResolver = resolver ?? defaultEnemyDamageSuffixResolver;
+        this.scheduleRefresh();
     }
 
     //#region 监听绑定
@@ -373,6 +628,17 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
         }
     }
 
+    private bindBookItem(): void {
+        const ctrl = this.state.hero.items.addHook({
+            onItemCountChange: item => {
+                if (this.state.tileStore.numberToId(item) === 'book') {
+                    this.scheduleRefresh();
+                }
+            }
+        });
+        this.cleanups.push(() => ctrl.unload());
+    }
+
     init(): void {
         if (this.initialized) return;
         this.initialized = true;
@@ -381,6 +647,7 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
         this.bindFloorAndLayer();
         this.bindDamageFlags();
         this.bindDisplaySettings();
+        this.bindBookItem();
         this.refresh();
     }
 
@@ -458,190 +725,19 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
             settings.getSetting(SETTING_DISPLAY_ITEM_DETAIL)?.getValue() !==
             false;
 
-        if (showEnemyDamage || showCritical) {
-            this.renderEnemyDamage(showEnemyDamage, showCritical);
-        }
-        if (showExtraDamage) {
-            this.renderExtraDamage(map);
-        }
-        if (showItemDetail) {
-            this.renderItemDetail(map);
-        }
-    }
-
-    /**
-     * 绘制怪物战斗伤害与临界值（靠图块左下角显示，临界位于伤害上方）
-     * @param showEnemyDamage 是否显示怪物伤害
-     * @param showCritical 是否显示怪物临界
-     */
-    private renderEnemyDamage(
-        showEnemyDamage: boolean,
-        showCritical: boolean
-    ): void {
-        const state = this.state;
-        const ctx = state.enemyContext;
-        const damageSystem = ctx.getDamageSystem();
-        if (!damageSystem) return;
-
-        const textManager = state.mainMapTextManager;
-        const { mapWidth, mapHeight, cellHeight } = state.mainMapRenderer;
-        const heroHp = state.hero.getAttribute().getFinalAttribute('hp');
-
-        for (const [locator, view] of ctx.iterateEnemy()) {
-            const { x, y } = locator;
-            if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
-
-            const area = textManager.requireBlockArea(x, y);
-            if (!area) continue;
-
-            const damageInfo = damageSystem.getDamageInfo(view);
-            const damage = damageInfo?.damage ?? Infinity;
-
-            if (showEnemyDamage) {
-                const text = Number.isFinite(damage)
-                    ? formatNumber(damage, 4)
-                    : '???';
-                const color = getDamageColor(damage, heroHp, this.colors.enemy);
-                area.addTextRenderable({
-                    text,
-                    font: DAMAGE_FONT,
-                    fill: true,
-                    stroke: true,
-                    fillStyle: color,
-                    strokeStyle: this.colors.stroke,
-                    px: 1,
-                    py: cellHeight,
-                    textAlign: 'left',
-                    textBaseline: 'bottom'
-                });
-            }
-
-            if (showCritical) {
-                const firstCritical = damageSystem
-                    .calculateViewCritical(view, 'atk')
-                    .next().value;
-                const criText = formatNumber(firstCritical?.nextDiff ?? 0, 4);
-                const criPy = cellHeight - 10;
-                area.addTextRenderable({
-                    text: criText,
-                    font: DAMAGE_FONT,
-                    fill: true,
-                    stroke: true,
-                    fillStyle: this.colors.critical,
-                    strokeStyle: this.colors.stroke,
-                    px: 1,
-                    py: criPy,
-                    textAlign: 'left',
-                    textBaseline: 'bottom'
-                });
-            }
-        }
-    }
-
-    /**
-     * 绘制领域、激光、夹击、阻击与捕捉等地图伤害（居中显示在可通行非怪物格上）
-     * @param map 当前楼层地图
-     */
-    private renderExtraDamage(map: IGameMap): void {
-        const state = this.state;
-        const ctx = state.enemyContext;
-        const mapDamage = ctx.getMapDamage();
-        if (!mapDamage) return;
-
-        const textManager = state.mainMapTextManager;
-        const { mapWidth, mapHeight, cellWidth, cellHeight } =
-            state.mainMapRenderer;
-
-        for (const locator of mapDamage.iterateDamagedLocations()) {
-            const { x, y } = locator;
-            if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) continue;
-            if (ctx.getEnemyByLoc(x, y)) continue;
-            if (isTileImpassable(map, x, y)) continue;
-
-            const reduced = mapDamage.getReducedDamage(locator);
-            if (!reduced) continue;
-
-            const display = resolveMapDamageDisplay(reduced, this.colors);
-            if (!display) continue;
-
-            const area = textManager.requireBlockArea(x, y);
-            if (!area) continue;
-
-            area.addTextRenderable({
-                text: display.text,
-                font: DAMAGE_FONT,
-                fill: true,
-                stroke: true,
-                fillStyle: display.color,
-                strokeStyle: this.colors.stroke,
-                px: cellWidth / 2,
-                py: cellHeight / 2,
-                textAlign: 'center',
-                textBaseline: 'middle'
-            });
-        }
-    }
-
-    /**
-     * 绘制宝石、血瓶与装备的属性加成数值（靠图块左下角自下而上堆叠显示）
-     * @param map 当前楼层地图
-     */
-    private renderItemDetail(map: IGameMap): void {
-        const layer = map.eventLayer;
-        if (!layer) return;
-
-        const state = this.state;
-        const textManager = state.mainMapTextManager;
-        const { mapWidth, mapHeight, cellHeight } = state.mainMapRenderer;
-        const data = layer.getMapData();
-        const layerWidth = layer.width;
-        const layerHeight = layer.height;
-        const ratio = map.ratio;
-        const itemDetailCache = new Map<number, IItemDetailEntry[] | null>();
-
-        for (let y = 0; y < layerHeight && y < mapHeight; y++) {
-            const rowOffset = y * layerWidth;
-            for (let x = 0; x < layerWidth && x < mapWidth; x++) {
-                const tileNum = data[rowOffset + x];
-                if (tileNum <= 0) continue;
-
-                const entries = itemDetailCache.getOrInsertComputed(
-                    tileNum,
-                    () => {
-                        if (state.tileStore.getType(tileNum) !== TileType.Item)
-                            return null;
-                        const item = state.itemStore.getData(tileNum);
-                        if (!item) return null;
-                        const color = this.colors.itemDetail;
-                        return resolveItemEntries(state, item, ratio, color);
-                    }
-                );
-                if (!entries) continue;
-
-                const area = textManager.requireBlockArea(x, y);
-                if (!area) continue;
-
-                const lineStep =
-                    entries.length > 3
-                        ? Math.floor((cellHeight - 8) / (entries.length - 1))
-                        : 10;
-                for (let i = 0; i < entries.length; i++) {
-                    const entry = entries[i];
-                    area.addTextRenderable({
-                        text: entry.text,
-                        font: DAMAGE_FONT,
-                        fill: true,
-                        stroke: true,
-                        fillStyle: entry.color,
-                        strokeStyle: this.colors.stroke,
-                        px: 1,
-                        py: cellHeight - 1 - i * lineStep,
-                        textAlign: 'left',
-                        textBaseline: 'bottom'
-                    });
-                }
-            }
-        }
+        renderFloorDamageToTextManager({
+            state,
+            map,
+            context: state.enemyContext,
+            renderer,
+            textManager,
+            colors: this.colors,
+            showEnemyDamage,
+            showCritical,
+            showExtraDamage,
+            showItemDetail,
+            suffixResolver: this.suffixResolver
+        });
     }
 
     //#endregion

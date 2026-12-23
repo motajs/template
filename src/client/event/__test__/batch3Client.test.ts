@@ -131,22 +131,36 @@ describe('batch 3 client audio and ui event built-ins', () => {
             setVolume: vi.fn()
         };
         const soundPlayer = {
-            play: vi.fn(),
+            play: vi.fn(() => 7),
+            stop: vi.fn(),
+            waitSound: vi.fn(() => Promise.resolve()),
             stopAllSounds: vi.fn(),
             stopByName: vi.fn(),
             setVolume: vi.fn()
         };
+        const track = vi.fn();
         const mockState = { bgmPlayer, soundPlayer } as unknown as IClientCore;
+        const mockEnv = {
+            system: { asyncManager: { track } }
+        } as unknown as IBlockEventEnv;
 
         await new EventLoadBgm(mockState).func({ name: 'boss.mp3' });
         new EventSetBgmSpeed(mockState).func({
             speed: 1.5,
             preservesPitch: false
         });
-        new EventPlaySound(mockState).func({
-            name: 'attack.mp3',
-            pitch: 1.25
-        });
+        new EventPlaySound(mockState).func(
+            {
+                name: 'attack.mp3',
+                pitch: 1.25
+            },
+            mockEnv
+        );
+        expect(track).toHaveBeenCalledWith(
+            expect.any(Promise),
+            expect.any(Function),
+            'sound'
+        );
         new EventStopSound(mockState).func({ name: 'attack.mp3' });
         new EventStopSound(mockState).func({});
         new EventSetVolume(mockState).func({

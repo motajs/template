@@ -84,6 +84,8 @@ export interface ITileRawData {
     readonly faceIds: [dir: FaceDirection, num: number][];
     /** 门类图块的开门配置（钥匙需求、动画帧间隔、开关门音效等） */
     readonly doorInfo?: ITileDoorInfo;
+    /** 是否可被破墙镐或地震卷轴破坏（未填时回退默认可破坏墙体列表） */
+    readonly canBreak?: boolean;
 }
 
 export interface ITileStore {
@@ -165,6 +167,11 @@ export interface IItemEffect<THero, State = unknown, Attr = unknown> {
      * 对于 `Constant` 和 `Consumable` 类型，会在使用时触发。
      */
     readonly useEvent?: string;
+
+    /**
+     * 消耗类道具是否由 `useEvent` / `useEffect` 自行控制数量扣减（默认 false，使用一次自动扣减 1）
+     */
+    readonly manualConsume?: boolean;
 
     /**
      * 纯勇士属性修改效果，用于血瓶、宝石等直接修改勇士属性的道具。
@@ -353,6 +360,10 @@ export interface IMapRawData {
     readonly eachArrive?: string;
     /** 推完本楼层全部箱子后触发的事件 id */
     readonly afterPushBox?: string;
+    /** 坐标级禁止离开方向映射，键为 `"x,y"`，值为禁止离开的方向列表 */
+    readonly cannotMove?: Readonly<Record<string, readonly FaceDirection[]>>;
+    /** 坐标级禁止进入方向映射，键为 `"x,y"`，值为禁止向该方向进入的方向列表 */
+    readonly cannotMoveIn?: Readonly<Record<string, readonly FaceDirection[]>>;
     /** 地图数组 */
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */

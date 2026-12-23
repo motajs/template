@@ -26,6 +26,7 @@ import {
     ElementAnchor,
     ElementLocator,
     IActionEvent,
+    IWheelEvent,
     MotaOffscreenCanvas2D
 } from '@motajs/render';
 import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
@@ -56,7 +57,9 @@ import {
     unequipWithEvents
 } from '@/data/hero';
 import {
+    REPLAY_PRESET_SPEEDS,
     rewindReplay,
+    setReplaySpeed,
     stepReplayForward,
     stepReplaySpeedDown,
     stepReplaySpeedUp,
@@ -66,6 +69,7 @@ import {
 import { hasActiveTextbox } from './textbox';
 import { LeftStatusBar, RightStatusBar } from './statusBar';
 import { BookUI } from './book';
+import { hasBookOrExempt } from '../hook/damage';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
 import { ToolBoxUI } from './toolbox';
 import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
@@ -75,6 +79,7 @@ import { openReplay, openSettings, returnToGameTitle } from './menu';
 import { openStatistics } from './statistics';
 import { getConfirm } from './choices';
 import { ImageOverlayLayer } from './imageOverlay';
+import { useItemInteractive, useSmartItemInteractive } from './itemInteract';
 
 /** 菜单弹窗定位 */
 const MENU_LOC: ElementLocator = [
@@ -118,6 +123,16 @@ const replayHotkeyScopeProps = {
 const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
     const state = props.state;
     const replayKey = useKey(state.hotkey.system, true)!;
+
+    /** 打开只读/辅助界面前自动暂停正在播放的录像 */
+    const pauseBeforeOpen = (action: () => void) => {
+        const sandbox = state.replaySystem.sandbox;
+        if (sandbox && sandbox.playing && !sandbox.pausing) {
+            void sandbox.pause();
+        }
+        action();
+    };
+
     replayKey.implement('@replay/play-pause', () => {
         toggleReplayPlayPause(state);
     });
@@ -136,9 +151,22 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
     replayKey.implement('@replay/rewind', () => {
         void rewindReplay(state, 1);
     });
+    for (let i = 0; i < REPLAY_PRESET_SPEEDS.length; i++) {
+        const speed = REPLAY_PRESET_SPEEDS[i];
+        replayKey.implement(`@replay/speed-${i + 1}`, () => {
+            setReplaySpeed(state, speed);
+        });
+    }
     replayKey.implement('@ui/book', () => {
-        state.soundPlayer.play('open_ui.opus');
-        state.mainUIController.open(BookUI, {});
+        if (!hasBookOrExempt(state)) {
+            state.soundPlayer.play('error.opus');
+            state.emitTip('你没有怪物手册！');
+            return;
+        }
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            state.mainUIController.open(BookUI, {});
+        });
     });
     replayKey.implement('@ui/save', () => {
         if (isSaveForbidden(state)) {
@@ -146,16 +174,39 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
             state.emitTip('当前禁止存档！');
             return;
         }
-        state.soundPlayer.play('open_ui.opus');
-        saveSave(state.mainUIController, FULL_LOC);
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            saveSave(state.mainUIController, FULL_LOC);
+        });
     });
     replayKey.implement('@ui/view-map', () => {
-        state.soundPlayer.play('open_ui.opus');
-        openViewMap(state.mainUIController, FULL_LOC);
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            openViewMap(state.mainUIController, FULL_LOC);
+        });
+    });
+    replayKey.implement('@ui/toolbox', () => {
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            state.mainUIController.open(ToolBoxUI, {
+                heroState: state.hero
+            });
+        });
+    });
+    replayKey.implement('@ui/command', () => {
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            state.mainUIController.open(EquipBoxUI, {
+                heroState: state.hero,
+                attributes: DEFAULT_EQUIP_ATTRIBUTES
+            });
+        });
     });
     replayKey.implement('@ui/statistics', () => {
-        state.soundPlayer.play('open_ui.opus');
-        void openStatistics(state.mainUIController, state);
+        pauseBeforeOpen(() => {
+            state.soundPlayer.play('open_ui.opus');
+            void openStatistics(state.mainUIController, state);
+        });
     });
 
     return () => <container noevent />;
@@ -231,12 +282,56 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const activeSandbox = ref<IReplaySandbox | null>(
         state.replaySystem.sandbox
     );
+    let sandboxOutcomeHook: { unload(): void } | null = null;
+    const bindSandboxOutcomeHooks = (sandbox: IReplaySandbox | null) => {
+        sandboxOutcomeHook?.unload();
+        sandboxOutcomeHook = null;
+        if (!sandbox || state.verifyMode) return;
+        sandboxOutcomeHook = sandbox.addHook({
+            onCompleteReplay: () => {
+                if (state.replaySystem.sandbox !== sandbox) return;
+                void (async () => {
+                    const exitReplay = await getConfirm(
+                        state.mainUIController,
+                        '录像播放完毕，是否退出回放并继续游玩？（取消则保持当前状态以便回退）',
+                        CONFIRM_LOC,
+                        CONFIRM_ANC
+                    );
+                    if (exitReplay && state.replaySystem.sandbox === sandbox) {
+                        state.replaySystem.releaseSandbox();
+                        state.emitTip('录像播放完毕，已切回手操模式！');
+                    }
+                })();
+            },
+            onReplayError: result => {
+                if (state.replaySystem.sandbox !== sandbox) return;
+                void (async () => {
+                    const doRewind = await getConfirm(
+                        state.mainUIController,
+                        `录像在第 ${result.replayed + 1}/${result.total} 步出现异常，是否回退至上一个检查点？（取消则中止回放）`,
+                        CONFIRM_LOC,
+                        CONFIRM_ANC
+                    );
+                    if (state.replaySystem.sandbox !== sandbox) return;
+                    if (doRewind) {
+                        await rewindReplay(state, 1);
+                    } else {
+                        await stopReplay(state);
+                    }
+                })();
+            }
+        });
+    };
+    bindSandboxOutcomeHooks(state.replaySystem.sandbox);
+
     const replayScopeHook = state.replaySystem.addHook({
         onCreateSandbox: sandbox => {
             activeSandbox.value = sandbox;
+            bindSandboxOutcomeHooks(sandbox);
         },
         onReleaseSandbox: () => {
             activeSandbox.value = null;
+            bindSandboxOutcomeHooks(null);
         }
     });
 
@@ -399,6 +494,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
         flagHook.unload();
         tipHook.unload();
+        sandboxOutcomeHook?.unload();
         replayScopeHook.unload();
         moverHook.unload();
         lightMoveHook.unload();
@@ -443,6 +539,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         await applySaveToState(state, data);
+        void state.save.saveAutosaveToDB();
         state.soundPlayer.play('load.opus');
         state.emitTip('撤回成功！');
     };
@@ -458,6 +555,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         await applySaveToState(state, data);
+        void state.save.saveAutosaveToDB();
         state.soundPlayer.play('load.opus');
         state.emitTip('重做成功！');
     };
@@ -493,6 +591,15 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         state.pathfinding.moveTo({ x, y });
+    };
+
+    const wheelMap = (ev: IWheelEvent) => {
+        if (!state.replaySystem.sandbox) return;
+        if (ev.wheelY < 0) {
+            stepReplaySpeedUp(state);
+        } else if (ev.wheelY > 0) {
+            stepReplaySpeedDown(state);
+        }
     };
 
     //#endregion
@@ -578,14 +685,31 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         if (state.hero.location.mover.moving || isActionLocked()) {
             return;
         }
-        void pickNextItem(state);
+        pickNextItem(state);
     });
+    const runQuickItem = (itemId: string) => {
+        if (state.hero.location.mover.moving || isActionLocked()) return;
+        useItemInteractive(state.mainUIController, state, itemId);
+    };
+    key.implement('@game/use-pickaxe', () => runQuickItem('pickaxe'));
+    key.implement('@game/use-bomb', () => runQuickItem('bomb'));
+    key.implement('@game/use-center-fly', () => runQuickItem('centerFly'));
+    key.implement('@game/use-smart-item', () => {
+        if (state.hero.location.mover.moving || isActionLocked()) return;
+        useSmartItemInteractive(state.mainUIController, state);
+    });
+    key.implement('@game/use-skill1', () => runQuickItem('skill1'));
     key.implement('@game/quick-equip', () => {
         void handleQuickEquip();
     });
     key.implement('@game/debug-pass', toggleDebugPass);
 
     key.implement('@ui/book', () => {
+        if (!hasBookOrExempt(state)) {
+            state.soundPlayer.play('error.opus');
+            state.emitTip('你没有怪物手册！');
+            return;
+        }
         state.soundPlayer.play('open_ui.opus');
         state.mainUIController.open(BookUI, {});
     });
@@ -685,6 +809,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                     zIndex={0}
                     onClick={clickMap}
+                    onWheel={wheelMap}
                 >
                     <MapText
                         loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}

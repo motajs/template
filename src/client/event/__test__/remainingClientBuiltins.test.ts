@@ -518,11 +518,22 @@ describe('remaining client system panel and lifecycle events', () => {
         const emitTip = vi.fn();
         const openShop = vi.fn();
         const closeShop = vi.fn();
-        const shopState = { id: 'shop1', enabled: true };
+        const shopState = {
+            id: 'shop1',
+            enabled: false,
+            enable: vi.fn(() => {
+                shopState.enabled = true;
+            })
+        };
+        const quickShop = { enable: vi.fn(), disable: vi.fn() };
         const mockState = {
             mainUIController,
             save,
             emitTip,
+            flags: {
+                getFieldValueDefaults: (key: string, def: unknown) =>
+                    key === 'forbidSave' ? uiMocks.isSaveForbidden() : def
+            },
             hero: {},
             replaySystem: { sandbox: null },
             getDataPlugin: vi.fn().mockReturnValue({
@@ -531,7 +542,8 @@ describe('remaining client system panel and lifecycle events', () => {
                         getShop: (id: string) =>
                             id === 'shop1' ? shopState : null
                     },
-                    shop: { openShop, closeShop }
+                    shop: { openShop, closeShop },
+                    quickShop
                 }
             }),
             getClientPlugin: vi.fn().mockReturnValue({
@@ -545,16 +557,29 @@ describe('remaining client system panel and lifecycle events', () => {
         expect(await new EventCallSave(mockState).func()).toBe(true);
         expect(uiMocks.saveSave).toHaveBeenCalledTimes(1);
 
+        // 剧情存盘点默认绕过 forbidSave，显式传 ignoreForbid: false 时拦截
         uiMocks.isSaveForbidden.mockReturnValue(true);
-        expect(await new EventCallSave(mockState).func()).toBe(false);
+        expect(await new EventCallSave(mockState).func()).toBe(true);
+        expect(uiMocks.saveSave).toHaveBeenCalledTimes(2);
+        expect(
+            await new EventCallSave(mockState).func({ ignoreForbid: false })
+        ).toBe(false);
         expect(emitTip).toHaveBeenCalledWith('当前禁止存档！');
 
         expect(await new EventCallLoad(mockState).func()).toBe(true);
         expect(uiMocks.saveLoad).toHaveBeenCalledTimes(1);
 
+        // forbidSave 下 autoSave 应被拦截，解除后正常执行
+        uiMocks.isSaveForbidden.mockReturnValue(false);
         await new EventAutoSave(mockState).func({ saveToDB: true });
         expect(save.autosave).toHaveBeenCalledWith(mockState);
         expect(save.saveAutosaveToDB).toHaveBeenCalledTimes(1);
+
+        // open: false 仅解锁商店与快捷商店条目而不弹出界面
+        await new EventOpenShop(mockState).func({ id: 'shop1', open: false });
+        expect(shopState.enable).toHaveBeenCalledTimes(1);
+        expect(quickShop.enable).toHaveBeenCalledWith('shop1');
+        expect(openShop).not.toHaveBeenCalled();
 
         await new EventOpenShop(mockState).func({ id: 'shop1' });
         expect(openShop).toHaveBeenCalledWith(shopState);

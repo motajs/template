@@ -1,5 +1,5 @@
 import { ITileLocator } from '@motajs/common';
-import { ISaveableContent } from '@user/data-common';
+import { FaceDirection, ISaveableContent } from '@user/data-common';
 
 export interface IMapAttachedData {
     /** 是否允许传送至此楼层 */
@@ -26,6 +26,10 @@ export interface IMapAttachedData {
     readonly weather?: readonly [string, number];
     /** 本层背景音乐 */
     readonly bgm?: string;
+    /** 坐标级禁止离开方向映射，键为 `"x,y"` */
+    readonly cannotMove?: Readonly<Record<string, readonly FaceDirection[]>>;
+    /** 坐标级禁止进入方向映射，键为 `"x,y"` */
+    readonly cannotMoveIn?: Readonly<Record<string, readonly FaceDirection[]>>;
 }
 
 export interface ISaveableMapAttachedData extends ISaveableContent<IMapAttachedData> {

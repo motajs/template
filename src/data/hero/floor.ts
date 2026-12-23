@@ -1,4 +1,9 @@
-import { IHeroChangeFloorInfo, IMapLayer, IStateBase } from '@user/data-base';
+import {
+    IGameMap,
+    IHeroChangeFloorInfo,
+    IMapLayer,
+    IStateBase
+} from '@user/data-base';
 import { EventTrigger } from '@user/data-common';
 import {
     BlockEventType,
@@ -7,6 +12,68 @@ import {
     IStateSystem
 } from '@user/data-system';
 import { getMapAttachedData } from '../map';
+
+/** 单次切层过渡时长覆盖表（不进入存档，由渲染端切层钩子消费即清） */
+const nextFloorTransitionTimeMap = new WeakMap<IStateBase, number>();
+
+/**
+ * 为下一次切层设置单次生效的过渡动画时长覆盖（毫秒）
+ * @param state 状态对象
+ * @param duration 过渡时长（毫秒，0 表示跳过过渡），传 undefined 表示清除
+ */
+export function setNextFloorTransitionTime(
+    state: IStateBase,
+    duration: number | undefined
+): void {
+    if (duration === undefined) {
+        nextFloorTransitionTimeMap.delete(state);
+    } else {
+        nextFloorTransitionTimeMap.set(state, Math.max(0, duration));
+    }
+}
+
+/**
+ * 读取并消费下一次切层的单次过渡动画时长覆盖
+ * @param state 状态对象
+ */
+export function consumeNextFloorTransitionTime(
+    state: IStateBase
+): number | undefined {
+    const val = nextFloorTransitionTimeMap.get(state);
+    if (val !== undefined) {
+        nextFloorTransitionTimeMap.delete(state);
+    }
+    return val;
+}
+
+/**
+ * 按楼梯类型解析目标楼层上的落点坐标（优先取楼层附着坐标，次选事件层对应楼梯图块坐标）
+ * @param state 状态对象
+ * @param target 目标楼层地图
+ * @param stair 目标楼梯标识（`'upFloor'` 或 `'downFloor'`）
+ * @param fallbackX 找不到楼梯时的兜底横坐标
+ * @param fallbackY 找不到楼梯时的兜底纵坐标
+ */
+export function resolveFloorStairPos(
+    state: IStateBase,
+    target: IGameMap,
+    stair: 'upFloor' | 'downFloor',
+    fallbackX: number,
+    fallbackY: number
+): { readonly x: number; readonly y: number } {
+    const attached = getMapAttachedData(target);
+    const customLanding =
+        stair === 'upFloor' ? attached?.upFloor : attached?.downFloor;
+    const landing =
+        customLanding ?? findTileLocation(state, target.eventLayer, stair);
+    if (landing) {
+        return landing;
+    }
+    return {
+        x: Math.max(0, Math.min(fallbackX, target.width - 1)),
+        y: Math.max(0, Math.min(fallbackY, target.height - 1))
+    };
+}
 
 /** 切层触发源位置（用于收集 OnBeforeChangeFloor / OnAfterChangeFloor） */
 export interface IChangeFloorTriggerSource {

@@ -117,6 +117,9 @@ function createSimpleLayer(width: number, height: number) {
         removeBlock: (x: number, y: number) => {
             data[y * width + x] = 0;
         },
+        openDoor: async (x: number, y: number) => {
+            data[y * width + x] = 0;
+        },
         inMap: (x: number, y: number) =>
             x >= 0 && y >= 0 && x < width && y < height
     };
@@ -285,13 +288,32 @@ function createTestEnv(coreConfigOverrides?: Partial<ICoreStateCoreConfig>) {
     } as unknown as ICoreState;
 
     const items = new HeroItems<IHeroAttr>(baseState);
+    let moverIgnoreTerrain = false;
+    let pendingJump: [number, number] | null = null;
     const location = {
         x: 2,
         y: 2,
         floorId: 'f0',
         map: f0,
         mover: {
-            faceDirection: FaceDirection.Up
+            faceDirection: FaceDirection.Up,
+            getConfig: () => ({ ignoreTerrain: moverIgnoreTerrain }),
+            config: (cfg: { ignoreTerrain?: boolean }) => {
+                if (cfg.ignoreTerrain !== undefined) {
+                    moverIgnoreTerrain = cfg.ignoreTerrain;
+                }
+            },
+            jump: (x: number, y: number) => {
+                pendingJump = [x, y];
+            },
+            start: () => {
+                if (pendingJump) {
+                    location.x = pendingJump[0];
+                    location.y = pendingJump[1];
+                    pendingJump = null;
+                }
+                return { onEnd: Promise.resolve() };
+            }
         },
         setPos: (x: number, y: number) => {
             location.x = x;
@@ -416,7 +438,7 @@ describe('P1 floor fly and plane fly', () => {
 
 describe('P1 classic built-in items', () => {
     // 验证大黄门钥匙、破墙镐、破冰镐、炸弹（含不可轰炸 27）、冰冻徽章与地震卷轴行为
-    it('executes wall, door, ice, lava, and bomb item rules accurately', () => {
+    it('executes wall, door, ice, lava, and bomb item rules accurately', async () => {
         const { state, f0 } = createTestEnv();
         const layer = f0.eventLayer;
 
@@ -424,7 +446,7 @@ describe('P1 classic built-in items', () => {
         layer.setBlock(0, 0, 48); // yellowDoor
         layer.setBlock(4, 4, 48);
         expect(canUseBigKey(state)).toBe(true);
-        useBigKey(state);
+        await useBigKey(state);
         expect(layer.getBlock(0, 0)).toBe(0);
         expect(layer.getBlock(4, 4)).toBe(0);
 
@@ -435,7 +457,7 @@ describe('P1 classic built-in items', () => {
 
         layer.setBlock(2, 1, 41); // ice
         expect(canUseIcePickaxe(state)).toBe(true);
-        useIcePickaxe(state);
+        await useIcePickaxe(state);
         expect(layer.getBlock(2, 1)).toBe(0);
 
         layer.setBlock(2, 1, 40); // lava
@@ -461,7 +483,7 @@ describe('P1 classic built-in items', () => {
     });
 
     // 验证对称飞、跳跃靴、圣水、万能药、钱袋、生命魔杖与二倍斩技能
-    it('executes movement, recovery, cure, and double-strike items accurately', () => {
+    it('executes movement, recovery, cure, and double-strike items accurately', async () => {
         const { state, attribute, flags } = createTestEnv();
 
         // 对称飞：(1,1) -> (3,3) on 5x5
@@ -473,7 +495,7 @@ describe('P1 classic built-in items', () => {
 
         // 跳跃靴：朝上从 (3,3) 跳至 (3,1)
         expect(canUseJumpShoes(state)).toBe(true);
-        useJumpShoes(state);
+        await useJumpShoes(state);
         expect(state.hero.location.x).toBe(3);
         expect(state.hero.location.y).toBe(1);
 

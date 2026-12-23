@@ -1,4 +1,5 @@
 export * from './event';
+export * from './expression';
 export * from './gameplay';
 export * from './headlessUi';
 export * from './hero';

@@ -2,7 +2,7 @@ import { BuiltInFunction } from '@motajs/anon-tokyo';
 import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import { clamp, isNil } from 'lodash-es';
-import { setEventAudioVolume } from '../misc/audioVolume';
+import { setEventAudioVolume, setEventBgmKeep } from '../misc/audioVolume';
 import {
     AudioVolumeTarget,
     IFreeBgmEventParam,
@@ -25,6 +25,12 @@ export class EventPlayBgm implements BuiltInFunction<
     constructor(private readonly state: IClientCore) {}
 
     func(param: IPlayBgmEventParam) {
+        if (!param.name) {
+            setEventBgmKeep(this.state, false);
+            this.state.bgmPlayer.stop();
+            return;
+        }
+        setEventBgmKeep(this.state, Boolean(param.keep));
         this.state.bgmPlayer.play(param.name, param.when);
     }
 }
@@ -38,6 +44,7 @@ export class EventPauseBgm implements BuiltInFunction<
     constructor(private readonly state: IClientCore) {}
 
     func() {
+        setEventBgmKeep(this.state, false);
         this.state.bgmPlayer.pause();
     }
 }
@@ -102,13 +109,23 @@ export class EventPlaySound implements BuiltInFunction<
 
     constructor(private readonly state: IClientCore) {}
 
-    func(param: IPlaySoundEventParam) {
-        return this.state.soundPlayer.play(
+    func(param: IPlaySoundEventParam, env: IBlockEventEnv) {
+        const soundId = this.state.soundPlayer.play(
             param.name,
             param.position,
             param.orientation,
             param.pitch
         );
+        if (soundId >= 0) {
+            env.system.asyncManager.track(
+                this.state.soundPlayer.waitSound(soundId),
+                () => {
+                    this.state.soundPlayer.stop(soundId);
+                },
+                'sound'
+            );
+        }
+        return soundId;
     }
 }
 

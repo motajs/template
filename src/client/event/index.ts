@@ -4,5 +4,6 @@ export * from './effect';
 export * from './hero';
 export * from './image';
 export * from './registrations';
+export * from './sleep';
 export * from './types';
 export * from './ui';

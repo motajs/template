@@ -1,6 +1,13 @@
 import { ElementLocator, Font } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, ref, watch } from 'vue';
+import {
+    computed,
+    defineComponent,
+    onMounted,
+    onUnmounted,
+    ref,
+    watch
+} from 'vue';
 import { Background } from '../../../packages-user/client-base/src/components/background';
 import {
     Input,
@@ -188,16 +195,7 @@ export const InputBox = defineComponent<
         noSize.value = [width, height];
     };
 
-    const confirm = () => {
-        emit('confirm', value.value);
-    };
-
-    const cancel = () => {
-        emit('cancel', value.value);
-    };
-
-    const key = useKey(props.state.hotkey.system)!;
-    key.implement('@ui/input-confirm', () => {
+    const blurInput = () => {
         const active = document.activeElement;
         if (
             active instanceof HTMLInputElement ||
@@ -205,7 +203,58 @@ export const InputBox = defineComponent<
         ) {
             active.blur();
         }
+    };
+
+    const confirm = () => {
+        blurInput();
+        emit('confirm', value.value);
+    };
+
+    const cancel = () => {
+        blurInput();
+        emit('cancel', value.value);
+    };
+
+    const handleNativeKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') {
+            ev.preventDefault();
+            cancel();
+            return;
+        }
+        if (ev.key === 'Enter' && !ev.isComposing) {
+            const active = document.activeElement;
+            if (active instanceof HTMLInputElement) {
+                ev.preventDefault();
+                confirm();
+            }
+        }
+    };
+
+    onMounted(() => {
+        window.addEventListener('keydown', handleNativeKeyDown);
     });
+
+    onUnmounted(() => {
+        window.removeEventListener('keydown', handleNativeKeyDown);
+    });
+
+    const key = useKey(props.state.hotkey.system)!;
+    key.implement('@ui/input-confirm', () => {
+        confirm();
+    })
+        .implement('@common/confirm', () => {
+            if (selected.value) confirm();
+            else cancel();
+        })
+        .implement('@common/exit', () => {
+            cancel();
+        })
+        .implement('@common/select-left', () => {
+            selected.value = true;
+        })
+        .implement('@common/select-right', () => {
+            selected.value = false;
+        });
 
     return () => (
         <container loc={boxLoc.value}>

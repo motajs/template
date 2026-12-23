@@ -1,6 +1,6 @@
 import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
-import { GameUI, SetupComponentOptions } from '@motajs/system';
+import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
 import { IClientCore } from '@user/client-modules';
 import {
     IClientBase,
@@ -121,9 +121,27 @@ export function clearTextboxQueue(state: IClientBase): void {
 export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
     const shouldHideBack = props.hideBackground ?? true;
     let didHideBack = false;
+    let fastForwardTimer: ReturnType<typeof setTimeout> | null = null;
 
     const handleConfirm = () => {
         props.onConfirm?.();
+    };
+
+    const scheduleCtrlFastForward = () => {
+        if (fastForwardTimer !== null) return;
+        fastForwardTimer = setTimeout(() => {
+            fastForwardTimer = null;
+            if (props.state.hotkey.system.holding.includes(KeyCode.Ctrl)) {
+                handleConfirm();
+                scheduleCtrlFastForward();
+            }
+        }, 30);
+    };
+
+    const handleCtrlKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Control') return;
+        handleConfirm();
+        scheduleCtrlFastForward();
     };
 
     const key = useKey(props.state.hotkey.system)!;
@@ -133,6 +151,10 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
     );
 
     onBeforeMount(() => {
+        window.addEventListener('keydown', handleCtrlKeyDown);
+        if (props.state.hotkey.system.holding.includes(KeyCode.Ctrl)) {
+            scheduleCtrlFastForward();
+        }
         if (!shouldHideBack) return;
         if (hiddenBackCount === 0) {
             props.controller.hideBackground();
@@ -142,6 +164,11 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
     });
 
     onBeforeUnmount(() => {
+        if (fastForwardTimer !== null) {
+            clearTimeout(fastForwardTimer);
+            fastForwardTimer = null;
+        }
+        window.removeEventListener('keydown', handleCtrlKeyDown);
         if (didHideBack) {
             hiddenBackCount = Math.max(0, hiddenBackCount - 1);
             if (hiddenBackCount === 0) {

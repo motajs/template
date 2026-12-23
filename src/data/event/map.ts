@@ -273,7 +273,7 @@ export class EventOpenDoor implements BuiltInFunction<
                 layer,
                 param.x,
                 param.y,
-                false
+                param.needKey ?? false
             ).then(() => void 0),
             param.async
         );

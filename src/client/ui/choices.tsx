@@ -1,6 +1,14 @@
 import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
-import { computed, defineComponent, inject, ref, shallowReactive } from 'vue';
 import {
+    computed,
+    defineComponent,
+    inject,
+    onUnmounted,
+    ref,
+    shallowReactive
+} from 'vue';
+import {
+    Icon,
     TextContent,
     TextContentProps,
     Selection,
@@ -175,6 +183,7 @@ export const ConfirmBox = defineComponent<
     });
     key.implement('@common/select-left', () => void (selected.value = true));
     key.implement('@common/select-right', () => void (selected.value = false));
+    key.implement('@common/exit', () => emit('no'));
 
     return () => (
         <container loc={loc.value} anc={props.anc}>
@@ -231,10 +240,19 @@ export const ConfirmBox = defineComponent<
 }, confirmBoxProps);
 
 export type ChoiceKey = string | number;
-export type ChoiceItem<T extends ChoiceKey = ChoiceKey> = [
-    key: T,
-    text: string
-];
+
+export interface IChoiceItemOption {
+    /** 选项文本颜色 */
+    readonly color?: CanvasStyle;
+    /** 选项前置图标（图块数字或图块 id） */
+    readonly icon?: number | string;
+    /** 是否满足选择条件，设为 false 时置灰不可选，默认 true */
+    readonly need?: boolean;
+}
+
+export type ChoiceItem<T extends ChoiceKey = ChoiceKey> =
+    | [key: T, text: string]
+    | [key: T, text: string, option: IChoiceItemOption];
 
 export interface ChoicesProps extends TextContentProps {
     /** 选项数组 */
@@ -265,6 +283,8 @@ export interface ChoicesProps extends TextContentProps {
     interval?: number;
     /** 默认选中的选项索引 */
     selected?: number;
+    /** 超时时长（毫秒），大于 0 时到期自动确认当前选中项 */
+    timeout?: number;
     /** 是否使用全新的按键作用域，此时选择框的按键作用域不会包含原本的按键指令实现，默认会使用全新作用域 */
     freshScope?: boolean;
 }
@@ -289,6 +309,7 @@ const choicesProps = {
         'pad',
         'interval',
         'selected',
+        'timeout',
         'freshScope',
         'loc',
         'anc',
@@ -526,6 +547,58 @@ export const Choices = defineComponent<
         selected.value = 0;
     };
 
+    const isChoiceEnabled = (item: ChoiceItem | undefined): boolean => {
+        return item !== undefined && item[2]?.need !== false;
+    };
+
+    const resolveChoiceIcon = (item: ChoiceItem): number | null => {
+        const rawIcon = item[2]?.icon;
+        if (rawIcon === undefined || !state) return null;
+        const num = state.tileStore.num(rawIcon);
+        return num !== undefined && num > 0 ? num : null;
+    };
+
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearChoiceTimeout = () => {
+        if (timeoutTimer !== null) {
+            clearTimeout(timeoutTimer);
+            timeoutTimer = null;
+        }
+    };
+
+    const emitChooseIfEnabled = (item: ChoiceItem | undefined) => {
+        if (!item) return;
+        if (!isChoiceEnabled(item)) {
+            state?.soundPlayer.play('error.opus');
+            return;
+        }
+        clearChoiceTimeout();
+        emit('choose', item[0]);
+    };
+
+    if (props.timeout && props.timeout > 0) {
+        timeoutTimer = setTimeout(() => {
+            timeoutTimer = null;
+            const page = pageCom.value?.now() ?? 0;
+            const index = page * choiceCountPerPage.value + selected.value;
+            const current = props.choices[index];
+            if (isChoiceEnabled(current)) {
+                emit('choose', current[0]);
+                return;
+            }
+            const firstEnabled = props.choices.find(isChoiceEnabled);
+            if (firstEnabled) {
+                emit('choose', firstEnabled[0]);
+            } else if (props.choices.length > 0) {
+                emit('choose', props.choices[0][0]);
+            }
+        }, props.timeout);
+    }
+
+    onUnmounted(() => {
+        clearChoiceTimeout();
+    });
+
     if (state) {
         const key = useKey(state.hotkey.system, props.freshScope)!;
         key.implement('@common/select-up', () => {
@@ -557,7 +630,7 @@ export const Choices = defineComponent<
         key.implement('@common/confirm', () => {
             const page = pageCom.value?.now() ?? 0;
             const index = page * choiceCountPerPage.value + selected.value;
-            emit('choose', props.choices[index][0]);
+            emitChooseIfEnabled(props.choices[index]);
         });
     }
 
@@ -607,23 +680,52 @@ export const Choices = defineComponent<
                         color={props.color}
                         border={props.border}
                     />,
-                    ...getPageContent(page).map((v, i) => {
-                        return (
+                    ...getPageContent(page).flatMap((v, i) => {
+                        const opt = v[2];
+                        const disabled = opt?.need === false;
+                        const fillStyle = disabled
+                            ? '#888888'
+                            : (opt?.color ?? props.selFill);
+                        const iconNum = resolveChoiceIcon(v);
+                        const [cx = 0, cy = 0] = getChoiceLoc(i);
+                        const iconSize = Math.min(20, selFont.value.size + 4);
+                        const textWidth = choiceSize[i]?.[0] ?? 0;
+                        const textNode = (
                             <text
                                 text={v[1]}
-                                loc={getChoiceLoc(i)}
+                                loc={[iconNum ? cx + iconSize / 2 + 2 : cx, cy]}
                                 anc={[0.5, 0.5]}
                                 font={props.selFont}
-                                cursor="pointer"
+                                cursor={disabled ? 'default' : 'pointer'}
                                 zIndex={5}
-                                fillStyle={props.selFill}
-                                onClick={() => emit('choose', v[0])}
+                                fillStyle={fillStyle}
+                                onClick={() => emitChooseIfEnabled(v)}
                                 onUpdateSize={(width, height) =>
-                                    updateChoiceSize(i, width, height)
+                                    updateChoiceSize(
+                                        i,
+                                        iconNum ? width + iconSize + 6 : width,
+                                        height
+                                    )
                                 }
                                 onEnter={() => (selected.value = i)}
                             />
                         );
+                        if (iconNum !== null && state) {
+                            const iconX = cx - textWidth / 2 + iconSize / 2;
+                            return [
+                                <Icon
+                                    icon={iconNum}
+                                    materials={state.materials}
+                                    loc={[iconX, cy, iconSize, iconSize]}
+                                    anc={[0.5, 0.5]}
+                                    alpha={disabled ? 0.5 : 1}
+                                    zIndex={5}
+                                    noevent
+                                />,
+                                textNode
+                            ];
+                        }
+                        return [textNode];
                     })
                 ]}
             </Page>
@@ -794,9 +896,11 @@ export async function routedChoices<T extends ChoiceKey>(
         ReplayCode.Choice,
         params => {
             const raw = params[0];
+            const matched = choices.find(item => item[0] === raw);
             const valid =
                 (typeof raw === 'string' || typeof raw === 'number') &&
-                choices.some(item => item[0] === raw);
+                Boolean(matched) &&
+                matched?.[2]?.need !== false;
             if (!valid) {
                 return {
                     status: ReplayCommandResult.Failed,

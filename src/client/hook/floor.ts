@@ -5,10 +5,12 @@ import {
     IMapLayerHookController
 } from '@user/data-base';
 import { IClientCore } from '@user/client-modules';
+import { consumeNextFloorTransitionTime } from '@/data/hero/floor';
 import { getMapAttachedData } from '@/data/map';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
 import { SETTING_FLOOR_CHANGE_TIME } from '../misc';
+import { isEventBgmKeep } from '../misc/audioVolume';
 
 /**
  * 渲染端楼层切换钩子：同步主地图渲染器、门/动态图块渲染器、开门音效、楼层天气/色调、大地图摄像机跟随、切层过渡与 BGM
@@ -106,6 +108,7 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
 
         this.applyFloorVisuals(map);
 
+        const overrideDuration = consumeNextFloorTransitionTime(state);
         const isRealSwitch =
             !silent && prevFloorId !== null && prevFloorId !== map.floorId;
         if (isRealSwitch) {
@@ -119,8 +122,12 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
                         SETTING_FLOOR_CHANGE_TIME
                     );
                     const rawDuration = durationSetting?.getValue();
-                    const duration =
+                    const defaultDuration =
                         typeof rawDuration === 'number' ? rawDuration : 500;
+                    const duration =
+                        overrideDuration !== undefined
+                            ? overrideDuration
+                            : defaultDuration;
                     if (duration > 0) {
                         clientPlugin.plugin.screenEffect.playFloorTransition(
                             map.title,
@@ -132,7 +139,7 @@ export class ClientFloorChangeHooks implements IHeroLocationHooks {
         }
 
         const attached = getMapAttachedData(map);
-        if (attached && attached.bgm) {
+        if (attached && attached.bgm && !isEventBgmKeep(state)) {
             state.bgmPlayer.play(attached.bgm);
         }
     }

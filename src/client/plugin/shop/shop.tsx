@@ -1,4 +1,4 @@
-import { GameUI, SetupComponentOptions } from '@motajs/system';
+import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
 import {
     computed,
     defineComponent,
@@ -21,6 +21,7 @@ import { IGameUIPropsBase } from '@user/client-base';
 import { IShopState, IShopSystem, ShopTradeResult } from '@/data/plugin/shop';
 import { resolveItemText } from '@/data/misc';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { triggerAutosaveIfAllowed } from '@/client/hook/autosave';
 import { formatNumber } from '@/client/misc';
 import { DefaultProps } from '@motajs/render-vue';
 
@@ -111,9 +112,18 @@ export const Shop = defineComponent<IShopProps>(props => {
     /** 勇士状态对象 */
     const hero = props.heroState;
 
-    // 打开数据端当前商店，使其成为购买 / 售出交易的作用对象，卸载时关闭
-    onMounted(() => props.shopSystem.openShop(shop));
-    onUnmounted(() => props.shopSystem.closeShop());
+    // 打开数据端当前商店，使其成为购买 / 售出交易的作用对象，卸载时关闭；默认选中首项方便键盘操作
+    onMounted(() => {
+        props.shopSystem.openShop(shop);
+        if (selected.value < 0 && entries.value.length > 0) {
+            selectItem(entries.value[0].num);
+        }
+        window.addEventListener('keydown', handleTabSwitch);
+    });
+    onUnmounted(() => {
+        window.removeEventListener('keydown', handleTabSwitch);
+        props.shopSystem.closeShop();
+    });
 
     /** 当前的购买 / 售出模式 */
     const mode = ref<'buy' | 'sell'>('buy');
@@ -236,6 +246,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                 : props.shopSystem.sellItem(selected.value, count.value);
         if (result === ShopTradeResult.Success) {
             props.state.soundPlayer.play('shop.opus');
+            triggerAutosaveIfAllowed(props.state, false);
         } else {
             props.state.soundPlayer.play('error.opus');
         }
@@ -243,11 +254,60 @@ export const Shop = defineComponent<IShopProps>(props => {
         saveCount();
     };
 
+    /** 上下移动当前选中的商品项 */
+    const moveItem = (delta: number) => {
+        const list = entries.value;
+        if (list.length === 0) return;
+        const curIdx = list.findIndex(v => v.num === selected.value);
+        if (curIdx < 0) {
+            selectItem(list[0].num);
+            return;
+        }
+        const nextIdx = (curIdx + delta + list.length) % list.length;
+        selectItem(list[nextIdx].num);
+    };
+
+    /** 切换买卖页签（供 Tab 或商店快捷键复用） */
+    const toggleMode = () => {
+        changeMode(mode.value === 'buy' ? 'sell' : 'buy');
+    };
+
+    const handleTabSwitch = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Tab') return;
+        ev.preventDefault();
+        toggleMode();
+    };
+
     /** 关闭当前商店界面 */
     const exit = () => props.controller.close(props.instance);
 
     const key = useKey(props.state.hotkey.system)!;
-    key.implement('@common/exit', exit);
+    key.implement('@common/exit', exit)
+        .implement('@common/select-up', () => moveItem(-1))
+        .implement('@common/select-down', () => moveItem(1))
+        .implement('@common/select-left', () => {
+            const shift = props.state.hotkey.system.holding.includes(
+                KeyCode.Shift
+            );
+            adjustCount(shift ? -COUNT_STEP : -1);
+        })
+        .implement('@common/select-right', () => {
+            const shift = props.state.hotkey.system.holding.includes(
+                KeyCode.Shift
+            );
+            adjustCount(shift ? COUNT_STEP : 1);
+        })
+        .implement('@common/confirm', () => {
+            if (selected.value < 0 && entries.value.length > 0) {
+                selectItem(entries.value[0].num);
+                return;
+            }
+            if (count.value === 0) {
+                adjustCount(1);
+            }
+            confirm();
+        })
+        .implement('@ui/shop', toggleMode);
 
     return () => {
         const entry = current.value;

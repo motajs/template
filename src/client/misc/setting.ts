@@ -33,8 +33,10 @@ export {
     applyEffectiveBgmVolume,
     applyEffectiveSoundVolume,
     getEventAudioVolumes,
+    isEventBgmKeep,
     resetEventAudioVolumes,
     setEventAudioVolume,
+    setEventBgmKeep,
     SETTING_BGM_VOLUME,
     SETTING_SOUND_VOLUME
 } from './audioVolume';

@@ -110,6 +110,8 @@ export interface IClientTextureListEntry {
         | { readonly index: number; readonly id?: string };
     /** 自动元件切分类型（2x3 / 3x4 等） */
     readonly autotileType?: number;
+    /** 自动元件跨图块连接目标列表（图块数字或 id），加载时调用 `autotile.setConnection` */
+    readonly connections?: readonly (number | string)[];
     /** Tileset 切片单元宽度 */
     readonly cellWidth?: number;
     /** Tileset 切片单元高度 */

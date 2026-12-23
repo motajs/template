@@ -6,6 +6,7 @@
     "heroImage": "hero.png",
     "heroImages": ["hero.png"],
     "statusBarItems": [
+        "enableFloor",
         "enableHP",
         "enableAtk",
         "enableDef",

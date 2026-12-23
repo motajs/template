@@ -102,25 +102,32 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
         hero.add('hp', -hpLoss);
         handler.state.flags.addFieldValue('battles', 1);
 
-        // 计算金币和经验，支援怪也算上
+        // 计算金币、经验与加点，支援怪也算上
         const baseExp = readonlyEnemy.getAttribute('exp');
         const baseMoney = readonlyEnemy.getAttribute('money');
-        const [guardExp, guardMoney] = [
+        const basePoint = readonlyEnemy.getAttribute('point') ?? 0;
+        const [guardExp, guardMoney, guardPoint] = [
             ...readonlyEnemy.getAttribute('guard')
         ].reduce(
             (prev, curr) => {
                 const attr = curr.getComputedEnemy();
                 const exp = attr.getAttribute('exp');
                 const money = attr.getAttribute('money');
-                return [prev[0] + exp, prev[1] + money];
+                const point = attr.getAttribute('point') ?? 0;
+                return [prev[0] + exp, prev[1] + money, prev[2] + point];
             },
-            [0, 0]
+            [0, 0, 0]
         );
 
         const totalExp = baseExp + guardExp;
         const hasCoin = handler.state.hero.items.itemCount('coin') > 0;
         const rawMoney = baseMoney + guardMoney;
         const totalMoney = hasCoin ? rawMoney * 2 : rawMoney;
+        const enableAddPoint = handler.state.flags.getFieldValueDefaults(
+            'enableAddPoint',
+            false
+        );
+        const totalPoint = enableAddPoint ? basePoint + guardPoint : 0;
 
         // 结算主动技能二倍斩消耗并自动关闭
         if (
@@ -130,16 +137,20 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
             handler.state.flags.setFieldValue('skill', 0);
         }
 
-        // 给勇士添加经验和金币，诅咒不加
+        // 给勇士添加经验、金币与加点，诅咒不加
         const cursed = handler.state.flags.getFieldValueDefaults(
             'curse',
             false
         );
         const gainedMoney = cursed ? 0 : totalMoney;
         const gainedExp = cursed ? 0 : totalExp;
+        const gainedPoint = cursed ? 0 : totalPoint;
         if (!cursed) {
             hero.add('exp', gainedExp);
             hero.add('money', gainedMoney);
+            if (gainedPoint > 0) {
+                handler.state.flags.addFieldValue('point', gainedPoint);
+            }
         }
 
         // 从地图事件层移除被击败的怪物及其支援怪
@@ -155,8 +166,9 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
         }
 
         // 进行全局提示
+        const pointText = gainedPoint > 0 ? `，加点+${gainedPoint}` : '';
         handler.state.emitTip(
-            `打败${readonlyEnemy.getAttribute('name')}，金币+${gainedMoney}，经验+${gainedExp}。`,
+            `打败${readonlyEnemy.getAttribute('name')}，金币+${gainedMoney}，经验+${gainedExp}${pointText}。`,
             readonlyEnemy.code
         );
 

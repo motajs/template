@@ -1,5 +1,6 @@
 import { IClientCore } from '@user/client-modules';
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
+import { ClientAutosaveHooks } from './autosave';
 import { ClientCombatHooks, ClientMapDamageHooks } from './combat';
 import { ClientFgBlurHooks, ClientFloorChangeHooks } from './floor';
 import { ClientHeroItemHooks } from './item';
@@ -26,6 +27,8 @@ export function initializeClientHooks(state: IClientCore): () => void {
     damageDisplay.init();
     const fgBlurHooks = new ClientFgBlurHooks(state);
     fgBlurHooks.init();
+    const autosaveHooks = new ClientAutosaveHooks(state);
+    autosaveHooks.init();
     // 任意匹配的地图事件开始执行时，将勇士行走动画重置为站立帧，避免事件阻塞期间原地踏步
     const executorHook = state.eventSystem.executor.addHook({
         onBeforeExecuteEvent(events) {
@@ -48,5 +51,6 @@ export function initializeClientHooks(state: IClientCore): () => void {
         executorHook.unload();
         damageDisplay.destroy();
         fgBlurHooks.destroy();
+        autosaveHooks.destroy();
     };
 }

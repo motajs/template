@@ -4,6 +4,8 @@ import { isNil } from 'lodash-es';
 
 /** 录像回放可选倍速档位 */
 export const REPLAY_SPEEDS: readonly number[] = [0.2, 0.5, 1, 2, 3, 6, 12, 24];
+/** 录像回放 1–6 数字快捷键对应的预设倍速 */
+export const REPLAY_PRESET_SPEEDS: readonly number[] = [1, 2, 3, 6, 12, 24];
 
 /** 默认回放快照栈最大容量（与自动存档默认上限对齐） */
 const DEFAULT_REWIND_STACK_SIZE = 50;
@@ -395,6 +397,14 @@ export function stepReplaySpeedDown(state: IClientBase): void {
     if (!isNil(next)) {
         sandbox.setSpeed(next);
     }
+    state.emitTip(`当前播放速度：${sandbox.speed}`);
+}
+
+/** 直接设置录像回放倍速并提示 */
+export function setReplaySpeed(state: IClientBase, speed: number): void {
+    const sandbox = state.replaySystem.sandbox;
+    if (!sandbox) return;
+    sandbox.setSpeed(speed);
     state.emitTip(`当前播放速度：${sandbox.speed}`);
 }
 

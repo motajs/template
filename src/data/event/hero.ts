@@ -12,7 +12,11 @@ import {
     IUnloadEquipEventParam,
     IUseItemEventParam
 } from './types';
-import { changeFloorWithEvents } from '../hero/floor';
+import {
+    changeFloorWithEvents,
+    resolveFloorStairPos,
+    setNextFloorTransitionTime
+} from '../hero/floor';
 import { runEventTask } from './utils';
 
 export class EventMoveHero implements BuiltInFunction<
@@ -130,9 +134,59 @@ export class EventChangeFloor implements BuiltInFunction<
 > {
     name: string = 'changeFloor';
 
+    /**
+     * 解析楼层别名（`:before` / `:next` / `:now`）为真实楼层 id
+     */
+    private resolveFloorId(rawId: string, env: IBlockEventEnv): string | null {
+        const currFloor =
+            env.state.hero.location.floorId ??
+            env.heroFloor ??
+            env.map?.floorId;
+        if (rawId === ':now') {
+            return currFloor ?? null;
+        }
+        if (rawId === ':before' || rawId === ':next') {
+            if (!currFloor) return null;
+            const list = env.state.maps.maps;
+            const idx = list.indexOf(currFloor);
+            if (idx === -1) return null;
+            const delta = rawId === ':next' ? 1 : -1;
+            return list[idx + delta] ?? null;
+        }
+        return rawId;
+    }
+
     async func(param: IChangeFloorEventParam, env: IBlockEventEnv) {
-        const target = env.state.maps.getMap(param.floorId);
+        const resolvedId = this.resolveFloorId(param.floorId, env);
+        if (!resolvedId) return;
+
+        const target = env.state.maps.getMap(resolvedId);
         if (!target) return;
+
+        const heroLoc = env.state.hero.location;
+        let x: number;
+        let y: number;
+        if (!isNil(param.x) && !isNil(param.y)) {
+            x = param.x;
+            y = param.y;
+        } else if (param.stair) {
+            const pos = resolveFloorStairPos(
+                env.state,
+                target,
+                param.stair,
+                heroLoc.x,
+                heroLoc.y
+            );
+            x = pos.x;
+            y = pos.y;
+        } else {
+            x = isNil(param.x)
+                ? Math.max(0, Math.min(heroLoc.x, target.width - 1))
+                : param.x;
+            y = isNil(param.y)
+                ? Math.max(0, Math.min(heroLoc.y, target.height - 1))
+                : param.y;
+        }
 
         const face =
             param.direction ?? env.state.hero.location.mover.faceDirection;
@@ -144,17 +198,25 @@ export class EventChangeFloor implements BuiltInFunction<
                       y: env.triggerLocator.y
                   }
                 : undefined;
-        await changeFloorWithEvents(
+
+        const hasTimeOverride = !isNil(param.time);
+        if (hasTimeOverride) {
+            setNextFloorTransitionTime(env.state, param.time);
+        }
+        const changed = await changeFloorWithEvents(
             env.state,
             env.system,
             {
                 target,
-                x: param.x,
-                y: param.y,
+                x,
+                y,
                 face
             },
             triggerSource
         );
+        if (hasTimeOverride && !changed) {
+            setNextFloorTransitionTime(env.state, undefined);
+        }
     }
 }
 

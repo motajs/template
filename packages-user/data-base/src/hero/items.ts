@@ -163,7 +163,7 @@ export class HeroItems<THero>
         this.applyAttrEffect(raw);
         raw.effect?.useEffect?.(raw, this.state);
 
-        if (state.consumable) {
+        if (state.consumable && !raw.effect?.manualConsume) {
             state.count--;
             if (state.count <= 0) {
                 this.items.delete(raw.num);

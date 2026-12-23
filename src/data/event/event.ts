@@ -136,8 +136,11 @@ export class EventWaitAsync implements BuiltInFunction<
 > {
     name: string = 'waitAsync';
 
-    async func(_param: IWaitAsyncEventParam, env: IBlockEventEnv) {
-        await env.system.asyncManager.waitAll();
+    async func(param: IWaitAsyncEventParam, env: IBlockEventEnv) {
+        const excludeTags: string[] = [];
+        if (param?.excludeAnim) excludeTags.push('animate');
+        if (!param?.includeSound) excludeTags.push('sound');
+        await env.system.asyncManager.waitAll(excludeTags);
     }
 }
 

@@ -36,8 +36,10 @@ import {
     GLOBAL_SETTINGS_KEY,
     initializeHotkey,
     initializeSettings,
+    isEventBgmKeep,
     resetEventAudioVolumes,
-    setEventAudioVolume
+    setEventAudioVolume,
+    setEventBgmKeep
 } from './misc';
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { initializeClientHooks } from './hook';
@@ -183,6 +185,7 @@ export class MainClientPlugin implements IMainClientPlugin {
                 return {
                     bgm: state.bgmPlayer.playingBGM ?? null,
                     speed: state.bgmPlayer.getSpeed(),
+                    keep: isEventBgmKeep(state),
                     eventBgmVolume: eventVol.bgm,
                     eventSoundVolume: eventVol.sound
                 };
@@ -190,6 +193,7 @@ export class MainClientPlugin implements IMainClientPlugin {
             loadState: (saved: {
                 readonly bgm?: string | null;
                 readonly speed?: number;
+                readonly keep?: boolean;
                 readonly eventBgmVolume?: number;
                 readonly eventSoundVolume?: number;
             }) => {
@@ -198,6 +202,7 @@ export class MainClientPlugin implements IMainClientPlugin {
                         ? saved.speed
                         : 1;
                 state.bgmPlayer.setSpeed(speed);
+                setEventBgmKeep(state, Boolean(saved?.keep));
                 setEventAudioVolume(
                     state,
                     typeof saved?.eventBgmVolume === 'number'

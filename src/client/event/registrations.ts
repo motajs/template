@@ -56,6 +56,7 @@ import {
     EventUnfollow
 } from './hero';
 import { EventAnimate, EventStopAnimate } from './animation';
+import { ClientEventSleep } from './sleep';
 import {
     EventHideImage,
     EventMoveImage,
@@ -149,8 +150,9 @@ export function registerClientEvents(
         new EventRotateImage(state, imageOverlay),
         new EventScaleImage(state, imageOverlay),
 
-        // 动画播放
+        // 动画与客户端延时控制
         new EventAnimate(state),
-        new EventStopAnimate(state)
+        new EventStopAnimate(state),
+        new ClientEventSleep(state)
     ]);
 }

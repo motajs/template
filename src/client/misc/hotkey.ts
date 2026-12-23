@@ -64,13 +64,28 @@ export function initializeHotkey(state: IClientCore) {
             defaults: [[KeyCode.KeyZ]]
         }),
         system.addCommand('@game/undo', '回退', {
-            defaults: [[KeyCode.KeyA]]
+            defaults: [[KeyCode.KeyA], [KeyCode.Digit5]]
         }),
         system.addCommand('@game/redo', '恢复', {
-            defaults: [[KeyCode.KeyW]]
+            defaults: [[KeyCode.KeyW], [KeyCode.Digit6]]
         }),
         system.addCommand('@game/get-next', '轻按', {
             defaults: [[KeyCode.Space], [KeyCode.Digit7]]
+        }),
+        system.addCommand('@game/use-pickaxe', '使用破墙镐', {
+            defaults: [[KeyCode.Digit1]]
+        }),
+        system.addCommand('@game/use-bomb', '使用炸弹', {
+            defaults: [[KeyCode.Digit2]]
+        }),
+        system.addCommand('@game/use-center-fly', '使用对称飞', {
+            defaults: [[KeyCode.Digit3]]
+        }),
+        system.addCommand('@game/use-smart-item', '智能使用道具', {
+            defaults: [[KeyCode.Digit4]]
+        }),
+        system.addCommand('@game/use-skill1', '切换二倍斩', {
+            defaults: [[KeyCode.KeyF]]
         }),
         system.addCommand('@game/quick-equip', '切换/保存套装', {
             defaults: [
@@ -353,6 +368,10 @@ export function initializeHotkey(state: IClientCore) {
         system.addCommand('@ui/view-map-reset', '重置视角', {
             defaults: [[KeyCode.KeyR]],
             priority: 10
+        }),
+        system.addCommand('@ui/view-map-damage', '显伤开关', {
+            defaults: [[KeyCode.KeyV]],
+            priority: 10
         })
     ]);
 
@@ -378,6 +397,24 @@ export function initializeHotkey(state: IClientCore) {
         }),
         system.addCommand('@replay/rewind', '回退一步', {
             defaults: [[KeyCode.UpArrow], [KeyCode.KeyA]]
+        }),
+        system.addCommand('@replay/speed-1', '1 倍速播放', {
+            defaults: [[KeyCode.Digit1]]
+        }),
+        system.addCommand('@replay/speed-2', '2 倍速播放', {
+            defaults: [[KeyCode.Digit2]]
+        }),
+        system.addCommand('@replay/speed-3', '3 倍速播放', {
+            defaults: [[KeyCode.Digit3]]
+        }),
+        system.addCommand('@replay/speed-4', '6 倍速播放', {
+            defaults: [[KeyCode.Digit4]]
+        }),
+        system.addCommand('@replay/speed-5', '12 倍速播放', {
+            defaults: [[KeyCode.Digit5]]
+        }),
+        system.addCommand('@replay/speed-6', '24 倍速播放', {
+            defaults: [[KeyCode.Digit6]]
         })
     ]);
 

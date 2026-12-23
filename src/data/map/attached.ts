@@ -63,7 +63,13 @@ export function attachMapData(
         flyPoint: tupleToLocatorNullable(raw.flyPoint),
         color: raw.color,
         weather: raw.weather,
-        bgm: raw.bgm
+        bgm: raw.bgm,
+        cannotMove: raw.cannotMove
+            ? structuredClone(raw.cannotMove)
+            : undefined,
+        cannotMoveIn: raw.cannotMoveIn
+            ? structuredClone(raw.cannotMoveIn)
+            : undefined
     };
     const holder = new SaveableMapAttachedData(gameMap, data);
     gameMap.setSaveableAttachedData(MAP_ATTACHED_DATA_KEY, holder);

@@ -31,7 +31,6 @@ import {
 import { clamp, mean } from 'lodash-es';
 import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
 import {
-    DAMAGE_FONT,
     ENABLE_RIGHT_STATUS_BAR,
     FULL_LOC,
     HALF_MAP_WIDTH,
@@ -44,10 +43,16 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import {
-    DEFAULT_DAMAGE_COLOR_CONFIG,
     formatNumber,
-    getDamageColor
+    SETTING_DISPLAY_CRITICAL,
+    SETTING_DISPLAY_ENEMY_DAMAGE,
+    SETTING_DISPLAY_EXTRA_DAMAGE,
+    SETTING_DISPLAY_ITEM_DETAIL
 } from '@/client/misc';
+import {
+    hasBookOrExempt,
+    renderFloorDamageToTextManager
+} from '@/client/hook/damage';
 import { createFloorEnemyContext } from '@/data/enemy';
 import {
     checkCanFlyFrom,
@@ -116,8 +121,9 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         IHeroAttr
     > | null>(null);
     const previewTextManager = shallowRef<IMapTextManager>(
-        props.state.mainMapTextManager
+        new MapTextManager(renderer)
     );
+    const showDamage = ref(true);
 
     const initialFloor =
         props.floorId ??
@@ -162,6 +168,13 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     key.implement('@ui/view-map-book', () => openBook());
     key.implement('@ui/view-map-fly', () => void fly());
     key.implement('@ui/view-map-reset', () => resetCamera());
+    key.implement('@ui/view-map-damage', () => {
+        showDamage.value = !showDamage.value;
+        refreshPreviewText();
+        tip.value?.drawTip(
+            showDamage.value ? '已开启浏览显伤 [V]' : '已关闭浏览显伤 [V]'
+        );
+    });
     key.implement('@common/exit', () => props.controller.close(props.instance));
 
     //#region 功能函数
@@ -189,6 +202,11 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     };
 
     const openBook = () => {
+        if (!hasBookOrExempt(props.state)) {
+            props.state.soundPlayer.play('error.opus');
+            tip.value?.drawTip('你没有怪物手册！');
+            return;
+        }
         props.controller.open(BookUI, {
             context: previewContext.value ?? props.state.enemyContext
         });
@@ -259,42 +277,39 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     //#region 地图渲染
 
     /**
-     * 为非当前楼层构建独立预览显伤文字管理器
+     * 刷新当前预览楼层的全量显伤（含伤害+后缀、临界、地图伤害与宝石血瓶属性），并响应 [V] 显伤开关
      */
-    const buildPreviewTextManager = (
-        ctx: IEnemyContext<IEnemyAttr, IHeroAttr>
-    ): IMapTextManager => {
+    const refreshPreviewText = () => {
         const manager = new MapTextManager(renderer);
-        const damageSystem = ctx.getDamageSystem();
-        const heroHp = props.state.hero.attribute.getFinalAttribute('hp');
-        const cellHeight = renderer.cellHeight;
-        for (const [loc, view] of ctx.iterateEnemy()) {
-            const info = damageSystem?.getDamageInfo(view);
-            if (!info) continue;
-            const area = manager.requireBlockArea(loc.x, loc.y);
-            if (!area) continue;
-            const text = Number.isFinite(info.damage)
-                ? formatNumber(info.damage, 4)
-                : '???';
-            const fillStyle = getDamageColor(
-                info.damage,
-                heroHp,
-                DEFAULT_DAMAGE_COLOR_CONFIG
-            );
-            area.addTextRenderable({
-                text,
-                font: DAMAGE_FONT,
-                fill: true,
-                stroke: true,
-                fillStyle,
-                strokeStyle: '#000000',
-                px: 1,
-                py: cellHeight,
-                textAlign: 'left',
-                textBaseline: 'bottom'
+        const map = props.state.maps.getMap(now.value);
+        const ctx = previewContext.value;
+        if (showDamage.value && map && ctx) {
+            const settings = props.state.mainSettings;
+            renderFloorDamageToTextManager({
+                state: props.state,
+                map,
+                context: ctx,
+                renderer,
+                textManager: manager,
+                showEnemyDamage:
+                    settings
+                        .getSetting(SETTING_DISPLAY_ENEMY_DAMAGE)
+                        ?.getValue() !== false,
+                showCritical:
+                    settings
+                        .getSetting(SETTING_DISPLAY_CRITICAL)
+                        ?.getValue() !== false,
+                showExtraDamage:
+                    settings
+                        .getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)
+                        ?.getValue() !== false,
+                showItemDetail:
+                    settings
+                        .getSetting(SETTING_DISPLAY_ITEM_DETAIL)
+                        ?.getValue() !== false
             });
         }
-        return manager;
+        previewTextManager.value = manager;
     };
 
     const renderLayer = (id: string) => {
@@ -305,19 +320,15 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
         if (!map) {
             previewContext.value = null;
-            previewTextManager.value = props.state.mainMapTextManager;
+            refreshPreviewText();
             return;
         }
         if (id === props.state.hero.location.floorId) {
             previewContext.value = props.state.enemyContext;
-            previewTextManager.value = props.state.mainMapTextManager;
-            return;
+        } else {
+            previewContext.value = createFloorEnemyContext(props.state, id);
         }
-        const ctx = createFloorEnemyContext(props.state, id);
-        previewContext.value = ctx;
-        previewTextManager.value = ctx
-            ? buildPreviewTextManager(ctx)
-            : props.state.mainMapTextManager;
+        refreshPreviewText();
     };
 
     const moveCamera = (dx: number, dy: number) => {

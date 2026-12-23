@@ -1,5 +1,6 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { IEnemyAttr } from '@user/data-common';
+import { IHeroAttribute } from '@user/data-base';
+import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
@@ -13,7 +14,9 @@ import {
     ISetFloorEventParam,
     ISetGlobalFlagEventParam,
     ISetGlobalValueEventParam,
-    IShowHideStatusBarEventParam
+    ISetValueEventParam,
+    IShowHideStatusBarEventParam,
+    SetValueOperator
 } from './types';
 import { getPossibleMap } from './utils';
 
@@ -129,11 +132,87 @@ export class EventDisableShop implements BuiltInFunction<
         if (!plugin) return;
 
         const manager = plugin.plugin.manager;
+        const quickShop = plugin.plugin.quickShop;
         if (param.enabled) {
             manager.enableShop(param.id);
+            quickShop?.enable(param.id);
         } else {
             manager.disableShop(param.id);
+            quickShop?.disable(param.id);
         }
+    }
+}
+
+/**
+ * 按声明式运算符计算赋值结果
+ */
+function applySetValueOperator(
+    current: unknown,
+    value: unknown,
+    operator: SetValueOperator
+): unknown {
+    if (operator === '=') return value;
+    if (
+        operator === '+=' &&
+        (typeof current === 'string' || typeof value === 'string')
+    ) {
+        return `${String(current ?? '')}${String(value ?? '')}`;
+    }
+    const lhs = Number(current ?? 0);
+    const rhs = Number(value ?? 0);
+    switch (operator) {
+        case '+=':
+            return lhs + rhs;
+        case '-=':
+            return lhs - rhs;
+        case '*=':
+            return lhs * rhs;
+        case '/=':
+            return rhs === 0 ? lhs : lhs / rhs;
+        case '%=':
+            return rhs === 0 ? 0 : lhs % rhs;
+    }
+}
+
+export class EventSetValue implements BuiltInFunction<
+    ISetValueEventParam,
+    IBlockEventEnv
+> {
+    name: string = 'setValue';
+
+    func(param: ISetValueEventParam, env: IBlockEventEnv) {
+        const operator = param.operator ?? '=';
+        const name = param.name;
+
+        if (name.startsWith('status:')) {
+            const attrKey = name.slice('status:'.length) as keyof IHeroAttr;
+            const attribute = env.state.hero
+                .attribute as IHeroAttribute<IHeroAttr>;
+            const curr = attribute.getBaseAttribute(attrKey);
+            const next = applySetValueOperator(curr, param.value, operator);
+            attribute.set(attrKey, next as never);
+            return next;
+        }
+
+        if (name.startsWith('item:')) {
+            const itemKey = name.slice('item:'.length);
+            const curr = env.state.hero.items.itemCount(itemKey);
+            const rawNext = applySetValueOperator(curr, param.value, operator);
+            const next = Math.max(0, Math.floor(Number(rawNext) || 0));
+            const delta = next - curr;
+            if (delta !== 0) {
+                env.state.hero.items.addItem(itemKey, delta);
+            }
+            return next;
+        }
+
+        const flagKey = name.startsWith('flag:')
+            ? name.slice('flag:'.length)
+            : name;
+        const curr = env.state.flags.getFieldValue(flagKey);
+        const next = applySetValueOperator(curr, param.value, operator);
+        env.state.flags.setFieldValue(flagKey, next);
+        return next;
     }
 }
 

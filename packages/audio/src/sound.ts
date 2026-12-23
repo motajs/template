@@ -13,6 +13,8 @@ export class SoundPlayer implements ISoundPlayer {
     readonly playing: Set<number> = new Set();
     /** 播放实例 id 到音效名称的映射 */
     private readonly playingNames: Map<number, string> = new Map();
+    /** 等待单个音效结束的回调表（键为播放 id） */
+    private readonly endResolvers: Map<number, (() => void)[]> = new Map();
     /** 音量节点 */
     readonly gain: IAudioVolumeEffect;
 
@@ -102,6 +104,7 @@ export class SoundPlayer implements ISoundPlayer {
             this.playing.delete(soundNum);
             this.playingNames.delete(soundNum);
             this.ac.removeRoute(`sounds.${soundNum}`);
+            this.notifySoundEnded(soundNum);
         });
         this.playing.add(soundNum);
         this.playingNames.set(soundNum, id);
@@ -120,6 +123,7 @@ export class SoundPlayer implements ISoundPlayer {
             this.ac.removeRoute(id);
             this.playing.delete(num);
             this.playingNames.delete(num);
+            this.notifySoundEnded(num);
         }
     }
 
@@ -149,5 +153,34 @@ export class SoundPlayer implements ISoundPlayer {
         });
         this.playing.clear();
         this.playingNames.clear();
+        for (const num of [...this.endResolvers.keys()]) {
+            this.notifySoundEnded(num);
+        }
+    }
+
+    /**
+     * 等待指定播放 id 对应的音效自然结束或被停止（若已结束则立即兑现）
+     */
+    waitSound(num: number): Promise<void> {
+        if (!this.playing.has(num)) {
+            return Promise.resolve();
+        }
+        return new Promise<void>(resolve => {
+            let list = this.endResolvers.get(num);
+            if (!list) {
+                list = [];
+                this.endResolvers.set(num, list);
+            }
+            list.push(resolve);
+        });
+    }
+
+    private notifySoundEnded(num: number): void {
+        const list = this.endResolvers.get(num);
+        if (!list) return;
+        this.endResolvers.delete(num);
+        for (const resolve of list) {
+            resolve();
+        }
     }
 }

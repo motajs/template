@@ -48,9 +48,13 @@ export class EventAnimate implements BuiltInFunction<
             return;
         }
         if (param.async) {
-            env.system.asyncManager.track(handle.done, () => {
-                handle.stop();
-            });
+            env.system.asyncManager.track(
+                handle.done,
+                () => {
+                    handle.stop();
+                },
+                'animate'
+            );
             return;
         }
         return handle.done;
