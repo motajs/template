@@ -109,7 +109,10 @@ function createSimpleLayer(width: number, height: number) {
         width,
         height,
         data,
-        getMapData: () => data,
+        getMapData: () => new Uint32Array(data),
+        putMapData: (array: Uint32Array) => {
+            data.set(array);
+        },
         getBlock: (x: number, y: number) => data[y * width + x] ?? 0,
         setBlock: (x: number, y: number, num: number) => {
             data[y * width + x] = num;

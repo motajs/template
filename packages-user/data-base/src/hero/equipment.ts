@@ -1,5 +1,10 @@
 import { isNil } from 'lodash-es';
-import { IDataCommon, ReplayCode, shouldReplay } from '@user/data-common';
+import {
+    IDataCommon,
+    ignoreCurrentReplaySafety,
+    ReplayCode,
+    shouldReplay
+} from '@user/data-common';
 import {
     EquipStatus,
     IEquipmentState,
@@ -166,12 +171,14 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         autoUnload: boolean = true
     ): number | undefined {
         if (this.canEquipTo(uid, slot) === EquipStatus.CannotEquip) {
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
         const state = this.store.get(uid);
         if (!state) {
             logger.warn(146, uid.toString());
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -183,6 +190,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const next = this.checkEuipped(uid, slot, autoUnload);
         if (!next) {
             replay.revert();
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -191,6 +199,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         if (available === -1) {
             logger.warn(147, uid.toString());
             replay.revert();
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -210,11 +219,15 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
     @shouldReplay('Unequiping equipment should be replayed.')
     unequip(slot: number): number | undefined {
         const uid = this.equips.get(slot);
-        if (isNil(uid)) return void 0;
+        if (isNil(uid)) {
+            ignoreCurrentReplaySafety();
+            return void 0;
+        }
 
         const state = this.store.get(uid);
         if (!state) {
             logger.warn(146, uid.toString());
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 

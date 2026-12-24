@@ -1,5 +1,12 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, markRaw, nextTick, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    markRaw,
+    nextTick,
+    onUnmounted,
+    ref
+} from 'vue';
 import { ElementLocator, Font } from '@motajs/render';
 import {
     Icon,
@@ -70,6 +77,16 @@ const descFont = Font.defaults({ size: 12 });
 export const ToolBox = defineComponent<ToolBoxProps>(props => {
     /** 勇士状态对象 */
     const hero = props.heroState;
+    /** 道具数量变动触发的版本号 */
+    const version = ref(0);
+    const itemHook = hero.items.addHook({
+        onItemCountChange: () => {
+            version.value++;
+        }
+    });
+    onUnmounted(() => {
+        itemHook.unload();
+    });
 
     /** 当前所在的道具列 */
     const mode = ref<'permanent' | 'consumable'>('consumable');
@@ -89,6 +106,7 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
      * @param consumable 保留的道具是否为可消耗道具
      */
     const collect = (consumable: boolean) => {
+        void version.value;
         const list: IHeroItemState<IHeroAttr>[] = [];
         for (const pair of hero.items.iterateItems()) {
             const item = pair[1];

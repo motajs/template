@@ -175,14 +175,14 @@
         "category": 1,
         "name": "怪物手册",
         "text": "可以查看当前楼层各怪物属性",
-        "hideInToolbox": true
+        "hideInToolbox": false
     },
     {
         "num": 90,
         "category": 1,
         "name": "楼层传送器",
         "text": "可以自由往来去过的楼层",
-        "hideInToolbox": true
+        "hideInToolbox": false
     },
     {
         "num": 91,

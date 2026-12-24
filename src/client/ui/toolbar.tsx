@@ -26,6 +26,7 @@ import { Progress } from '@user/client-base';
 import { KeyCode, SetupComponentOptions } from '@motajs/system';
 import { applySaveToState, isSaveForbidden, saveSave, saveLoad } from './save';
 import { hasActiveTextbox } from './textbox';
+import { isActionLockActive } from '@/data/misc';
 import {
     FULL_LOC,
     HALF_HEIGHT,
@@ -230,6 +231,7 @@ export const PlayingToolbar = defineComponent<
     const isActionLocked = () => {
         const s = props.state;
         return (
+            isActionLockActive(s) ||
             s.hero.location.mover.moving ||
             s.dynamicTileRenderer.isMoving() ||
             s.eventSystem.executor.executing ||

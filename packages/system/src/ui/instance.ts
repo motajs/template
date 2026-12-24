@@ -1,4 +1,4 @@
-import { Reactive, reactive, Ref, ref } from 'vue';
+import { Ref, ref, ShallowReactive, shallowReactive } from 'vue';
 import {
     IGameUI,
     IUIDefaultPropsBase,
@@ -17,7 +17,7 @@ export class UIInstance<
     readonly key: number = counter++;
     readonly ui: IGameUI<C>;
     readonly hidden: Ref<boolean> = ref(false);
-    readonly vBind: Reactive<UIRawProps<C, PB>>;
+    readonly vBind: ShallowReactive<UIRawProps<C, PB>>;
     readonly alwaysShow: boolean;
 
     constructor(
@@ -26,7 +26,7 @@ export class UIInstance<
         alwaysShow: boolean = false
     ) {
         this.ui = ui;
-        this.vBind = reactive(vBind);
+        this.vBind = shallowReactive(vBind);
         this.alwaysShow = alwaysShow;
     }
 

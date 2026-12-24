@@ -62,6 +62,8 @@ export class ClientFloorChangeHooks
         if (!layer) return;
         this.doorSoundHook = layer.addHook({
             onOpenDoor: async (x, y) => {
+                // 开门动画期间暂停勇士行走动画，与事件阻塞表现保持一致
+                this.state.heroRenderer.stopAnimate();
                 const block = layer.getBlock(x, y);
                 const doorInfo = this.state.tileStore.getData(block)?.doorInfo;
                 const sound = doorInfo?.openSound || 'door.opus';

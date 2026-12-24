@@ -91,7 +91,7 @@ export function endReplaySafetyCollection(): void {
             name: `detail#${code}`,
             messages: collection.messages.slice()
         };
-        const command = `Mota.require('@user/data-common').logReplaySafetyDetail(${code});`;
+        const command = `logReplaySafetyDetail(${code});`;
         const simplified = [...collection.messages]
             .sort((a, b) => b.messages.length - a.messages.length)
             .map(v => v.name)

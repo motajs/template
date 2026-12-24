@@ -1,10 +1,10 @@
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, markRaw, ref } from 'vue';
+import { computed, defineComponent, markRaw, onUnmounted, ref } from 'vue';
 import { isNil } from 'lodash-es';
-import { Font } from '@motajs/render';
-import { ElementLocator, IActionEvent } from '@motajs/render';
+import { ElementLocator, Font, IActionEvent } from '@motajs/render';
 import {
     Icon,
+    IGameUIPropsBase,
     Scroll,
     TextContent,
     TextContentTyper,
@@ -13,7 +13,6 @@ import {
 import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
-import { IGameUIPropsBase } from '@user/client-base';
 import { equipWithEvents, unequipWithEvents } from '@/data/hero';
 import { resolveItemText } from '@/data/misc';
 import { ToolBoxUI } from './toolbox';
@@ -45,6 +44,8 @@ const equipBoxProps = {
     props: ['controller', 'instance', 'state', 'heroState', 'attributes']
 } satisfies SetupComponentOptions<EquipBoxProps>;
 
+//#region 布局常量
+
 /** 左侧状态区域宽度 */
 const STATUS_WIDTH = 180;
 /** 左侧状态区域标题占用的高度 */
@@ -59,54 +60,72 @@ const RIGHT_WIDTH = MAIN_WIDTH - RIGHT_LEFT;
 const DESC_TOP = 8;
 /** 装备描述区域高度 */
 const DESC_HEIGHT = 100;
-/** 装备槽区域顶部纵坐标 */
-const SLOT_TOP = DESC_TOP + DESC_HEIGHT;
-/** 装备槽区域高度 */
-const SLOT_HEIGHT = 112;
-/** 单个装备槽的宽度 */
-const SLOT_CELL_WIDTH = 76;
-/** 装备槽内图标的尺寸 */
-const SLOT_ICON_SIZE = 40;
-/** 拥有装备区域顶部纵坐标 */
-const OWNED_TOP = SLOT_TOP + SLOT_HEIGHT;
-/** 拥有装备区域高度，底部为退出按钮留出空间 */
-const OWNED_HEIGHT = MAIN_HEIGHT - OWNED_TOP - 32;
-/** 拥有装备区域标题占用的高度 */
-const OWNED_HEADER = 22;
-/** 拥有装备每一行的高度 */
-const OWNED_ROW_HEIGHT = 50;
-/** 拥有装备行内图标的尺寸 */
-const OWNED_ICON_SIZE = 40;
 /** 描述列表区域的顶部纵坐标，装备名与装备孔占用其上方的 56 像素 */
 const DESC_LIST_TOP = DESC_TOP + 56;
 /** 描述列表区域的高度 */
 const DESC_LIST_HEIGHT = DESC_HEIGHT - 56;
-/** 拥有装备列表区域的顶部纵坐标，标题占用其上方的空间 */
+/** 装备槽区域顶部纵坐标 */
+const SLOT_TOP = DESC_TOP + DESC_HEIGHT + 4;
+/** 装备槽区域高度（含圆角正方形槽框与框外槽位名） */
+const SLOT_HEIGHT = 96;
+/** 单个装备槽占据的横向格宽 */
+const SLOT_CELL_WIDTH = 72;
+/** 装备槽圆角正方形边长 */
+const SLOT_BOX_SIZE = 54;
+/** 装备槽圆角正方形顶部偏移 */
+const SLOT_BOX_TOP = 6;
+/** 装备槽内图标的尺寸 */
+const SLOT_ICON_SIZE = 38;
+/** 槽位描述在边框外的纵坐标 */
+const SLOT_NAME_Y = SLOT_BOX_TOP + SLOT_BOX_SIZE + 14;
+/** 拥有装备区域顶部纵坐标 */
+const OWNED_TOP = SLOT_TOP + SLOT_HEIGHT + 4;
+/** 拥有装备区域标题占用的高度 */
+const OWNED_HEADER = 22;
+/** 拥有装备网格区域的顶部纵坐标 */
 const OWNED_LIST_TOP = OWNED_TOP + OWNED_HEADER;
-/** 拥有装备列表区域的高度 */
-const OWNED_LIST_HEIGHT = OWNED_HEIGHT - OWNED_HEADER;
-/** 状态区滚动区域的外接矩形，只由既有布局常量组成 */
+/** 拥有装备网格区域的高度，底部为退出按钮留出空间 */
+const OWNED_LIST_HEIGHT = MAIN_HEIGHT - OWNED_LIST_TOP - 32;
+/** 拥有装备网格内单个圆角正方形图标格尺寸 */
+const OWNED_CELL_SIZE = 48;
+/** 拥有装备网格格间距 */
+const OWNED_CELL_GAP = 8;
+/** 拥有装备网格左右内边距 */
+const OWNED_GRID_PAD = 8;
+/** 拥有装备网格单格步长 */
+const OWNED_CELL_STEP = OWNED_CELL_SIZE + OWNED_CELL_GAP;
+/** 拥有装备网格每行列数 */
+const OWNED_GRID_COLS = Math.max(
+    1,
+    Math.floor(
+        (RIGHT_WIDTH - OWNED_GRID_PAD * 2 + OWNED_CELL_GAP) / OWNED_CELL_STEP
+    )
+);
+/** 拥有装备格内图标尺寸 */
+const OWNED_ICON_SIZE = 34;
+
+/** 状态区滚动区域的外接矩形 */
 const STATUS_SCROLL_LOC: ElementLocator = [
     0,
     STATUS_HEADER,
     STATUS_WIDTH,
     MAIN_HEIGHT - STATUS_HEADER
 ];
-/** 描述区滚动区域的外接矩形，只由既有布局常量组成 */
+/** 描述区滚动区域的外接矩形 */
 const DESC_SCROLL_LOC: ElementLocator = [
     RIGHT_LEFT,
     DESC_LIST_TOP,
     RIGHT_WIDTH,
     DESC_LIST_HEIGHT
 ];
-/** 装备槽区滚动区域的外接矩形，只由既有布局常量组成 */
+/** 装备槽区滚动区域的外接矩形 */
 const SLOT_SCROLL_LOC: ElementLocator = [
     RIGHT_LEFT,
     SLOT_TOP,
     RIGHT_WIDTH,
     SLOT_HEIGHT
 ];
-/** 拥有装备区滚动区域的外接矩形，只由既有布局常量组成 */
+/** 拥有装备区滚动区域的外接矩形 */
 const OWNED_SCROLL_LOC: ElementLocator = [
     RIGHT_LEFT,
     OWNED_LIST_TOP,
@@ -122,11 +141,34 @@ const DRAG_THRESHOLD = 8;
 const titleFont = Font.defaults({ size: 15, weight: 700 });
 /** 属性名与描述文本字体 */
 const labelFont = Font.defaults({ size: 13 });
+/** 已装备角标字体 */
+const badgeFont = Font.defaults({ size: 11, weight: 700 });
+
+//#endregion
 
 /** 装备界面组件 */
 export const EquipBox = defineComponent<EquipBoxProps>(props => {
+    //#region 状态与钩子同步
+
     /** 勇士状态对象 */
     const hero = props.heroState;
+    /** 装备、道具或属性变动时自增，统一驱动界面重算 */
+    const version = ref(0);
+
+    const attrHook = hero.attribute.addHook({
+        onUpdateAttribute: () => {
+            version.value++;
+        }
+    });
+    const itemHook = hero.items.addHook({
+        onItemCountChange: () => {
+            version.value++;
+        }
+    });
+    onUnmounted(() => {
+        attrHook.unload();
+        itemHook.unload();
+    });
 
     /** 当前选中的装备实例 uid，-1 表示未选中 */
     const selected = ref(-1);
@@ -152,6 +194,10 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         new TextContentTyper({ font: labelFont, fillStyle: '#ddd' })
     );
 
+    //#endregion
+
+    //#region 派生数据
+
     /**
      * 获取装备可装备至的同类型第一个槽位索引，找不到时返回 -1
      * @param uid 装备实例 uid
@@ -167,12 +213,14 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     /** 拥有装备列表，按装备道具图块数字升序排列 */
     const owned = computed(() => {
+        void version.value;
         const list = hero.items.equipment.instances();
         return list.slice().sort((a, b) => a.item.num - b.item.num);
     });
 
     /** 各装备槽当前所装备的实例，未装备的槽为 null */
     const equippedList = computed(() => {
+        void version.value;
         return hero.equip.slots.map((_, i) => {
             const uid = hero.equip.getEquipped(i);
             if (isNil(uid)) return null;
@@ -180,14 +228,25 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         });
     });
 
+    /** 当前已穿戴装备的 uid 集合（用于在下方纯图标网格右上角显示 E 标记） */
+    const equippedUidSet = computed(() => {
+        const set = new Set<number>();
+        for (const item of equippedList.value) {
+            if (item) set.add(item.uid);
+        }
+        return set;
+    });
+
     /** 当前选中的装备实例，未选中时为 null */
     const selectedEquip = computed(() => {
+        void version.value;
         if (selected.value < 0) return null;
         return hero.items.equipment.get(selected.value);
     });
 
     /** 选中装备所处的装备槽索引，未装备时为 -1 */
     const selectedSlot = computed(() => {
+        void version.value;
         if (selected.value < 0) return -1;
         for (let i = 0; i < hero.equip.slots.length; i++) {
             if (hero.equip.getEquipped(i) === selected.value) return i;
@@ -197,6 +256,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     // 未装备的装备与同类型第一个槽位对比；已装备的装备仅展示卸下带来的增减
     const diff = computed<Readonly<Partial<IHeroAttr>> | null>(() => {
+        void version.value;
         if (selected.value < 0) return null;
         const equippedSlot = selectedSlot.value;
         if (equippedSlot >= 0) {
@@ -211,10 +271,15 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     /** 被拖拽装备的图块数字，未拖拽时为 -1 */
     const dragNum = computed(() => {
+        void version.value;
         if (dragUid.value < 0) return -1;
         const equip = hero.items.equipment.get(dragUid.value);
         return equip ? equip.item.num : -1;
     });
+
+    //#endregion
+
+    //#region 穿脱与拖拽交互
 
     /**
      * 开始跟踪一次装备按下，记录起点并按来源区分装备槽与拥有装备
@@ -261,7 +326,9 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             props.state.emitTip('回放期间装备栏为只读状态！');
             return;
         }
+        if (hero.equip.getEquipped(slot) === uid) return;
         equipWithEvents(props.state, uid, slot, true, false).then(res => {
+            version.value++;
             if (res.equipped) {
                 props.state.soundPlayer.play('equip.opus');
             }
@@ -277,7 +344,17 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         const uid = hero.equip.getEquipped(slot);
         if (isNil(uid)) return;
         props.state.soundPlayer.play('equip.opus');
-        unequipWithEvents(props.state, slot, false);
+        unequipWithEvents(props.state, slot, false).then(() => {
+            version.value++;
+        });
+    };
+
+    /** 查找指定装备当前穿戴的槽位索引，未穿戴返回 -1 */
+    const findEquippedSlot = (uid: number): number => {
+        for (let i = 0; i < hero.equip.slots.length; i++) {
+            if (hero.equip.getEquipped(i) === uid) return i;
+        }
+        return -1;
     };
 
     // 释放指针：未越过阈值视为点击选中（再次点击穿戴或卸下）；越过阈值则按来源执行穿脱
@@ -292,23 +369,26 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         dragging.value = false;
         hoverSlot.value = -1;
         if (!wasDragging) {
-            // 再次点击同一件已装备的装备时卸下；再次点击未装备的装备时穿到首个可用槽位
-            if (fromSlot >= 0 && selected.value === uid) {
-                doUnequip(fromSlot);
+            // 再次点击已选中的装备时自动切换穿戴/卸下
+            if (selected.value === uid) {
+                const curSlot =
+                    fromSlot >= 0 ? fromSlot : findEquippedSlot(uid);
+                if (curSlot >= 0) {
+                    doUnequip(curSlot);
+                } else {
+                    const slot = getTargetSlot(uid);
+                    if (slot >= 0) doEquip(uid, slot);
+                }
                 return;
-            }
-            if (fromSlot < 0 && selected.value === uid) {
-                const slot = getTargetSlot(uid);
-                if (slot >= 0) doEquip(uid, slot);
             }
             selected.value = uid;
             return;
         }
         if (fromSlot >= 0) {
-            // 拖拽已装备的装备：目标槽有效且可装备则换装，否则卸下
+            // 拖拽已装备的装备：拖到另一有效槽位则换槽，拖离槽区则卸下
+            if (target === fromSlot) return;
             if (
                 target >= 0 &&
-                target !== fromSlot &&
                 hero.equip.canEquipTo(uid, target) !== EquipStatus.CannotEquip
             ) {
                 doEquip(uid, target);
@@ -319,19 +399,25 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         }
         if (
             target >= 0 &&
+            hero.equip.getEquipped(target) !== uid &&
             hero.equip.canEquipTo(uid, target) !== EquipStatus.CannotEquip
         ) {
             doEquip(uid, target);
+            selected.value = uid;
         }
     };
 
-    /** 键盘上下移动装备选择 */
+    /** 键盘在拥有装备图标网格中按步长移动选中项 */
     const moveSelection = (delta: number) => {
         const list = owned.value;
         if (list.length === 0) return;
         const idx = list.findIndex(item => item.uid === selected.value);
-        const base = idx === -1 ? (delta > 0 ? -1 : list.length) : idx;
-        const next = Math.min(Math.max(base + delta, 0), list.length - 1);
+        let next = 0;
+        if (idx === -1) {
+            next = delta > 0 ? 0 : list.length - 1;
+        } else {
+            next = Math.min(Math.max(idx + delta, 0), list.length - 1);
+        }
         selected.value = list[next].uid;
     };
 
@@ -354,21 +440,23 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         const hold = props.controller.keep();
         props.controller.close(props.instance);
         props.controller.open(ToolBoxUI, {
-            heroState: props.heroState,
+            heroState: hero,
             attributes: props.attributes
         });
         hold.safelyUnload();
     };
 
     const key = useKey(props.state.hotkey.system)!;
-    key.implement('@common/select-up', () => moveSelection(-1))
-        .implement('@common/select-down', () => moveSelection(1))
+    key.implement('@common/select-left', () => moveSelection(-1))
+        .implement('@common/select-right', () => moveSelection(1))
+        .implement('@common/select-up', () => moveSelection(-OWNED_GRID_COLS))
+        .implement('@common/select-down', () => moveSelection(OWNED_GRID_COLS))
         .implement('@common/confirm', confirmSelected)
         .implement('@common/exit', exit)
         .implement('@ui/command', exit)
         .implement('@ui/toolbox', toTool);
 
-    /** 把指针移动转发给拖拽跟踪，组件需要的是无参事件处理器 */
+    /** 把指针移动转发给拖拽跟踪 */
     const onMove = (ev: IActionEvent) => {
         movePress(ev.absoluteX, ev.absoluteY);
     };
@@ -391,12 +479,17 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             startPress(equip.uid, slot, ev.absoluteX, ev.absoluteY);
         };
 
-    /** 生成拥有装备行的按下处理器，按下时以拥有装备来源开始跟踪 */
+    /** 生成拥有装备图标格的按下处理器，按下时以拥有装备来源开始跟踪 */
     const getOwnedDown = (uid: number) => (ev: IActionEvent) => {
         startPress(uid, -1, ev.absoluteX, ev.absoluteY);
     };
 
+    //#endregion
+
+    //#region 渲染
+
     return () => {
+        void version.value;
         const equip = selectedEquip.value;
         const d = diff.value;
         const attributes = props.attributes ?? DEFAULT_EQUIP_ATTRIBUTES;
@@ -404,12 +497,21 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             ? equip.item.equip.slots.join(' / ')
             : '无';
         const equipDesc = equip ? resolveItemText(equip.item, props.state) : '';
+        const isSelectedEquipped = selectedSlot.value >= 0;
+        let equipTitle = '';
+        if (equip) {
+            equipTitle = isSelectedEquipped
+                ? `${equip.item.name} [已装备]`
+                : equip.item.name;
+        }
         const dragLoc: ElementLocator = [
             dragX.value - DRAG_ICON_SIZE / 2,
             dragY.value - DRAG_ICON_SIZE / 2,
             DRAG_ICON_SIZE,
             DRAG_ICON_SIZE
         ];
+        const equippedSet = equippedUidSet.value;
+
         return (
             <container loc={FULL_LOC} onMove={onMove} onUp={endPress}>
                 {/* 右上角跳到道具栏 */}
@@ -446,6 +548,12 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                             STATUS_WIDTH - 8,
                             y + STATUS_ROW_HEIGHT / 2
                         ];
+                        let deltaText = '';
+                        if (delta > 0) {
+                            deltaText = `(+${delta})`;
+                        } else if (delta < 0) {
+                            deltaText = `(${delta})`;
+                        }
                         return [
                             <text
                                 text={attr.name}
@@ -463,11 +571,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                             />,
                             // Scroll 会覆盖直接子元素的 hidden，增减值为 0 时改用空文本
                             <text
-                                text={
-                                    delta === 0
-                                        ? ''
-                                        : `(${delta > 0 ? '+' : ''}${delta})`
-                                }
+                                text={deltaText}
                                 loc={deltaLoc}
                                 anc={[1, 0.5]}
                                 font={labelFont}
@@ -487,7 +591,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     hidden={!!equip}
                 />
                 <text
-                    text={equip ? equip.item.name : ''}
+                    text={equipTitle}
                     loc={[RIGHT_LEFT + 8, DESC_TOP + 12]}
                     anc={[0, 0]}
                     font={titleFont}
@@ -511,44 +615,55 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     />
                 </Scroll>
 
-                {/* 装备槽区 */}
+                {/* 装备槽区：圆角正方形槽框 + 框外槽位描述 */}
                 <Scroll hor noscroll loc={SLOT_SCROLL_LOC}>
-                    {/* 每格槽底、图标与槽名，直接作为 Scroll 子项 */}
                     {hero.equip.slots.map((name, i) => {
                         const slotEquip = equippedList.value[i];
                         const isSelected =
                             !!slotEquip && slotEquip.uid === selected.value;
+                        const isHoverDrop =
+                            dragging.value && hoverSlot.value === i;
                         const cellX = i * SLOT_CELL_WIDTH;
-                        const slotCellLoc: ElementLocator = [
-                            cellX + 4,
-                            4,
-                            SLOT_CELL_WIDTH - 8,
-                            SLOT_HEIGHT - 8
+                        const boxX =
+                            cellX + (SLOT_CELL_WIDTH - SLOT_BOX_SIZE) / 2;
+                        const iconOffset = (SLOT_BOX_SIZE - SLOT_ICON_SIZE) / 2;
+                        const slotBoxLoc: ElementLocator = [
+                            boxX,
+                            SLOT_BOX_TOP,
+                            SLOT_BOX_SIZE,
+                            SLOT_BOX_SIZE
                         ];
                         const slotIconLoc: ElementLocator = [
-                            cellX + (SLOT_CELL_WIDTH - SLOT_ICON_SIZE) / 2,
-                            14,
+                            boxX + iconOffset,
+                            SLOT_BOX_TOP + iconOffset,
                             SLOT_ICON_SIZE,
                             SLOT_ICON_SIZE
                         ];
                         const slotNameLoc: ElementLocator = [
                             cellX + SLOT_CELL_WIDTH / 2,
-                            SLOT_HEIGHT - 12
+                            SLOT_NAME_Y
                         ];
+                        let boxFill = 'rgba(255, 255, 255, 0.08)';
+                        if (isHoverDrop) {
+                            boxFill = 'rgba(255, 204, 0, 0.24)';
+                        } else if (isSelected) {
+                            boxFill = 'rgba(255, 204, 0, 0.14)';
+                        }
+                        const highlighted = isSelected || isHoverDrop;
                         return [
                             <g-rectr
-                                loc={slotCellLoc}
-                                circle={[6]}
+                                loc={slotBoxLoc}
+                                circle={[8]}
                                 fill
                                 stroke
-                                fillStyle="rgba(255, 255, 255, 0.08)"
-                                strokeStyle={isSelected ? 'gold' : '#666666'}
-                                lineWidth={isSelected ? 2 : 1}
+                                fillStyle={boxFill}
+                                strokeStyle={highlighted ? 'gold' : '#666666'}
+                                lineWidth={highlighted ? 2 : 1}
                                 cursor="pointer"
                                 onEnter={getSlotEnter(i)}
                                 onLeave={getSlotLeave(i)}
                             />,
-                            // 拖动起手仍只在图标上，整格只负责悬停判定
+                            // 拖动起手仍在图标上，圆角槽框负责悬停与落点判定
                             <Icon
                                 icon={slotEquip ? slotEquip.item.num : 0}
                                 materials={props.state.materials}
@@ -570,7 +685,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     })}
                 </Scroll>
 
-                {/* 拥有装备区 */}
+                {/* 拥有装备区：纯图标圆角正方形网格，已装备角标显示 E */}
                 <text
                     text="拥有装备"
                     loc={[RIGHT_LEFT + 8, OWNED_TOP + 2]}
@@ -579,32 +694,44 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     fillStyle="gold"
                 />
                 <Scroll noscroll loc={OWNED_SCROLL_LOC}>
-                    {/* 每行行底、图标与名称，直接作为 Scroll 子项 */}
                     {owned.value.map((item, i) => {
                         const isSelected = item.uid === selected.value;
-                        const y = i * OWNED_ROW_HEIGHT;
+                        const isEquipped = equippedSet.has(item.uid);
+                        const col = i % OWNED_GRID_COLS;
+                        const row = Math.floor(i / OWNED_GRID_COLS);
+                        const cellX = OWNED_GRID_PAD + col * OWNED_CELL_STEP;
+                        const cellY = 4 + row * OWNED_CELL_STEP;
+                        const iconPad = (OWNED_CELL_SIZE - OWNED_ICON_SIZE) / 2;
                         const ownedCellLoc: ElementLocator = [
-                            4,
-                            y + 2,
-                            RIGHT_WIDTH - 8,
-                            OWNED_ROW_HEIGHT - 4
+                            cellX,
+                            cellY,
+                            OWNED_CELL_SIZE,
+                            OWNED_CELL_SIZE
                         ];
                         const ownedIconLoc: ElementLocator = [
-                            10,
-                            y + 6,
+                            cellX + iconPad,
+                            cellY + iconPad,
                             OWNED_ICON_SIZE,
                             OWNED_ICON_SIZE
                         ];
+                        let cellFill = 'rgba(255, 255, 255, 0.06)';
+                        let cellStroke = '#555555';
+                        if (isSelected) {
+                            cellFill = 'rgba(255, 204, 0, 0.25)';
+                            cellStroke = 'gold';
+                        } else if (isEquipped) {
+                            cellFill = 'rgba(102, 255, 136, 0.12)';
+                            cellStroke = '#66cc88';
+                        }
                         return [
                             <g-rectr
                                 loc={ownedCellLoc}
-                                circle={[4]}
+                                circle={[6]}
                                 fill
-                                fillStyle={
-                                    isSelected
-                                        ? 'rgba(255, 204, 0, 0.28)'
-                                        : 'rgba(255, 255, 255, 0.05)'
-                                }
+                                stroke
+                                fillStyle={cellFill}
+                                strokeStyle={cellStroke}
+                                lineWidth={isSelected ? 2 : 1}
                                 cursor="pointer"
                                 onDown={getOwnedDown(item.uid)}
                             />,
@@ -614,12 +741,13 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                                 loc={ownedIconLoc}
                                 noevent
                             />,
+                            // Scroll 会覆盖直接子元素的 hidden，未装备时以空文本隐藏 E 标记
                             <text
-                                text={item.item.name}
-                                loc={[58, y + OWNED_ROW_HEIGHT / 2]}
-                                anc={[0, 0.5]}
-                                font={labelFont}
-                                fillStyle="#eeeeee"
+                                text={isEquipped ? 'E' : ''}
+                                loc={[cellX + OWNED_CELL_SIZE - 4, cellY + 2]}
+                                anc={[1, 0]}
+                                font={badgeFont}
+                                fillStyle="#66ff88"
                                 noevent
                             />
                         ];
@@ -649,6 +777,8 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             </container>
         );
     };
+
+    //#endregion
 }, equipBoxProps);
 
 /** 装备界面的 UI 控制器 */

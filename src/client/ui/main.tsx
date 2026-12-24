@@ -51,6 +51,7 @@ import {
     STATUS_BAR_WIDTH
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
+import { isActionLockActive } from '@/data/misc';
 import {
     equipWithEvents,
     pickNextItem,
@@ -482,9 +483,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         return latestDir;
     };
 
-    /** 判断当前是否应锁定玩家主动操作（动态图块移动中、事件执行中、切层黑屏过渡中或存在模态文本框） */
+    /** 判断当前是否应锁定玩家主动操作（显式行为锁、动态图块移动中、事件执行中、切层黑屏过渡中或存在模态文本框） */
     const isActionLocked = (): boolean => {
         return (
+            isActionLockActive(state) ||
             state.dynamicTileRenderer.isMoving() ||
             state.eventSystem.executor.executing ||
             Boolean(screenEffect?.isFloorTransitioning()) ||

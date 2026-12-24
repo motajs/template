@@ -63,6 +63,7 @@ export type InputBoxEmits = {
 const inputBoxProps = {
     props: [
         'loc',
+        'anc',
         'input',
         'winskin',
         'color',
@@ -257,7 +258,7 @@ export const InputBox = defineComponent<
         });
 
     return () => (
-        <container loc={boxLoc.value}>
+        <container loc={boxLoc.value} anc={props.anc}>
             <Background
                 loc={[0, 0, props.width, height.value]}
                 winskin={props.winskin}

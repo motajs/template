@@ -7,6 +7,7 @@ import {
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { getMapAttachedData } from '../map';
+import { withLockedAction } from '../misc/actionLock';
 import { openDoorWithEvents } from './door';
 import { changeFloorWithEvents, executeEventById } from './floor';
 
@@ -115,20 +116,26 @@ export async function useBigKey(state: ICoreState): Promise<void> {
     if (!layer) return;
     const doorNum = state.tileStore.num('yellowDoor');
     if (doorNum === undefined) return;
-    const width = layer.width;
-    const data = layer.getMapData();
-    const tasks: Promise<boolean>[] = [];
-    for (let i = 0; i < data.length; i++) {
-        if (data[i] !== doorNum) continue;
-        const x = i % width;
-        const y = Math.floor(i / width);
-        tasks.push(
-            openDoorWithEvents(state, state.eventSystem, layer, x, y, false)
-        );
-    }
-    if (tasks.length > 0) {
-        await Promise.all(tasks);
-    }
+    await withLockedAction(state, async () => {
+        const width = layer.width;
+        const data = layer.getMapData();
+        const tasks: Promise<boolean>[] = [];
+        for (let i = 0; i < data.length; i++) {
+            if (data[i] !== doorNum) continue;
+            const x = i % width;
+            const y = Math.floor(i / width);
+            tasks.push(
+                openDoorWithEvents(state, state.eventSystem, layer, x, y, false)
+            );
+        }
+        if (tasks.length > 0) {
+            state.emitTip(
+                '已使用大黄门钥匙，开启本层全部黄门！',
+                state.tileStore.num('bigKey')
+            );
+            await Promise.all(tasks);
+        }
+    });
 }
 
 /** 判断勇士面前是否存在可被破墙镐破坏的墙 */
@@ -146,6 +153,7 @@ export function usePickaxe(state: ICoreState): void {
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return;
     layer.removeBlock(front[0], front[1]);
+    state.emitTip('已使用破墙镐破坏面前的墙！', state.tileStore.num('pickaxe'));
 }
 
 /** 判断勇士面前是否存在可被破冰镐破坏的冰墙 */
@@ -163,14 +171,20 @@ export async function useIcePickaxe(state: ICoreState): Promise<void> {
     const layer = state.hero.location.map?.eventLayer;
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return;
-    await openDoorWithEvents(
-        state,
-        state.eventSystem,
-        layer,
-        front[0],
-        front[1],
-        false
-    );
+    await withLockedAction(state, async () => {
+        state.emitTip(
+            '已使用破冰镐破坏面前的冰墙！',
+            state.tileStore.num('icePickaxe')
+        );
+        await openDoorWithEvents(
+            state,
+            state.eventSystem,
+            layer,
+            front[0],
+            front[1],
+            false
+        );
+    });
 }
 
 /** 判断勇士面前是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
@@ -204,6 +218,7 @@ export function useBomb(state: ICoreState): void {
         ty
     );
     layer.removeBlock(tx, ty);
+    state.emitTip('已使用炸弹炸毁面前的怪物！', state.tileStore.num('bomb'));
     if (afterEvents.length > 0) {
         void state.eventSystem.executor.execute<void>(afterEvents, {
             custom: {}
@@ -226,6 +241,10 @@ export function useFreezeBadge(state: ICoreState): void {
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return;
     layer.removeBlock(front[0], front[1]);
+    state.emitTip(
+        '已使用冰冻徽章消除面前的熔岩！',
+        state.tileStore.num('freezeBadge')
+    );
 }
 
 /** 判断当前楼层是否存在可被地震卷轴破坏的墙 */
@@ -239,17 +258,23 @@ export function canUseEarthquake(state: ICoreState): boolean {
     return false;
 }
 
-/** 使用地震卷轴：破坏当前楼层全部可破坏墙体 */
+/** 使用地震卷轴：批量破坏当前楼层全部可破坏墙体（单次 putMapData 避免频繁单格重绘警告） */
 export function useEarthquake(state: ICoreState): void {
     const layer = state.hero.location.map?.eventLayer;
     if (!layer) return;
-    const width = layer.width;
     const data = layer.getMapData();
+    let changed = false;
     for (let i = 0; i < data.length; i++) {
         if (!isTileBreakable(state, data[i])) continue;
-        const x = i % width;
-        const y = Math.floor(i / width);
-        layer.removeBlock(x, y);
+        data[i] = 0;
+        changed = true;
+    }
+    if (changed) {
+        layer.putMapData(data, 0, 0, layer.width);
+        state.emitTip(
+            '已使用地震卷轴，摧毁本层全部可破坏墙体！',
+            state.tileStore.num('earthquake')
+        );
     }
 }
 
@@ -276,6 +301,7 @@ export function useCenterFly(state: ICoreState): void {
     const tx = map.width - 1 - loc.x;
     const ty = map.height - 1 - loc.y;
     loc.setPos(tx, ty);
+    state.emitTip('已飞往中心对称点！', state.tileStore.num('centerFly'));
 }
 
 /**
@@ -321,6 +347,10 @@ export function useRelativeFloorFly(state: ICoreState, delta: number): void {
     const targetMap = state.maps.getMap(targetId);
     if (!targetMap) return;
     const loc = state.hero.location;
+    state.emitTip(
+        delta > 0 ? '已使用上楼器！' : '已使用下楼器！',
+        state.tileStore.num(delta > 0 ? 'upFly' : 'downFly')
+    );
     void changeFloorWithEvents(state, state.eventSystem, {
         target: targetMap,
         x: loc.x,
@@ -341,19 +371,25 @@ export function canUseJumpShoes(state: ICoreState): boolean {
 export async function useJumpShoes(state: ICoreState): Promise<void> {
     const target = getFrontCoord(state, 2);
     if (!target) return;
-    const loc = state.hero.location;
-    const mover = loc.mover;
-    const prevIgnore = mover.getConfig().ignoreTerrain;
-    mover.config({ ignoreTerrain: true });
-    mover.jump(target[0], target[1], false);
-    const ctrl = mover.start();
-    if (ctrl) {
-        await ctrl.onEnd;
-    }
-    mover.config({ ignoreTerrain: prevIgnore });
-    if (loc.x !== target[0] || loc.y !== target[1]) {
-        loc.setPos(target[0], target[1]);
-    }
+    await withLockedAction(state, async () => {
+        const loc = state.hero.location;
+        const mover = loc.mover;
+        const prevIgnore = mover.getConfig().ignoreTerrain;
+        mover.config({ ignoreTerrain: true });
+        mover.jump(target[0], target[1], false);
+        const ctrl = mover.start();
+        if (ctrl) {
+            await ctrl.onEnd;
+        }
+        mover.config({ ignoreTerrain: prevIgnore });
+        if (loc.x !== target[0] || loc.y !== target[1]) {
+            loc.setPos(target[0], target[1]);
+        }
+        state.emitTip(
+            '已使用跳跃靴向前跳跃！',
+            state.tileStore.num('jumpShoes')
+        );
+    });
 }
 
 //#endregion
@@ -366,6 +402,10 @@ export function useSuperPotion(state: ICoreState): void {
     const hp = attr.getFinalAttribute('hp');
     if (hp > 0) {
         attr.add('hp', hp);
+        state.emitTip(
+            '已使用圣水，生命值翻倍！',
+            state.tileStore.num('superPotion')
+        );
     }
 }
 
@@ -377,6 +417,10 @@ export function canUsePoisonWine(state: ICoreState): boolean {
 /** 使用解毒药水：解除中毒状态 */
 export function usePoisonWine(state: ICoreState): void {
     state.flags.setFieldValue('poison', 0);
+    state.emitTip(
+        '已使用解毒药水，解除中毒状态！',
+        state.tileStore.num('poisonWine')
+    );
 }
 
 /** 判断是否处于衰弱状态 */
@@ -390,6 +434,10 @@ export function canUseWeakWine(state: ICoreState): boolean {
 export function useWeakWine(state: ICoreState): void {
     state.flags.setFieldValue('weakValue', 0);
     state.flags.setFieldValue('weak', false);
+    state.emitTip(
+        '已使用解衰药水，解除衰弱状态！',
+        state.tileStore.num('weakWine')
+    );
 }
 
 /** 判断是否处于诅咒状态 */
@@ -400,6 +448,10 @@ export function canUseCurseWine(state: ICoreState): boolean {
 /** 使用解咒药水：解除诅咒状态 */
 export function useCurseWine(state: ICoreState): void {
     state.flags.setFieldValue('curse', false);
+    state.emitTip(
+        '已使用解咒药水，解除诅咒状态！',
+        state.tileStore.num('curseWine')
+    );
 }
 
 /** 判断是否存在任意异常状态 */
@@ -413,20 +465,30 @@ export function canUseSuperWine(state: ICoreState): boolean {
 
 /** 使用万能药水：解除中毒、衰弱与诅咒状态 */
 export function useSuperWine(state: ICoreState): void {
-    usePoisonWine(state);
-    useWeakWine(state);
-    useCurseWine(state);
+    state.flags.setFieldValue('poison', 0);
+    state.flags.setFieldValue('weakValue', 0);
+    state.flags.setFieldValue('weak', false);
+    state.flags.setFieldValue('curse', false);
+    state.emitTip(
+        '已使用万能药水，解除全部异常状态！',
+        state.tileStore.num('superWine')
+    );
 }
 
 /** 使用钱袋：获得 500 金币 */
 export function usePack(state: ICoreState): void {
     state.hero.getModifiableAttribute().add('money', 500);
+    state.emitTip('已打开钱袋，获得 500 金币！', state.tileStore.num('pack'));
 }
 
 /** 使用生命魔杖：恢复 `100 * count` 点生命值 */
 export function useLifeWand(state: ICoreState, count: number = 1): void {
     const times = Math.max(1, Math.floor(count));
     state.hero.getModifiableAttribute().add('hp', 100 * times);
+    state.emitTip(
+        `使用了 ${times} 个生命魔杖，恢复 ${100 * times} 点生命！`,
+        state.tileStore.num('lifeWand')
+    );
 }
 
 /** 判断主动技能二倍斩能否开启或关闭 */

@@ -42,6 +42,7 @@ async function handleHubSupplyNpc(
         ['fly', 1],
         ['pickaxe', 5],
         ['icePickaxe', 5],
+        ['freezeBadge', 1],
         ['bomb', 5],
         ['centerFly', 5],
         ['earthquake', 2],
@@ -68,6 +69,8 @@ async function handleHubSupplyNpc(
     }
     const attr = state.hero.getModifiableAttribute();
     attr.set('hp', Math.max(attr.getBaseAttribute('hp'), 10000));
+    attr.set('manamax', Math.max(attr.getBaseAttribute('manamax'), 100));
+    attr.set('mana', Math.max(attr.getBaseAttribute('mana'), 50));
     attr.set('atk', Math.max(attr.getBaseAttribute('atk'), 120));
     attr.set('def', Math.max(attr.getBaseAttribute('def'), 100));
     attr.add('money', 500);
@@ -76,7 +79,7 @@ async function handleHubSupplyNpc(
     await callBuiltIn(env, 'text', {
         title: '补给仙子',
         icon: 'fairy',
-        text: '已发放全套测试道具、钥匙、500 金币与 300 经验！\n按 H 查看动态操作说明，按 V 打开快捷商店，按 Ctrl+B 打开数据统计。'
+        text: '已发放全套测试道具、钥匙、50 魔力、500 金币与 300 经验！\n按 H 查看动态操作说明，按 V 打开快捷商店，按 Ctrl+B 打开数据统计。'
     });
 }
 
@@ -473,7 +476,7 @@ async function handleItemsHelperNpc(
     await callBuiltIn(env, 'text', {
         title: '道具与装备测试指南',
         icon: 'thief',
-        text: '1. 按 1 破左侧黄墙，按 2 炸左侧卫兵，按 3 在底部 (6,11) 测试对称飞预览确认框，按 4 智能使用冰镐/生命魔杖，按 F 切换二倍斩。\n2. 拾取左下第二本怪物手册，验证永久道具可叠加持有多个。\n3. 拾取装备后按 Q/T 互切界面，用 Shift+Alt+1 保存套装、Alt+1 切换套装。\n4. 使用大黄门钥匙可一次带动画开启上方三扇黄门并触发 (8,2) 开门后事件。'
+        text: '1. 按 1 破左侧黄墙，按 2 炸左侧卫兵，按 3 在底部 (6,11) 测试对称飞预览确认框，面对熔岩 (2,5) / 冰墙 (3,5) 按 4 智能使用冰冻徽章/破冰镐，拾取生命魔杖后按 4 测批量输入，按 F 切换二倍斩。\n2. 拾取左下第二本怪物手册，按 T 验证永久道具可叠加持有多个。\n3. 拾取 (2,9) 破旧的剑与 (3,9) 破旧的盾后按 Q/T 互切界面，用 Shift+Alt+1 保存套装、Alt+1 切换套装。\n4. 使用大黄门钥匙可一次带动画开启上方三扇黄门并触发 (8,2) 开门后事件。'
     });
 }
 

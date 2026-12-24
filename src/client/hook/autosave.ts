@@ -1,7 +1,11 @@
 import { IGameMap, IMapLayer, IMapLayerHookController } from '@user/data-base';
 import { IClientBase } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
-import { isFloorTransitioning, onFloorTransitionSettled } from '@/data/hero';
+import {
+    isFloorTransitioning,
+    isScriptedDoorOpen,
+    onFloorTransitionSettled
+} from '@/data/hero';
 import {
     SETTING_AUTOSAVE_ON_DOOR,
     SETTING_AUTOSAVE_ON_FLOOR,
@@ -127,6 +131,7 @@ export class ClientAutosaveHooks {
         if (!layer) return;
         this.doorHook = layer.addHook({
             onOpenDoor: async () => {
+                if (isScriptedDoorOpen(this.state)) return;
                 if (
                     isAutosaveTriggerEnabled(
                         this.state,

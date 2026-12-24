@@ -131,7 +131,8 @@ const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'curse',
     'lavaDamage',
     'alwaysShowBook',
-    'zoneSquare'
+    'zoneSquare',
+    'skill'
 ]);
 
 function getMapDamageTypeLabel(type: number): string {
@@ -759,10 +760,9 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
         const showCritical =
             settings.getSetting(SETTING_DISPLAY_CRITICAL)?.getValue() !== false;
         const showExtraDamage: ExtraDamageDisplayMode =
-            (settings
-                .getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)
-                ?.getValue() as ExtraDamageDisplayMode | undefined) ??
-            ExtraDamageDisplayMode.WithTypeLabel;
+            (settings.getSetting(SETTING_DISPLAY_EXTRA_DAMAGE)?.getValue() as
+                | ExtraDamageDisplayMode
+                | undefined) ?? ExtraDamageDisplayMode.WithTypeLabel;
         const showItemDetail =
             settings.getSetting(SETTING_DISPLAY_ITEM_DETAIL)?.getValue() !==
             false;

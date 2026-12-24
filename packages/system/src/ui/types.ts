@@ -4,8 +4,8 @@ import {
     DefineComponent,
     DefineSetupFnComponent,
     EmitsOptions,
-    Reactive,
     Ref,
+    ShallowReactive,
     ShallowRef,
     SlotsType,
     VNode
@@ -246,8 +246,8 @@ export interface IUIInstance<
     readonly key: number;
     /** 这个 ui 实例的 ui 信息 */
     readonly ui: IGameUI<C>;
-    /** 传递给这个 ui 实例的响应式数据 */
-    readonly vBind: Reactive<UIRawProps<C, PB>>;
+    /** 传递给这个 ui 实例的浅层响应式数据 */
+    readonly vBind: ShallowReactive<UIRawProps<C, PB>>;
     /** 当前元素是否被隐藏 */
     readonly hidden: Ref<boolean>;
     /** 是否永远保持开启 */

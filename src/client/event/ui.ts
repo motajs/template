@@ -542,6 +542,7 @@ export class EventInput implements BuiltInFunction<
             INPUT_LOC,
             POP_BOX_WIDTH,
             {
+                anc: MODAL_ANC,
                 input: {
                     placeholder: param.placeholder
                         ? formatText(param.placeholder, this.state)
@@ -595,6 +596,7 @@ export class EventInput2 implements BuiltInFunction<
             INPUT_LOC,
             POP_BOX_WIDTH,
             {
+                anc: MODAL_ANC,
                 input: {
                     placeholder: param.placeholder
                         ? formatText(param.placeholder, this.state)

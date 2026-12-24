@@ -8,11 +8,13 @@
     "statusBarItems": [
         "enableFloor",
         "enableHP",
+        "enableMana",
         "enableAtk",
         "enableDef",
         "enableMdef",
         "enableMoney",
         "enableExp",
+        "enableSkill",
         "enableKeys"
     ],
     "content": {

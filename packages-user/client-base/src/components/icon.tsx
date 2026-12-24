@@ -86,11 +86,11 @@ export const Icon = defineComponent<IIconProps>(props => {
         const drawH = fh * scale;
         return [bw / 2, bh / 2, drawW, drawH];
     });
-    /** 内部图片的抗锯齿开关 */
+    /** 内部图片的抗锯齿开关（图标默认为像素风，未显式开启 anti 时默认关闭抗锯齿） */
     const antiAliasing = computed<boolean>(() => {
         if (props.noanti !== undefined) return !props.noanti;
         if (props.anti !== undefined) return props.anti;
-        return true;
+        return false;
     });
     /** 当不播放图块动画时，静态使用的贴图 */
     const staticImage = computed<ITexture | null>(() => {

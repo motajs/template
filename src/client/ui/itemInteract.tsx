@@ -1,7 +1,7 @@
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
 import { Font } from '@motajs/render';
-import { defineComponent, onBeforeMount } from 'vue';
+import { defineComponent, onBeforeMount, onUnmounted } from 'vue';
 import { IClientBase, IGameUIPropsBase, useKey } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import { ICoreState } from '@user/data-state';
@@ -15,14 +15,10 @@ import {
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
 
-/** 快捷键 4 智能依次尝试使用的道具顺序（与旧样板一致） */
+/** 快捷键 4 智能依次尝试使用的安全/面向类道具顺序（地震、上下楼、跳跃靴等强破坏或位移道具仍需通过道具栏主动触发） */
 const SMART_ITEM_LIST: readonly string[] = [
     'icePickaxe',
     'freezeBadge',
-    'earthquake',
-    'upFly',
-    'downFly',
-    'jumpShoes',
     'lifeWand',
     'poisonWine',
     'weakWine',
@@ -83,6 +79,10 @@ const CenterFlyPreview = defineComponent<ICenterFlyPreviewProps>(props => {
 
     onBeforeMount(() => {
         props.controller.hideBackground();
+    });
+
+    onUnmounted(() => {
+        props.controller.showBackground();
     });
 
     const key = useKey(props.state.hotkey.system)!;
@@ -224,7 +224,11 @@ export async function useItemInteractive(
     const canUse = raw.effect?.canUse?.(raw, state) ?? true;
     if (!canUse) {
         state.soundPlayer.play('error.opus');
-        state.emitTip('当前无法使用该道具！', raw.num);
+        const msg =
+            itemId === 'skill1'
+                ? '魔力不足，无法开启二倍斩！'
+                : '当前无法使用该道具！';
+        state.emitTip(msg, raw.num);
         return false;
     }
     const used = state.hero.items.useItem(itemToken);

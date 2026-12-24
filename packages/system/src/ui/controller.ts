@@ -109,10 +109,14 @@ export class UIController<
             safelyUnload: () => {
                 if (this.stack.length > 0) return;
                 this.sysShowBack.value = false;
+                this.active.value = false;
                 this.keepBack = false;
             },
             unload: () => {
                 this.sysShowBack.value = false;
+                if (this.stack.length === 0) {
+                    this.active.value = false;
+                }
                 this.keepBack = false;
             }
         };

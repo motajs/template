@@ -355,9 +355,9 @@ export const nodeGenPass = (
                         .map(branch => {
                             return `if (${emitJITExpression(branch.condition)})${emitJITCode(branch.node)}`;
                         })
-                        .join('else');
+                        .join(' else ');
                     const otherwiseCode = node.otherwise
-                        ? `else ${emitJITCode(node.otherwise)}`
+                        ? ` else ${emitJITCode(node.otherwise)}`
                         : '';
                     return `${branchListCode}${otherwiseCode}`;
                 }
