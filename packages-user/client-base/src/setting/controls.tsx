@@ -27,6 +27,12 @@ const HEIGHT = 24;
 const SLIDER_RIGHT = 32;
 /** 控件内文字使用的字体 */
 const defaultFont = Font.defaults({ size: 13 });
+/** 提示文字使用的字体 */
+const hintFont = Font.defaults({ size: 11 });
+/** 范围调节按钮的高度 */
+const RANGE_BUTTON_HEIGHT = 22;
+/** 范围调节按钮之间的横向间隔 */
+const RANGE_BUTTON_GAP = 8;
 
 //#region 数值设置
 
@@ -48,14 +54,28 @@ export const NumberSettingComponent = defineComponent<INumberSettingProps>(
         const hint = ref('');
 
         const width = computed(() => props.loc?.[2] ?? props.width ?? 200);
+        const height = computed(() => props.loc?.[3] ?? HEIGHT);
+        const top = computed(() =>
+            Math.max(0, Math.floor((height.value - HEIGHT) / 2))
+        );
 
         watch(current, value => {
-            const num = Number(value);
-            if (num === props.setting.getValue()) return;
+            const trimmed = value.trim();
+            if (trimmed === '') {
+                hint.value = `范围 ${props.min}~${props.max}`;
+                return;
+            }
+            const num = Number(trimmed);
             if (isNaN(num) || !isFinite(num)) {
                 hint.value = '请输入合法数字！';
-            } else {
-                hint.value = '';
+                return;
+            }
+            if (num < props.min || num > props.max) {
+                hint.value = `范围 ${props.min}~${props.max}`;
+                return;
+            }
+            hint.value = '';
+            if (num !== props.setting.getValue()) {
                 props.setting.setValue(num);
             }
         });
@@ -77,13 +97,15 @@ export const NumberSettingComponent = defineComponent<INumberSettingProps>(
         return () => (
             <container loc={props.loc} width={props.width} nocache>
                 <Input
-                    loc={[PADDING, PADDING, width.value - PADDING, HEIGHT]}
-                    v-model={current.value}
+                    loc={[0, top.value, width.value, HEIGHT]}
+                    v-model:value={current.value}
+                    font={defaultFont}
                     placeholder="请输入数值"
                 />
                 <text
-                    loc={[PADDING, PADDING * 2 + HEIGHT]}
+                    loc={[2, top.value + HEIGHT + 2]}
                     text={hint.value}
+                    font={hintFont}
                     fillStyle="#eb8252"
                 />
             </container>
@@ -107,6 +129,10 @@ export const BooleanSettingComponent = defineComponent<IBooleanSettingProps>(
         const current = ref(props.setting.getValue());
 
         const width = computed(() => props.loc?.[2] ?? props.width ?? 200);
+        const height = computed(() => props.loc?.[3] ?? HEIGHT);
+        const top = computed(() =>
+            Math.max(0, Math.floor((height.value - HEIGHT) / 2))
+        );
 
         const currentText = computed(() =>
             current.value ? '当前开启' : '当前关闭'
@@ -138,7 +164,7 @@ export const BooleanSettingComponent = defineComponent<IBooleanSettingProps>(
         return () => (
             <container loc={props.loc} width={props.width} nocache>
                 <g-rectr
-                    loc={[width.value / 2, PADDING, width.value / 2, HEIGHT]}
+                    loc={[width.value / 2, top.value, width.value / 2, HEIGHT]}
                     circle={[4]}
                     fillStyle="#17a4cb"
                     cursor="pointer"
@@ -147,7 +173,7 @@ export const BooleanSettingComponent = defineComponent<IBooleanSettingProps>(
                 />
                 <text
                     text={buttonText.value}
-                    loc={[(width.value * 3) / 4, PADDING + HEIGHT / 2]}
+                    loc={[(width.value * 3) / 4, top.value + HEIGHT / 2]}
                     anc={[0.5, 0.5]}
                     fillStyle="#fff"
                     strokeStyle="#000"
@@ -157,7 +183,7 @@ export const BooleanSettingComponent = defineComponent<IBooleanSettingProps>(
                 />
                 <text
                     text={currentText.value}
-                    loc={[PADDING, PADDING + HEIGHT / 2]}
+                    loc={[PADDING, top.value + HEIGHT / 2]}
                     anc={[0, 0.5]}
                     fillStyle="#fff"
                     strokeStyle="#000"
@@ -191,26 +217,47 @@ export const RangeSettingComponent = defineComponent<IRangeSettingProps>(
         const current = ref(props.setting.getValue());
 
         const w = computed(() => props.loc?.[2] ?? props.width ?? 200);
+        const h = computed(
+            () => props.loc?.[3] ?? HEIGHT + PADDING + RANGE_BUTTON_HEIGHT
+        );
+        const rangeTotalHeight = HEIGHT + PADDING + RANGE_BUTTON_HEIGHT;
+        const top = computed(() =>
+            Math.max(0, Math.floor((h.value - rangeTotalHeight) / 2))
+        );
+        const buttonWidth = computed(() =>
+            Math.floor((w.value - RANGE_BUTTON_GAP) / 2)
+        );
+        const buttonTop = computed(() => top.value + HEIGHT + PADDING);
+        const buttonCenterY = computed(
+            () => buttonTop.value + RANGE_BUTTON_HEIGHT / 2
+        );
 
-        /** Button Y */
-        const by = computed(() => PADDING * 2 + (HEIGHT * 3) / 2);
+        watch(current, value => {
+            if (value !== props.setting.getValue()) {
+                props.setting.setValue(value);
+            }
+        });
 
         const decrease = () => {
             if (current.value > props.min) {
-                current.value = clamp(
-                    current.value - props.step,
-                    props.min,
-                    props.max
+                current.value = Number(
+                    clamp(
+                        current.value - props.step,
+                        props.min,
+                        props.max
+                    ).toFixed(6)
                 );
             }
         };
 
         const increase = () => {
             if (current.value < props.max) {
-                current.value = clamp(
-                    current.value + props.step,
-                    props.min,
-                    props.max
+                current.value = Number(
+                    clamp(
+                        current.value + props.step,
+                        props.min,
+                        props.max
+                    ).toFixed(6)
                 );
             }
         };
@@ -232,8 +279,8 @@ export const RangeSettingComponent = defineComponent<IRangeSettingProps>(
         return () => (
             <container loc={props.loc} width={props.width} nocache>
                 <Slider
-                    v-model={current.value}
-                    loc={[0, 0, w.value, HEIGHT]}
+                    v-model:value={current.value}
+                    loc={[0, top.value, w.value, HEIGHT]}
                     min={props.min}
                     max={props.max}
                     step={props.step}
@@ -243,8 +290,12 @@ export const RangeSettingComponent = defineComponent<IRangeSettingProps>(
                     showValue
                 />
                 <g-rectr
-                    loc={[w.value / 2, by.value, w.value / 4, HEIGHT]}
-                    anc={[0.5, 0.5]}
+                    loc={[
+                        0,
+                        buttonTop.value,
+                        buttonWidth.value,
+                        RANGE_BUTTON_HEIGHT
+                    ]}
                     circle={[4]}
                     fillStyle="#17a4cb"
                     cursor="pointer"
@@ -252,16 +303,22 @@ export const RangeSettingComponent = defineComponent<IRangeSettingProps>(
                     zIndex={0}
                 />
                 <text
-                    loc={[w.value / 2, by.value, w.value / 4, HEIGHT]}
+                    loc={[buttonWidth.value / 2, buttonCenterY.value]}
                     anc={[0.5, 0.5]}
                     text="减少"
+                    font={defaultFont}
                     fillStyle="#fff"
                     strokeStyle="#000"
+                    noevent
                     zIndex={1}
                 />
                 <g-rectr
-                    loc={[(w.value * 3) / 2, by.value, w.value / 4, HEIGHT]}
-                    anc={[0.5, 0.5]}
+                    loc={[
+                        buttonWidth.value + RANGE_BUTTON_GAP,
+                        buttonTop.value,
+                        buttonWidth.value,
+                        RANGE_BUTTON_HEIGHT
+                    ]}
                     circle={[4]}
                     fillStyle="#17a4cb"
                     cursor="pointer"
@@ -269,11 +326,18 @@ export const RangeSettingComponent = defineComponent<IRangeSettingProps>(
                     zIndex={0}
                 />
                 <text
-                    loc={[(w.value * 3) / 2, by.value, w.value / 4, HEIGHT]}
+                    loc={[
+                        buttonWidth.value +
+                            RANGE_BUTTON_GAP +
+                            buttonWidth.value / 2,
+                        buttonCenterY.value
+                    ]}
                     anc={[0.5, 0.5]}
                     text="增加"
+                    font={defaultFont}
                     fillStyle="#fff"
                     strokeStyle="#000"
+                    noevent
                     zIndex={1}
                 />
             </container>
@@ -296,17 +360,21 @@ export interface ISubPageSettingProps<
 }
 
 const subPageSettingProps = {
-    props: ['setting', 'controller', 'width', 'loc']
+    props: ['setting', 'controller', 'width', 'loc', 'page', 'vBind']
 } satisfies SetupComponentOptions<ISubPageSettingProps<UIComponent>>;
 
 export const SubPageSettingComponent = defineComponent<
     ISubPageSettingProps<UIComponent>
 >(<T extends UIComponent>(props: ISubPageSettingProps<T>) => {
     const width = computed(() => props.loc?.[2] ?? props.width ?? 200);
+    const height = computed(() => props.loc?.[3] ?? HEIGHT);
+    const top = computed(() =>
+        Math.max(0, Math.floor((height.value - HEIGHT) / 2))
+    );
     const buttonLoc = computed(
         (): ElementLocator => [
             width.value / 2,
-            PADDING + HEIGHT / 2,
+            top.value,
             width.value / 2,
             HEIGHT
         ]
@@ -321,7 +389,6 @@ export const SubPageSettingComponent = defineComponent<
         <container loc={props.loc} width={props.width}>
             <g-rectr
                 loc={buttonLoc.value}
-                anc={[0.5, 0.5]}
                 circle={[4]}
                 fillStyle="#17a4cb"
                 cursor="pointer"
@@ -329,8 +396,10 @@ export const SubPageSettingComponent = defineComponent<
             />
             <text
                 text="编辑设置"
-                loc={[width.value / 2, PADDING + HEIGHT / 2]}
+                loc={[(width.value * 3) / 4, top.value + HEIGHT / 2]}
                 anc={[0.5, 0.5]}
+                fillStyle="#fff"
+                strokeStyle="#000"
                 font={defaultFont}
                 noevent
             />

@@ -86,6 +86,7 @@ export class PathfindingSystem
 
         const array = path.path;
 
+        mover.clear();
         if (teleport) {
             const last = array.at(-1)!;
             mover.tp(last.to.x, last.to.y);
@@ -123,6 +124,7 @@ export class PathfindingSystem
         const current = this.current;
         if (current && !current.controller.done) return null;
 
+        mover.clear();
         mover.tp(lastStep.from.x, lastStep.from.y);
         this.forEachHook(hook => hook.onBeforeTeleportTo?.(prefixPath, this));
 
@@ -138,6 +140,7 @@ export class PathfindingSystem
             onEnd: promise,
             push: (...steps) => activeController.push(...steps),
             insert: (...steps) => activeController.insert(...steps),
+            clear: () => activeController.clear(),
             stop: () => {
                 stopped = true;
                 void activeController.stop();

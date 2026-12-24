@@ -8,7 +8,7 @@ import {
     IGameEventInvocation
 } from '@user/data-system';
 import { isNil } from 'lodash-es';
-import { DOUBLE_STRIKE_MANA_COST } from '../hero';
+import { DOUBLE_STRIKE_MANA_COST, executeEventById } from '../hero';
 
 export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
     priority: number = 0;
@@ -171,6 +171,13 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
             `打败${readonlyEnemy.getAttribute('name')}，金币+${gainedMoney}，经验+${gainedExp}${pointText}。`,
             readonlyEnemy.code
         );
+
+        // 开启 enableAddPoint 且获得加点时，触发公共事件 addPoint 弹出加点选择对话框
+        if (gainedPoint > 0 && this.state?.eventStore.getEvent('addPoint')) {
+            await executeEventById(this.state, 'addPoint', {
+                point: gainedPoint
+            });
+        }
 
         // 执行挂在怪物格上的战后事件
         if (this.state && afterEvents.length > 0) {

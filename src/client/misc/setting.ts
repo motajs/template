@@ -63,6 +63,14 @@ export const SETTING_POTION_DETOUR = 'control.potionDetour';
 export const SETTING_CLICK_TELEPORT = 'control.clickTeleport';
 /** 按键设置子页 id */
 export const SETTING_HOTKEY_PAGE = 'control.hotkey';
+/** 战斗前自动存档开关设置项 id */
+export const SETTING_AUTOSAVE_ON_COMBAT = 'save.autoOnCombat';
+/** 开门时自动存档开关设置项 id */
+export const SETTING_AUTOSAVE_ON_DOOR = 'save.autoOnDoor';
+/** 切层后自动存档开关设置项 id */
+export const SETTING_AUTOSAVE_ON_FLOOR = 'save.autoOnFloor';
+/** 获得道具后自动存档开关设置项 id */
+export const SETTING_AUTOSAVE_ON_ITEM = 'save.autoOnItem';
 /** 自动存档撤回上限设置项 id */
 export const SETTING_AUTOSAVE_LIMIT = 'system.autosaveLimit';
 /** 录像路线折叠开关设置项 id */
@@ -225,12 +233,13 @@ export function initializeSettings(state: IClientCore): void {
 
     //#region 显示与特效设置
 
-    const renderDivider = defineNumberSetting({
+    const renderDivider = defineRangeSetting({
         id: SETTING_RENDER_DIVIDER,
         name: '渲染分频',
         description: '降低帧率以节省性能，1 为满帧，越大帧率越低',
         min: 1,
         max: 4,
+        step: 1,
         defaultValue: 1
     });
     renderDivider.addHook({
@@ -321,13 +330,14 @@ export function initializeSettings(state: IClientCore): void {
         }
     });
 
-    const displayExtraDamage = defineNumberSetting({
+    const displayExtraDamage = defineRangeSetting({
         id: SETTING_DISPLAY_EXTRA_DAMAGE,
         name: '地图伤害显伤模式',
         description:
             '0 为隐藏，1 为仅显示伤害数值，2 为显示类型简标与伤害数值（域/夹/激/阻/血）',
         min: 0,
         max: 2,
+        step: 1,
         defaultValue: 2
     });
     displayExtraDamage.addHook({
@@ -363,7 +373,56 @@ export function initializeSettings(state: IClientCore): void {
 
     //#endregion
 
-    //#region 系统设置
+    //#region 存档设置
+
+    const autosaveOnCombat = defineBooleanSetting({
+        id: SETTING_AUTOSAVE_ON_COMBAT,
+        name: '战斗前自动存档',
+        description: '与怪物开始战斗前自动记录撤回存档（非强制战斗生效）',
+        defaultValue: true
+    });
+    autosaveOnCombat.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const autosaveOnDoor = defineBooleanSetting({
+        id: SETTING_AUTOSAVE_ON_DOOR,
+        name: '开门时自动存档',
+        description: '开启门锁时自动记录撤回存档',
+        defaultValue: true
+    });
+    autosaveOnDoor.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const autosaveOnFloor = defineBooleanSetting({
+        id: SETTING_AUTOSAVE_ON_FLOOR,
+        name: '切层后自动存档',
+        description:
+            '切换楼层并完成首次/每次到达事件后自动记录撤回存档（默认关闭）',
+        defaultValue: false
+    });
+    autosaveOnFloor.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
+    const autosaveOnItem = defineBooleanSetting({
+        id: SETTING_AUTOSAVE_ON_ITEM,
+        name: '获得道具后自动存档',
+        description: '拾取或获得道具后自动记录撤回存档（默认关闭，与旧版一致）',
+        defaultValue: false
+    });
+    autosaveOnItem.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
 
     const autosaveLimit = defineNumberSetting({
         id: SETTING_AUTOSAVE_LIMIT,
@@ -381,6 +440,10 @@ export function initializeSettings(state: IClientCore): void {
             persistSettings(state);
         }
     });
+
+    //#endregion
+
+    //#region 系统设置
 
     const routeFolding = defineBooleanSetting({
         id: SETTING_ROUTE_FOLDING,
@@ -422,5 +485,12 @@ export function initializeSettings(state: IClientCore): void {
         displayItemDetail,
         defDamageByRatio
     ]);
-    settings.setGroup('system', '系统设置', [autosaveLimit, routeFolding]);
+    settings.setGroup('save', '存档设置', [
+        autosaveOnCombat,
+        autosaveOnDoor,
+        autosaveOnFloor,
+        autosaveOnItem,
+        autosaveLimit
+    ]);
+    settings.setGroup('system', '系统设置', [routeFolding]);
 }

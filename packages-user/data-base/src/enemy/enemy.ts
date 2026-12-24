@@ -97,11 +97,11 @@ export class Enemy<TAttr> implements IEnemy<TAttr> {
     ): void {
         this.attributes = structuredClone(state.attrs);
         for (const special of this.specials) {
-            const saved = state.specials.get(special.code);
-            if (saved === undefined) {
+            if (!state.specials.has(special.code)) {
                 logger.warn(120, special.code.toString(), this.id);
                 continue;
             }
+            const saved = state.specials.get(special.code);
             special.loadState(saved, compression);
         }
     }

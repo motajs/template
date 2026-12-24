@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { logger } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import { Enemy, ISpecial, ValueModifier } from '@user/data-base';
 import {
@@ -12,6 +13,7 @@ import {
     IMapRawData,
     ItemCategory,
     ITileDoorInfo,
+    SaveCompression,
     TileType
 } from '@user/data-common';
 import { CoreState, ICoreState } from '@user/data-state';
@@ -47,6 +49,16 @@ vi.hoisted(() => {
     vi.stubGlobal('location', { origin: 'http://localhost' });
     Map.prototype.getOrInsert ??= function <K, V>(
         this: Map<K, V>,
+        key: K,
+        value: V
+    ): V {
+        const existing = this.get(key);
+        if (existing !== undefined) return existing;
+        this.set(key, value);
+        return value;
+    };
+    WeakMap.prototype.getOrInsert ??= function <K extends WeakKey, V>(
+        this: WeakMap<K, V>,
         key: K,
         value: V
     ): V {
@@ -726,6 +738,280 @@ describe('P2 events, config default merge and floor preview context', () => {
         const updated = state.enemyManager.createEnemy(10)!;
         expect(updated.hasSpecial(1)).toBe(false);
         expect(updated.getSpecial<number>(6)?.value).toBe(50);
+    });
+
+    // 验证 EventSetEnemy 动态添加光环后会立即重建怪物上下文，使光环内外同种怪计算属性区分生效
+    it('rebuilds enemyContext when EventSetEnemy adds an aura special to an active floor enemy', () => {
+        const state = createTestCoreState({ hp: 1000, atk: 100, def: 50 });
+        state.enemyContext.resize(13, 13);
+
+        const auraPrefab = new Enemy(
+            'aura-src-20',
+            20,
+            createEnemyAttr({ hp: 100, atk: 50, def: 10 })
+        );
+        const guardPrefab = new Enemy(
+            'guard-21',
+            21,
+            createEnemyAttr({ hp: 400, atk: 120, def: 40 })
+        );
+        state.enemyManager.addPrefab(auraPrefab);
+        state.enemyManager.addPrefab(guardPrefab);
+
+        state.enemyContext.setEnemyAt(
+            { x: 1, y: 1 },
+            state.enemyManager.createEnemy(20)!
+        );
+        state.enemyContext.setEnemyAt(
+            { x: 3, y: 2 },
+            state.enemyManager.createEnemy(21)!
+        );
+        state.enemyContext.setEnemyAt(
+            { x: 11, y: 1 },
+            state.enemyManager.createEnemy(21)!
+        );
+        state.enemyContext.buildup();
+
+        expect(
+            state.enemyContext
+                .getEnemyByLoc(3, 2)!
+                .getComputedEnemy()
+                .getAttribute('hp')
+        ).toBe(400);
+
+        const setEnemyFn = new EventSetEnemy();
+        setEnemyFn.func(
+            {
+                enemy: 20,
+                special: {
+                    add: [
+                        [
+                            23,
+                            {
+                                range: 3,
+                                square: true,
+                                hpBuff: 50,
+                                atkBuff: 0,
+                                defBuff: 0,
+                                add: false
+                            }
+                        ]
+                    ]
+                }
+            },
+            { state } as never
+        );
+
+        expect(
+            state.enemyContext
+                .getEnemyByLoc(3, 2)!
+                .getComputedEnemy()
+                .getAttribute('hp')
+        ).toBe(600);
+        expect(
+            state.enemyContext
+                .getEnemyByLoc(11, 1)!
+                .getComputedEnemy()
+                .getAttribute('hp')
+        ).toBe(400);
+    });
+
+    // 验证多次连续 buildup 后不叠加光环与线性光环仍按当前轮次正确重新计算
+    it('resets non-stacking aura records across repeated buildups', () => {
+        const state = createTestCoreState({ hp: 1000, atk: 100, def: 50 });
+        state.enemyContext.resize(13, 13);
+
+        const aura20 = new Enemy('aura-20', 30, createEnemyAttr({ hp: 100 }));
+        const aura50 = new Enemy('aura-50', 31, createEnemyAttr({ hp: 100 }));
+        const aura10 = new Enemy('aura-10', 32, createEnemyAttr({ hp: 100 }));
+        const guard = new Enemy('guard-33', 33, createEnemyAttr({ hp: 400 }));
+        state.enemyManager.addPrefab(aura20);
+        state.enemyManager.addPrefab(aura50);
+        state.enemyManager.addPrefab(aura10);
+        state.enemyManager.addPrefab(guard);
+
+        state.enemyContext.setEnemyAt(
+            { x: 1, y: 1 },
+            state.enemyManager.createEnemy(30)!
+        );
+        state.enemyContext.setEnemyAt(
+            { x: 3, y: 1 },
+            state.enemyManager.createEnemy(31)!
+        );
+        state.enemyContext.setEnemyAt(
+            { x: 5, y: 1 },
+            state.enemyManager.createEnemy(32)!
+        );
+        state.enemyContext.setEnemyAt(
+            { x: 3, y: 2 },
+            state.enemyManager.createEnemy(33)!
+        );
+        state.enemyContext.buildup();
+
+        const setEnemyFn = new EventSetEnemy();
+        setEnemyFn.func(
+            {
+                enemy: 30,
+                special: {
+                    add: [
+                        [
+                            23,
+                            {
+                                range: 3,
+                                square: true,
+                                hpBuff: 20,
+                                atkBuff: 0,
+                                defBuff: 0,
+                                add: false
+                            }
+                        ]
+                    ]
+                }
+            },
+            { state } as never
+        );
+        setEnemyFn.func(
+            {
+                enemy: 31,
+                special: {
+                    add: [
+                        [
+                            23,
+                            {
+                                range: 3,
+                                square: true,
+                                hpBuff: 50,
+                                atkBuff: 0,
+                                defBuff: 0,
+                                add: false
+                            }
+                        ]
+                    ]
+                }
+            },
+            { state } as never
+        );
+        setEnemyFn.func(
+            {
+                enemy: 32,
+                special: {
+                    add: [
+                        [
+                            23,
+                            {
+                                range: 3,
+                                square: true,
+                                hpBuff: 10,
+                                atkBuff: 0,
+                                defBuff: 0,
+                                add: true
+                            }
+                        ]
+                    ]
+                }
+            },
+            { state } as never
+        );
+
+        // 400 + max(80, 200) + 40 = 640，且连续多次 setEnemy 在首次读取前只合并触发 1 次惰性 buildup
+        let buildupCount = 0;
+        const hook = state.enemyContext.addHook({
+            onBuildup: () => {
+                buildupCount++;
+            }
+        });
+        expect(
+            state.enemyContext
+                .getEnemyByLoc(3, 2)!
+                .getComputedEnemy()
+                .getAttribute('hp')
+        ).toBe(640);
+        expect(buildupCount).toBe(1);
+        hook.unload();
+    });
+
+    // 验证无参数特殊属性与 setEnemy 动态添加特技在存读档时不触发 120 警告并能完整还原
+    it('saves and loads dynamically added no-property specials without warn 120', () => {
+        const state = createTestCoreState();
+        const prefab = new Enemy('dyn-40', 40, createEnemyAttr({ hp: 100 }));
+        state.enemyManager.addPrefab(prefab);
+        state.enemyManager.compareWith(
+            new Map([[40, state.enemyManager.getPrefab(40)!]])
+        );
+
+        const setEnemyFn = new EventSetEnemy();
+        setEnemyFn.func(
+            {
+                enemy: 40,
+                special: {
+                    add: [
+                        [25, null],
+                        [17, null]
+                    ]
+                }
+            },
+            { state } as never
+        );
+        const saved = state.enemyManager.saveState(
+            SaveCompression.NoCompression
+        );
+
+        // 移除动态添加的特技模拟跨局读档，并验证 loadState 不触发 120 警告且完整恢复特技
+        setEnemyFn.func({ enemy: 40, special: { remove: [25, 17] } }, {
+            state
+        } as never);
+        const warnSpy = vi.spyOn(logger, 'warn');
+        try {
+            state.enemyManager.loadState(saved, SaveCompression.NoCompression);
+            const restored = state.enemyManager.createEnemy(40)!;
+            expect(restored.hasSpecial(25)).toBe(true);
+            expect(restored.hasSpecial(17)).toBe(true);
+            expect(warnSpy.mock.calls.some(args => args[0] === 120)).toBe(
+                false
+            );
+        } finally {
+            warnSpy.mockRestore();
+        }
+    });
+
+    // 验证踩上冰面后连续滑行至非冰面格，且不残留队列步骤、不重复记录录像
+    it('slides continuously across ski tiles without leftover queue steps or duplicate replay', async () => {
+        const state = createTestCoreState();
+        state.tileStore.addTile({
+            num: 13,
+            id: 'ski',
+            type: TileType.Terrain,
+            translucence: false,
+            faceIds: [],
+            eventPass: true,
+            pass: { onlyEvents: true, inPass: 15, outPass: 15 },
+            events: {}
+        });
+        const map = state.maps.createMap('iceFloor', 7, 1);
+        const bg = map.addLayer('bg');
+        const event = map.addLayer('event');
+        map.setEventLayer(event);
+        bg.setBlock(13, 2, 0);
+        bg.setBlock(13, 3, 0);
+        bg.setBlock(13, 4, 0);
+
+        state.hero.location.mover.useTopImplementation(
+            new DefaultHeroMoveTopImpl(state)
+        );
+        state.hero.location.mover.speed(0);
+        state.hero.location.setFloor(map, false);
+        state.hero.location.setPos(1, 0);
+        state.hero.location.mover.setFaceDir(FaceDirection.Right);
+
+        const beforeReplayLen = state.replaySystem.array.length;
+        const ctrl = state.hero.location.mover
+            .clear()
+            .step(FaceDirection.Right, 1)
+            .start();
+        if (ctrl) await ctrl.onEnd;
+
+        expect(state.hero.location.x).toBe(5);
+        expect(state.replaySystem.array.length - beforeReplayLen).toBe(1);
     });
 
     // 验证 EventInsertEvents 与 EventInsertEvent 透传 custom 参数对象

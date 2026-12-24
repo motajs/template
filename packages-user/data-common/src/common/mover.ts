@@ -69,6 +69,8 @@ export interface IObjectMoveStepDir {
     type: ObjectMoveType.Dir;
     /** 本步移动方向 */
     move: FaceDirection;
+    /** 是否跳过录像记录（如冰面滑行等由地形自动派生的内部步） */
+    skipReplay?: boolean;
 }
 
 export interface IObjectMoveStepDirFace {
@@ -157,6 +159,11 @@ export interface IMoverController {
      * @param steps 要插入的步骤列表
      */
     insert(...steps: Readonly<ObjectMoveStep>[]): void;
+
+    /**
+     * 清空当前移动队列中尚未执行的剩余步骤
+     */
+    clear(): void;
 
     /**
      * 停止当前移动，在当前步骤完成后兑现
@@ -718,6 +725,9 @@ export abstract class ObjectMover<T extends IObjectMovable>
                     return;
                 }
                 queue.unshift(...steps);
+            },
+            clear: () => {
+                queue.length = 0;
             },
             stop: () => {
                 this.shouldStop = true;

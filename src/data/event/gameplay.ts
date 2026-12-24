@@ -111,6 +111,7 @@ export class EventSetEnemy implements BuiltInFunction<
                 targets.push({ x: loc.x, y: loc.y });
             }
         }
+        if (targets.length === 0) return;
         for (const loc of targets) {
             const fresh = env.state.enemyManager.createEnemy(modifiedCode);
             if (fresh) {

@@ -121,7 +121,9 @@ export const Slider = defineComponent<
 
     /** 端点横坐标 */
     const fx = computed(() => {
-        const ratio = (value.value - min.value) / (max.value - min.value);
+        const span = max.value - min.value;
+        if (span === 0) return sx.value;
+        const ratio = (value.value - min.value) / span;
         const len = ratio * (ex.value - sx.value);
         return sx.value + len;
     });
@@ -154,23 +156,29 @@ export const Slider = defineComponent<
 
     const move = (ev: IActionEvent) => {
         if (!dragging || startX < 0) return;
+        const span = max.value - min.value;
+        if (span === 0) return;
         const dx = ev.absoluteX - startX;
-        const ratio = (startValue - min.value) / (max.value - min.value);
+        const ratio = (startValue - min.value) / span;
         const now = ratio * (ex.value - sx.value);
+        let nextValue: number;
         if (dx < -now) {
-            value.value = min.value;
+            nextValue = min.value;
         } else if (dx > ex.value - now) {
-            value.value = max.value;
+            nextValue = max.value;
         } else {
             const target = now + dx;
-            const ratio = target / (ex.value - sx.value);
-            const targetValue = ratio * (max.value - min.value) + min.value;
+            const targetRatio = target / (ex.value - sx.value);
+            const targetValue = targetRatio * span + min.value;
             const step = props.step ?? 1;
             const steps = Math.round((targetValue - min.value) / step);
             const aligned = Number((steps * step + min.value).toFixed(8));
-            const clamped = clamp(aligned, min.value, max.value);
-            value.value = clamped;
-            emit('update:value', clamped);
+            nextValue = clamp(aligned, min.value, max.value);
+        }
+        if (nextValue !== value.value) {
+            value.value = nextValue;
+            emit('update:value', nextValue);
+            emit('update', nextValue);
         }
     };
 

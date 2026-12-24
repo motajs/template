@@ -295,6 +295,9 @@ export class DamageSystem<TEnemy, THero>
     getDamageInfo(
         enemy: IEnemyView<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const cached = this.cache.get(enemy);
         if (cached) {
             return cached;
@@ -310,6 +313,9 @@ export class DamageSystem<TEnemy, THero>
     getDamageInfoByComputed(
         enemy: IReadonlyEnemy<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const view = this.context.getViewByComputed(enemy);
         if (view) {
             const cached = this.cache.get(view);

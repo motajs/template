@@ -334,9 +334,7 @@ export class EnemyContext<TEnemy, THero>
         this.locatorViewMap.set(view, index);
         this.computedToView.set(view.getComputingEnemy(), view);
 
-        if (this.mapDamage) {
-            this.mapDamage.markEnemyDirty(view);
-        }
+        // 此处仅标脏 needUpdate，延迟至首次读取或显式 buildup 时一次性重建，避免批量 setEnemyAt 触发 O(N^2) 刷新
         if (this.damageSystem) {
             this.damageSystem.markDirty(view);
         }
@@ -925,12 +923,18 @@ export class EnemyContext<TEnemy, THero>
     }
 
     requestRefresh(view: IEnemyView<TEnemy>): void {
+        if (this.needUpdate) {
+            if (this.bindedHero) {
+                this.buildup();
+            }
+            return;
+        }
         if (!this.dirtyEnemy.has(view)) return;
         if (this.needTotallyRefresh.has(view)) {
             this.needUpdate = true;
-        }
-        if (this.needUpdate) {
-            this.buildup();
+            if (this.bindedHero) {
+                this.buildup();
+            }
             return;
         }
 

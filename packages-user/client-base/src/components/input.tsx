@@ -15,6 +15,7 @@ import {
     Transform,
     Font,
     RectRCircleParams,
+    IActionEvent,
     IRenderItem,
     IRenderTreeRoot
 } from '@motajs/render';
@@ -72,7 +73,9 @@ const inputProps = {
         'border',
         'circle',
         'borderWidth',
-        'pad'
+        'pad',
+        'font',
+        'fillStyle'
     ],
     emits: ['change', 'input', 'update:value']
 } satisfies SetupComponentOptions<InputProps, InputEmits, keyof InputEmits>;
@@ -122,7 +125,12 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
         const font = computed(() => props.font ?? Font.defaults());
         const fillStyle = computed(() => props.fillStyle ?? 'white');
 
-        const typer = markRaw(new TextContentTyper({}));
+        const typer = markRaw(
+            new TextContentTyper({
+                font: font.value,
+                fillStyle: fillStyle.value
+            })
+        );
         watch(font, value => {
             typer.setConfig({ font: value });
         });
@@ -135,6 +143,14 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             200,
             linear()
         )!;
+
+        let removing = false;
+        const detachInput = () => {
+            if (!ele || removing || !ele.isConnected) return;
+            removing = true;
+            ele.remove();
+            removing = false;
+        };
 
         const listenInput = () => {
             if (!ele) return;
@@ -149,14 +165,37 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
                 }
             });
             ele.addEventListener('blur', () => {
+                if (removing) return;
                 if (ele) {
                     updateInput(ele.value);
                 }
-                ele?.remove();
+                detachInput();
             });
+            ele.addEventListener('keydown', ev => {
+                ev.stopPropagation();
+                const key = (ev as KeyboardEvent).key;
+                if (!props.multiline && (key === 'Enter' || key === 'Escape')) {
+                    ev.preventDefault();
+                }
+            });
+            ele.addEventListener('keyup', ev => {
+                ev.stopPropagation();
+                const key = (ev as KeyboardEvent).key;
+                if (!props.multiline && (key === 'Enter' || key === 'Escape')) {
+                    ele?.blur();
+                }
+            });
+            ele.addEventListener(
+                'wheel',
+                () => {
+                    ele?.blur();
+                },
+                { passive: true }
+            );
         };
 
         const createInput = (mul: boolean) => {
+            detachInput();
             if (mul) {
                 ele = document.createElement('textarea');
             } else {
@@ -179,7 +218,7 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             emit('input', newValue);
         };
 
-        const click = () => {
+        const click = (ev: IActionEvent) => {
             if (!ele) createInput(props.multiline ?? false);
             if (!ele) return;
             // 计算当前绝对位置
@@ -197,38 +236,55 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             }
 
             const canvas = renderer?.getCanvas();
-            if (!canvas) return;
+            if (!canvas || !renderer) return;
 
             const w = width.value;
             const h = height.value;
 
             const border = props.borderWidth ?? 1;
-            const inputWidth = w - border * 2;
-            const inputHeight = h - border * 2;
+            const radius = props.circle?.[0] ?? 0;
 
-            // 应用根画布偏移
+            // 使用点击事件的画布绝对坐标与元素局部坐标联合确定定位，自动兼容 Scroll 等自定义偏移容器
             const box = canvas.getBoundingClientRect();
+            const scaleX =
+                renderer.width > 0
+                    ? box.width / renderer.width
+                    : renderer.getScale();
+            const scaleY =
+                renderer.height > 0
+                    ? box.height / renderer.height
+                    : renderer.getScale();
             let trans = new Transform();
-            trans.translate(box.x, box.y);
-            trans.scale(renderer?.getScale() ?? 1);
+            trans.scale(scaleX, scaleY);
             for (const item of chain) {
-                const { anchorX, anchorY, width, height } = item;
-                trans.translate(-anchorX * width, -anchorY * height);
                 trans = trans.multiply(item.transform);
             }
-            trans.translate(border, border);
-
-            // 构建CSS transform的matrix字符串
-            const [a, b, , c, d, , e, f] = trans.mat;
+            const [a, b, , c, d] = trans.mat;
+            const clickViewX = box.left + ev.absoluteX * scaleX;
+            const clickViewY = box.top + ev.absoluteY * scaleY;
+            const localDx = -ev.offsetX;
+            const localDy = -ev.offsetY;
+            const e = clickViewX + a * localDx + c * localDy;
+            const f = clickViewY + b * localDx + d * localDy;
             const str = `matrix(${a},${b},${c},${d},${e},${f})`;
 
+            ele.style.position = 'fixed';
+            ele.style.left = '0';
+            ele.style.top = '0';
+            ele.style.margin = '0';
+            ele.style.padding = `0 ${padding.value}px`;
+            ele.style.border = `${border}px solid #0ff`;
+            ele.style.borderRadius = `${radius}px`;
+            ele.style.outline = 'none';
+            ele.style.boxSizing = 'border-box';
+            ele.style.transformOrigin = '0 0';
             ele.style.transform = str;
-            ele.style.width = `${inputWidth}px`;
-            ele.style.height = `${inputHeight}px`;
+            ele.style.width = `${w}px`;
+            ele.style.height = `${h}px`;
             ele.style.font = font.value.string();
             ele.style.color = fillStyle.value;
             ele.style.backgroundColor = '#111';
-            ele.style.zIndex = '100';
+            ele.style.zIndex = '1000';
             ele.value = value.value;
             document.body.appendChild(ele);
             ele.focus();
@@ -260,7 +316,7 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
         );
 
         onUnmounted(() => {
-            ele?.remove();
+            detachInput();
         });
 
         return () => (

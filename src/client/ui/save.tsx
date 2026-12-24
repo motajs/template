@@ -484,11 +484,11 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 noteMap.value = { ...(meta.notes ?? {}) };
             }
             const lastSlot = await props.state.save.getLastSlot();
-            selected.value = getPosIndex(lastSlot);
-            const targetPage =
-                lastSlot >= 0
-                    ? Math.floor(lastSlot / Math.max(1, grid.value.count - 1))
-                    : 0;
+            const safeSlot = lastSlot >= 0 ? lastSlot : 0;
+            selected.value = getPosIndex(safeSlot);
+            const targetPage = Math.floor(
+                safeSlot / Math.max(1, grid.value.count - 1)
+            );
             if (targetPage !== now.value && pageRef.value) {
                 pageRef.value.changePage(targetPage);
             } else {
@@ -1044,7 +1044,9 @@ export async function saveLoad(
         state.soundPlayer.play('error.opus');
         return false;
     }
-    await state.save.setLastSlot(index);
+    if (index >= 0) {
+        await state.save.setLastSlot(index);
+    }
     await applySaveToState(state, data);
     state.soundPlayer.play('load.opus');
     state.emitTip('读档成功！');

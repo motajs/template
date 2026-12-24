@@ -54,6 +54,11 @@ export interface ScrollExpose {
      * 获取这个滚动条组件最多可以滚动多长
      */
     getScrollLength(): number;
+
+    /**
+     * 获取当前滚动条的目标位置
+     */
+    getScrollPos(): number;
 }
 
 export interface ScrollProps extends DefaultProps {
@@ -82,6 +87,8 @@ const SCROLL_MIN_LENGTH = 20;
 const SCROLL_WIDTH = 10;
 /** 滚动条的颜色 */
 const SCROLL_COLOR = '255,255,255';
+/** 判定为拖动内容而非点击的最小位移阈值（像素） */
+const DRAG_CLICK_THRESHOLD = 4;
 
 /**
  * 滚动条组件，具有虚拟滚动功能，即在画面外的不渲染。参数参考 {@link ScrollProps}，暴露接口参考 {@link ScrollExpose}
@@ -154,22 +161,29 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         //#region 滚动操作
 
+        /** 获取滚动主轴方向的可视区长度 */
+        const getViewLength = () =>
+            direction.value === ScrollDirection.Horizontal
+                ? width.value
+                : height.value;
+
         /**
          * 滚动到目标值
          * @param time 动画时长
          */
         const scrollTo = (y: number, time: number = 0) => {
-            if (maxLength < height.value) return;
-            const max = maxLength - height.value;
+            const viewLength = getViewLength();
+            if (maxLength <= viewLength) {
+                contentTarget = 0;
+                scrollTarget = 0;
+                scrollPos.set(0, time);
+                contentPos.set(0, time);
+                return;
+            }
+            const max = maxLength - viewLength;
             const target = clamp(y, 0, max);
             contentTarget = target;
-            if (direction.value === ScrollDirection.Horizontal) {
-                scrollTarget =
-                    (width.value - scrollLength) * (contentTarget / max);
-            } else {
-                scrollTarget =
-                    (height.value - scrollLength) * (contentTarget / max);
-            }
+            scrollTarget = (viewLength - scrollLength) * (contentTarget / max);
             if (isNaN(scrollTarget)) scrollTarget = 0;
             scrollPos.set(scrollTarget, time);
             contentPos.set(target, time);
@@ -262,7 +276,7 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         const updatePosition = () => {
             if (direction.value === ScrollDirection.Horizontal) {
                 scrollLength = clamp(
-                    (height.value / maxLength) * width.value,
+                    (width.value / maxLength) * width.value,
                     SCROLL_MIN_LENGTH,
                     width.value
                 );
@@ -375,6 +389,13 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         // todo: 滑动操作时的滚动惯性
 
+        let identifier = -2;
+        let downPos = 0;
+        /** 拖动内容时，内容原本所在的位置 */
+        let contentBefore = 0;
+        /** 本次按下后是否实际拖动了内容，用于松手时抑制误触子元素点击 */
+        let dragged = false;
+
         const customPropagate = <T extends ActionType>(
             type: T,
             progress: EventProgress,
@@ -382,6 +403,12 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             _: ICustomContainer,
             origin: CustomContainerPropagateOrigin
         ) => {
+            if (type === ActionType.Click && dragged) {
+                if (progress === EventProgress.Capture) {
+                    dragged = false;
+                }
+                return;
+            }
             if (progress === EventProgress.Capture) {
                 if (direction.value === ScrollDirection.Horizontal) {
                     event.offsetX += contentPos.value;
@@ -427,31 +454,36 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             }
         };
 
-        let identifier = -2;
-        let downPos = 0;
-        /** 拖动内容时，内容原本所在的位置 */
-        let contentBefore = 0;
-
         const down = (ev: IActionEvent) => {
+            if (!ev.touch && !(ev.buttons & MouseType.Left)) return;
             identifier = ev.identifier;
             downPos = getPos(ev, true);
             contentBefore = contentTarget;
+            dragged = false;
         };
 
         const move = (ev: IActionEvent) => {
             if (ev.identifier !== identifier) return;
-            let pos = 0;
-            if (ev.touch) {
-                pos = getPos(ev);
-            } else {
-                if (ev.buttons & MouseType.Left) {
-                    pos = getPos(ev);
-                } else {
-                    return;
-                }
+            if (!ev.touch && !(ev.buttons & MouseType.Left)) {
+                identifier = -2;
+                return;
             }
+            const pos = getPos(ev, true);
             const movement = pos - downPos;
+            if (Math.abs(movement) > DRAG_CLICK_THRESHOLD) {
+                dragged = true;
+            }
             scrollTo(contentBefore - movement, 0);
+        };
+
+        const up = (ev: IActionEvent) => {
+            if (ev.identifier === identifier) {
+                identifier = -2;
+            }
+            if (ev.identifier === scrollIdentifier) {
+                scrollIdentifier = -2;
+                scrollAlpha.set(0.5);
+            }
         };
 
         /** 最初滚动条在哪 */
@@ -495,6 +527,10 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         const moveScroll = (ev: IActionEvent) => {
             if (ev.identifier !== scrollIdentifier || scrollMutate) return;
+            if (!ev.touch && !(ev.buttons & MouseType.Left)) {
+                scrollIdentifier = -2;
+                return;
+            }
             const pos = getPos(ev, true);
             const scrollPos = pos - scrollDownPos;
             let deltaPin = 0;
@@ -511,7 +547,7 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             if (deltaPin > threshold) {
                 scrollTo(scrollBefore, 0);
             } else {
-                const pos = (scrollPos / height.value) * maxLength;
+                const pos = (scrollPos / getViewLength()) * maxLength;
                 scrollTo(pos, 0);
             }
         };
@@ -538,16 +574,23 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         //#endregion
 
         const hook: IRenderItemBaseHooks = {
-            onMove(ev) {
+            onMoveCapture(ev) {
                 move(ev);
                 moveScroll(ev);
+            },
+            onUpCapture(ev) {
+                up(ev);
             }
         };
 
-        watch(root, (value, old) => {
-            old?.removeHook(hook);
-            value?.addHook(hook);
-        });
+        watch(
+            root,
+            (value, old) => {
+                old?.removeHook(hook);
+                value?.addHook(hook);
+            },
+            { immediate: true }
+        );
 
         onMounted(() => {
             checkAllItem();
@@ -560,12 +603,17 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         //#region expose 函数
 
         const getScrollLength = () => {
-            return maxLength - height.value;
+            return Math.max(0, maxLength - getViewLength());
+        };
+
+        const getScrollPos = () => {
+            return contentTarget;
         };
 
         expose<ScrollExpose>({
             scrollTo,
-            getScrollLength
+            getScrollLength,
+            getScrollPos
         });
 
         //#endregion

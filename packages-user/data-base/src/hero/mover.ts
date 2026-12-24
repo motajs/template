@@ -133,7 +133,8 @@ export class HeroMover<T extends IHeroLocation>
     private createHandlerFromLoc(
         curr: ITileLocator,
         next: ITileLocator,
-        floorId: string | undefined
+        floorId: string | undefined,
+        controller?: Readonly<IMoverController>
     ): IHeroMoveTopHandler {
         return {
             currLoc: { x: curr.x, y: curr.y },
@@ -141,6 +142,7 @@ export class HeroMover<T extends IHeroLocation>
             direction: this.moveDirection,
             floorId,
             face: this.faceHandler,
+            controller,
             state: this.state
         };
     }
@@ -195,8 +197,10 @@ export class HeroMover<T extends IHeroLocation>
                 }
             }
 
-            // 方向非法时保持告警 176；仅在实际迈步或发生撞击交互时记录录像，纯撞墙不记入录像
+            // 方向非法时保持告警 176；仅在实际迈步或发生撞击交互且非地形派生步时记录录像，纯撞墙与冰面滑行不重复入录像
             const replay = this.state.replaySystem;
+            const skipReplay =
+                step.type === ObjectMoveType.Dir && Boolean(step.skipReplay);
             const isValidDir =
                 handler.direction === FaceDirection.Up ||
                 handler.direction === FaceDirection.Right ||
@@ -205,8 +209,8 @@ export class HeroMover<T extends IHeroLocation>
             if (!isValidDir) {
                 logger.warn(176);
             } else if (
-                code === HeroMoveCode.Step ||
-                code === HeroMoveCode.Hit
+                !skipReplay &&
+                (code === HeroMoveCode.Step || code === HeroMoveCode.Hit)
             ) {
                 switch (handler.direction) {
                     case FaceDirection.Up:
@@ -295,11 +299,18 @@ export class HeroMover<T extends IHeroLocation>
     protected async onStepSettled(
         before: ITileLocator,
         curr: ITileLocator,
-        tile: T
+        tile: T,
+        _step: Readonly<ObjectMoveStep>,
+        controller: Readonly<IMoverController>
     ): Promise<void> {
         if (!this.topImpl) return;
 
-        const handler = this.createHandlerFromLoc(before, curr, tile.floorId);
+        const handler = this.createHandlerFromLoc(
+            before,
+            curr,
+            tile.floorId,
+            controller
+        );
 
         const trigger = !this.ignoreTerrain;
 

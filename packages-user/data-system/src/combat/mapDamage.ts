@@ -215,6 +215,9 @@ export class MapDamage<TEnemy, THero>
     }
 
     getReducedDamage(locator: ITileLocator): Readonly<IMapDamageInfo> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         if (!this.reducer) {
             logger.warn(103);
             return null;
@@ -262,6 +265,9 @@ export class MapDamage<TEnemy, THero>
     getSeparatedDamage(
         locator: ITileLocator
     ): Iterable<Readonly<IMapDamageInfo>> {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const index = this.indexer.locatorToIndex(locator);
         if (this.dirtyIndexes.has(index)) {
             this.refreshIndex(index);
@@ -270,6 +276,9 @@ export class MapDamage<TEnemy, THero>
     }
 
     *iterateDamagedLocations(): Iterable<Readonly<ITileLocator>> {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const visited = new Set<number>();
         for (const [index, point] of this.sourcedDamage) {
             if (point.damages.size === 0 && point.affectedBy.size === 0) {

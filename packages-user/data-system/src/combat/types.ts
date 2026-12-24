@@ -880,14 +880,22 @@ export interface ICombatFlowHooks<TEnemy, THero> extends IHookBase {
     /**
      * 战前脚本
      * @param info 战斗伤害信息
+     * @param handler 战斗流程上下文
      */
-    onBeforeCombat?(info: IEnemyDamageInfo<TEnemy, THero>): Promise<void>;
+    onBeforeCombat?(
+        info: IEnemyDamageInfo<TEnemy, THero>,
+        handler?: ICombatFlowHandler<TEnemy, THero>
+    ): Promise<void>;
 
     /**
      * 战后脚本
      * @param info 战斗伤害信息
+     * @param handler 战斗流程上下文
      */
-    onAfterCombat?(info: IEnemyDamageInfo<TEnemy, THero>): Promise<void>;
+    onAfterCombat?(
+        info: IEnemyDamageInfo<TEnemy, THero>,
+        handler?: ICombatFlowHandler<TEnemy, THero>
+    ): Promise<void>;
 }
 
 export interface ICombatScript<TEnemy, THero> {

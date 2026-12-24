@@ -332,6 +332,7 @@ function createFixture(): MapDamageFixture {
         indexer,
         width: 4,
         height: 3,
+        buildup: () => {},
         getBindedHero: () => hero,
         getEnemyLocatorByView: (target: IEnemyView<TestEnemyAttr>) =>
             enemies.get(target) ?? null,

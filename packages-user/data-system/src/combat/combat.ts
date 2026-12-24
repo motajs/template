@@ -192,14 +192,14 @@ export class CombatFlow<TEnemy, THero>
             if (!proceed) return damage;
         }
         await Promise.all(
-            this.forEachHook(hook => hook.onBeforeCombat?.(damage))
+            this.forEachHook(hook => hook.onBeforeCombat?.(damage, handler))
         );
 
         for (const script of this.scriptList) {
             await script.after(damage, handler);
         }
         await Promise.all(
-            this.forEachHook(hook => hook.onAfterCombat?.(damage))
+            this.forEachHook(hook => hook.onAfterCombat?.(damage, handler))
         );
 
         return damage;

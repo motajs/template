@@ -48,6 +48,8 @@ export interface IEnemyOneProps extends DefaultProps {
     computed?: boolean;
     /** 当前行是否处于选中态 */
     selected?: boolean;
+    /** 图标下方显示的状态角标（如多变体提示） */
+    badge?: string;
     /** 素材管理器 */
     materials?: ITextureManager;
 }
@@ -61,6 +63,7 @@ const enemyOneProps = {
         'locator',
         'computed',
         'selected',
+        'badge',
         'loc',
         'width',
         'height',
@@ -98,6 +101,8 @@ const nameFont = Font.defaults({ size: 15, weight: 700 });
 const specialFont = Font.defaults({ size: 12 });
 /** 属性数值字体 */
 const statFont = Font.defaults({ size: 13 });
+/** 图标下方角标字体 */
+const badgeFont = Font.defaults({ size: 10 });
 
 /** 怪物主信息组件，供怪物手册列表与详情页共用 */
 export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
@@ -485,6 +490,15 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     ]}
                     anc={[0.5, 0.5]}
                     noanti
+                    noevent
+                />
+                <text
+                    text={props.badge ?? ''}
+                    hidden={!props.badge}
+                    loc={[ICON_CENTER_X, height.value - 9]}
+                    anc={[0.5, 0.5]}
+                    font={badgeFont}
+                    fillStyle="#ffd166"
                     noevent
                 />
                 <text

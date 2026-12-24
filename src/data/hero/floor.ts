@@ -15,6 +15,35 @@ import { getMapAttachedData } from '../map';
 
 /** 单次切层过渡时长覆盖表（不进入存档，由渲染端切层钩子消费即清） */
 const nextFloorTransitionTimeMap = new WeakMap<IStateBase, number>();
+/** 正在执行切层与到达事件（firstArrive / eachArrive）的嵌套深度 */
+const floorTransitionDepthMap = new WeakMap<IStateBase, number>();
+/** 切层及其到达事件全部结算后的订阅回调集合 */
+const floorSettledListenersMap = new WeakMap<IStateBase, Set<() => void>>();
+
+/**
+ * 判断指定状态是否正处于带事件的切层流程中（含 `firstArrive` / `eachArrive` 执行期间）
+ */
+export function isFloorTransitioning(state: IStateBase): boolean {
+    return (floorTransitionDepthMap.get(state) ?? 0) > 0;
+}
+
+/**
+ * 订阅带事件切层流程（含 `firstArrive` / `eachArrive`）全部完成后的通知，返回取消订阅函数
+ */
+export function onFloorTransitionSettled(
+    state: IStateBase,
+    listener: () => void
+): () => void {
+    let set = floorSettledListenersMap.get(state);
+    if (!set) {
+        set = new Set();
+        floorSettledListenersMap.set(state, set);
+    }
+    set.add(listener);
+    return () => {
+        set.delete(listener);
+    };
+}
 
 /**
  * 为下一次切层设置单次生效的过渡动画时长覆盖（毫秒）
@@ -157,6 +186,9 @@ export async function changeFloorWithEvents(
             : [];
 
     const prevFloorId = state.hero.location.floorId;
+    const prevDepth = floorTransitionDepthMap.get(state) ?? 0;
+    floorTransitionDepthMap.set(state, prevDepth + 1);
+
     await state.hero.changeFloor(info);
 
     // 若开启分区自动激活，则在切层时同步激活目标分区并检查 afterChangeArea 事件
@@ -186,6 +218,20 @@ export async function changeFloorWithEvents(
     }
     await tryRunFirstArrive(state, eventSystem, info.target.floorId);
     await tryRunEachArrive(state, eventSystem, info.target.floorId);
+
+    const nextDepth = Math.max(
+        0,
+        (floorTransitionDepthMap.get(state) ?? 1) - 1
+    );
+    floorTransitionDepthMap.set(state, nextDepth);
+    if (nextDepth === 0) {
+        const listeners = floorSettledListenersMap.get(state);
+        if (listeners) {
+            for (const listener of [...listeners]) {
+                listener();
+            }
+        }
+    }
     return true;
 }
 

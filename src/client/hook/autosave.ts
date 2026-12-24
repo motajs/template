@@ -1,6 +1,12 @@
 import { IGameMap, IMapLayer, IMapLayerHookController } from '@user/data-base';
 import { IClientBase } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
+import { isFloorTransitioning, onFloorTransitionSettled } from '@/data/hero';
+import {
+    SETTING_AUTOSAVE_ON_DOOR,
+    SETTING_AUTOSAVE_ON_FLOOR,
+    SETTING_AUTOSAVE_ON_ITEM
+} from '../misc';
 
 /** 自动存档定期异步落盘间隔（毫秒），仅存在脏快照时才触发写入 */
 const AUTOSAVE_FLUSH_INTERVAL = 30_000;
@@ -49,6 +55,19 @@ export function triggerAutosaveIfAllowed(
 }
 
 /**
+ * 读取指定自动存档时机设置项是否开启，未注册时采用默认值
+ */
+export function isAutosaveTriggerEnabled(
+    state: IClientCore,
+    settingId: string,
+    defaultValue: boolean
+): boolean {
+    const setting = state.mainSettings.getSetting(settingId);
+    if (!setting) return defaultValue;
+    return setting.getValue() === true;
+}
+
+/**
  * 渲染端自动存档扩展钩子：
  * 1. 在切层、开门与拾取道具后自动记录撤回快照（严格遵守 `forbidSave` 与非回放条件）；
  * 2. 监听窗口 `blur` / `visibilitychange` 与低频定时器，防丢落盘到 IndexedDB。
@@ -60,12 +79,45 @@ export class ClientAutosaveHooks {
     private lastFloorId: string | null = null;
     /** 拾取道具微任务合并标志（避免一次事件给多个道具时连存多份） */
     private itemSaveScheduled: boolean = false;
+    /** 在事件或切层到达事件执行期间触发的自动存档延后标记，待静默稳态后统一落一次快照 */
+    private deferredSave: boolean = false;
     /** 定期落盘定时器 */
     private flushTimer: ReturnType<typeof setInterval> | null = null;
     /** 清理回调集合 */
     private readonly cleanups: (() => void)[] = [];
 
     constructor(private readonly state: IClientCore) {}
+
+    /**
+     * 判断当前是否处于事件执行中或带事件切层流程中，此时不宜直接落自动存档
+     */
+    private isInTransientFlow(): boolean {
+        return (
+            this.state.eventSystem.executor.executing ||
+            isFloorTransitioning(this.state)
+        );
+    }
+
+    /**
+     * 请求记录一条自动存档：若当前处于事件或切层流程中则延后至流程全部结束后统一保存
+     */
+    private requestAutosave(): void {
+        if (this.isInTransientFlow()) {
+            this.deferredSave = true;
+            return;
+        }
+        triggerAutosaveIfAllowed(this.state, false);
+    }
+
+    /**
+     * 当事件与切层流程均归于静默时，补落一条延后的自动存档
+     */
+    private tryFlushDeferredAutosave(): void {
+        if (!this.deferredSave) return;
+        if (this.isInTransientFlow()) return;
+        this.deferredSave = false;
+        triggerAutosaveIfAllowed(this.state, false);
+    }
 
     private bindDoorLayer(layer: IMapLayer | null): void {
         if (this.doorHook) {
@@ -75,7 +127,15 @@ export class ClientAutosaveHooks {
         if (!layer) return;
         this.doorHook = layer.addHook({
             onOpenDoor: async () => {
-                triggerAutosaveIfAllowed(this.state, false);
+                if (
+                    isAutosaveTriggerEnabled(
+                        this.state,
+                        SETTING_AUTOSAVE_ON_DOOR,
+                        true
+                    )
+                ) {
+                    this.requestAutosave();
+                }
             }
         });
     }
@@ -84,8 +144,21 @@ export class ClientAutosaveHooks {
         const prev = this.lastFloorId;
         this.lastFloorId = map ? map.floorId : null;
         this.bindDoorLayer(map ? map.eventLayer : null);
-        if (!silent && map && prev !== null && prev !== map.floorId) {
-            triggerAutosaveIfAllowed(this.state, false);
+        if (silent) {
+            this.deferredSave = false;
+            return;
+        }
+        if (
+            map &&
+            prev !== null &&
+            prev !== map.floorId &&
+            isAutosaveTriggerEnabled(
+                this.state,
+                SETTING_AUTOSAVE_ON_FLOOR,
+                false
+            )
+        ) {
+            this.requestAutosave();
         }
     }
 
@@ -94,7 +167,7 @@ export class ClientAutosaveHooks {
         this.itemSaveScheduled = true;
         queueMicrotask(() => {
             this.itemSaveScheduled = false;
-            triggerAutosaveIfAllowed(this.state, false);
+            this.requestAutosave();
         });
     }
 
@@ -110,14 +183,31 @@ export class ClientAutosaveHooks {
         });
         const itemCtrl = this.state.hero.items.addHook({
             onAddItem: (_num, count) => {
-                if (count > 0) {
+                if (
+                    count > 0 &&
+                    isAutosaveTriggerEnabled(
+                        this.state,
+                        SETTING_AUTOSAVE_ON_ITEM,
+                        false
+                    )
+                ) {
                     this.scheduleItemAutosave();
                 }
             }
         });
+        const execCtrl = this.state.eventSystem.executor.addHook({
+            onAfterExecuteEvent: () => {
+                queueMicrotask(() => this.tryFlushDeferredAutosave());
+            }
+        });
+        const unsubFloorSettled = onFloorTransitionSettled(this.state, () => {
+            this.tryFlushDeferredAutosave();
+        });
         this.cleanups.push(
             () => floorCtrl.unload(),
-            () => itemCtrl.unload()
+            () => itemCtrl.unload(),
+            () => execCtrl.unload(),
+            unsubFloorSettled
         );
 
         const onBlur = () => {

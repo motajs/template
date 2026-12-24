@@ -178,6 +178,19 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
                 logger.warn(119, code.toString());
                 continue;
             }
+            // 先按存档中的特殊属性集合增删模板特技，使 setEnemy 动态增删的特技也能完整读档还原
+            for (const existing of [...prefab.iterateSpecials()]) {
+                if (!enemyState.specials.has(existing.code)) {
+                    prefab.deleteSpecial(existing.code);
+                }
+            }
+            for (const specialCode of enemyState.specials.keys()) {
+                if (prefab.hasSpecial(specialCode)) continue;
+                const creator = this.specialRegistry.get(specialCode);
+                if (creator) {
+                    prefab.addSpecial(creator());
+                }
+            }
             prefab.loadState(enemyState, compression);
         }
         // loadState 结束后重新刷新 dirty 集合

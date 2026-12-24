@@ -9,6 +9,7 @@ import {
     IDataCommonExtended,
     IFacedTileLocator,
     IItemRawData,
+    IMoverController,
     IObjectMovable,
     IObjectMover,
     ISaveableContent,
@@ -370,6 +371,8 @@ export interface IHeroMoveTopHandler extends IDataCommonExtended {
     readonly floorId: string | undefined;
     /** 朝向管理对象 */
     readonly face: IFaceHandler<FaceDirection>;
+    /** 当前运行中的移动控制器，仅在步结算阶段提供 */
+    readonly controller?: Readonly<IMoverController>;
 }
 
 export interface IHeroMoveTopImpl {

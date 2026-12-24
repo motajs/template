@@ -184,6 +184,7 @@ function createFixture(): DamageFixture {
     const context = {
         state,
         indexer,
+        buildup: () => {},
         getBindedHero: () => hero,
         getEnemyLocatorByView: (target: IEnemyView<TestEnemyAttr>) =>
             locators.get(target) ?? null,

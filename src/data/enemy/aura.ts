@@ -30,8 +30,61 @@ interface INonStackingAuraRecord {
     def: number;
 }
 
-/** 按单次 compute 生成的临时计算怪物实例记录不叠加光环已生效的最高加成 */
-const nonStackingAuraRecords = new WeakMap<object, INonStackingAuraRecord>();
+/** 按怪物上下文记录单次构建/刷新周期内各怪物的不叠加光环最高加成，周期结束后自动清空 */
+const contextNonStackingRecords = new WeakMap<
+    object,
+    Map<object, INonStackingAuraRecord>
+>();
+/** 已挂载清理钩子的怪物上下文集合 */
+const hookedAuraContexts = new WeakSet<object>();
+/** 无上下文对象的独立单元测试回退缓存 */
+const fallbackNonStackingRecords = new WeakMap<
+    object,
+    INonStackingAuraRecord
+>();
+
+/**
+ * 获取当前构建周期内指定怪物的不叠加光环记录，并确保上下文构建/单怪刷新后自动清理
+ */
+function getNonStackingRecord(
+    context: IEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
+    enemy: object
+): INonStackingAuraRecord {
+    if (!context) {
+        return fallbackNonStackingRecords.getOrInsert(enemy, {
+            hp: 0,
+            atk: 0,
+            def: 0
+        });
+    }
+    if (!hookedAuraContexts.has(context)) {
+        hookedAuraContexts.add(context);
+        context.addHook({
+            onBuildup: () => {
+                contextNonStackingRecords.delete(context);
+            },
+            onRefreshEnemy: view => {
+                contextNonStackingRecords
+                    .get(context)
+                    ?.delete(view.getComputedEnemy());
+            },
+            onClear: () => {
+                contextNonStackingRecords.delete(context);
+            }
+        });
+    }
+    let map = contextNonStackingRecords.get(context);
+    if (!map) {
+        map = new Map();
+        contextNonStackingRecords.set(context, map);
+    }
+    let record = map.get(enemy);
+    if (!record) {
+        record = { hp: 0, atk: 0, def: 0 };
+        map.set(enemy, record);
+    }
+    return record;
+}
 
 //#region 23-光环
 
@@ -120,11 +173,7 @@ export class CommonAura implements IEnemyAuraView<
                 : 0;
 
         if (!add) {
-            const record = nonStackingAuraRecords.getOrInsert(enemy, {
-                hp: 0,
-                atk: 0,
-                def: 0
-            });
+            const record = getNonStackingRecord(handler.context, enemy);
             if (hpAdd > record.hp) {
                 enemy.addAttribute('hp', hpAdd - record.hp);
                 record.hp = hpAdd;

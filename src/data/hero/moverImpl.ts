@@ -9,6 +9,8 @@ import {
     EventTrigger,
     FaceDirection,
     FaceGroup,
+    IMoverController,
+    ObjectMoveType,
     TileType
 } from '@user/data-common';
 import { IGameEventExecutor, IStateSystem } from '@user/data-system';
@@ -132,13 +134,20 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     }
 
     /**
-     * 处理冰面滑行（`ski`）：若前方一格仍可通行且不触发撞击，则追加一步滑行
+     * 处理冰面滑行（`ski`）：若前方一格仍可通行且不触发撞击，则清空剩余寻路队列并向当前活跃队列插入一步滑行
      */
-    private handleIceSlide(floorId: string, x: number, y: number): void {
+    private handleIceSlide(
+        floorId: string,
+        x: number,
+        y: number,
+        moveDir: FaceDirection,
+        controller?: Readonly<IMoverController>
+    ): void {
         const map = this.maps.getMap(floorId);
         if (!map) return;
         const mover = this.state.hero.location.mover;
-        const dir = mover.faceDirection;
+        const dir =
+            moveDir !== FaceDirection.Unknown ? moveDir : mover.faceDirection;
         const dir4 = this.state.faceManager.get<FaceDirection>(FaceGroup.Dir4);
         if (!dir4) return;
         const delta = dir4.movement(dir);
@@ -157,7 +166,14 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
             this.passPredicate.canPass(check) &&
             !this.passPredicate.shouldHit(check)
         ) {
-            mover.step(dir, 1);
+            if (controller) {
+                controller.clear();
+                controller.insert({
+                    type: ObjectMoveType.Dir,
+                    move: dir,
+                    skipReplay: true
+                });
+            }
         }
     }
 
@@ -282,7 +298,13 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
             const tileId = this.state.tileStore.numberToId(block) ?? '';
             this.handleNegativeTerrain(map.eventLayer, x, y, tileId);
             if (tileId === 'ski') {
-                this.handleIceSlide(handler.floorId, x, y);
+                this.handleIceSlide(
+                    handler.floorId,
+                    x,
+                    y,
+                    handler.direction,
+                    handler.controller
+                );
                 return;
             }
             const ignoreStair =
@@ -309,7 +331,13 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
                     ? (this.state.tileStore.numberToId(bgBlock) ?? '')
                     : '';
             if (bgId === 'ski') {
-                this.handleIceSlide(handler.floorId, x, y);
+                this.handleIceSlide(
+                    handler.floorId,
+                    x,
+                    y,
+                    handler.direction,
+                    handler.controller
+                );
             }
         }
     }

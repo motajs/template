@@ -241,14 +241,18 @@ async function handleHubStatusNpc(
 
 //#region 战斗与显伤测试场事件
 
-/** 首次进入战斗测试场时用 setEnemy 动态配置光环、捕捉、自爆、退化与支援怪 */
+/** 首次进入战斗测试场时用 setEnemy 动态配置光环、捕捉、自爆、退化、支援及多回合数值 */
 async function handleCombatFirstArrive(
     _param: Record<string, any>,
     env: IBlockEventEnv
 ): Promise<void> {
     await callBuiltIn(env, 'setEnemy', {
+        enemy: 147,
+        attr: { hp: 400, atk: 160, def: 60, money: 10 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
         enemy: 191,
-        attr: { name: '不叠加光环+20%', hp: 100, atk: 50, def: 10, money: 5 },
+        attr: { name: '不叠加光环+20%', hp: 360, atk: 150, def: 50, money: 5 },
         special: {
             add: [
                 [
@@ -267,13 +271,13 @@ async function handleCombatFirstArrive(
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 192,
-        attr: { name: '不叠加光环+50%', hp: 100, atk: 50, def: 10, money: 5 },
+        attr: { name: '不叠加光环+50%', hp: 420, atk: 155, def: 55, money: 5 },
         special: {
             add: [
                 [
                     23,
                     {
-                        range: 3,
+                        range: 2,
                         square: true,
                         hpBuff: 50,
                         atkBuff: 0,
@@ -286,7 +290,7 @@ async function handleCombatFirstArrive(
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 193,
-        attr: { name: '线性光环+10%', hp: 100, atk: 50, def: 10, money: 5 },
+        attr: { name: '线性光环+10%', hp: 380, atk: 145, def: 50, money: 5 },
         special: {
             add: [
                 [
@@ -305,23 +309,75 @@ async function handleCombatFirstArrive(
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 194,
-        attr: { name: '捕捉卫兵', hp: 80, atk: 60, def: 10, money: 5 },
+        attr: { name: '捕捉卫兵', hp: 450, atk: 165, def: 60, money: 5 },
         special: { add: [[25, null]] }
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 195,
-        attr: { name: '自爆史莱姆', hp: 100, atk: 60, def: 0, money: 5 },
+        attr: { name: '自爆史莱姆', hp: 350, atk: 150, def: 45, money: 5 },
         special: { add: [[17, null]] }
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 196,
-        attr: { name: '退化弓兵', hp: 100, atk: 60, def: 0, money: 5 },
+        attr: { name: '退化弓兵', hp: 420, atk: 160, def: 55, money: 5 },
         special: { add: [[19, { atkValue: 2, defValue: 2 }]] }
     });
     await callBuiltIn(env, 'setEnemy', {
         enemy: 197,
-        attr: { name: '支援邪眼', hp: 100, atk: 120, def: 10, money: 5 },
+        attr: { name: '支援邪眼', hp: 360, atk: 170, def: 60, money: 5 },
         special: { add: [[24, null]] }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 143,
+        attr: { hp: 380, atk: 165, def: 50, money: 8, point: 1 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 141,
+        attr: { hp: 15, atk: 135, def: 0, money: 5 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 153,
+        attr: { hp: 500, atk: 185, def: 65, money: 15 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 163,
+        attr: { hp: 380, atk: 155, def: 55, money: 6 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 172,
+        attr: { hp: 460, atk: 170, def: 60, money: 17 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 145,
+        attr: { hp: 420, atk: 165, def: 55, money: 16 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 173,
+        attr: { hp: 300, atk: 175, def: 55, money: 12 }
+    });
+    await callBuiltIn(env, 'setEnemy', {
+        enemy: 198,
+        attr: { name: '多特技测试怪', hp: 500, atk: 165, def: 60, money: 20 },
+        special: {
+            add: [
+                [1, null],
+                [2, null],
+                [4, 2],
+                [5, 50],
+                [6, 20],
+                [7, 2],
+                [9, { vampire: 20, add: false }],
+                [10, 15],
+                [11, 0.2],
+                [12, null],
+                [15, null],
+                [17, null],
+                [19, { atkValue: 1, defValue: 1 }],
+                [20, 30],
+                [21, null],
+                [27, null]
+            ]
+        }
     });
     await callBuiltIn(env, 'tip', {
         text: '战斗与显伤测试场就绪！按 X 查看怪物手册，或对话左下巫师切换测试开关。'
