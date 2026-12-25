@@ -449,6 +449,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
                 this.advanceAnimateFrame(entity, this.lastTimestamp);
             }
             await entity.mover.lineTo(tx, ty, time);
+            entity.moving = false;
             entity.nextDirection = entity.direction;
         });
     }
@@ -492,13 +493,13 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             entity.animating = false;
             entity.animateFrame = 0;
             await entity.mover.moveRelative(fn, time);
+            entity.moving = false;
         });
     }
 
     startMove(): void {
         const heroEntity = this.getHeroEntity();
         if (!heroEntity) return;
-        heroEntity.moving = true;
         heroEntity.lastAnimateTime = this.lastTimestamp;
     }
 

@@ -583,7 +583,7 @@ async function handleEventsHeroNpc(
     });
 }
 
-/** replaceBlock 与 bg 图层显隐通行测试（sampleTestEvents: 8,5） */
+/** replaceBlock 与 bg 图层视觉显隐测试（sampleTestEvents: 8,5） */
 async function handleEventsMapLayerNpc(
     _param: Record<string, any>,
     env: IBlockEventEnv
@@ -592,7 +592,7 @@ async function handleEventsMapLayerNpc(
     const bgHidden = state.flags.getFieldValueDefaults('testBgHidden', false);
     await callBuiltIn(env, 'choices', {
         title: '图块替换与图层显隐测试',
-        text: `当前 bg 层(8..10,7) 蓝墙状态：${bgHidden ? '已隐藏（可通行）' : '显示中（阻挡通行）'}`,
+        text: `当前 bg 层(8..10,7) 蓝墙状态：${bgHidden ? '已隐藏' : '显示中'}（bg 层仅影响视觉展示，不影响通行）`,
         flagKey: 'testChoice',
         choices: [
             ['replaceToGem', '黄墙全换红宝石'],

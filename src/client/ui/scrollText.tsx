@@ -56,7 +56,7 @@ export const ScrollTextModal = defineComponent<IScrollTextModalProps>(props => {
     key.implement('@common/confirm', finish).implement('@common/exit', finish);
 
     return () => (
-        <container loc={FULL_LOC} cursor="pointer" onClick={finish} nocache>
+        <container loc={FULL_LOC} onClick={finish} nocache>
             <ScrollText
                 loc={loc}
                 width={width}

@@ -366,9 +366,10 @@ export interface IObjectMover<T extends IObjectMovable> extends IHookable<
 
     /**
      * 开始执行当前计划队列
-     * @returns 若当前已在移动，则返回 `null`
+     * @param nested 是否允许在已有外层移动流程挂起时启动嵌套子移动（供事件指令调用），默认 false
+     * @returns 若当前已在移动且未启用 `nested`，则返回 `null`
      */
-    start(): Readonly<IMoverController> | null;
+    start(nested?: boolean): Readonly<IMoverController> | null;
 }
 
 //#endregion
@@ -395,8 +396,8 @@ export abstract class ObjectMover<T extends IObjectMovable>
     /** 当前移动速度，单位毫秒 */
     currentSpeed: number = 100;
 
-    /** 是否调用了 `IMoverController.stop` 接口 */
-    private shouldStop: boolean = false;
+    /** 当前活跃的移动流程嵌套层数（支持事件中嵌套触发子移动） */
+    private activeMoveCount: number = 0;
 
     readonly faceHandler: IFaceHandler<FaceDirection>;
 
@@ -649,10 +650,13 @@ export abstract class ObjectMover<T extends IObjectMovable>
     /**
      * 开始移动流程
      * @param queue 移动队列
+     * @param controller 当前批次移动控制器
+     * @param isStopped 判断当前批次是否已请求停止
      */
     private async moveProgress(
         queue: Readonly<ObjectMoveStep>[],
-        controller: Readonly<IMoverController>
+        controller: Readonly<IMoverController>,
+        isStopped: () => boolean
     ) {
         // 移动开始
         await this.onMoveStart(this.tile, controller);
@@ -665,7 +669,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         // 移动流程
         while (queue.length > 0) {
             const step = queue.shift();
-            if (!step || !this.moving || this.shouldStop) break;
+            if (!step || !this.moving || isStopped()) break;
             this.prepareStep(step);
             const code = await this.onStepStart(step, this.tile, controller);
             const stepStartHooks = this.forEachHook(hook =>
@@ -683,7 +687,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
                 hook.onStepEnd?.(code, step, this.tile, this)
             );
             await Promise.all(stepEndHooks);
-            if (!this.moving || this.shouldStop) break;
+            if (!this.moving || isStopped()) break;
             if (queue.length === 0) {
                 const beforeEndHooks = this.forEachHook(hook =>
                     hook.onBeforeMoveEnd?.(this.tile, this, controller)
@@ -700,12 +704,12 @@ export abstract class ObjectMover<T extends IObjectMovable>
         await Promise.all(moveEndHooks);
     }
 
-    start(): IMoverController | null {
-        if (this.moving) return null;
+    start(nested: boolean = false): IMoverController | null {
+        if (!nested && this.moving) return null;
 
         const queue = this.moveQueue.slice();
         this.clear();
-        this.shouldStop = false;
+        let stopped = false;
 
         this.moveDirection = FaceDirection.Unknown;
 
@@ -715,13 +719,13 @@ export abstract class ObjectMover<T extends IObjectMovable>
             done: false,
             onEnd: promise,
             push: (...steps: ObjectMoveStep[]) => {
-                if (!this.moving || this.shouldStop || controller.done) {
+                if (!this.moving || stopped || controller.done) {
                     return;
                 }
                 queue.push(...steps);
             },
             insert: (...steps: ObjectMoveStep[]) => {
-                if (!this.moving || this.shouldStop || controller.done) {
+                if (!this.moving || stopped || controller.done) {
                     return;
                 }
                 queue.unshift(...steps);
@@ -730,15 +734,17 @@ export abstract class ObjectMover<T extends IObjectMovable>
                 queue.length = 0;
             },
             stop: () => {
-                this.shouldStop = true;
+                stopped = true;
                 return controller.onEnd;
             }
         };
 
+        this.activeMoveCount++;
         this.moving = true;
-        const moving = this.moveProgress(queue, controller);
+        const moving = this.moveProgress(queue, controller, () => stopped);
         moving.finally(() => {
-            this.moving = false;
+            this.activeMoveCount = Math.max(0, this.activeMoveCount - 1);
+            this.moving = this.activeMoveCount > 0;
             controller.done = true;
             resolve();
         });

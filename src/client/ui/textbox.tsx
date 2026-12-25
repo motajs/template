@@ -192,14 +192,7 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
         props.onDispose?.();
     });
 
-    return () => (
-        <container
-            loc={FULL_LOC}
-            cursor="pointer"
-            onClick={handleConfirm}
-            nocache
-        />
-    );
+    return () => <container loc={FULL_LOC} onClick={handleConfirm} nocache />;
 }, textboxMaskProps);
 
 /** 模态文本框输入拦截遮罩 UI */

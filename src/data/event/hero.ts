@@ -28,9 +28,8 @@ export class EventMoveHero implements BuiltInFunction<
 
     func(param: IMoveHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
-        if (mover.moving) return;
-
         const prevIgnore = mover.getConfig().ignoreTerrain;
+        const prevSpeed = mover.currentSpeed;
         const ignoreTerrain = param.ignoreTerrain ?? true;
         mover.config({ ignoreTerrain });
         env.state.replaySystem.disable();
@@ -38,7 +37,11 @@ export class EventMoveHero implements BuiltInFunction<
             mover.speed(param.time);
         }
         mover.push([...param.steps]);
-        const controller = mover.start();
+        if (!isNil(param.time)) {
+            mover.speed(prevSpeed);
+        }
+        // 允许在 OnTouch / OnEnter / OnLeave 等移动回调触发的事件内嵌套执行脚本移动
+        const controller = mover.start(true);
         if (!controller) {
             mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
@@ -62,11 +65,9 @@ export class EventStepHero implements BuiltInFunction<
 
     func(param: IStepHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
-        if (mover.moving) return;
-
         env.state.replaySystem.disable();
         mover.forward(1);
-        const controller = mover.start();
+        const controller = mover.start(true);
         if (!controller) {
             env.state.replaySystem.revert();
             return;
@@ -88,9 +89,8 @@ export class EventJumpHero implements BuiltInFunction<
 
     func(param: IJumpHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
-        if (mover.moving) return;
-
         const prevIgnore = mover.getConfig().ignoreTerrain;
+        const prevSpeed = mover.currentSpeed;
         const ignoreTerrain = param.ignoreTerrain ?? true;
         mover.config({ ignoreTerrain });
         env.state.replaySystem.disable();
@@ -98,7 +98,10 @@ export class EventJumpHero implements BuiltInFunction<
             mover.speed(param.time);
         }
         mover.jump(param.x, param.y, param.rel ?? false);
-        const controller = mover.start();
+        if (!isNil(param.time)) {
+            mover.speed(prevSpeed);
+        }
+        const controller = mover.start(true);
         if (!controller) {
             mover.config({ ignoreTerrain: prevIgnore });
             env.state.replaySystem.revert();
