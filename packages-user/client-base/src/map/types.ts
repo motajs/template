@@ -1040,6 +1040,17 @@ export interface IMapVertexArray {
     readonly dynamicCount: number;
 }
 
+/**
+ * 静态图块视觉不透明度覆盖解析器（仅影响渲染，不修改图层数据）：
+ * 返回 `number` 时以该值替代默认不透明度，返回 `null` 或 `undefined` 时保持默认。
+ */
+export type StaticAlphaResolver = (
+    layer: IMapLayer,
+    x: number,
+    y: number,
+    baseAlpha: number
+) => number | null | undefined;
+
 export interface IMapVertexStatus {
     /**
      * 设置图块的不透明度
@@ -1049,6 +1060,12 @@ export interface IMapVertexStatus {
      * @param alpha 目标不透明度
      */
     setStaticAlpha(layer: IMapLayer, x: number, y: number, alpha: number): void;
+
+    /**
+     * 注册或清除静态图块视觉不透明度覆盖解析器（用于前景自动虚化等纯视觉效果在分块重建后保持一致）
+     * @param resolver 解析器函数，传 `null` 清除
+     */
+    setStaticAlphaResolver(resolver: StaticAlphaResolver | null): void;
 
     /**
      * 设置图块显示第几帧

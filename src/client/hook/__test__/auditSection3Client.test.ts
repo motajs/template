@@ -81,7 +81,7 @@ import {
 import { EventSetHeroOpacity } from '../../event/hero';
 import { ScreenEffectController } from '../../effect/screen';
 import { ClientFgBlurHooks, ClientFloorChangeHooks } from '../floor';
-import { FG_BLUR_ALPHA } from '../../config';
+import { FG_BLUR_ALPHA, FG_EVENT_BLUR_ALPHA } from '../../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../../constant';
 
 function createFakeExcitation() {
@@ -378,8 +378,8 @@ describe('Section 3 Audit — Client Features', () => {
         expect(done).toBe(true);
     });
 
-    // 验证前景层虚化（blurFg）对当前格与上方格降低不透明度，离开时还原并保留半透明图块 0.999 通道
-    it('dims fg tiles under/above hero, restores translucent tiles cleanly, and reacts to blurFg flag', () => {
+    // 验证前景层虚化（blurFg）同时支持事件层有效图块虚化(0.6)与勇士下方虚化(0.35)，移除/离开/关开关后自动还原并保留半透明图块 0.999 通道
+    it('dims fg tiles for event-layer blocks (0.6) and hero overlap (0.35), restoring cleanly on removal/leave/flag toggle', () => {
         const state = createMinimalCoreState();
         state.tileStore.addTile({
             num: 37,
@@ -401,6 +401,26 @@ describe('Section 3 Audit — Client Features', () => {
             translucence: true,
             faceIds: []
         });
+        state.tileStore.addTile({
+            num: 71,
+            id: 'redGem',
+            type: TileType.Item,
+            pass: { onlyEvents: true, inPass: 15, outPass: 15 },
+            eventPass: true,
+            events: {},
+            translucence: false,
+            faceIds: []
+        });
+        state.tileStore.addTile({
+            num: 80,
+            id: 'decoAutotile',
+            type: TileType.Autotile,
+            pass: { onlyEvents: true, inPass: 15, outPass: 15 },
+            eventPass: true,
+            events: {},
+            translucence: false,
+            faceIds: []
+        });
         const map = state.maps.fromRaw({
             floorId: 'F_FG',
             title: '前景测试',
@@ -408,9 +428,12 @@ describe('Section 3 Audit — Client Features', () => {
             ratio: 1,
             defaultGround: 'ground',
             map: {
-                0: new Array(25).fill(0),
+                0: [
+                    0, 0, 0, 0, 0, 0, 0, 0, 71, 80, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0
+                ],
                 1: [
-                    0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0, 0, 37, 37, 37, 0, 0, 11, 0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0
                 ]
             },
@@ -431,9 +454,10 @@ describe('Section 3 Audit — Client Features', () => {
                 alphaMap.set(`${x},${y}`, alpha);
             }
         );
+        const setStaticAlphaResolver = vi.fn();
         const client = Object.assign(state, {
             mainMapRenderer: {
-                vertex: { setStaticAlpha }
+                vertex: { setStaticAlpha, setStaticAlphaResolver }
             }
         }) as unknown as IClientCore;
 
@@ -441,6 +465,23 @@ describe('Section 3 Audit — Client Features', () => {
         state.hero.location.setFloor(map, true);
         const hooks = new ClientFgBlurHooks(client);
         hooks.init();
+
+        // 事件层 (3,1) 有红宝石 -> 前景自动虚化为 0.6；(4,1) 为无事件自动元件 -> 不虚化
+        expect(setStaticAlphaResolver).toHaveBeenCalledTimes(1);
+        expect(alphaMap.get('3,1')).toBeCloseTo(FG_EVENT_BLUR_ALPHA, 5);
+        expect(alphaMap.has('4,1')).toBe(false);
+
+        // 勇士走到 (3,2) 使上方 (3,1) 同时满足事件层与勇士下方虚化，取更低不透明度 0.35
+        state.hero.location.setPos(3, 2);
+        expect(alphaMap.get('3,1')).toBeCloseTo(FG_BLUR_ALPHA, 5);
+
+        // 勇士离开到 (0,0)，红宝石仍在 (3,1)，前景回退到事件层虚化 0.6
+        state.hero.location.setPos(0, 0);
+        expect(alphaMap.get('3,1')).toBeCloseTo(FG_EVENT_BLUR_ALPHA, 5);
+
+        // 拾取/移除 (3,1) 红宝石后，前景立刻恢复不透明 1
+        map.eventLayer!.removeBlock(3, 1);
+        expect(alphaMap.get('3,1')).toBe(1);
 
         // 移动到 (2,2) 后，(2,2) 的半透明 light 与 (2,1) 的不透明 whiteWall 均虚化为 FG_BLUR_ALPHA
         state.hero.location.setPos(2, 2);
@@ -460,5 +501,6 @@ describe('Section 3 Audit — Client Features', () => {
         expect(alphaMap.get('2,2')).toBeCloseTo(0.999, 5);
 
         hooks.destroy();
+        expect(setStaticAlphaResolver).toHaveBeenLastCalledWith(null);
     });
 });

@@ -16,7 +16,8 @@ import {
     MapTileAlign,
     MapTileBehavior,
     MapTileSizeTestMode,
-    IMapVertexConfig
+    IMapVertexConfig,
+    StaticAlphaResolver
 } from './types';
 import { logger, PrivateBooleanDirtyTracker } from '@motajs/common';
 import { BlockSplitter } from './chunk';
@@ -127,6 +128,8 @@ export class MapVertexGenerator
         IMapLayer,
         Map<number, IOverlayBlock>
     > = new Map();
+    /** 纯视觉层静态图块不透明度覆盖解析器 */
+    private staticAlphaResolver: StaticAlphaResolver | null = null;
     /** 覆盖层条目的成员或排序键是否变化，为真时需要重新排序 */
     private overlayOrderDirty: boolean = false;
     /** 覆盖层实例数据是否失效，为真时需要重新组装 */
@@ -1151,7 +1154,14 @@ export class MapVertexGenerator
                     };
                     this.updateVertexArray(array, vertex, index, num, false);
                     if (num > 0) {
-                        const alpha = layer.getBlockAlpha(mapX, mapY);
+                        const baseAlpha = layer.getBlockAlpha(mapX, mapY);
+                        const resolved = this.staticAlphaResolver?.(
+                            layer,
+                            mapX,
+                            mapY,
+                            baseAlpha
+                        );
+                        const alpha = resolved ?? baseAlpha;
                         if (alpha < 1) {
                             this.setStaticAlpha(layer, mapX, mapY, alpha);
                         } else if (
@@ -1322,6 +1332,10 @@ export class MapVertexGenerator
         if (!index) return;
         index.array[index.index * INSTANCED_COUNT + 9] = alpha;
         index.block.data.markRenderDirty();
+    }
+
+    setStaticAlphaResolver(resolver: StaticAlphaResolver | null): void {
+        this.staticAlphaResolver = resolver;
     }
 
     setStaticAlpha(

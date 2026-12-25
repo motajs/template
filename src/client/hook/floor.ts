@@ -10,9 +10,10 @@ import {
     IMapLayerHookController
 } from '@user/data-base';
 import { IClientCore } from '@user/client-modules';
+import { TileType } from '@user/data-common';
 import { consumeNextFloorTransitionTime } from '@/data/hero/floor';
 import { getMapAttachedData } from '@/data/map';
-import { FG_BLUR_ALPHA } from '../config';
+import { FG_BLUR_ALPHA, FG_EVENT_BLUR_ALPHA } from '../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
 import { SETTING_FLOOR_CHANGE_TIME } from '../misc';
@@ -213,12 +214,16 @@ export class ClientFloorChangeHooks
 }
 
 /**
- * 前景自动虚化钩子（`blurFg`）：勇士进入 `fg` / `fg2` 前景图块覆盖区域时仅在视觉层降低不透明度，
- * 离开后自动还原，不修改可存档的图层数据状态
+ * 前景自动虚化钩子（`blurFg`）：
+ * 1. 当事件层 `(x, y)` 存在非空图块（自动元件/Tileset 仅在存在事件时触发）或点事件时，同坐标 `fg`/`fg2` 前景虚化为 `FG_EVENT_BLUR_ALPHA`；
+ * 2. 当勇士进入 `fg`/`fg2` 前景覆盖格 `(x, y)` 或紧邻下方格 `(x, y + 1)` 时，对应前景虚化为更低的 `FG_BLUR_ALPHA`；
+ * 仅在渲染视觉层调整不透明度，不修改可存档的图层数据状态，离开/移除或关闭 `blurFg` 后自动还原。
  */
 export class ClientFgBlurHooks {
-    /** 当前已被临时虚化的前景格记录（layer -> 扁平索引集合） */
-    private readonly dimmed: Map<IMapLayer, Set<number>> = new Map();
+    /** 当前已被临时虚化的前景格记录（layer -> (扁平索引 -> 已应用的视觉不透明度)） */
+    private readonly dimmed: Map<IMapLayer, Map<number, number>> = new Map();
+    /** 当前楼层绑定的图层钩子句柄列表 */
+    private readonly layerHooks: IMapLayerHookController[] = [];
     /** `blurFg` 标志字段钩子句柄 */
     private blurFgFieldHook: IHookController<
         IFlagCommonFieldHooks<unknown>
@@ -239,7 +244,119 @@ export class ClientFgBlurHooks {
         });
     }
 
+    private unloadLayerHooks(): void {
+        for (const hook of this.layerHooks) {
+            hook.unload();
+        }
+        this.layerHooks.length = 0;
+    }
+
+    private bindMapLayers(map: IGameMap | null): void {
+        this.unloadLayerHooks();
+        if (!map) return;
+
+        const onLayerChange = () => {
+            this.refresh();
+        };
+        const eventLayer = map.eventLayer;
+        if (eventLayer) {
+            this.layerHooks.push(
+                eventLayer.addHook({
+                    onUpdateBlock: onLayerChange,
+                    onUpdateArea: onLayerChange,
+                    onResize: onLayerChange
+                })
+            );
+        }
+        for (const layer of map.layerList) {
+            if (layer.alias !== 'fg' && layer.alias !== 'fg2') continue;
+            this.layerHooks.push(
+                layer.addHook({
+                    onUpdateBlock: onLayerChange,
+                    onUpdateArea: onLayerChange,
+                    onResize: onLayerChange
+                })
+            );
+        }
+    }
+
+    /**
+     * 判断事件层指定格是否应触发同坐标前景虚化（与旧版 `_drawBlockInfo_shouldBlurFg` 一致）
+     */
+    private shouldBlurByEventLayer(
+        eventLayer: IMapLayer,
+        x: number,
+        y: number
+    ): boolean {
+        if (!eventLayer.inMap(x, y)) return false;
+        const num = eventLayer.getBlock(x, y);
+        const pointEvents = eventLayer.getPointEvent(x, y);
+        const hasPointEvent = Boolean(pointEvents && pointEvents.size > 0);
+        if (num <= 0) {
+            return hasPointEvent;
+        }
+        const raw = this.state.tileStore.getData(num);
+        if (!raw) return true;
+        if (raw.type === TileType.Autotile || raw.type === TileType.Tileset) {
+            if (hasPointEvent) return true;
+            return Object.keys(raw.events).length > 0;
+        }
+        return true;
+    }
+
+    /**
+     * 计算指定前景格当前应呈现的视觉虚化不透明度；无需虚化时返回 `null`
+     */
+    private resolveVisualAlpha(
+        layer: IMapLayer,
+        x: number,
+        y: number,
+        baseAlpha: number
+    ): number | null {
+        if (layer.alias !== 'fg' && layer.alias !== 'fg2') return null;
+        if (baseAlpha < 1) return null;
+        if (!this.state.flags.getFieldValueDefaults('blurFg', true)) {
+            return null;
+        }
+
+        const loc = this.state.hero.location;
+        const map = loc.map;
+        if (!map || layer.map !== map) return null;
+
+        let alpha: number | null = null;
+        if (x === loc.x && (y === loc.y || y === loc.y - 1)) {
+            alpha = FG_BLUR_ALPHA;
+        }
+        const eventLayer = map.eventLayer;
+        if (eventLayer && this.shouldBlurByEventLayer(eventLayer, x, y)) {
+            alpha =
+                alpha === null
+                    ? FG_EVENT_BLUR_ALPHA
+                    : Math.min(alpha, FG_EVENT_BLUR_ALPHA);
+        }
+        return alpha;
+    }
+
+    /**
+     * 将指定格恢复为图层自身不透明度（半透明图块保留 0.999 通道）
+     */
+    private restoreCell(layer: IMapLayer, x: number, y: number): void {
+        const vertex = this.state.mainMapRenderer.vertex;
+        const savedAlpha = layer.getBlockAlpha(x, y);
+        const num = layer.getBlock(x, y);
+        const isTranslucent =
+            num > 0 && Boolean(this.state.tileStore.getData(num)?.translucence);
+        const restoreAlpha =
+            savedAlpha >= 1 && isTranslucent ? 0.999 : savedAlpha;
+        vertex.setStaticAlpha(layer, x, y, restoreAlpha);
+    }
+
     init(): void {
+        const vertex = this.state.mainMapRenderer.vertex;
+        vertex.setStaticAlphaResolver?.((layer, x, y, baseAlpha) =>
+            this.resolveVisualAlpha(layer, x, y, baseAlpha)
+        );
+
         const moverHook = this.state.hero.location.mover.addHook({
             onStepEnd: async () => {
                 this.refresh();
@@ -252,8 +369,9 @@ export class ClientFgBlurHooks {
             onSetPos: () => {
                 this.refresh();
             },
-            onSetFloor: () => {
+            onSetFloor: map => {
                 this.dimmed.clear();
+                this.bindMapLayers(map);
                 this.refresh();
             }
         });
@@ -279,10 +397,13 @@ export class ClientFgBlurHooks {
                 this.refresh();
             }
         });
+        this.bindMapLayers(this.state.hero.location.map);
         this.cleanups.push(
+            () => vertex.setStaticAlphaResolver?.(null),
             () => moverHook.unload(),
             () => floorHook.unload(),
             () => flagHook.unload(),
+            () => this.unloadLayerHooks(),
             () => {
                 this.blurFgFieldHook?.unload();
                 this.blurFgFieldHook = null;
@@ -292,56 +413,87 @@ export class ClientFgBlurHooks {
     }
 
     /**
-     * 恢复此前虚化的前景格不透明度
+     * 恢复此前虚化的全部前景格不透明度
      */
     private restoreAll(): void {
-        const vertex = this.state.mainMapRenderer.vertex;
-        for (const [layer, indices] of this.dimmed) {
-            for (const idx of indices) {
+        for (const [layer, cellMap] of this.dimmed) {
+            for (const idx of cellMap.keys()) {
                 const x = idx % layer.width;
                 const y = Math.floor(idx / layer.width);
-                const savedAlpha = layer.getBlockAlpha(x, y);
-                const num = layer.getBlock(x, y);
-                const isTranslucent =
-                    num > 0 &&
-                    Boolean(this.state.tileStore.getData(num)?.translucence);
-                const restoreAlpha =
-                    savedAlpha >= 1 && isTranslucent ? 0.999 : savedAlpha;
-                vertex.setStaticAlpha(layer, x, y, restoreAlpha);
+                this.restoreCell(layer, x, y);
             }
         }
         this.dimmed.clear();
     }
 
     /**
-     * 按当前勇士位置与 `blurFg` 标志刷新前景虚化状态
+     * 按当前楼层事件层对象、勇士位置与 `blurFg` 标志增量刷新前景虚化状态
      */
     refresh(): void {
-        this.restoreAll();
-        if (!this.state.flags.getFieldValueDefaults('blurFg', true)) return;
+        if (!this.state.flags.getFieldValueDefaults('blurFg', true)) {
+            this.restoreAll();
+            return;
+        }
         const loc = this.state.hero.location;
         const map = loc.map;
-        if (!map) return;
+        if (!map) {
+            this.restoreAll();
+            return;
+        }
 
         const vertex = this.state.mainMapRenderer.vertex;
-        const targets: readonly [number, number][] = [
-            [loc.x, loc.y],
-            [loc.x, loc.y - 1]
-        ];
+        const nextDimmed: Map<IMapLayer, Map<number, number>> = new Map();
+
         for (const layer of map.layerList) {
             if (layer.alias !== 'fg' && layer.alias !== 'fg2') continue;
-            for (const [tx, ty] of targets) {
-                if (!layer.inMap(tx, ty)) continue;
-                if (layer.getBlock(tx, ty) <= 0) continue;
-                if (layer.getBlockAlpha(tx, ty) < 1) continue;
-                vertex.setStaticAlpha(layer, tx, ty, FG_BLUR_ALPHA);
-                let set = this.dimmed.get(layer);
-                if (!set) {
-                    set = new Set();
-                    this.dimmed.set(layer, set);
+            const data = layer.getMapRef().array;
+            const width = layer.width;
+            for (let idx = 0; idx < data.length; idx++) {
+                if (data[idx] <= 0) continue;
+                const x = idx % width;
+                const y = Math.floor(idx / width);
+                const baseAlpha = layer.getBlockAlpha(x, y);
+                const targetAlpha = this.resolveVisualAlpha(
+                    layer,
+                    x,
+                    y,
+                    baseAlpha
+                );
+                if (targetAlpha === null) continue;
+                let cellMap = nextDimmed.get(layer);
+                if (!cellMap) {
+                    cellMap = new Map();
+                    nextDimmed.set(layer, cellMap);
                 }
-                set.add(ty * layer.width + tx);
+                cellMap.set(idx, targetAlpha);
             }
+        }
+
+        // 还原不再需要虚化的前景格
+        for (const [layer, prevMap] of this.dimmed) {
+            const nextMap = nextDimmed.get(layer);
+            for (const idx of prevMap.keys()) {
+                if (nextMap?.has(idx)) continue;
+                const x = idx % layer.width;
+                const y = Math.floor(idx / layer.width);
+                this.restoreCell(layer, x, y);
+            }
+        }
+
+        // 仅对新增或目标不透明度变化的前景格写入视觉不透明度
+        for (const [layer, nextMap] of nextDimmed) {
+            const prevMap = this.dimmed.get(layer);
+            for (const [idx, alpha] of nextMap) {
+                if (prevMap?.get(idx) === alpha) continue;
+                const x = idx % layer.width;
+                const y = Math.floor(idx / layer.width);
+                vertex.setStaticAlpha(layer, x, y, alpha);
+            }
+        }
+
+        this.dimmed.clear();
+        for (const [layer, nextMap] of nextDimmed) {
+            this.dimmed.set(layer, nextMap);
         }
     }
 

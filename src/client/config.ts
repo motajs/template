@@ -229,5 +229,7 @@ export const DEFAULT_MAP_DAMAGE_COLOR_CONFIG: IMapDamageColorConfig = {
 
 /** 勇士走入前景图块下方时的自动虚化不透明度 */
 export const FG_BLUR_ALPHA = 0.35;
+/** 事件层存在有效图块或事件时，同坐标前景图块的自动虚化不透明度（对齐旧版 `blurFg`） */
+export const FG_EVENT_BLUR_ALPHA = 0.6;
 
 //#endregion
