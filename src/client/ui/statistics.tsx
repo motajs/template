@@ -1,15 +1,17 @@
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
-import { ElementLocator, Font } from '@motajs/render';
+import { ElementLocator, Font, IWheelEvent } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
-import { defineComponent, markRaw } from 'vue';
+import { computed, defineComponent, markRaw, ref } from 'vue';
 import {
     IGameUIPropsBase,
     ListPage,
+    ListSelector,
     Scroll,
     TextContent,
     TextContentTyper,
     useKey
 } from '@user/client-base';
+import { clamp } from 'lodash-es';
 import {
     IHeroAttr,
     IItemRawData,
@@ -29,21 +31,26 @@ import {
 import { waitbox } from './waitBox';
 
 /** 左侧分组栏宽度 */
-const GROUP_WIDTH = 140;
+const GROUP_WIDTH = 108;
 /** 左侧分组栏占整个界面的宽度比例 */
 const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
 /** 左侧分组行高 */
-const GROUP_LINE_HEIGHT = 24;
-/** 右侧内容区宽度 */
-const CONTENT_WIDTH = MAIN_WIDTH - GROUP_WIDTH - 24;
+const GROUP_LINE_HEIGHT = 28;
+/** 右侧内容区总宽度 */
+const PANEL_WIDTH = MAIN_WIDTH - GROUP_WIDTH;
+/** 右侧内容区文本宽度 */
+const CONTENT_WIDTH = PANEL_WIDTH - 24;
 /** 右侧内容区高度 */
-const CONTENT_HEIGHT = MAIN_HEIGHT - 16;
+const CONTENT_HEIGHT = MAIN_HEIGHT - 24;
 /** 右侧内容文本定位 */
-const CONTENT_LOC: ElementLocator = [8, 8, CONTENT_WIDTH, CONTENT_HEIGHT];
+const CONTENT_LOC: ElementLocator = [12, 12, CONTENT_WIDTH, CONTENT_HEIGHT];
+/** 楼层页左侧楼层列表宽度 */
+const FLOOR_LIST_WIDTH = 148;
+/** 楼层页右侧单层详情横坐标与宽度 */
+const FLOOR_DETAIL_X = FLOOR_LIST_WIDTH + 14;
+const FLOOR_DETAIL_WIDTH = PANEL_WIDTH - FLOOR_LIST_WIDTH - 24;
 /** 文本行间距 */
 const CONTENT_LINE_HEIGHT = 9;
-/** 关闭按钮定位 */
-const CLOSE_LOC: ElementLocator = [10, MAIN_HEIGHT - 10];
 
 export interface StatisticsDataOneFloor {
     enemyCount: number;
@@ -128,11 +135,15 @@ export const Statistics = defineComponent<StatisticsProps>(props => {
             close
             onClose={close}
             lineHeight={GROUP_LINE_HEIGHT}
-            closeLoc={CLOSE_LOC}
         >
             {{
                 total: () => <TotalStatistics data={props.data} />,
-                floor: () => <FloorStatistics data={props.data} />,
+                floor: () => (
+                    <FloorStatistics
+                        data={props.data}
+                        initialFloorId={props.state.hero.location.floorId}
+                    />
+                ),
                 enemy: () => <EnemyStatistics data={props.data} />,
                 potion: () => <PotionStatistics data={props.data} />
             }}
@@ -173,33 +184,114 @@ const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
     };
 }, statisticsPanelProps);
 
+interface FloorStatisticsPanelProps extends StatisticsPanelProps {
+    readonly initialFloorId?: string;
+}
+
+const floorStatisticsProps = {
+    props: ['data', 'initialFloorId']
+} satisfies SetupComponentOptions<FloorStatisticsPanelProps>;
+
 const rowFont = Font.defaults({ size: 13 });
+const floorTitleFont = Font.defaults({ size: 15, weight: 700 });
 const ROW_HEIGHT = 24;
 
-const FloorStatistics = defineComponent<StatisticsPanelProps>(props => {
-    return () => {
-        const rows = [...props.data.floors.entries()];
-        return (
-            <Scroll loc={CONTENT_LOC}>
-                {rows.map(([floorId, one], i) => {
-                    const title =
-                        props.data.floorTitles.get(floorId) ?? floorId;
-                    const y = i * ROW_HEIGHT + ROW_HEIGHT / 2;
-                    const summary = `${title}：怪 ${one.enemyCount} | 瓶 ${one.potionCount}(+${one.potionValue}) | 宝 ${one.gemCount}(+${one.atkValue}/${one.defValue}/${one.mdefValue}) | 钥 ${one.yellowKeyCount}/${one.blueKeyCount}/${one.redKeyCount} | 门 ${one.doorCount}`;
-                    return (
-                        <text
-                            text={summary}
-                            loc={[4, y]}
-                            anc={[0, 0.5]}
-                            font={rowFont}
-                            fillStyle="#eeeeee"
-                        />
-                    );
-                })}
-            </Scroll>
-        );
+const FloorStatistics = defineComponent<FloorStatisticsPanelProps>(props => {
+    const typer = markRaw(
+        new TextContentTyper({ lineHeight: CONTENT_LINE_HEIGHT })
+    );
+    const floorItems = computed<[string, string][]>(() =>
+        [...props.data.floors.keys()].map(id => [
+            id,
+            props.data.floorTitles.get(id) ?? id
+        ])
+    );
+
+    const resolveInitialFloor = (): string => {
+        if (
+            props.initialFloorId &&
+            props.data.floors.has(props.initialFloorId)
+        ) {
+            return props.initialFloorId;
+        }
+        return floorItems.value[0]?.[0] ?? '';
     };
-}, statisticsPanelProps);
+    const selectedFloor = ref<string>(resolveInitialFloor());
+
+    const stepFloor = (delta: number): void => {
+        const list = floorItems.value;
+        if (list.length === 0) return;
+        const curr = list.findIndex(([id]) => id === selectedFloor.value);
+        const base = curr < 0 ? 0 : curr;
+        const next = clamp(base + delta, 0, list.length - 1);
+        selectedFloor.value = list[next][0];
+    };
+
+    const onFloorWheel = (ev: IWheelEvent): void => {
+        stepFloor(-Math.sign(ev.wheelY));
+    };
+
+    const floorTitle = computed(() => {
+        const id = selectedFloor.value;
+        return props.data.floorTitles.get(id) ?? id;
+    });
+
+    const floorSummaryText = computed(() => {
+        const one = props.data.floors.get(selectedFloor.value);
+        if (!one) return '当前没有可查看的楼层数据。';
+        const lines = [
+            `本层共有怪物 ${one.enemyCount} 个。`,
+            `共有血瓶 ${one.potionCount} 个，共加生命值 ${one.potionValue} 点。`,
+            `共有宝石 ${one.gemCount} 个（红 ${one.atkGemCount} / 蓝 ${one.defGemCount} / 绿 ${one.mdefGemCount}），共加攻击 ${one.atkValue}、防御 ${one.defValue}、魔防 ${one.mdefValue}。`,
+            `共有黄钥匙 ${one.yellowKeyCount} 把、蓝钥匙 ${one.blueKeyCount} 把、红钥匙 ${one.redKeyCount} 把、绿钥匙 ${one.greenKeyCount} 把。`,
+            `共有门 ${one.doorCount} 扇，装备 ${one.equipCount} 件。`
+        ];
+        return lines.join('\n');
+    });
+
+    return () => (
+        <container loc={[0, 0, PANEL_WIDTH, MAIN_HEIGHT]} nocache>
+            <container
+                loc={[0, 0, FLOOR_LIST_WIDTH, MAIN_HEIGHT]}
+                nocache
+                onWheel={onFloorWheel}
+            >
+                <ListSelector
+                    loc={[4, 12, FLOOR_LIST_WIDTH - 12, MAIN_HEIGHT - 24]}
+                    list={floorItems.value}
+                    v-model:now={selectedFloor.value}
+                    alignRight
+                    reverse
+                />
+            </container>
+            <g-line
+                line={[FLOOR_LIST_WIDTH, 8, FLOOR_LIST_WIDTH, MAIN_HEIGHT - 8]}
+                strokeStyle="rgba(255, 255, 255, 0.18)"
+                lineWidth={1}
+                noevent
+            />
+            <text
+                text={floorTitle.value}
+                loc={[FLOOR_DETAIL_X, 24]}
+                anc={[0, 0.5]}
+                font={floorTitleFont}
+                fillStyle="gold"
+                noevent
+            />
+            <TextContent
+                text={floorSummaryText.value}
+                width={FLOOR_DETAIL_WIDTH}
+                loc={[
+                    FLOOR_DETAIL_X,
+                    44,
+                    FLOOR_DETAIL_WIDTH,
+                    CONTENT_HEIGHT - 36
+                ]}
+                typer={typer}
+            />
+        </container>
+    );
+}, floorStatisticsProps);
 
 const EnemyStatistics = defineComponent<StatisticsPanelProps>(props => {
     return () => {

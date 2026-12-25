@@ -69,8 +69,8 @@ const MENU_ANC: ElementAnchor = [0.5, 0.5];
 const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 /** 确认框的锚点 */
 const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
-/** 虚拟键盘面板的位置与尺寸 */
-const VIRTUAL_KEY_LOC: ElementLocator = [12, HALF_HEIGHT, MAIN_WIDTH - 24, 140];
+/** 虚拟键盘面板的位置与尺寸（按主键盘区 2.36:1 比例预留标题栏与充裕按键面积） */
+const VIRTUAL_KEY_LOC: ElementLocator = [8, HALF_HEIGHT, MAIN_WIDTH - 16, 290];
 /** 虚拟键盘面板的锚点 */
 const VIRTUAL_KEY_ANC: ElementAnchor = [0, 0.5];
 
@@ -151,13 +151,21 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                 break;
             }
             case MainChoice.VirtualKey: {
+                // 虚拟键盘面向主场景按键：先关闭菜单等所有上层 UI 回到游戏界面，再弹出模态键盘并派发按键
+                const controller = props.controller;
+                const hotkeySystem = props.state.hotkey.system;
+                controller.closeAll();
+                await nextTick();
                 const result = await getVirtualKeyOnce(
-                    props.controller,
+                    controller,
                     VIRTUAL_KEY_LOC,
-                    VIRTUAL_KEY_ANC
+                    VIRTUAL_KEY_ANC,
+                    { backdropLoc: FULL_LOC }
                 );
                 if (!result) break;
-                emitVirtualKey(props.state.hotkey.system, result);
+                // 等虚拟键盘卸载释放按键作用域后再触发，确保按键落入主场景作用域
+                await nextTick();
+                emitVirtualKey(hotkeySystem, result);
                 break;
             }
             case MainChoice.ViewMap: {

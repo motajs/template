@@ -8,63 +8,64 @@ import {
 } from '@motajs/system';
 import { ElementLocator, Font } from '@motajs/render';
 import { computed, defineComponent, onUnmounted, ref, shallowRef } from 'vue';
-import { IGameUIPropsBase, ListPage, Scroll, useKey } from '@user/client-base';
+import {
+    IGameUIPropsBase,
+    ListPage,
+    Scroll,
+    ScrollExpose,
+    useKey
+} from '@user/client-base';
 import { SaveCompression } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
 
 /** 界面左侧与顶部的内边距 */
-const LEFT_PAD = 16;
+const LEFT_PAD = 12;
 const TOP_PAD = 16;
 /** 左侧分组列表的宽度 */
-const GROUP_WIDTH = 180;
+const GROUP_WIDTH = 140;
 /** 左侧分组列表占整个界面的宽度比例，交给 ListPage 决定列表区宽度 */
 const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
 /** ListPage 内容区的宽度，即界面总宽减去左栏所占的比例 */
 const CONTENT_WIDTH = MAIN_WIDTH * (1 - GROUP_BASIS);
 /** 右栏指令区域的宽度，左右各留出一份内边距 */
-const COMMAND_WIDTH = CONTENT_WIDTH - LEFT_PAD * 3;
+const COMMAND_WIDTH = CONTENT_WIDTH - LEFT_PAD * 2;
 /** 左侧每一行分组的高度 */
-const GROUP_ROW_HEIGHT = 24;
-/** 左侧列表区域的起始纵坐标 */
-const LIST_TOP = TOP_PAD + 32;
+const GROUP_ROW_HEIGHT = 28;
+/** 底部操作栏高度 */
+const FOOTER_HEIGHT = 40;
+/** 右栏指令区域的起始纵坐标，与普通设置页顶部对齐 */
+const LIST_TOP = TOP_PAD;
 /** 右栏指令区域的高度，底部留出恢复默认与清空按键按钮的空间 */
-const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 56;
-/** 右栏指令区域在 ListPage 内容区内的定位，叠加内容区原点后与原有绝对位置一致 */
+const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - FOOTER_HEIGHT;
+/** 右栏指令区域在 ListPage 内容区内的定位 */
 const COMMAND_SCROLL_LOC: ElementLocator = [
-    LEFT_PAD * 2,
+    LEFT_PAD,
     LIST_TOP,
     COMMAND_WIDTH,
     LIST_HEIGHT
 ];
 /** 右栏底部「清空当前」按钮定位 */
 const CLEAR_BTN_LOC: ElementLocator = [
-    LEFT_PAD * 2 + 8,
-    MAIN_HEIGHT - LEFT_PAD - 12
+    LEFT_PAD + 8,
+    MAIN_HEIGHT - FOOTER_HEIGHT / 2
 ];
 /** 右栏底部「恢复默认」按钮定位 */
 const RESET_BTN_LOC: ElementLocator = [
-    LEFT_PAD * 2 + COMMAND_WIDTH - 8,
-    MAIN_HEIGHT - LEFT_PAD - 12
-];
-/** 关闭按钮的定位，放在界面左下角，文本由 ListPage 内置渲染 */
-const CLOSE_LOC: ElementLocator = [
-    LEFT_PAD,
-    MAIN_HEIGHT - LEFT_PAD - GROUP_ROW_HEIGHT
+    LEFT_PAD + COMMAND_WIDTH - 8,
+    MAIN_HEIGHT - FOOTER_HEIGHT / 2
 ];
 /** 单个按键框的宽度 */
-const KEY_BOX_WIDTH = 180;
+const KEY_BOX_WIDTH = 188;
 /** 单个按键框的高度 */
 const KEY_BOX_HEIGHT = 24;
-/** 指令之间的纵向间隔 */
+/** 指令之间的纵向间隔（含底部分割线留白） */
 const COMMAND_GAP = 12;
-/** 按键框左边缘的横坐标 */
-const BOX_LEFT = COMMAND_WIDTH - KEY_BOX_WIDTH - LEFT_PAD;
-/** 按键框命中矩形的高度，比整框少 4 像素以保留边框间隙 */
+/** 按键框左边缘的横坐标（右侧为 Scroll 滚动条留出空间） */
+const BOX_LEFT = COMMAND_WIDTH - KEY_BOX_WIDTH - 16;
+/** 按键框命中矩形的高度，比整框少 4 像素以保留上下间隙 */
 const BOX_FILL_HEIGHT = KEY_BOX_HEIGHT - 4;
 /** 指令名的文本起始横坐标 */
 const COMMAND_TEXT_LEFT = 8;
-/** 指令名相对所在行顶部的纵向偏移 */
-const COMMAND_TEXT_TOP = 12;
 /** 界面内所有文本共用的字体 */
 const CONTENT_FONT = Font.defaults({ size: 13 });
 
@@ -80,6 +81,10 @@ interface ICommandRow {
     readonly command: IHotkeyCommand;
     /** 该行顶部纵坐标 */
     readonly top: number;
+    /** 该行全部按键框占用的净高度（不含行间分割留白） */
+    readonly boxesHeight: number;
+    /** 该行底部分割线的纵坐标 */
+    readonly dividerY: number;
 }
 
 /** 热键设置界面，左栏切换分组，右栏为每条指令的每个按键组合显示一个可点击框 */
@@ -100,6 +105,7 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
     const selectedIndex = ref(-1);
     const heldKeys = ref<KeyCode[]>([]);
     const combinationLists = ref<KeyCode[][][]>([]);
+    const scrollRef = ref<ScrollExpose>();
 
     /** 将按键组合格式化为显示文本，空组合显示为未设置 */
     const formatCombination = (keys: readonly KeyCode[]): string => {
@@ -120,15 +126,16 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
         combinationLists.value = lists;
     };
 
-    // 一次遍历预计算每条指令的顶部纵坐标，避免逐行求和
+    // 一次遍历预计算每条指令的顶部纵坐标与底部分割线位置，避免逐行求和
     const commandRows = computed<ICommandRow[]>(() => {
         const rows: ICommandRow[] = [];
-        let top = 0;
+        let top = 4;
         for (const command of commands.value) {
-            const height =
-                Math.max(command.length, 1) * KEY_BOX_HEIGHT + COMMAND_GAP;
-            rows.push({ command, top });
-            top += height;
+            const count = Math.max(command.length, 1);
+            const boxesHeight = (count - 1) * KEY_BOX_HEIGHT + BOX_FILL_HEIGHT;
+            const dividerY = top + boxesHeight + COMMAND_GAP / 2;
+            rows.push({ command, top, boxesHeight, dividerY });
+            top += count * KEY_BOX_HEIGHT + COMMAND_GAP;
         }
         return rows;
     });
@@ -147,11 +154,12 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
         heldKeys.value = [];
     };
 
-    /** 切换分组后右栏指令随之切换，并取消当前捕获 */
+    /** 切换分组后右栏指令随之切换，取消当前捕获并回到顶部 */
     const selectGroup = (id: string): void => {
         cancelCapture();
         selectedGroup.value = id;
         refreshCombinations();
+        scrollRef.value?.scrollTo(0, 0);
     };
 
     /** 选中一个按键框，并以捕获阶段监听文档按键事件 */
@@ -252,19 +260,19 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
     /** 渲染右栏指令区与底部操作栏，作为 ListPage 默认插槽的内容 */
     const renderCommands = () => (
         <container loc={[0, 0, CONTENT_WIDTH, MAIN_HEIGHT]} nocache>
-            <Scroll loc={COMMAND_SCROLL_LOC}>
-                {/* 每条指令名与它的每个按键框、组合文本，展开为同级子项 */}
+            <Scroll ref={scrollRef} loc={COMMAND_SCROLL_LOC}>
+                {/* 每条指令名、按键框与行间分割线展开为同级子项 */}
                 {commandRows.value.map((row, i) => {
                     const list = combinationLists.value[i] ?? [];
                     const nameLoc: ElementLocator = [
                         COMMAND_TEXT_LEFT,
-                        row.top + COMMAND_TEXT_TOP
+                        row.top + row.boxesHeight / 2
                     ];
                     return [
                         <text
                             text={row.command.name}
                             loc={nameLoc}
-                            anc={[0, 0]}
+                            anc={[0, 0.5]}
                             font={CONTENT_FONT}
                             fillStyle="#ffffff"
                             noevent
@@ -313,10 +321,32 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
                                     noevent
                                 />
                             ];
-                        })
+                        }),
+                        <g-line
+                            line={[
+                                COMMAND_TEXT_LEFT,
+                                row.dividerY,
+                                COMMAND_WIDTH - 16,
+                                row.dividerY
+                            ]}
+                            strokeStyle="rgba(255, 255, 255, 0.14)"
+                            lineWidth={1}
+                            noevent
+                        />
                     ];
                 })}
             </Scroll>
+            <g-line
+                line={[
+                    LEFT_PAD,
+                    MAIN_HEIGHT - FOOTER_HEIGHT,
+                    LEFT_PAD + COMMAND_WIDTH,
+                    MAIN_HEIGHT - FOOTER_HEIGHT
+                ]}
+                strokeStyle="rgba(255, 255, 255, 0.18)"
+                lineWidth={1}
+                noevent
+            />
             <text
                 text={selectedCommand.value ? '清空当前按键' : '点击按键框修改'}
                 loc={CLEAR_BTN_LOC}
@@ -347,7 +377,6 @@ export const HotkeySettings = defineComponent<HotkeySettingsProps>(props => {
             lineHeight={GROUP_ROW_HEIGHT}
             font={CONTENT_FONT}
             close
-            closeLoc={CLOSE_LOC}
             onUpdate={selectGroup}
             onClose={close}
             nocache

@@ -3,6 +3,7 @@ import {
     defineComponent,
     nextTick,
     onMounted,
+    onUnmounted,
     ref,
     SlotsType,
     VNode,
@@ -12,6 +13,13 @@ import { clamp, isNil } from 'lodash-es';
 import { ElementLocator, Font } from '@motajs/render';
 import { SetupComponentOptions } from '@motajs/system';
 import { DefaultProps, lwh } from '@motajs/render-vue';
+
+/** 按住翻页按钮后开始连发的初始延迟（毫秒） */
+const HOLD_INITIAL_DELAY = 350;
+/** 按住翻页按钮连发期间的步进间隔（毫秒） */
+const HOLD_REPEAT_INTERVAL = 90;
+/** 快翻按钮默认步进页数 */
+const DEFAULT_FAST_STEP = 10;
 
 export interface PageProps extends DefaultProps {
     /** 共有多少页 */
@@ -24,6 +32,8 @@ export interface PageProps extends DefaultProps {
     font?: Font;
     /** 只有一页的时候，是否隐藏页码 */
     hideIfSingle?: boolean;
+    /** 左右快翻按钮每次跳跃页数，默认 10 */
+    fastStep?: number;
 }
 
 export type PageEmits = {
@@ -65,7 +75,8 @@ const pageProps = {
         'height',
         'page',
         'font',
-        'hideIfSingle'
+        'hideIfSingle',
+        'fastStep'
     ],
     emits: ['pageChange', 'update:page']
 } satisfies SetupComponentOptions<
@@ -99,41 +110,63 @@ export const Page = defineComponent<
 >((props, { slots, expose, emit }) => {
     const nowPage = ref(props.page ?? 0);
 
-    // 五个元素的位置
+    // 七个元素的位置（快退、上一页、前页码、当前页、后页码、下一页、快进）
+    const fastLeftLoc = ref<ElementLocator>([]);
     const leftLoc = ref<ElementLocator>([]);
     const leftPageLoc = ref<ElementLocator>([]);
     const nowPageLoc = ref<ElementLocator>([]);
     const rightPageLoc = ref<ElementLocator>([]);
     const rightLoc = ref<ElementLocator>([]);
+    const fastRightLoc = ref<ElementLocator>([]);
     /** 内容的位置 */
     const contentLoc = ref<ElementLocator>([]);
     /** 页码容器的位置 */
     const pageLoc = ref<ElementLocator>([]);
-    /** 页码的矩形框的位置 */
-    const rectLoc = ref<ElementLocator>([0, 0, 0, 0]);
+    /** 页码的矩形框的位置（箭头按钮为正方形，页码数字框随位数自动加宽） */
+    const arrowRectLoc = ref<ElementLocator>([0, 0, 0, 0]);
+    const pageRectLoc = ref<ElementLocator>([0, 0, 0, 0]);
     /** 页面文字的位置 */
     const textLoc = ref<ElementLocator>([0, 0, 0, 0]);
 
-    // 两个监听的参数
+    // 箭头路径
+    const fastLeftArrow = ref<Path2D>();
     const leftArrow = ref<Path2D>();
     const rightArrow = ref<Path2D>();
+    const fastRightArrow = ref<Path2D>();
 
     const hide = computed(() => props.hideIfSingle && props.pages === 1);
     const font = computed(() => props.font ?? new Font());
+    const fastStep = computed(() =>
+        Math.max(1, props.fastStep ?? DEFAULT_FAST_STEP)
+    );
     const isFirst = computed(() => nowPage.value === 0);
     const isLast = computed(() => nowPage.value === props.pages - 1);
     const [loc, width, height] = lwh(props);
     const round = computed(() => font.value.size / 4);
     const nowPageFont = computed(() => Font.clone(font.value, { weight: 700 }));
-    /** 页码的横向间距 */
+    /** 当前可见的最大页码字符位数（至少按 2 位预留） */
+    const maxDigits = computed(() => {
+        const maxVisible = Math.min(props.pages, nowPage.value + 2);
+        return Math.max(2, String(Math.max(1, maxVisible)).length);
+    });
+    /** 单个箭头按钮的正方形边长 */
+    const btnSize = computed(() => Math.round(font.value.size * 1.5));
+    /** 页码数字框宽度（超过 2 位数时按字宽自动扩展避免溢出） */
+    const numBoxWidth = computed(() => {
+        const base = btnSize.value;
+        const digits = maxDigits.value;
+        if (digits <= 2) return base;
+        return Math.max(
+            base,
+            Math.ceil(font.value.size * (digits * 0.68 + 0.55))
+        );
+    });
+    /** 页码按钮之间的横向间距 */
     const interval = computed(() => {
-        const size = font.value.size * 1.5;
-        const max = size * 9;
-        if (width.value > max) {
-            return size;
-        } else {
-            return (width.value - size * 5) / 4;
-        }
+        const totalBoxes = btnSize.value * 4 + numBoxWidth.value * 3;
+        const preferred = Math.max(4, Math.round(btnSize.value * 0.25));
+        const maxGap = (width.value - totalBoxes) / 6;
+        return Math.max(2, Math.min(preferred, maxGap));
     });
 
     // 左右箭头的颜色
@@ -152,49 +185,72 @@ export const Page = defineComponent<
         contentLoc.value = [0, 0, width.value, height.value - pageH];
         pageLoc.value = [0, height.value - pageH, width.value, pageH];
         const center = width.value / 2;
-        const size = font.value.size * 1.5;
-        const int = size + interval.value;
-        nowPageLoc.value = [center, 0, size, size];
-        leftPageLoc.value = [center - int, 0, size, size];
-        leftLoc.value = [center - int * 2, 0, size, size];
-        rightPageLoc.value = [center + int, 0, size, size];
-        rightLoc.value = [center + int * 2, 0, size, size];
+        const h = btnSize.value;
+        const numW = numBoxWidth.value;
+        const gap = interval.value;
+        const numStep = numW + gap;
+        const arrowOffset = numStep + numW / 2 + gap + h / 2;
+        const fastOffset = arrowOffset + h + gap;
+
+        nowPageLoc.value = [center, 0, numW, h];
+        leftPageLoc.value = [center - numStep, 0, numW, h];
+        rightPageLoc.value = [center + numStep, 0, numW, h];
+        leftLoc.value = [center - arrowOffset, 0, h, h];
+        fastLeftLoc.value = [center - fastOffset, 0, h, h];
+        rightLoc.value = [center + arrowOffset, 0, h, h];
+        fastRightLoc.value = [center + fastOffset, 0, h, h];
+        arrowRectLoc.value = [0, 0, h, h];
+        pageRectLoc.value = [0, 0, numW, h];
+        textLoc.value = [numW / 2, h / 2];
     };
 
-    /** 更新箭头的尺寸 */
+    /** 更新单箭头与双箭头的路径尺寸（双箭头保留清晰间距避免粘连） */
     const updateArrowPath = () => {
-        const rectSize = font.value.size * 1.5;
-        const size = font.value.size;
-        const pad = rectSize - size;
+        const s = btnSize.value;
+        const halfY = s * 0.5;
+        const topY = s * 0.27;
+        const botY = s * 0.73;
+
         const left = new Path2D();
-        left.moveTo(size, pad);
-        left.lineTo(pad, rectSize / 2);
-        left.lineTo(size, rectSize - pad);
+        left.moveTo(s * 0.62, topY);
+        left.lineTo(s * 0.36, halfY);
+        left.lineTo(s * 0.62, botY);
+
         const right = new Path2D();
-        right.moveTo(pad, pad);
-        right.lineTo(size, rectSize / 2);
-        right.lineTo(pad, rectSize - pad);
+        right.moveTo(s * 0.38, topY);
+        right.lineTo(s * 0.64, halfY);
+        right.lineTo(s * 0.38, botY);
+
+        const fLeft = new Path2D();
+        fLeft.moveTo(s * 0.45, topY);
+        fLeft.lineTo(s * 0.22, halfY);
+        fLeft.lineTo(s * 0.45, botY);
+        fLeft.moveTo(s * 0.76, topY);
+        fLeft.lineTo(s * 0.53, halfY);
+        fLeft.lineTo(s * 0.76, botY);
+
+        const fRight = new Path2D();
+        fRight.moveTo(s * 0.24, topY);
+        fRight.lineTo(s * 0.47, halfY);
+        fRight.lineTo(s * 0.24, botY);
+        fRight.moveTo(s * 0.55, topY);
+        fRight.lineTo(s * 0.78, halfY);
+        fRight.lineTo(s * 0.55, botY);
+
         leftArrow.value = left;
         rightArrow.value = right;
+        fastLeftArrow.value = fLeft;
+        fastRightArrow.value = fRight;
     };
 
-    /** 更新页码矩形和文字的位置 */
-    const updateRectAndText = () => {
-        const size = font.value.size * 1.5;
-        rectLoc.value = [0, 0, size, size];
-        textLoc.value = [size / 2, size / 2];
-    };
-
-    watch(font, () => {
+    watch([font, numBoxWidth], () => {
         updatePagePos();
         updateArrowPath();
-        updateRectAndText();
     });
     watch(
         () => props.loc,
         () => {
             updatePagePos();
-            updateRectAndText();
         }
     );
     watch(
@@ -236,11 +292,39 @@ export const Page = defineComponent<
         changePage(nowPage.value + 1);
     };
 
+    /** 长按快翻定时器，松开、移出或卸载时统一清理 */
+    let holdDelayTimer: ReturnType<typeof setTimeout> | null = null;
+    let holdRepeatTimer: ReturnType<typeof setInterval> | null = null;
+
+    const stopHoldFlip = () => {
+        if (holdDelayTimer !== null) {
+            clearTimeout(holdDelayTimer);
+            holdDelayTimer = null;
+        }
+        if (holdRepeatTimer !== null) {
+            clearInterval(holdRepeatTimer);
+            holdRepeatTimer = null;
+        }
+    };
+
+    /** 按下即翻一次，持续按住时自动连发（兼容鼠标与触屏） */
+    const startHoldFlip = (delta: number) => {
+        stopHoldFlip();
+        movePage(delta);
+        holdDelayTimer = setTimeout(() => {
+            holdDelayTimer = null;
+            holdRepeatTimer = setInterval(() => {
+                movePage(delta);
+            }, HOLD_REPEAT_INTERVAL);
+        }, HOLD_INITIAL_DELAY);
+    };
+
     onMounted(() => {
         updatePagePos();
         updateArrowPath();
-        updateRectAndText();
     });
+
+    onUnmounted(stopHoldFlip);
 
     expose<PageExpose>({ changePage, movePage, now });
 
@@ -251,18 +335,48 @@ export const Page = defineComponent<
             </container>
             <container loc={pageLoc.value} hidden={hide.value} nocache>
                 <container
-                    loc={leftLoc.value}
+                    loc={fastLeftLoc.value}
                     anc={[0.5, 0]}
-                    onClick={lastPage}
+                    onDown={() => startHoldFlip(-fastStep.value)}
+                    onUp={stopHoldFlip}
+                    onLeave={stopHoldFlip}
                     cursor="pointer"
                     nocache
                 >
                     <g-rectr
-                        loc={rectLoc.value}
+                        loc={arrowRectLoc.value}
                         circle={[round.value]}
                         strokeStyle={leftColor.value}
                         lineWidth={1}
                         stroke
+                        noevent
+                    ></g-rectr>
+                    <g-path
+                        path={fastLeftArrow.value}
+                        stroke
+                        lineJoin="round"
+                        lineCap="round"
+                        strokeStyle={leftColor.value}
+                        lineWidth={1.5}
+                        noevent
+                    ></g-path>
+                </container>
+                <container
+                    loc={leftLoc.value}
+                    anc={[0.5, 0]}
+                    onDown={() => startHoldFlip(-1)}
+                    onUp={stopHoldFlip}
+                    onLeave={stopHoldFlip}
+                    cursor="pointer"
+                    nocache
+                >
+                    <g-rectr
+                        loc={arrowRectLoc.value}
+                        circle={[round.value]}
+                        strokeStyle={leftColor.value}
+                        lineWidth={1}
+                        stroke
+                        noevent
                     ></g-rectr>
                     <g-path
                         path={leftArrow.value}
@@ -270,7 +384,8 @@ export const Page = defineComponent<
                         lineJoin="round"
                         lineCap="round"
                         strokeStyle={leftColor.value}
-                        lineWidth={2}
+                        lineWidth={1.6}
+                        noevent
                     ></g-path>
                 </container>
                 <container
@@ -282,7 +397,7 @@ export const Page = defineComponent<
                     nocache
                 >
                     <g-rectr
-                        loc={rectLoc.value}
+                        loc={pageRectLoc.value}
                         circle={[round.value]}
                         strokeStyle="#ddd"
                         lineWidth={1}
@@ -302,7 +417,7 @@ export const Page = defineComponent<
                     nocache
                 >
                     <g-rectr
-                        loc={rectLoc.value}
+                        loc={pageRectLoc.value}
                         circle={[round.value]}
                         strokeStyle="#ddd"
                         fillStyle="#ddd"
@@ -327,7 +442,7 @@ export const Page = defineComponent<
                     nocache
                 >
                     <g-rectr
-                        loc={rectLoc.value}
+                        loc={pageRectLoc.value}
                         circle={[round.value]}
                         strokeStyle="#ddd"
                         lineWidth={1}
@@ -343,16 +458,19 @@ export const Page = defineComponent<
                 <container
                     loc={rightLoc.value}
                     anc={[0.5, 0]}
-                    onClick={nextPage}
+                    onDown={() => startHoldFlip(1)}
+                    onUp={stopHoldFlip}
+                    onLeave={stopHoldFlip}
                     cursor="pointer"
                     nocache
                 >
                     <g-rectr
-                        loc={rectLoc.value}
+                        loc={arrowRectLoc.value}
                         circle={[round.value]}
                         strokeStyle={rightColor.value}
                         lineWidth={1}
                         stroke
+                        noevent
                     ></g-rectr>
                     <g-path
                         path={rightArrow.value}
@@ -360,7 +478,35 @@ export const Page = defineComponent<
                         strokeStyle={rightColor.value}
                         lineJoin="round"
                         lineCap="round"
-                        lineWidth={2}
+                        lineWidth={1.6}
+                        noevent
+                    ></g-path>
+                </container>
+                <container
+                    loc={fastRightLoc.value}
+                    anc={[0.5, 0]}
+                    onDown={() => startHoldFlip(fastStep.value)}
+                    onUp={stopHoldFlip}
+                    onLeave={stopHoldFlip}
+                    cursor="pointer"
+                    nocache
+                >
+                    <g-rectr
+                        loc={arrowRectLoc.value}
+                        circle={[round.value]}
+                        strokeStyle={rightColor.value}
+                        lineWidth={1}
+                        stroke
+                        noevent
+                    ></g-rectr>
+                    <g-path
+                        path={fastRightArrow.value}
+                        stroke
+                        strokeStyle={rightColor.value}
+                        lineJoin="round"
+                        lineCap="round"
+                        lineWidth={1.5}
+                        noevent
                     ></g-path>
                 </container>
             </container>

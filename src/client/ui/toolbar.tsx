@@ -2,6 +2,7 @@ import { ElementLocator, Font } from '@motajs/render';
 import {
     computed,
     defineComponent,
+    nextTick,
     onMounted,
     onUnmounted,
     ref,
@@ -222,10 +223,12 @@ export const PlayingToolbar = defineComponent<
     const key = async () => {
         const result = await getVirtualKeyOnce(
             props.state.mainUIController,
-            [12, HALF_HEIGHT, MAIN_WIDTH - 24, 140],
-            [0, 0.5]
+            [8, HALF_HEIGHT, MAIN_WIDTH - 16, 290],
+            [0, 0.5],
+            { backdropLoc: FULL_LOC }
         );
         if (!result) return;
+        await nextTick();
         emitVirtualKey(props.state.hotkey.system, result);
     };
     const isActionLocked = () => {

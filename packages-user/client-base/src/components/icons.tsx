@@ -6,8 +6,24 @@ import {
     onMounted,
     Ref,
     shallowRef,
+    useAttrs,
     watch
 } from 'vue';
+
+/** 应转发给内部 <g-path> 描边/填充绘制的属性名，其余交互与定位属性留在外层容器上以提供完整矩形碰撞箱 */
+const PATH_STYLE_KEYS = new Set([
+    'strokeStyle',
+    'fillStyle',
+    'lineWidth',
+    'lineDash',
+    'lineDashOffset',
+    'lineCap',
+    'lineJoin',
+    'miterLimit',
+    'fillRule',
+    'stroke',
+    'fill'
+]);
 
 export interface IconsProps extends DefaultProps<GraphicPropsBase> {}
 
@@ -113,30 +129,52 @@ export function defineIcon<T extends IconsProps>(
     pathDef: PathFn,
     props: SetupComponentOptions<T> = iconsProps
 ): DefineSetupFnComponent<T> {
-    return defineComponent<T>(props => {
-        const path = shallowRef<Path2D>();
+    return defineComponent<T>(
+        props => {
+            const path = shallowRef<Path2D>();
+            const attrs = useAttrs();
 
-        const [loc, width, height] = lwh(props);
-        const generatePath = adjustPath(aspect, path, pathDef);
+            const [loc, width, height] = lwh(props);
+            const generatePath = adjustPath(aspect, path, pathDef);
 
-        watch(props, () => {
-            generatePath(width.value, height.value);
-        });
+            watch(props, () => {
+                generatePath(width.value, height.value);
+            });
 
-        onMounted(() => {
-            generatePath(width.value, height.value);
-        });
+            onMounted(() => {
+                generatePath(width.value, height.value);
+            });
 
-        return () => (
-            <g-path
-                loc={loc.value}
-                path={path.value}
-                stroke
-                lineJoin="round"
-                lineCap="round"
-            ></g-path>
-        );
-    }, props);
+            return () => {
+                const containerAttrs: Record<string, unknown> = {};
+                const pathAttrs: Record<string, unknown> = {};
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (PATH_STYLE_KEYS.has(k)) {
+                        pathAttrs[k] = v;
+                    } else {
+                        containerAttrs[k] = v;
+                    }
+                }
+                return (
+                    <container loc={loc.value} nocache {...containerAttrs}>
+                        <g-path
+                            loc={[0, 0, width.value, height.value]}
+                            path={path.value}
+                            stroke
+                            lineJoin="round"
+                            lineCap="round"
+                            {...pathAttrs}
+                            noevent
+                        ></g-path>
+                    </container>
+                );
+            };
+        },
+        {
+            ...props,
+            inheritAttrs: false
+        }
+    );
 }
 
 export const RollbackIcon = defineIcon(1, loc => {

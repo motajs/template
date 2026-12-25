@@ -333,6 +333,24 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             });
             maxLength = Math.max(max + padEnd.value, 10);
             updatePosition();
+            // 内容高度变化（如切换分组）后立即钳位当前滚动位置，防止滚动条越界或停在空白区
+            const viewLength = getViewLength();
+            if (maxLength <= viewLength) {
+                if (contentTarget !== 0 || scrollTarget !== 0) {
+                    scrollTo(0, 0);
+                }
+            } else {
+                const maxScroll = maxLength - viewLength;
+                if (contentTarget > maxScroll) {
+                    scrollTo(maxScroll, 0);
+                } else {
+                    scrollTarget =
+                        (viewLength - scrollLength) *
+                        (contentTarget / maxScroll);
+                    if (isNaN(scrollTarget)) scrollTarget = 0;
+                    scrollPos.set(scrollTarget, 0);
+                }
+            }
             scroll.value?.update();
         };
 

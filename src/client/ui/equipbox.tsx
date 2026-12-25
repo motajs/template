@@ -15,6 +15,7 @@ import { IHeroAttr } from '@user/data-common';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import { equipWithEvents, unequipWithEvents } from '@/data/hero';
 import { resolveItemText } from '@/data/misc';
+import { QuickEquipUI } from './quickEquip';
 import { ToolBoxUI } from './toolbox';
 
 export interface IHeroAttrItem {
@@ -104,12 +105,12 @@ const OWNED_GRID_COLS = Math.max(
 /** 拥有装备格内图标尺寸 */
 const OWNED_ICON_SIZE = 34;
 
-/** 状态区滚动区域的外接矩形 */
+/** 状态区滚动区域的外接矩形（底部预留 36px 放置「保存套装」按钮） */
 const STATUS_SCROLL_LOC: ElementLocator = [
     0,
     STATUS_HEADER,
     STATUS_WIDTH,
-    MAIN_HEIGHT - STATUS_HEADER
+    MAIN_HEIGHT - STATUS_HEADER - 36
 ];
 /** 描述区滚动区域的外接矩形 */
 const DESC_SCROLL_LOC: ElementLocator = [
@@ -435,6 +436,13 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
     /** 关闭当前装备界面 */
     const exit = () => props.controller.close(props.instance);
 
+    /** 打开已保存快捷套装界面以保存当前身上装备 */
+    const openQuickEquip = () => {
+        props.controller.open(QuickEquipUI, {
+            heroState: hero
+        });
+    };
+
     /** 打开道具栏界面 */
     const toTool = () => {
         const hold = props.controller.keep();
@@ -753,6 +761,17 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                         ];
                     })}
                 </Scroll>
+
+                {/* 左下角保存套装按钮 */}
+                <text
+                    text="保存套装"
+                    loc={[12, MAIN_HEIGHT - 10]}
+                    anc={[0, 1]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="gold"
+                    onClick={openQuickEquip}
+                />
 
                 {/* 右下角退出按钮 */}
                 <text

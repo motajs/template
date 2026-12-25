@@ -87,7 +87,7 @@ export function initializeHotkey(state: IClientCore) {
         system.addCommand('@game/use-skill1', '切换二倍斩', {
             defaults: [[KeyCode.KeyF]]
         }),
-        system.addCommand('@game/quick-equip', '切换/保存套装', {
+        system.addCommand('@game/quick-equip', '快速切换套装', {
             defaults: [
                 [KeyCode.Alt, KeyCode.Digit1],
                 [KeyCode.Alt, KeyCode.Digit2],
@@ -99,7 +99,10 @@ export function initializeHotkey(state: IClientCore) {
                 [KeyCode.Alt, KeyCode.Digit8],
                 [KeyCode.Alt, KeyCode.Digit9],
                 [KeyCode.Alt, KeyCode.Digit0]
-            ]
+            ],
+            // 高优先级并阻断同主键的单数字键道具/回退/轻按指令，避免 Alt+1 误触发破墙镐
+            priority: 10,
+            block: true
         }),
         system.addCommand('@game/debug-pass', '调试穿墙', {
             defaults: [[KeyCode.F8]]
@@ -354,6 +357,7 @@ export function initializeHotkey(state: IClientCore) {
         }),
         system.addCommand('@ui/view-map-prev-10', '前十张地图', {
             defaults: [
+                [KeyCode.LeftArrow],
                 [KeyCode.Ctrl, KeyCode.DownArrow],
                 [KeyCode.Ctrl, KeyCode.PageDown]
             ],
@@ -362,6 +366,7 @@ export function initializeHotkey(state: IClientCore) {
         }),
         system.addCommand('@ui/view-map-next-10', '后十张地图', {
             defaults: [
+                [KeyCode.RightArrow],
                 [KeyCode.Ctrl, KeyCode.UpArrow],
                 [KeyCode.Ctrl, KeyCode.PageUp]
             ],

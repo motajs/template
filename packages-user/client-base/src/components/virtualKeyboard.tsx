@@ -24,7 +24,19 @@ import {
 import { isNil } from 'lodash-es';
 
 /** 键盘区域四周默认内边距 */
-const DEFAULT_PADDING = 12;
+const DEFAULT_PADDING = 10;
+/** 键盘面板顶部标题与关闭栏高度 */
+const HEADER_HEIGHT = 28;
+/** 面板背景圆角半径 */
+const PANEL_CORNER_RADIUS = 8;
+/** 面板背景填充色 */
+const PANEL_BG_COLOR = 'rgba(20, 22, 28, 0.96)';
+/** 面板边框颜色 */
+const PANEL_BORDER_COLOR = 'rgba(255, 255, 255, 0.45)';
+/** 模态全屏暗幕遮罩颜色 */
+const BACKDROP_COLOR = 'rgba(0, 0, 0, 0.58)';
+/** 标题栏字体 */
+const HEADER_FONT = Font.defaults({ size: 13 });
 /** 单个按键圆角半径 */
 const KEY_CORNER_RADIUS = 4;
 /** 单个按键边框宽度 */
@@ -76,6 +88,10 @@ export interface VirtualKeyboardProps extends IGameUIPropsBase, DefaultProps {
     emittable?: readonly KeyCode[];
     /** 键盘与背景边缘的内边距 */
     pad?: number;
+    /** 面板定位锚点 */
+    anc?: ElementAnchor;
+    /** 可选全屏遮罩定位，传入时拦截背景点击并在点击遮罩外区时关闭 */
+    backdropLoc?: ElementLocator;
 }
 
 export type VirtualKeyboardEmits = {
@@ -92,6 +108,8 @@ const virtualKeyboardProps = {
         'y',
         'width',
         'height',
+        'anc',
+        'backdropLoc',
         'layout',
         'modifiers',
         'emitAssist',
@@ -168,13 +186,18 @@ export const VirtualKeyboard = defineComponent<
         const rawWidth = Math.max(layout.value.width, 1);
         const rawHeight = Math.max(layout.value.height, 1);
         const availWidth = Math.max(width.value - pad.value * 2, 1);
-        const availHeight = Math.max(height.value - pad.value * 2, 1);
+        const availHeight = Math.max(
+            height.value - HEADER_HEIGHT - pad.value * 2,
+            1
+        );
         const widthRatio = availWidth / rawWidth;
         const heightRatio = availHeight / rawHeight;
         const needScale = widthRatio < 1 || heightRatio < 1;
         const scale = needScale ? Math.min(widthRatio, heightRatio) : 1;
         const offsetX = (width.value - rawWidth * scale) / 2;
-        const offsetY = (height.value - rawHeight * scale) / 2;
+        const offsetY =
+            HEADER_HEIGHT +
+            (height.value - HEADER_HEIGHT - rawHeight * scale) / 2;
         return { rawWidth, rawHeight, scale, offsetX, offsetY };
     });
     const containLoc = computed<ElementLocator>(() => {
@@ -224,8 +247,49 @@ export const VirtualKeyboard = defineComponent<
         return item.text ?? KeyCodeUtils.toString(item.key);
     };
 
-    return () => (
-        <container loc={loc.value} nocache>
+    const renderPanel = () => (
+        <container loc={loc.value} anc={props.anc} nocache zIndex={10}>
+            <g-rectr
+                loc={[0, 0, width.value, height.value]}
+                circle={[PANEL_CORNER_RADIUS]}
+                fill
+                stroke
+                fillStyle={PANEL_BG_COLOR}
+                strokeStyle={PANEL_BORDER_COLOR}
+                lineWidth={1.5}
+                zIndex={1}
+            />
+            <text
+                text="虚拟键盘（可先点 Ctrl / Shift / Alt 组合）"
+                loc={[pad.value + 2, HEADER_HEIGHT / 2 + 2]}
+                anc={[0, 0.5]}
+                font={HEADER_FONT}
+                fillStyle="#cccccc"
+                zIndex={5}
+                noevent
+            />
+            <text
+                text="「 关闭 」"
+                loc={[width.value - pad.value, HEADER_HEIGHT / 2 + 2]}
+                anc={[1, 0.5]}
+                font={HEADER_FONT}
+                fillStyle="#ffdd66"
+                cursor="pointer"
+                zIndex={10}
+                onClick={cancel}
+            />
+            <g-line
+                line={[
+                    pad.value,
+                    HEADER_HEIGHT + 2,
+                    width.value - pad.value,
+                    HEADER_HEIGHT + 2
+                ]}
+                strokeStyle="rgba(255, 255, 255, 0.16)"
+                lineWidth={1}
+                zIndex={5}
+                noevent
+            />
             <container
                 loc={containLoc.value}
                 scale={containScale.value}
@@ -302,6 +366,26 @@ export const VirtualKeyboard = defineComponent<
             </container>
         </container>
     );
+
+    return () => {
+        if (props.backdropLoc) {
+            const bdW = props.backdropLoc[2] ?? 0;
+            const bdH = props.backdropLoc[3] ?? 0;
+            return (
+                <container loc={props.backdropLoc} nocache>
+                    <g-rect
+                        loc={[0, 0, bdW, bdH]}
+                        fill
+                        fillStyle={BACKDROP_COLOR}
+                        zIndex={0}
+                        onClick={cancel}
+                    />
+                    {renderPanel()}
+                </container>
+            );
+        }
+        return renderPanel();
+    };
 }, virtualKeyboardProps);
 
 /** @see {@link VirtualKeyboard} */

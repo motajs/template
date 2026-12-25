@@ -308,28 +308,28 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         });
 
         const deleteLoc = computed<ElementLocator>(() => {
-            const pad = (width.value - grid.value.width) / 2;
+            const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             return [pad, height.value - 13];
         });
 
         const favLoc = computed<ElementLocator>(() => {
-            const pad = (width.value - grid.value.width) / 2;
-            return [pad + 64, height.value - 13];
+            const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
+            return [pad + 58, height.value - 13];
         });
 
         const favFilterLoc = computed<ElementLocator>(() => {
-            const pad = (width.value - grid.value.width) / 2;
-            return [pad + 102, height.value - 13];
+            const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
+            return [pad + 90, height.value - 13];
         });
 
         const clearAllLoc = computed<ElementLocator>(() => {
-            const pad = (width.value - grid.value.width) / 2;
+            const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             const right = width.value - pad;
             return [right - 64, height.value - 13];
         });
 
         const exitLoc = computed<ElementLocator>(() => {
-            const pad = (width.value - grid.value.width) / 2;
+            const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             const right = width.value - pad;
             return [right, height.value - 13];
         });

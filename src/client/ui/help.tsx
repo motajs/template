@@ -8,7 +8,13 @@ import {
 import { ElementLocator, Font } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { computed, defineComponent, ref } from 'vue';
-import { IGameUIPropsBase, ListPage, Scroll, useKey } from '@user/client-base';
+import {
+    IGameUIPropsBase,
+    ListPage,
+    Scroll,
+    ScrollExpose,
+    useKey
+} from '@user/client-base';
 import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
 
 /** 左侧分组栏宽度 */
@@ -21,8 +27,6 @@ const CONTENT_WIDTH = MAIN_WIDTH - GROUP_WIDTH - 24;
 const CONTENT_LOC: ElementLocator = [12, 12, CONTENT_WIDTH, MAIN_HEIGHT - 24];
 /** 左侧分组行高 */
 const GROUP_LINE_HEIGHT = 24;
-/** 关闭按钮定位 */
-const CLOSE_LOC: ElementLocator = [12, MAIN_HEIGHT - 28];
 /** 每条说明行高 */
 const ROW_HEIGHT = 24;
 /** 标题字体 */
@@ -37,7 +41,7 @@ const BASIC_TIPS: readonly [string, string][] = [
     ['按住方向键', '连续向该方向移动，撞墙/遇怪停止'],
     ['按住 Ctrl 键', '对话/等待期间快速跳过剧情文本'],
     ['录像回放点击地图', '切换播放 / 暂停，滚轮调节倍速'],
-    ['Alt + 数字键 1~0', '快速切换或 Shift+Alt+数字保存套装'],
+    ['Alt + 数字键 1~0', '快速切换已在装备栏保存的套装'],
     ['浏览地图滚轮', '上下切换楼层，Alt+滚轮缩放视角']
 ];
 
@@ -119,6 +123,7 @@ export const Help = defineComponent<HelpProps>(props => {
         ...groups.map<[string, string]>(([id, group]) => [id, group.name])
     ];
     const selected = ref<string>('basic');
+    const scrollRef = ref<ScrollExpose>();
 
     const rows = computed<readonly [string, string][]>(() => {
         if (selected.value === 'basic') {
@@ -137,7 +142,7 @@ export const Help = defineComponent<HelpProps>(props => {
     key.implement('@common/exit', close).implement('@ui/help', close);
 
     const renderRows = () => (
-        <Scroll loc={CONTENT_LOC}>
+        <Scroll ref={scrollRef} loc={CONTENT_LOC}>
             <text
                 text={
                     selected.value === 'basic'
@@ -183,8 +188,10 @@ export const Help = defineComponent<HelpProps>(props => {
             lineHeight={GROUP_LINE_HEIGHT}
             font={BODY_FONT}
             close
-            closeLoc={CLOSE_LOC}
-            onUpdate={(id: string) => (selected.value = id)}
+            onUpdate={(id: string) => {
+                selected.value = id;
+                scrollRef.value?.scrollTo(0, 0);
+            }}
             onClose={close}
             nocache
         >

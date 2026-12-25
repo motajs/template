@@ -121,6 +121,9 @@ export const List = defineComponent<ListProps, ListEmits, keyof ListEmits>(
     listProps
 );
 
+/** ListPage 启用内置关闭按钮时在列表栏底部预留的高度 */
+const LIST_PAGE_CLOSE_HEIGHT = 36;
+
 export interface ListPageProps extends ListProps {
     /** 组件定位 */
     loc: ElementLocator;
@@ -128,10 +131,10 @@ export interface ListPageProps extends ListProps {
     basis?: number;
     /** 列表是否排列在右侧 */
     right?: boolean;
-    /** 是否显示关闭按钮 */
+    /** 是否在列表栏底部显示关闭按钮（启用时自动缩减列表高度避免重叠） */
     close?: boolean;
-    /** 关闭按钮的位置，相对于组件定位 */
-    closeLoc?: ElementLocator;
+    /** 自定义关闭按钮文案，默认为「关闭」 */
+    closeText?: string;
 }
 
 export type ListPageEmits = {
@@ -158,7 +161,7 @@ const listPageProps = {
         'border',
         'alphaRange',
         'close',
-        'closeLoc'
+        'closeText'
     ],
     emits: ['update', 'update:selected', 'close']
 } satisfies SetupComponentOptions<
@@ -179,14 +182,27 @@ export const ListPage = defineComponent<
     const basis = computed(() => props.basis ?? 0.3);
     const width = computed(() => props.loc[2] ?? 200);
     const height = computed(() => props.loc[3] ?? 200);
-    const listLoc = computed<ElementLocator>(() => {
-        const listWidth = width.value * basis.value;
-        if (props.right) {
-            return [width.value - listWidth, 0, listWidth, height.value];
-        } else {
-            return [0, 0, listWidth, height.value];
-        }
-    });
+    const listWidth = computed(() => width.value * basis.value);
+    const listX = computed(() =>
+        props.right ? width.value - listWidth.value : 0
+    );
+    const listHeight = computed(() =>
+        props.close
+            ? Math.max(0, height.value - LIST_PAGE_CLOSE_HEIGHT)
+            : height.value
+    );
+    const listLoc = computed<ElementLocator>(() => [
+        listX.value,
+        0,
+        listWidth.value,
+        listHeight.value
+    ]);
+    const closeAreaLoc = computed<ElementLocator>(() => [
+        listX.value,
+        listHeight.value,
+        listWidth.value,
+        LIST_PAGE_CLOSE_HEIGHT
+    ]);
     const contentLoc = computed<ElementLocator>(() => {
         const contentWidth = width.value * (1 - basis.value);
         if (props.right) {
@@ -225,13 +241,26 @@ export const ListPage = defineComponent<
                     slots.default?.(selected.value)}
             </container>
             {props.close && (
-                <text
-                    loc={props.closeLoc}
-                    text="关闭"
+                <container
+                    loc={closeAreaLoc.value}
+                    nocache
                     cursor="pointer"
-                    font={props.font}
                     onClick={close}
-                ></text>
+                >
+                    <g-line
+                        line={[8, 0, listWidth.value - 8, 0]}
+                        strokeStyle="rgba(255, 255, 255, 0.16)"
+                        lineWidth={1}
+                        noevent
+                    />
+                    <text
+                        loc={[12, LIST_PAGE_CLOSE_HEIGHT / 2]}
+                        anc={[0, 0.5]}
+                        text={props.closeText ?? '关闭'}
+                        font={props.font}
+                        noevent
+                    ></text>
+                </container>
             )}
         </container>
     );

@@ -57,8 +57,6 @@ const CONTENT_SCROLL_LOC: ElementLocator = [
     SCROLL_WIDTH,
     SCROLL_HEIGHT
 ];
-/** 关闭按钮的定位，放在界面左下角，文本由 ListPage 内置渲染 */
-const CLOSE_LOC: ElementLocator = [LEFT_PAD, MAIN_HEIGHT - TOP_PAD - 20];
 /** 设置行右侧固定控件区的定位 */
 const CONTROL_AREA_LOC: ElementLocator = [
     ROW_WIDTH - CONTROL_WIDTH - 4,
@@ -199,7 +197,6 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
                 lineHeight={GROUP_ROW_HEIGHT}
                 font={GROUP_FONT}
                 close
-                closeLoc={CLOSE_LOC}
                 onUpdate={selectGroup}
                 onClose={exit}
             >

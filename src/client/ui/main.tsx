@@ -29,7 +29,12 @@ import {
     IWheelEvent,
     Transform
 } from '@motajs/render';
-import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
+import {
+    GameUI,
+    IHotkeyEmitInfo,
+    KeyCode,
+    SetupComponentOptions
+} from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
 import {
     CELL_HEIGHT,
@@ -620,36 +625,29 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     key.implement('@game/turn', turnHero);
     key.implement('@game/undo', () => void undoAutosave());
     key.implement('@game/redo', () => void redoAutosave());
-    const handleQuickEquip = async () => {
+    const handleQuickEquip = async (info: IHotkeyEmitInfo) => {
         if (state.hero.location.mover.moving || isActionLocked()) return;
-        const holding = state.hotkey.system.holding;
-        let digitIndex = -1;
-        for (const code of holding) {
-            if (code >= KeyCode.Digit0 && code <= KeyCode.Digit9) {
-                digitIndex = code - KeyCode.Digit0;
-                break;
-            }
+        // KeyUp 触发时主键已从 holding 中移出，须直接从触发组合 info.keys 末位取数字键
+        const mainKey = info.keys.at(-1);
+        if (
+            mainKey === undefined ||
+            mainKey < KeyCode.Digit0 ||
+            mainKey > KeyCode.Digit9
+        ) {
+            return;
         }
-        if (digitIndex < 0) return;
+        const digitIndex = mainKey - KeyCode.Digit0;
 
         const slotKey = String(digitIndex);
-        const slotLabel = digitIndex === 0 ? '10' : slotKey;
-        const shiftHeld = holding.includes(KeyCode.Shift);
-        const savedMap: Record<string, (number | null)[]> = {
-            ...(state.flags.getFieldValue<Record<string, (number | null)[]>>(
+        const savedMap =
+            state.flags.getFieldValue<Record<string, (number | null)[]>>(
                 'quickEquips'
-            ) ?? {})
-        };
-        const currentEquips = state.hero.equip.getEquips();
-        const currentNums = currentEquips.map(eq => (eq ? eq.item.num : null));
+            ) ?? {};
         const existing = savedMap[slotKey];
-
-        if (shiftHeld || !existing) {
-            savedMap[slotKey] = currentNums;
-            ignoreCurrentReplaySafety();
-            state.flags.setFieldValue('quickEquips', savedMap);
-            state.soundPlayer.play('equip.opus');
-            state.emitTip(`已保存快捷套装 ${slotLabel}！`);
+        // 游戏态 Alt+数字 仅负责读取已保存套装，不在地图上直接覆盖保存（保存统一在装备栏完成）
+        if (!Array.isArray(existing)) {
+            state.soundPlayer.play('error.opus');
+            state.emitTip(`快捷套装 ${slotKey} 尚未保存！`);
             return;
         }
 
@@ -676,7 +674,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             }
         }
         state.soundPlayer.play('equip.opus');
-        state.emitTip(`已切换至快捷套装 ${slotLabel}！`);
+        state.emitTip(`已切换至快捷套装 ${slotKey}！`);
     };
 
     const toggleDebugPass = () => {
@@ -705,8 +703,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         useSmartItemInteractive(state.mainUIController, state);
     });
     key.implement('@game/use-skill1', () => runQuickItem('skill1'));
-    key.implement('@game/quick-equip', () => {
-        void handleQuickEquip();
+    key.implement('@game/quick-equip', info => {
+        handleQuickEquip(info);
     });
     key.implement('@game/debug-pass', toggleDebugPass);
 
