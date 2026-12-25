@@ -58,4 +58,5 @@ export function initializeReplay(state: ICoreState) {
     replay.registerCommand(ReplayCode.Confirm, passive);
     replay.registerCommand(ReplayCode.Input, passive);
     replay.registerCommand(ReplayCode.Wait, passive);
+    replay.registerCommand(ReplayCode.IgnoreChangeFloor, passive);
 }

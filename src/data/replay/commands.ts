@@ -299,16 +299,27 @@ export class ReplayTurn extends BaseReplayCommand implements IReplayCommand {
     protected readonly name: string = 'turn';
     protected readonly paramTypes: readonly string[] = ['number'];
 
+    override execute(step: IReplayStepHandler): Promise<ReplayCommandResult> {
+        if (step.params.length === 0) {
+            return this.wrappedExecute(step);
+        }
+        return super.execute(step);
+    }
+
     async wrappedExecute(
         step: IReplayStepHandler
     ): Promise<ReplayCommandResult> {
-        // Parameter: [number direction]
-        const direction = step.params[0] as FaceDirection;
+        // Parameter: [] (顺时针转向) 或 [number direction] (转向指定方向；Unknown 亦视为顺时针转向)
+        const rawDir =
+            step.params.length > 0
+                ? (step.params[0] as FaceDirection)
+                : FaceDirection.Unknown;
+        const direction = rawDir === FaceDirection.Unknown ? undefined : rawDir;
         const turned = turnHeroDirection(this.state, direction);
         if (turned === null) {
             this.logStepFailure(
                 step,
-                `turnHeroDirection returned null (moving=${this.state.hero.location.mover.moving}, targetDir=${direction})`
+                `turnHeroDirection returned null (moving=${this.state.hero.location.mover.moving}, targetDir=${rawDir})`
             );
             return ReplayCommandResult.Failed;
         }

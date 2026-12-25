@@ -8,6 +8,7 @@ import {
 import { ICoreState } from '@user/data-state';
 import { MAIN_DATA_PLUGIN_ID } from '../constant';
 import { createCoreState } from '../entry';
+import { runStartGameEvents } from '../hero';
 import { IDataMainPlugin } from '../types';
 
 export interface IVerifyReplayTipEntry {
@@ -89,6 +90,10 @@ export interface IVerifyReplayOptions {
     readonly coreState?: ICoreState;
     /** 用于创建全新独立 `CoreState` 的加载启动器（未传 `coreState` 时必填） */
     readonly loadStarter?: ILoadTaskStarter;
+    /** 可选难度标识（对应 `core.levelChoose` 中的 `name`），传入时在验证前写入 `hard` 标志并执行开局与首层事件 */
+    readonly hard?: string;
+    /** 是否在执行录像前自动运行 `init.startEvent`、难度事件与初始楼层 `firstArrive`，默认 `true` */
+    readonly runStartEvents?: boolean;
 }
 
 /** 构造独立录像数组副本，避免污染外部传入缓冲区 */
@@ -214,6 +219,12 @@ export async function verifyReplay(
     });
 
     const route = buildRouteFromSnapshot(snapshot);
+    const shouldRunStart = options.runStartEvents ?? true;
+    if (shouldRunStart) {
+        state.replaySystem.disable();
+        await runStartGameEvents(state, options.hard ?? '');
+        state.replaySystem.revert();
+    }
     const sandbox = state.replaySystem.createReplaySandbox({
         route,
         reseter: { reset: () => {} },

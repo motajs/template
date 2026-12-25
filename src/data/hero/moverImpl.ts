@@ -225,15 +225,6 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         return true;
     }
 
-    /**
-     * 判断当前步是否为自动寻路过程中的途经格（非寻路终点），供 `ignoreChangeFLoor` 跳过途经楼梯
-     */
-    private isPassingThroughPath(x: number, y: number): boolean {
-        const target = this.state.pathfinding?.getCurrentTarget();
-        if (!target) return false;
-        return target.x !== x || target.y !== y;
-    }
-
     //#endregion
 
     //#region 事件触发行为
@@ -307,12 +298,7 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
                 );
                 return;
             }
-            const ignoreStair =
-                this.state.flags?.getFieldValue<boolean>('ignoreChangeFLoor') &&
-                this.isPassingThroughPath(x, y);
-            if (!ignoreStair) {
-                await tryUseStair(this.state, x, y, handler.floorId);
-            }
+            await tryUseStair(this.state, x, y, handler.floorId);
             return;
         }
 

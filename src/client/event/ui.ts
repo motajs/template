@@ -111,6 +111,9 @@ function waitUIClose(
  * 判断当前是否处于录像回放播放中
  */
 function isReplaying(state: IClientCore): boolean {
+    if (state.flags?.getFieldValue?.<boolean>('__replayInit__')) {
+        return true;
+    }
     const sandbox = state.replaySystem.sandbox;
     return Boolean(sandbox && sandbox.playing);
 }

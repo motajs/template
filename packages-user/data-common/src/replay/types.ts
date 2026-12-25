@@ -38,7 +38,9 @@ export const enum ReplayCode {
     /** 主动：从快捷商店入口触发公共事件商店 */
     QuickShop,
     /** 主动：原地转向（改变勇士朝向） */
-    Turn
+    Turn,
+    /** 被动：自动寻路经过楼梯/传送门时跳过切层 */
+    IgnoreChangeFloor
 }
 
 export const enum ReplayCommandType {
@@ -186,6 +188,11 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
      * 当调用 `IReplayPassiveHandler` 后，才会进入下一个录像步，否则多次调用 `getPassive`，会得到相同的结果。
      */
     getPassive(): IReplayPassiveHandler | null;
+
+    /**
+     * 无副作用窥视下一步待执行的被动录像步；若下一步不存在或为主动录像步则返回 `null`（不输出错误日志）
+     */
+    peekPassive(): IReplayStepHandler | null;
 
     /**
      * 设置播放倍率

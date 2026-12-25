@@ -149,7 +149,9 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
 
     // 其他状态
     const currMap = shallowRef<IGameMap | null>(p.state.hero.location.map);
-    const replaySandbox = shallowRef<IReplaySandbox>();
+    const replaySandbox = shallowRef<IReplaySandbox | undefined>(
+        p.state.replaySystem.sandbox ?? void 0
+    );
 
     // 勇士状态更新使用下面这种形式的钩子写，需要显示新的属性直接在后面加 `case` 即可
 

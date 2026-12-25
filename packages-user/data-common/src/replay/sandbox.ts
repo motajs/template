@@ -133,6 +133,16 @@ export class ReplaySandbox
 
     //#region 录像步
 
+    peekPassive(): IReplayStepHandler | null {
+        const curr = this.appendingStep;
+        if (!curr) return null;
+        const command = this.system.getCommand(curr.command);
+        if (!command || command.type !== ReplayCommandType.Passive) {
+            return null;
+        }
+        return curr;
+    }
+
     getPassive(): IReplayPassiveHandler | null {
         const curr = this.appendingStep;
         if (!curr) {

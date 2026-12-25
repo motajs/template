@@ -920,18 +920,35 @@ export class ReplayArray implements IReplayArray {
         paramBuffer: ArrayBuffer,
         length: number
     ): void {
+        const normalizeBuffer = (
+            raw: ArrayBuffer | ArrayBufferView
+        ): ArrayBuffer => {
+            if (ArrayBuffer.isView(raw)) {
+                const copy = new Uint8Array(raw.byteLength);
+                copy.set(
+                    new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+                );
+                return copy.buffer;
+            }
+            return raw;
+        };
+        const cmdBuf = normalizeBuffer(
+            commandBuffer as ArrayBuffer | ArrayBufferView
+        );
+        const paramBuf = normalizeBuffer(
+            paramBuffer as ArrayBuffer | ArrayBufferView
+        );
+
         this.commandWidth = commandWidth;
-        this.commandBuffer = commandBuffer;
-        this.commandArray = new Uint8Array(commandBuffer);
-        this.commandView = new DataView(commandBuffer);
-        this.paramBuffer = paramBuffer;
-        this.paramArray = new Uint8Array(paramBuffer);
-        this.paramView = new DataView(paramBuffer);
+        this.commandBuffer = cmdBuf;
+        this.commandArray = new Uint8Array(cmdBuf);
+        this.commandView = new DataView(cmdBuf);
+        this.paramBuffer = paramBuf;
+        this.paramArray = new Uint8Array(paramBuf);
+        this.paramView = new DataView(paramBuf);
 
         const commandSize = this.getCommandSize();
-        const commandBufferLength = Math.ceil(
-            commandBuffer.byteLength / commandSize
-        );
+        const commandBufferLength = Math.ceil(cmdBuf.byteLength / commandSize);
         this.indexBuffer = new ArrayBuffer(commandBufferLength * 4);
         this.indexArray = new Uint32Array(this.indexBuffer);
 

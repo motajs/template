@@ -63,3 +63,22 @@ export async function consumePassiveReplay<T>(
     }
     return { replaying: true, value: result.value };
 }
+
+/**
+ * 可选消费指定的被动录像指令：仅当当前正处于回放中且下一步待消费的被动指令恰好匹配 `code` 时才消费并返回 `true`，
+ * 否则无副作用返回 `false`（不触发错误日志）。适用于 `IgnoreChangeFloor` 等按条件出现的被动标记。
+ */
+export async function consumeOptionalPassiveReplay(
+    replay: IReplaySystem,
+    code: ReplayCode
+): Promise<boolean> {
+    const sandbox = replay.sandbox;
+    if (!sandbox || !sandbox.playing) return false;
+    const next = sandbox.peekPassive();
+    if (!next || next.command !== code) return false;
+    const res = await consumePassiveReplay<boolean>(replay, code, () => ({
+        status: ReplayCommandResult.Success,
+        value: true
+    }));
+    return Boolean(res.value);
+}

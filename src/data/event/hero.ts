@@ -1,6 +1,6 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { FaceDirection } from '@user/data-common';
-import { IBlockEventEnv } from '@user/data-system';
+import { EventTrigger, FaceDirection } from '@user/data-common';
+import { IBlockEventEnv, IStateSystem } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { equipWithEvents, unequipWithEvents } from '../hero/equip';
 import {
@@ -16,7 +16,8 @@ import {
 import {
     changeFloorWithEvents,
     resolveFloorStairPos,
-    setNextFloorTransitionTime
+    setNextFloorTransitionTime,
+    shouldIgnoreChangeFloor
 } from '../hero/floor';
 import { runEventTask } from './utils';
 
@@ -164,6 +165,15 @@ export class EventChangeFloor implements BuiltInFunction<
     }
 
     async func(param: IChangeFloorEventParam, env: IBlockEventEnv) {
+        if (env.trigger === EventTrigger.OnEnter && env.triggerLocator) {
+            const ignored = await shouldIgnoreChangeFloor(
+                env.state as IStateSystem,
+                env.triggerLocator.x,
+                env.triggerLocator.y
+            );
+            if (ignored) return;
+        }
+
         const resolvedId = this.resolveFloorId(param.floorId, env);
         if (!resolvedId) return;
 

@@ -7,6 +7,7 @@ import {
     IClientConfig,
     IClientCore
 } from '@user/client-modules';
+import { ITileRawData } from '@user/data-common';
 import { IMotaDataLoader, IMotaDataLoaderHooks } from '@user/data-state';
 
 export interface ITextureListEntry {
@@ -267,6 +268,37 @@ export class ClientLoaderHook implements IClientLoaderHook {
         state.materials.buildAssets();
         if (autotiles.length > 0) {
             state.materials.cacheAutotileList(autotiles);
+        }
+
+        // 将已注册及楼层引用的 Tileset 图块提前打包进图集，避免地图首次渲染时图集缺失报错
+        const tilesetReserve = state.materials.tilesetReserve;
+        const tilesetTileNums = new Set<number>();
+        const rawTiles = state.loader.getConfig<ITileRawData[]>('tile') ?? [];
+        for (const tile of rawTiles) {
+            if (tile.num >= tilesetReserve) {
+                tilesetTileNums.add(tile.num);
+            }
+        }
+        const mapList = state.loader.getConfig<string[]>('map-list') ?? [];
+        for (const floorId of mapList) {
+            const rawMap = state.mapStore.getMap(floorId);
+            if (!rawMap) continue;
+            if (rawMap.defaultGround) {
+                const groundNum = state.tileStore.num(rawMap.defaultGround);
+                if (groundNum !== undefined && groundNum >= tilesetReserve) {
+                    tilesetTileNums.add(groundNum);
+                }
+            }
+            for (const layerData of Object.values(rawMap.map)) {
+                for (const num of layerData) {
+                    if (num >= tilesetReserve) {
+                        tilesetTileNums.add(num);
+                    }
+                }
+            }
+        }
+        if (tilesetTileNums.size > 0) {
+            state.materials.cacheTilesetList(tilesetTileNums);
         }
 
         // 将可能用于勇士渲染的贴图一并打包进图集

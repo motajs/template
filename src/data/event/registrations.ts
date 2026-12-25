@@ -53,6 +53,7 @@ import {
     EventWaitAsync
 } from './event';
 import {
+    HEADLESS_NOOP_EVENT_NAMES,
     HeadlessEventChoices,
     HeadlessEventConfirm,
     HeadlessEventInput,
@@ -60,7 +61,8 @@ import {
     HeadlessEventLose,
     HeadlessEventTip,
     HeadlessEventWait,
-    HeadlessEventWin
+    HeadlessEventWin,
+    HeadlessNoopEvent
 } from './headlessUi';
 
 /**
@@ -135,6 +137,7 @@ export function registerCoreDataEvents(state: ICoreState): void {
         new HeadlessEventInput2(state),
         new HeadlessEventWait(state),
         new HeadlessEventWin(state),
-        new HeadlessEventLose(state)
+        new HeadlessEventLose(state),
+        ...HEADLESS_NOOP_EVENT_NAMES.map(name => new HeadlessNoopEvent(name))
     ]);
 }

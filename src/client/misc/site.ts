@@ -1,7 +1,11 @@
 import { IClientBase } from '@user/client-base';
 import { IReplaySystemSave, SaveCompression } from '@user/data-common';
 import { ICoreStateCoreConfig } from '@user/data-state';
-import { cloneReplayArray, getStateReseter } from './func';
+import {
+    cloneReplayArray,
+    getStateReseter,
+    runReplayStartEvents
+} from './func';
 import { base64ToUint8Array, uint8ArrayToBase64 } from './sync';
 
 /** 常规成绩与游玩人次上报地址（与旧 H5 魔塔站点一致） */
@@ -366,6 +370,7 @@ export function startReplayFromSnapshot(
         startIndex: 0,
         autoStopOnComplete: false
     });
+    void runReplayStartEvents(state);
     state.emitTip('已从链接加载录像（暂停中）');
     return true;
 }

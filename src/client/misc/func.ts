@@ -1,7 +1,8 @@
 import {
     ICoreStateReseter,
     IDataMainPlugin,
-    MAIN_DATA_PLUGIN_ID
+    MAIN_DATA_PLUGIN_ID,
+    runStartGameEvents
 } from '@/data';
 import { IClientBase } from '@user/client-base';
 import { IHeroStateSave } from '@user/data-base';
@@ -368,12 +369,27 @@ export function isSaveHeroLocationMatch(
 }
 
 /**
+ * 在从头回放录像初始化时静默执行开局事件与首层 `firstArrive`（跳过对话框与录像记录）
+ */
+export async function runReplayStartEvents(
+    state: IClientBase,
+    hardName: string = ''
+): Promise<void> {
+    state.flags.setFieldValue('__replayInit__', true);
+    state.replaySystem.disable();
+    await runStartGameEvents(state, hardName);
+    state.replaySystem.revert();
+    state.flags.setFieldValue('__replayInit__', false);
+}
+
+/**
  * 重置游戏状态并从头回放当前录像
  * @param state 渲染端主状态对象
  */
 export function startReplayFromBeginning(state: IClientBase): boolean {
     const reseter = getStateReseter(state);
     if (!reseter) return false;
+    const hardName = state.flags.getFieldValue<string>('hard') ?? '';
     const route = cloneReplayArray(
         state.replaySystem.saveState(SaveCompression.NoCompression)
     );
@@ -383,6 +399,7 @@ export function startReplayFromBeginning(state: IClientBase): boolean {
         startIndex: 0,
         autoStopOnComplete: false
     });
+    void runReplayStartEvents(state, hardName);
     state.emitTip('已进入录像回放（暂停中），按空格或点击播放开始');
     return true;
 }
@@ -572,6 +589,7 @@ export async function importLocalReplay(
         startIndex: 0,
         autoStopOnComplete: false
     });
+    await runReplayStartEvents(state);
     state.emitTip('已导入录像（暂停中）');
     return true;
 }

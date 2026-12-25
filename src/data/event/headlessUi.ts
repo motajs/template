@@ -40,7 +40,7 @@ interface IHeadlessLoseParam {
     readonly reason?: string;
 }
 
-/** 无头模式默认注册的 UI/交互事件名称列表（供客户端覆盖注册前先卸载） */
+/** 无头模式默认注册的 UI/交互/纯表现事件名称列表（供客户端覆盖注册前先卸载） */
 export const HEADLESS_UI_EVENT_NAMES: readonly string[] = [
     'tip',
     'choices',
@@ -49,8 +49,101 @@ export const HEADLESS_UI_EVENT_NAMES: readonly string[] = [
     'input2',
     'wait',
     'win',
-    'lose'
+    'lose',
+    'text',
+    'autoText',
+    'setText',
+    'moveTextBox',
+    'clearTextBox',
+    'scrollText',
+    'callBook',
+    'callSave',
+    'callLoad',
+    'autoSave',
+    'restart',
+    'openShop',
+    'exit',
+    'playBgm',
+    'pauseBgm',
+    'resumeBgm',
+    'loadBgm',
+    'freeBgm',
+    'setBgmSpeed',
+    'playSound',
+    'stopSound',
+    'setVolume',
+    'setCurtain',
+    'screenFlash',
+    'vibrate',
+    'setViewport',
+    'setWeather',
+    'follow',
+    'unfollow',
+    'showHero',
+    'hideHero',
+    'setHeroOpacity',
+    'setHeroIcon',
+    'showImage',
+    'hideImage',
+    'moveImage',
+    'rotateImage',
+    'scaleImage',
+    'animate',
+    'stopAnimate'
 ];
+
+/** 纯渲染/音频/UI 类事件在无头模式下的空操作占位实现 */
+export const HEADLESS_NOOP_EVENT_NAMES: readonly string[] = [
+    'text',
+    'autoText',
+    'setText',
+    'moveTextBox',
+    'clearTextBox',
+    'scrollText',
+    'callBook',
+    'callSave',
+    'callLoad',
+    'autoSave',
+    'restart',
+    'openShop',
+    'exit',
+    'playBgm',
+    'pauseBgm',
+    'resumeBgm',
+    'loadBgm',
+    'freeBgm',
+    'setBgmSpeed',
+    'playSound',
+    'stopSound',
+    'setVolume',
+    'setCurtain',
+    'screenFlash',
+    'vibrate',
+    'setViewport',
+    'setWeather',
+    'follow',
+    'unfollow',
+    'showHero',
+    'hideHero',
+    'setHeroOpacity',
+    'setHeroIcon',
+    'showImage',
+    'hideImage',
+    'moveImage',
+    'rotateImage',
+    'scaleImage',
+    'animate',
+    'stopAnimate'
+];
+
+export class HeadlessNoopEvent implements BuiltInFunction<
+    Record<string, unknown>,
+    IBlockEventEnv
+> {
+    constructor(readonly name: string) {}
+
+    func(): void {}
+}
 
 export class HeadlessEventTip implements BuiltInFunction<
     IHeadlessTipParam,

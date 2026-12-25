@@ -4,7 +4,8 @@ import {
     IMapLayer,
     IStateBase
 } from '@user/data-base';
-import { EventTrigger } from '@user/data-common';
+import { EventTrigger, ReplayCode } from '@user/data-common';
+import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import {
     BlockEventType,
     IBlockEventEnv,
@@ -12,6 +13,7 @@ import {
     IStateSystem
 } from '@user/data-system';
 import { getMapAttachedData } from '../map';
+import { consumeOptionalPassiveReplay } from '../replay/passive';
 
 /** 单次切层过渡时长覆盖表（不进入存档，由渲染端切层钩子消费即清） */
 const nextFloorTransitionTimeMap = new WeakMap<IStateBase, number>();
@@ -356,6 +358,68 @@ export async function executeEventById(
 }
 
 /**
+ * 判断当前踏上 `(x, y)` 的楼梯/传送门时是否应跳过切层（受 `ignoreChangeFLoor` 控制）：
+ * - 回放中：当且仅当下一步待执行的被动指令为 `ReplayCode.IgnoreChangeFloor` 时消费并跳过切层
+ * - 正常游玩：当勇士正处于自动寻路途经该格（非寻路终点）时记录 `ReplayCode.IgnoreChangeFloor` 并跳过切层
+ */
+export async function shouldIgnoreChangeFloor(
+    state: IStateSystem,
+    x: number,
+    y: number
+): Promise<boolean> {
+    if (!state.flags?.getFieldValue<boolean>('ignoreChangeFLoor')) {
+        return false;
+    }
+    if (state.replaySystem.sandbox?.playing) {
+        return consumeOptionalPassiveReplay(
+            state.replaySystem,
+            ReplayCode.IgnoreChangeFloor
+        );
+    }
+    const target = state.pathfinding?.getCurrentTarget();
+    if (target && (target.x !== x || target.y !== y)) {
+        state.replaySystem.record(ReplayCode.IgnoreChangeFloor);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 执行开局流程事件：写入难度标志 -> 执行 `init.startEvent` -> 执行难度附加事件 -> 执行初始楼层 `firstArrive`
+ * @param state 核心状态对象
+ * @param hardName 可选难度标识（对应 `core.levelChoose` 中的 `name`）
+ */
+export async function runStartGameEvents(
+    state: ICoreState,
+    hardName: string = ''
+): Promise<void> {
+    const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
+    if (hardName) {
+        state.flags.setFieldValue('hard', hardName);
+        const level = coreConfig?.levelChoose.find(v => v.name === hardName);
+        if (level) {
+            state.flags.setFieldValue('hardTitle', level.title);
+            state.flags.setFieldValue('hardColor', level.color);
+        }
+    }
+    const startEventId = coreConfig?.init.startEvent ?? '';
+    if (startEventId) {
+        await executeEventById(state, startEventId, { hard: hardName });
+    }
+    if (hardName && coreConfig) {
+        const level = coreConfig.levelChoose.find(v => v.name === hardName);
+        if (level?.event) {
+            await executeEventById(state, level.event, { hard: hardName });
+        }
+    }
+    await tryRunFirstArrive(
+        state,
+        state.eventSystem,
+        state.hero.location.floorId
+    );
+}
+
+/**
  * 尝试通过楼梯图块（`upFloor` / `downFloor`）按楼层列表顺序切换楼层
  * @param state 执行层状态对象
  * @param x 楼梯横坐标
@@ -377,6 +441,10 @@ export async function tryUseStair(
     if (block <= 0) return false;
     const tileId = state.tileStore.numberToId(block) ?? '';
     if (tileId !== 'upFloor' && tileId !== 'downFloor') return false;
+
+    if (await shouldIgnoreChangeFloor(state, x, y)) {
+        return false;
+    }
 
     const delta = tileId === 'upFloor' ? 1 : -1;
     const oppositeStair = tileId === 'upFloor' ? 'downFloor' : 'upFloor';

@@ -962,7 +962,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     private getOffsetPool(): number[] {
-        const pool = new Set([32]);
+        const pool = new Set([0, 32]);
         // 还有勇士图片
         for (const tex of this.manager.imageStore.values()) {
             if (!this.manager.assetContainsTexture(tex)) continue;
