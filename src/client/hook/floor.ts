@@ -1,4 +1,7 @@
+import { IHookController } from '@motajs/common';
 import {
+    IFlagCommonField,
+    IFlagCommonFieldHooks,
     IGameMap,
     IHeroChangeFloorInfo,
     IHeroLocationHooks,
@@ -216,10 +219,25 @@ export class ClientFloorChangeHooks
 export class ClientFgBlurHooks {
     /** 当前已被临时虚化的前景格记录（layer -> 扁平索引集合） */
     private readonly dimmed: Map<IMapLayer, Set<number>> = new Map();
+    /** `blurFg` 标志字段钩子句柄 */
+    private blurFgFieldHook: IHookController<
+        IFlagCommonFieldHooks<unknown>
+    > | null = null;
     /** 卸载回调列表 */
     private readonly cleanups: (() => void)[] = [];
 
     constructor(private readonly state: IClientCore) {}
+
+    private bindBlurFgField(field: IFlagCommonField<unknown>): void {
+        if (this.blurFgFieldHook) {
+            this.blurFgFieldHook.unload();
+        }
+        this.blurFgFieldHook = field.addHook({
+            onSetValue: () => {
+                this.refresh();
+            }
+        });
+    }
 
     init(): void {
         const moverHook = this.state.hero.location.mover.addHook({
@@ -231,14 +249,44 @@ export class ClientFgBlurHooks {
             }
         });
         const floorHook = this.state.hero.location.addHook({
+            onSetPos: () => {
+                this.refresh();
+            },
             onSetFloor: () => {
                 this.dimmed.clear();
                 this.refresh();
             }
         });
+        const initialField = this.state.flags.getField<unknown>('blurFg');
+        if (initialField) {
+            this.bindBlurFgField(initialField);
+        }
+        const flagHook = this.state.flags.addHook({
+            onInsertField: (key, field) => {
+                if (key !== 'blurFg') return;
+                this.bindBlurFgField(field);
+                this.refresh();
+            },
+            onDeleteField: key => {
+                if (key !== 'blurFg') return;
+                this.blurFgFieldHook?.unload();
+                this.blurFgFieldHook = null;
+                this.refresh();
+            },
+            onClearFields: () => {
+                this.blurFgFieldHook?.unload();
+                this.blurFgFieldHook = null;
+                this.refresh();
+            }
+        });
         this.cleanups.push(
             () => moverHook.unload(),
-            () => floorHook.unload()
+            () => floorHook.unload(),
+            () => flagHook.unload(),
+            () => {
+                this.blurFgFieldHook?.unload();
+                this.blurFgFieldHook = null;
+            }
         );
         this.refresh();
     }
@@ -253,7 +301,13 @@ export class ClientFgBlurHooks {
                 const x = idx % layer.width;
                 const y = Math.floor(idx / layer.width);
                 const savedAlpha = layer.getBlockAlpha(x, y);
-                vertex.setStaticAlpha(layer, x, y, savedAlpha);
+                const num = layer.getBlock(x, y);
+                const isTranslucent =
+                    num > 0 &&
+                    Boolean(this.state.tileStore.getData(num)?.translucence);
+                const restoreAlpha =
+                    savedAlpha >= 1 && isTranslucent ? 0.999 : savedAlpha;
+                vertex.setStaticAlpha(layer, x, y, restoreAlpha);
             }
         }
         this.dimmed.clear();

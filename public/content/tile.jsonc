@@ -124,6 +124,7 @@
     {
         "num": 11,
         "id": "light",
+        "translucence": true,
         "events": {},
         "type": 2,
         "eventPass": true,
@@ -136,6 +137,7 @@
     {
         "num": 12,
         "id": "darkLight",
+        "translucence": true,
         "events": {},
         "type": 2,
         "eventPass": false,

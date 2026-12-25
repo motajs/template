@@ -80,7 +80,8 @@ import {
 } from '../damage';
 import { EventSetHeroOpacity } from '../../event/hero';
 import { ScreenEffectController } from '../../effect/screen';
-import { ClientFloorChangeHooks } from '../floor';
+import { ClientFgBlurHooks, ClientFloorChangeHooks } from '../floor';
+import { FG_BLUR_ALPHA } from '../../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../../constant';
 
 function createFakeExcitation() {
@@ -375,5 +376,89 @@ describe('Section 3 Audit — Client Features', () => {
         expect(screenEffect.floorTransitionAlpha.value).toBe(0);
         expect(screenEffect.isFloorTransitioning()).toBe(false);
         expect(done).toBe(true);
+    });
+
+    // 验证前景层虚化（blurFg）对当前格与上方格降低不透明度，离开时还原并保留半透明图块 0.999 通道
+    it('dims fg tiles under/above hero, restores translucent tiles cleanly, and reacts to blurFg flag', () => {
+        const state = createMinimalCoreState();
+        state.tileStore.addTile({
+            num: 37,
+            id: 'whiteWall',
+            type: TileType.Terrain,
+            pass: { onlyEvents: true, inPass: 15, outPass: 15 },
+            eventPass: true,
+            events: {},
+            translucence: false,
+            faceIds: []
+        });
+        state.tileStore.addTile({
+            num: 11,
+            id: 'light',
+            type: TileType.Terrain,
+            pass: { onlyEvents: true, inPass: 15, outPass: 15 },
+            eventPass: true,
+            events: {},
+            translucence: true,
+            faceIds: []
+        });
+        const map = state.maps.fromRaw({
+            floorId: 'F_FG',
+            title: '前景测试',
+            width: 5,
+            ratio: 1,
+            defaultGround: 'ground',
+            map: {
+                0: new Array(25).fill(0),
+                1: [
+                    0, 0, 0, 0, 0, 0, 0, 37, 0, 0, 0, 0, 11, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0
+                ]
+            },
+            layerAlias: { 0: 'event', 1: 'fg' },
+            images: [],
+            events: {},
+            canFlyTo: true,
+            canFlyFrom: true,
+            canUseQuickShop: true,
+            cannotViewMap: false,
+            cannotMoveDirectly: false,
+            underGround: false
+        })!;
+
+        const alphaMap = new Map<string, number>();
+        const setStaticAlpha = vi.fn(
+            (_layer: unknown, x: number, y: number, alpha: number) => {
+                alphaMap.set(`${x},${y}`, alpha);
+            }
+        );
+        const client = Object.assign(state, {
+            mainMapRenderer: {
+                vertex: { setStaticAlpha }
+            }
+        }) as unknown as IClientCore;
+
+        state.hero.location.setPos(0, 0);
+        state.hero.location.setFloor(map, true);
+        const hooks = new ClientFgBlurHooks(client);
+        hooks.init();
+
+        // 移动到 (2,2) 后，(2,2) 的半透明 light 与 (2,1) 的不透明 whiteWall 均虚化为 FG_BLUR_ALPHA
+        state.hero.location.setPos(2, 2);
+        expect(alphaMap.get('2,2')).toBeCloseTo(FG_BLUR_ALPHA, 5);
+        expect(alphaMap.get('2,1')).toBeCloseTo(FG_BLUR_ALPHA, 5);
+
+        // 关闭 blurFg 标志位时立即还原：(2,1) 恢复 1，(2,2) 半透明图块恢复 0.999
+        state.flags.setFieldValue('blurFg', false);
+        expect(alphaMap.get('2,1')).toBe(1);
+        expect(alphaMap.get('2,2')).toBeCloseTo(0.999, 5);
+
+        // 重新开启 blurFg 立即重新虚化，离开到 (0,0) 后再次还原
+        state.flags.setFieldValue('blurFg', true);
+        expect(alphaMap.get('2,2')).toBeCloseTo(FG_BLUR_ALPHA, 5);
+        state.hero.location.setPos(0, 0);
+        expect(alphaMap.get('2,1')).toBe(1);
+        expect(alphaMap.get('2,2')).toBeCloseTo(0.999, 5);
+
+        hooks.destroy();
     });
 });

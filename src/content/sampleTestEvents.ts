@@ -583,21 +583,26 @@ async function handleEventsHeroNpc(
     });
 }
 
-/** replaceBlock 与 bg 图层视觉显隐测试（sampleTestEvents: 8,5） */
+/** replaceBlock、bg/fg 图层显隐、前景虚化与半透明图块渐变测试（sampleTestEvents: 8,5） */
 async function handleEventsMapLayerNpc(
     _param: Record<string, any>,
     env: IBlockEventEnv
 ): Promise<void> {
     const state = env.state as ICoreState;
     const bgHidden = state.flags.getFieldValueDefaults('testBgHidden', false);
+    const fgHidden = state.flags.getFieldValueDefaults('testFgHidden', false);
+    const blurFg = state.flags.getFieldValueDefaults('blurFg', true);
     await callBuiltIn(env, 'choices', {
-        title: '图块替换与图层显隐测试',
-        text: `当前 bg 层(8..10,7) 蓝墙状态：${bgHidden ? '已隐藏' : '显示中'}（bg 层仅影响视觉展示，不影响通行）`,
+        title: '图块替换、半透明与图层测试',
+        text: `bg 蓝墙：${bgHidden ? '隐藏' : '显示'} | fg 前景：${fgHidden ? '隐藏' : '显示'} | 前景虚化(blurFg)：${blurFg ? '开启' : '关闭'}`,
         flagKey: 'testChoice',
         choices: [
             ['replaceToGem', '黄墙全换红宝石'],
             ['replaceToWall', '红宝石换回黄墙'],
             ['toggleBg', '切换 bg 蓝墙显隐'],
+            ['toggleFg', '切换 fg 前景显隐'],
+            ['toggleBlurFg', '切换前景自动虚化 (blurFg)'],
+            ['demoBlockAlpha', '演示 (4,10) 半透明与渐变切换'],
             ['cancel', '返回']
         ]
     });
@@ -620,6 +625,54 @@ async function handleEventsMapLayerNpc(
             await callBuiltIn(env, 'hideBgFgMap', { layer: 'bg' });
             state.flags.setFieldValue('testBgHidden', true);
         }
+    } else if (choice === 'toggleFg') {
+        if (fgHidden) {
+            await callBuiltIn(env, 'showBgFgMap', { layer: 'fg' });
+            state.flags.setFieldValue('testFgHidden', false);
+        } else {
+            await callBuiltIn(env, 'hideBgFgMap', { layer: 'fg' });
+            state.flags.setFieldValue('testFgHidden', true);
+        }
+    } else if (choice === 'toggleBlurFg') {
+        const next = !blurFg;
+        state.flags.setFieldValue('blurFg', next);
+        await callBuiltIn(env, 'tip', {
+            text: next
+                ? '已开启前景自动虚化，走入右下角 (8..10,9..10) 观察遮挡虚化'
+                : '已关闭前景自动虚化，走入右下角 (8..10,9..10) 前景将完全遮挡勇士'
+        });
+    } else if (choice === 'demoBlockAlpha') {
+        await callBuiltIn(env, 'animateSetBlock', {
+            x: 4,
+            y: 10,
+            tile: 'yellowWall',
+            time: 500
+        });
+        await callBuiltIn(env, 'setBlockOpacity', {
+            x: 4,
+            y: 10,
+            opacity: 0.45
+        });
+        await callBuiltIn(env, 'tip', {
+            text: '(4,10) 已设为 0.45 半透明，下方 bg 蓝墙应透出；即将交叉切换为红宝石并淡出'
+        });
+        await callBuiltIn(env, 'sleep', { time: 800 });
+        await callBuiltIn(env, 'animateSetBlock', {
+            x: 4,
+            y: 10,
+            tile: 'redGem',
+            time: 600
+        });
+        await callBuiltIn(env, 'sleep', { time: 500 });
+        await callBuiltIn(env, 'animateSetBlock', {
+            x: 4,
+            y: 10,
+            tile: 0,
+            time: 500
+        });
+        await callBuiltIn(env, 'tip', {
+            text: '(4,10) 半透明与图块渐变切换演示完成！'
+        });
     }
 }
 
