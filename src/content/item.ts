@@ -94,7 +94,7 @@ export const item070: ItemEffect = {
 
 export const item071: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('atk', 3 * ratio);
+        attr.add('atk', 1 * ratio);
     }
 };
 
@@ -102,7 +102,7 @@ export const item071: ItemEffect = {
 
 export const item072: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('def', 3 * ratio);
+        attr.add('def', 1 * ratio);
     }
 };
 
@@ -110,19 +110,18 @@ export const item072: ItemEffect = {
 
 export const item073: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('mdef', 5 * ratio);
+        attr.add('mdef', 3 * ratio);
     }
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item074: ItemEffect = {
-    // 对应旧样板拾取效果；背包使用时的加点选择不在此处实现
-    attrEffect(attr, ratio) {
-        attr.add('hp', 1000 * ratio);
-        attr.add('atk', 6 * ratio);
-        attr.add('def', 6 * ratio);
-        attr.add('mdef', 10 * ratio);
+    attrEffect(attr) {
+        attr.add('hp', 1000);
+        attr.add('atk', 6);
+        attr.add('def', 6);
+        attr.add('mdef', 10);
     }
 };
 
@@ -131,6 +130,12 @@ export const item074: ItemEffect = {
 export const item075: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 100 * ratio);
+    },
+    useEffect(_item, state) {
+        if (state.flags.getFieldValue<string>('hard') === '心之初') {
+            const ratio = state.hero.location.map?.ratio ?? 1;
+            state.hero.getModifiableAttribute().add('hp', 100 * ratio);
+        }
     }
 };
 
@@ -138,7 +143,13 @@ export const item075: ItemEffect = {
 
 export const item076: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 250 * ratio);
+        attr.add('hp', 350 * ratio);
+    },
+    useEffect(_item, state) {
+        if (state.flags.getFieldValue<string>('hard') === '心之初') {
+            const ratio = state.hero.location.map?.ratio ?? 1;
+            state.hero.getModifiableAttribute().add('hp', 350 * ratio);
+        }
     }
 };
 
@@ -147,6 +158,12 @@ export const item076: ItemEffect = {
 export const item077: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 800 * ratio);
+    },
+    useEffect(_item, state) {
+        if (state.flags.getFieldValue<string>('hard') === '心之初') {
+            const ratio = state.hero.location.map?.ratio ?? 1;
+            state.hero.getModifiableAttribute().add('hp', 800 * ratio);
+        }
     }
 };
 
@@ -154,7 +171,13 @@ export const item077: ItemEffect = {
 
 export const item078: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 500 * ratio);
+        attr.add('hp', 400 * ratio);
+    },
+    useEffect(_item, state) {
+        if (state.flags.getFieldValue<string>('hard') === '心之初') {
+            const ratio = state.hero.location.map?.ratio ?? 1;
+            state.hero.getModifiableAttribute().add('hp', 400 * ratio);
+        }
     }
 };
 
@@ -162,7 +185,7 @@ export const item078: ItemEffect = {
 
 export const item079: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 10);
+        attr.add('atk', 2);
     }
 };
 
@@ -170,7 +193,7 @@ export const item079: ItemEffect = {
 
 export const item080: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 10);
+        attr.add('def', 2);
     }
 };
 
@@ -178,7 +201,7 @@ export const item080: ItemEffect = {
 
 export const item081: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 20);
+        attr.add('atk', 4);
     }
 };
 
@@ -186,7 +209,7 @@ export const item081: ItemEffect = {
 
 export const item082: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 20);
+        attr.add('def', 4);
     }
 };
 
@@ -194,7 +217,7 @@ export const item082: ItemEffect = {
 
 export const item083: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 40);
+        attr.add('atk', 8);
     }
 };
 
@@ -202,7 +225,7 @@ export const item083: ItemEffect = {
 
 export const item084: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 40);
+        attr.add('def', 8);
     }
 };
 
@@ -210,7 +233,7 @@ export const item084: ItemEffect = {
 
 export const item085: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 80);
+        attr.add('atk', 10);
     }
 };
 
@@ -218,7 +241,7 @@ export const item085: ItemEffect = {
 
 export const item086: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 80);
+        attr.add('def', 10);
     }
 };
 
@@ -226,7 +249,7 @@ export const item086: ItemEffect = {
 
 export const item087: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 160);
+        attr.add('atk', 150);
     }
 };
 
@@ -234,7 +257,7 @@ export const item087: ItemEffect = {
 
 export const item088: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 160);
+        attr.add('def', 150);
     }
 };
 
@@ -492,6 +515,16 @@ export const item114: ItemEffect = {
 
     canUse(_item, state) {
         return canUseSkillDoubleStrike(state);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item117: ItemEffect = {
+    useEvent: 'xx:useMapItem',
+
+    canUse() {
+        return true;
     }
 };
 

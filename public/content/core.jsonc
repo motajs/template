@@ -1,27 +1,22 @@
 // Type: packages-user/data-state/src/common.ts ICoreStateCoreConfig
 // --- SYSTEM PREFIX END --- //
 {
-    "name": "template",
-    "title": "魔塔样板",
-    "version": "Ver 2.C",
+    "name": "xxchuanshuo0",
+    "title": "希希传说",
+    "version": "Ver 2.8.2",
     "levelChoose": [
         {
-            "title": "简单",
-            "name": "easy",
+            "title": "心之初",
+            "name": "心之初",
             "hard": 1,
-            "color": "rgb(0, 255, 0)"
+            "color": "rgb(78, 255, 64)",
+            "event": "xx:easyIntro"
         },
         {
-            "title": "普通",
-            "name": "medium",
-            "hard": 2,
-            "color": "rgb(255, 255, 0)"
-        },
-        {
-            "title": "困难",
-            "name": "hard",
+            "title": "心之终",
+            "name": "心之终",
             "hard": 3,
-            "color": "rgb(255, 0, 0)"
+            "color": "rgb(255, 68, 64)"
         }
     ],
     "floorAreas": [],
@@ -44,17 +39,21 @@
     "init": {
         "startEvent": "game-start",
         "hero": {
-            "x": 6,
-            "y": 10,
-            "floorId": "sample0",
-            "equipSlots": ["武器", "盾牌"],
+            "x": 5,
+            "y": 12,
+            "direction": 2,
+            "floorId": "D1",
+            "equipSlots": [
+                "武器",
+                "盾牌"
+            ],
             "attribute": {
-                "name": "阳光",
+                "name": "秋月",
                 "level": 0,
-                "hp": 10000,
+                "hp": 1,
                 "hpmax": 0,
-                "atk": 100,
-                "def": 100,
+                "atk": 1,
+                "def": 0,
                 "mdef": 0,
                 "mana": 0,
                 "manamax": 0,
@@ -62,97 +61,160 @@
                 "exp": 0
             }
         },
-        "shop": [
-            {
-                "id": "shop1",
-                "name": "贪婪之神（钥匙店）",
-                "enabled": true,
-                "items": [
-                    [65, 99],
-                    [66, 99],
-                    [67, 99]
-                ],
-                "prices": [
-                    [65, 10, 5],
-                    [66, 50, 25],
-                    [67, 100, 50]
-                ]
-            },
-            {
-                "id": "shop2",
-                "name": "补给商店（血瓶店）",
-                "enabled": true,
-                "items": [
-                    [75, 99],
-                    [76, 99],
-                    [77, 99]
-                ],
-                "prices": [
-                    [75, 25, 10],
-                    [76, 60, 30],
-                    [77, 150, 75]
-                ]
-            },
-            {
-                "id": "expShop",
-                "name": "经验商店",
-                "enabled": true,
-                "currency": "exp",
-                "items": [
-                    [71, 20],
-                    [72, 20],
-                    [75, 20]
-                ],
-                "prices": [
-                    [71, 30, 15],
-                    [72, 30, 15],
-                    [75, 20, 10]
-                ]
-            },
-            {
-                "id": "test-shop",
-                "enabled": false,
-                "items": [
-                    [100, 2],
-                    [101, 3]
-                ]
-            }
-        ],
-        "quickShops": [
-            {
-                "id": "shop1",
-                "title": "钥匙商店",
-                "type": 0,
-                "target": "shop1",
-                "enabled": true
-            },
-            {
-                "id": "expShop",
-                "title": "经验商店",
-                "type": 0,
-                "target": "expShop",
-                "enabled": true
-            },
-            {
-                "id": "sampleTest:quickEventShop",
-                "title": "属性加点祭坛",
-                "type": 1,
-                "target": "sampleTest:quickEventShop",
-                "enabled": true
-            }
-        ]
+        "shop": [],
+        "quickShops": []
     },
     "flag": {
         "flyNearStair": false,
         "flyRecordLocation": true,
-        "itemHint": true,
+        "itemHint": false,
         "enableNegativeDamage": false,
-        "betweenDamageMax": true,
+        "betweenDamageMax": false,
         "enablePick": true,
         "ignoreChangeFLoor": true,
         "allowDeadZone": false,
         "enableTeleport": true,
         "enableRouteFolding": true,
         "enableTeleportMerge": true
-    }
+    },
+    "levelUp": [
+        {
+            "need": 0,
+            "title": "领悟者&初",
+            "clear": true
+        },
+        {
+            "need": 20,
+            "title": "领悟者&继",
+            "clear": true,
+            "add": {
+                "atk": 1,
+                "def": 1
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 30,
+            "title": "领悟者&明",
+            "clear": true,
+            "add": {
+                "atk": 2,
+                "def": 2,
+                "hp": 200
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 50,
+            "title": "领悟者&终",
+            "clear": true,
+            "add": {
+                "atk": 3,
+                "def": 3,
+                "hp": 200
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 80,
+            "title": "思想者&初",
+            "clear": true,
+            "add": {
+                "atk": 4,
+                "def": 4,
+                "hp": 200
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 140,
+            "title": "思想者&继",
+            "clear": true,
+            "add": {
+                "atk": 5,
+                "def": 5
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 210,
+            "title": "思想者&明",
+            "clear": true,
+            "add": {
+                "atk": 6,
+                "def": 6
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 310,
+            "title": "思想者&终",
+            "clear": true,
+            "add": {
+                "atk": 7,
+                "def": 7
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 400,
+            "title": "愚者&初",
+            "clear": true,
+            "add": {
+                "atk": 8,
+                "def": 8
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 550,
+            "title": "愚者&继",
+            "clear": true,
+            "add": {
+                "atk": 9,
+                "def": 9
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 621,
+            "title": "愚者&明",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 670,
+            "title": "愚者&终",
+            "clear": true,
+            "add": {
+                "atk": 11,
+                "def": 11
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 660,
+            "title": "守护者&初",
+            "clear": true,
+            "add": {
+                "atk": 17,
+                "def": 17
+            },
+            "event": "xx:levelUpSound"
+        },
+        {
+            "need": 916,
+            "title": "守护者&继",
+            "clear": true,
+            "add": {
+                "atk": 30,
+                "def": 30
+            },
+            "event": "xx:levelUpSound"
+        }
+    ]
 }

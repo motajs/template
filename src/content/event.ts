@@ -57,6 +57,19 @@ export const eventExpressions: Record<string, EventExpressionHandler> = {
     'useLifeWand:usedTip': scope => {
         const count = readLifeWandInputCount(scope);
         return `使用了 ${count} 个生命魔杖，恢复 ${100 * count} 点生命！`;
+    },
+    'xx:isEasyMode': scope => {
+        const state = getStateFromScope(scope);
+        const hard = state.flags.getFieldValue<string | number>('hard');
+        return hard === '心之初' || hard === 1;
+    },
+    'xx:isArea2First': scope => {
+        const state = getStateFromScope(scope);
+        return state.flags.getFieldValue<number>('2区') === 1;
+    },
+    'xx:isArea3First': scope => {
+        const state = getStateFromScope(scope);
+        return state.flags.getFieldValue<number>('3区') === 1;
     }
 };
 

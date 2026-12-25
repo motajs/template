@@ -3,7 +3,54 @@
 {
     "game-start": {
         "trigger": "None",
-        "statements": []
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "setValue",
+                "builtIn": true,
+                "parameters": {
+                    "name": "item:book",
+                    "value": 1
+                }
+            },
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isEasyMode"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "setEnemy",
+                                "builtIn": true,
+                                "parameters": {
+                                    "enemy": "devilKnight",
+                                    "attr": {
+                                        "hp": 23200,
+                                        "atk": 450,
+                                        "def": 430
+                                    },
+                                    "special": {
+                                        "add": [
+                                            [
+                                                4,
+                                                3
+                                            ],
+                                            [
+                                                5,
+                                                28.2
+                                            ]
+                                        ]
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
     },
     "useLifeWand": {
         "trigger": "None",
@@ -12,7 +59,9 @@
                 "type": 3,
                 "branches": [
                     {
-                        "condition": { "$expr": "useLifeWand:hasMultiple" },
+                        "condition": {
+                            "$expr": "useLifeWand:hasMultiple"
+                        },
                         "body": [
                             {
                                 "type": 1,
@@ -30,7 +79,9 @@
                                 "type": 3,
                                 "branches": [
                                     {
-                                        "condition": { "$expr": "useLifeWand:isValidCount" },
+                                        "condition": {
+                                            "$expr": "useLifeWand:isValidCount"
+                                        },
                                         "body": [
                                             {
                                                 "type": 1,
@@ -39,7 +90,9 @@
                                                 "parameters": {
                                                     "name": "status:hp",
                                                     "operator": "+=",
-                                                    "value": { "$expr": "useLifeWand:healAmount" }
+                                                    "value": {
+                                                        "$expr": "useLifeWand:healAmount"
+                                                    }
                                                 }
                                             },
                                             {
@@ -49,7 +102,9 @@
                                                 "parameters": {
                                                     "name": "item:lifeWand",
                                                     "operator": "-=",
-                                                    "value": { "$expr": "useLifeWand:count" }
+                                                    "value": {
+                                                        "$expr": "useLifeWand:count"
+                                                    }
                                                 }
                                             },
                                             {
@@ -57,13 +112,17 @@
                                                 "functionName": "tip",
                                                 "builtIn": true,
                                                 "parameters": {
-                                                    "text": { "$expr": "useLifeWand:usedTip" }
+                                                    "text": {
+                                                        "$expr": "useLifeWand:usedTip"
+                                                    }
                                                 }
                                             }
                                         ]
                                     },
                                     {
-                                        "condition": { "$expr": "useLifeWand:isInvalidNonZero" },
+                                        "condition": {
+                                            "$expr": "useLifeWand:isInvalidNonZero"
+                                        },
                                         "body": [
                                             {
                                                 "type": 1,

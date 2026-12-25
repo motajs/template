@@ -2,20 +2,20 @@
 // --- SYSTEM PREFIX END --- //
 {
     "titleImage": "bg.jpg",
-    "titleBGM": "bgm.opus",
+    "titleBGM": "0.mp3",
     "heroImage": "hero.png",
-    "heroImages": ["hero.png"],
+    "heroImages": [
+        "hero.png"
+    ],
     "statusBarItems": [
         "enableFloor",
+        "enableLv",
         "enableHP",
-        "enableMana",
         "enableAtk",
         "enableDef",
         "enableMdef",
-        "enableMoney",
         "enableExp",
-        "enableSkill",
-        "enableKeys"
+        "enableLevelUp"
     ],
     "content": {
         "textureDir": "texture",
