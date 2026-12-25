@@ -6,35 +6,27 @@ import {
     TileType
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
+import { DOUBLE_STRIKE_MANA_COST } from '../config';
 import { getMapAttachedData } from '../map';
 import { withLockedAction } from '../misc/actionLock';
 import { openDoorWithEvents } from './door';
 import { changeFloorWithEvents, executeEventById } from './floor';
 
-/** 未声明 `canBreak` 时默认可被破墙镐和地震卷轴破坏的墙体图块 id 列表 */
-const DESTRUCTIBLE_WALL_IDS: ReadonlySet<string> = new Set([
-    'yellowWall',
-    'whiteWall',
-    'blueWall',
-    'magentaWall'
-]);
+export { DOUBLE_STRIKE_MANA_COST };
 
-/** 判断指定图块数字是否可被破墙镐或地震卷轴破坏（优先读取图块 `canBreak` 属性） */
+/** 判断指定图块数字是否可被破墙镐或地震卷轴破坏（严格读取图块 `canBreak` 属性） */
 export function isTileBreakable(state: ICoreState, num: number): boolean {
     if (num <= 0) return false;
     const raw = state.tileStore.getData(num);
-    if (!raw) return false;
-    if (raw.canBreak !== undefined) {
-        return raw.canBreak;
-    }
-    return DESTRUCTIBLE_WALL_IDS.has(raw.id);
+    return Boolean(raw?.canBreak);
 }
 
-/** 可被冰冻徽章冻结消除的熔岩图块 id 列表 */
-const FREEZABLE_LAVA_IDS = ['lava', 'blueLava', 'lavaNet'];
-
-/** 二倍斩每次战斗消耗的魔力值 */
-export const DOUBLE_STRIKE_MANA_COST = 5;
+/** 判断指定图块数字是否可被冰冻徽章冻结消除（严格读取图块 `canFreeze` 属性） */
+export function isTileFreezable(state: ICoreState, num: number): boolean {
+    if (num <= 0) return false;
+    const raw = state.tileStore.getData(num);
+    return Boolean(raw?.canFreeze);
+}
 
 /**
  * 获取勇士面前指定步数处的合法地图坐标；越界或缺少朝向处理器时返回 `null`
@@ -248,7 +240,7 @@ export function canUseFreezeBadge(state: ICoreState): boolean {
     const front = getFrontCoord(state, 1);
     if (!layer || !front) return false;
     const tile = layer.getBlock(front[0], front[1]);
-    return collectTileNumbers(state, FREEZABLE_LAVA_IDS).has(tile);
+    return isTileFreezable(state, tile);
 }
 
 /** 使用冰冻徽章：将勇士面前的熔岩变为平地 */

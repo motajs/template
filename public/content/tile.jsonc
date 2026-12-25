@@ -475,6 +475,7 @@
     {
         "num": 40,
         "id": "lava",
+        "canFreeze": true,
         "events": {},
         "type": 3,
         "eventPass": false,
@@ -499,6 +500,7 @@
     {
         "num": 42,
         "id": "lavaNet",
+        "canFreeze": true,
         "events": {},
         "type": 3,
         "eventPass": true,
@@ -547,6 +549,7 @@
     {
         "num": 46,
         "id": "blueLava",
+        "canFreeze": true,
         "events": {},
         "type": 3,
         "eventPass": false,

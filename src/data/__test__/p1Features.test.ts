@@ -179,7 +179,12 @@ function createTestEnv(coreConfigOverrides?: Partial<ICoreStateCoreConfig>) {
         replaying: false
     };
 
-    const addTile = (num: number, id: string, type: TileType) => {
+    const addTile = (
+        num: number,
+        id: string,
+        type: TileType,
+        extra?: { canBreak?: boolean; canFreeze?: boolean }
+    ) => {
         tileStore.addTile({
             num,
             id,
@@ -188,14 +193,15 @@ function createTestEnv(coreConfigOverrides?: Partial<ICoreStateCoreConfig>) {
             pass: { onlyEvents: false, inPass: 15, outPass: 15 },
             eventPass: true,
             translucence: false,
-            faceIds: []
+            faceIds: [],
+            ...extra
         });
     };
 
     addTile(5, 'upFloor', TileType.Terrain);
     addTile(6, 'downFloor', TileType.Terrain);
-    addTile(36, 'yellowWall', TileType.Terrain);
-    addTile(40, 'lava', TileType.Terrain);
+    addTile(36, 'yellowWall', TileType.Terrain, { canBreak: true });
+    addTile(40, 'lava', TileType.Terrain, { canFreeze: true });
     addTile(41, 'ice', TileType.Terrain);
     addTile(48, 'yellowDoor', TileType.Terrain);
     addTile(90, 'fly', TileType.Item);

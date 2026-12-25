@@ -9,17 +9,14 @@ import {
     IMapDamageInfo
 } from '@user/data-system';
 import { IMapDamageTriggerHooks } from '@/data/enemy';
+import {
+    DEFAULT_COMBAT_ANIMATION,
+    DEFAULT_COMBAT_SOUND,
+    DEFAULT_MAP_DAMAGE_ANIMATION,
+    DEFAULT_MAP_DAMAGE_SOUND
+} from '../config';
 import { SETTING_AUTOSAVE_ON_COMBAT } from '../misc';
 import { isAutosaveTriggerEnabled, triggerAutosaveIfAllowed } from './autosave';
-
-/** 默认战斗特效动画名称 */
-const DEFAULT_COMBAT_ANIMATION = 'hand';
-/** 默认战斗音效文件名 */
-const DEFAULT_COMBAT_SOUND = 'attack.opus';
-/** 默认地图伤害特效动画名称 */
-const DEFAULT_MAP_DAMAGE_ANIMATION = 'zone';
-/** 默认地图伤害音效文件名 */
-const DEFAULT_MAP_DAMAGE_SOUND = 'zone.opus';
 
 /**
  * 判断动画资源是否自带任意帧音效

@@ -21,6 +21,8 @@ export const TILESET_UNIT = 10000;
 export const RENDER_WIDTH = MAIN_WIDTH;
 /** 渲染器的渲染高度，默认为 UI 配置中的整体高度 */
 export const RENDER_HEIGHT = MAIN_HEIGHT;
+/** 自动存档定期异步落盘间隔（毫秒），仅存在脏快照时才触发写入 */
+export const AUTOSAVE_FLUSH_INTERVAL = 30_000;
 
 //#endregion
 

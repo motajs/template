@@ -19,6 +19,16 @@ import {
 } from '@user/data-common';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { isNil } from 'lodash-es';
+import {
+    DEFAULT_DAMAGE_COLOR_CONFIG,
+    DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
+    IDamageColorConfig,
+    IDamageColorPair,
+    IItemDetailColorConfig
+} from '../config';
+
+export { DEFAULT_DAMAGE_COLOR_CONFIG, DEFAULT_ITEM_DETAIL_COLOR_CONFIG };
+export type { IDamageColorConfig, IDamageColorPair, IItemDetailColorConfig };
 
 export interface INumberFormatPair {
     /** 进位数字，例如一万就应该写 1e4 */
@@ -73,39 +83,6 @@ export function formatNumber(
     }
 }
 
-export interface IDamageColorPair {
-    /** 伤害占勇士当前生命值的比例阈值（例如 1/3 表示伤害低于 1/3 生命值时匹配），须按升序排列 */
-    readonly ratio: number;
-    /** 对应的显示颜色 */
-    readonly color: string;
-}
-
-export interface IDamageColorConfig {
-    /** 无法击杀或未破防（非有限数值）时的颜色 */
-    readonly fatal: string;
-    /** 负伤（伤害小于 0）时的颜色 */
-    readonly negative: string;
-    /** 无伤（伤害等于 0）时的颜色 */
-    readonly zero: string;
-    /** 正伤害按占勇士生命值比例升序匹配的颜色分档，命中第一个 `damage < heroHp * ratio` 的项 */
-    readonly tiers: readonly IDamageColorPair[];
-    /** 超过所有分档阈值（通常为致命伤害 `damage >= heroHp`）时的兜底颜色 */
-    readonly overflow: string;
-}
-
-/** 默认的怪物伤害颜色分档配置 */
-export const DEFAULT_DAMAGE_COLOR_CONFIG: IDamageColorConfig = {
-    fatal: '#ff2222',
-    negative: '#77ff77',
-    zero: '#22ff22',
-    tiers: [
-        { ratio: 1 / 3, color: '#ffffff' },
-        { ratio: 2 / 3, color: '#ffff44' },
-        { ratio: 1, color: '#ff9933' }
-    ],
-    overflow: '#ff2222'
-};
-
 /**
  * 根据战斗伤害数值与勇士当前生命值计算显伤颜色
  * @param damage 战斗伤害数值
@@ -127,41 +104,6 @@ export function getDamageColor(
     }
     return config.overflow;
 }
-
-export interface IItemDetailColorConfig {
-    /** 各数值属性名（如 hp / atk / def / mdef / hpmax / mana）对应的显伤文字颜色 */
-    readonly attributes: Readonly<Record<string, string>>;
-    /** 装备百分比加成（键为属性名）对应的显伤文字颜色，缺省回退到 attributes */
-    readonly percentages: Readonly<Record<string, string>>;
-    /** 未命中上述映射时的默认文字颜色 */
-    readonly fallback: string;
-}
-
-/** 默认的宝石/血瓶/装备属性显伤颜色配置 */
-export const DEFAULT_ITEM_DETAIL_COLOR_CONFIG: IItemDetailColorConfig = {
-    attributes: {
-        hp: '#A4FF00',
-        hpmax: '#F9FF00',
-        atk: '#FF7A7A',
-        def: '#00E6F1',
-        mdef: '#6EFF83',
-        mana: '#CC66FF',
-        manamax: '#CC66FF',
-        money: '#FFD700',
-        exp: '#B3FF66',
-        level: '#FFFFFF'
-    },
-    percentages: {
-        hp: '#A4FF00',
-        hpmax: '#F9FF00',
-        atk: '#FF7A7A',
-        def: '#00E6F1',
-        mdef: '#6EFF83',
-        mana: '#CC66FF',
-        manamax: '#CC66FF'
-    },
-    fallback: '#FFFFFF'
-};
 
 /**
  * 获取道具属性显伤对应的显示颜色

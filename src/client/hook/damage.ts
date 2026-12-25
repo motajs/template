@@ -4,8 +4,7 @@ import {
     IFlagCommonFieldHooks,
     IGameMap,
     IMapLayer,
-    IMapLayerHooks,
-    IReadonlyEnemy
+    IMapLayerHooks
 } from '@user/data-base';
 import {
     IEnemyAttr,
@@ -18,14 +17,19 @@ import { IMapDamageInfo, IReadonlyEnemyContext } from '@user/data-system';
 import { IClientBase, IMapRenderer, IMapTextManager } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import { MapDamageType } from '@/data/enemy/types';
+import { DAMAGE_AFFECTING_FLAGS } from '@/data/config';
 import {
-    DEFAULT_DAMAGE_COLOR_CONFIG,
-    DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
+    DEFAULT_MAP_DAMAGE_COLOR_CONFIG,
+    defaultEnemyDamageSuffixResolver,
+    EnemyDamageSuffixResolver,
+    IItemDetailColorConfig,
+    IMapDamageColorConfig,
+    ITEM_DETAIL_ATTR_KEYS
+} from '../config';
+import {
     formatNumber,
     getDamageColor,
     getItemDetailColor,
-    IDamageColorConfig,
-    IItemDetailColorConfig,
     SETTING_DISPLAY_CRITICAL,
     SETTING_DISPLAY_ENEMY_DAMAGE,
     SETTING_DISPLAY_EXTRA_DAMAGE,
@@ -33,26 +37,8 @@ import {
 } from '../misc';
 import { DAMAGE_FONT } from '../uiConstant';
 
-/**
- * 怪物伤害显伤特殊后缀解析函数（便于作者按怪物特殊属性自定义附加符号，如 `+`/`-`/`^`）
- */
-export type EnemyDamageSuffixResolver = (
-    enemy: IReadonlyEnemy<IEnemyAttr>,
-    state: IClientBase
-) => string;
-
-/**
- * 默认的怪物伤害后缀函数（与旧样板一致：自爆 `+`、退化 `-`、吸血 `^`）
- */
-export function defaultEnemyDamageSuffixResolver(
-    enemy: IReadonlyEnemy<IEnemyAttr>
-): string {
-    let suffix = '';
-    if (enemy.hasSpecial(17)) suffix += '+';
-    if (enemy.hasSpecial(19)) suffix += '-';
-    if (enemy.hasSpecial(9)) suffix += '^';
-    return suffix;
-}
+export { DEFAULT_MAP_DAMAGE_COLOR_CONFIG, defaultEnemyDamageSuffixResolver };
+export type { EnemyDamageSuffixResolver, IMapDamageColorConfig };
 
 /**
  * 判断当前是否允许显示怪物手册与怪物显伤（持有 `book` 道具，或开启 `flags.alwaysShowBook` 豁免）
@@ -61,53 +47,6 @@ export function hasBookOrExempt(state: IClientBase): boolean {
     if (state.flags.getFieldValueDefaults('alwaysShowBook', false)) return true;
     return state.hero.items.itemCount('book') > 0;
 }
-
-export interface IMapDamageColorConfig {
-    /** 怪物战斗伤害颜色分档配置 */
-    readonly enemy: IDamageColorConfig;
-    /** 宝石/血瓶/装备属性显伤颜色配置 */
-    readonly itemDetail: IItemDetailColorConfig;
-    /** 怪物临界文字颜色 */
-    readonly critical: string;
-    /** 文字描边颜色 */
-    readonly stroke: string;
-    /** 正数地图伤害文字颜色 */
-    readonly extraPositive: string;
-    /** 负数地图伤害（回血）文字颜色 */
-    readonly extraNegative: string;
-    /** 捕捉（追猎）标记颜色 */
-    readonly extraCatch: string;
-    /** 阻击标记颜色 */
-    readonly extraRepulse: string;
-    /** 可自定义怪物伤害特殊后缀解析函数，默认使用 {@link defaultEnemyDamageSuffixResolver} */
-    readonly suffixResolver?: EnemyDamageSuffixResolver;
-}
-
-/** 默认的地图显伤颜色配置 */
-export const DEFAULT_MAP_DAMAGE_COLOR_CONFIG: IMapDamageColorConfig = {
-    enemy: DEFAULT_DAMAGE_COLOR_CONFIG,
-    itemDetail: DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
-    critical: '#ffffff',
-    stroke: '#000000',
-    extraPositive: '#ffaa33',
-    extraNegative: '#6eff6a',
-    extraCatch: '#ffdd44',
-    extraRepulse: '#ffaa33'
-};
-
-/** 参与宝石/血瓶属性显伤统计的勇士数值属性顺序（由下到上堆叠显示） */
-const ITEM_DETAIL_ATTR_KEYS: readonly SelectKey<IHeroAttr, number>[] = [
-    'atk',
-    'def',
-    'mdef',
-    'hp',
-    'hpmax',
-    'mana',
-    'manamax',
-    'money',
-    'exp',
-    'level'
-];
 
 interface IItemDetailEntry {
     /** 显示的加成文本 */
@@ -122,18 +61,6 @@ export const enum ExtraDamageDisplayMode {
     NumberOnly = 1,
     WithTypeLabel = 2
 }
-
-/** 影响伤害与地图伤害计算的标志位集合 */
-const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
-    'enableNegativeDamage',
-    'betweenDamageMax',
-    'currHatred',
-    'curse',
-    'lavaDamage',
-    'alwaysShowBook',
-    'zoneSquare',
-    'skill'
-]);
 
 function getMapDamageTypeLabel(type: number): string {
     switch (type) {

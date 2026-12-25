@@ -13,7 +13,15 @@ import {
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IStateSystem, PathCostFunction } from '@user/data-system';
+import {
+    EVENT_DETOUR_COST,
+    POTION_DETOUR_COST,
+    RESOURCE_DETOUR_COST,
+    TERMINAL_FLOOR_TILE_IDS
+} from '../config';
 import { getMapAttachedData } from '../map';
+
+export { EVENT_DETOUR_COST, POTION_DETOUR_COST, RESOURCE_DETOUR_COST };
 
 export interface DefaultPassPredicate extends IPassPredicate {}
 
@@ -130,14 +138,6 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
     }
 }
 
-/** 寻路默认视为终端格的切层/传送类图块 id 集合 */
-const TERMINAL_FLOOR_TILE_IDS = new Set([
-    'upFloor',
-    'downFloor',
-    'portal',
-    'starPortal'
-]);
-
 /** 寻路需要绕开的交互事件触发时机 */
 const PATH_INTERACT_TRIGGERS: readonly EventTrigger[] = [
     EventTrigger.OnEnter,
@@ -164,15 +164,6 @@ export class PathPassPredicateImpl extends DefaultPassPredicateImpl {
         return tileId !== undefined && TERMINAL_FLOOR_TILE_IDS.has(tileId);
     }
 }
-
-/** 寻路途经道具/资源格的默认附加代价，使寻路优先绕开可拾取资源并触发瞬移 */
-export const RESOURCE_DETOUR_COST = 10;
-
-/** 寻路途经事件、地图伤害、冰面等交互格的默认附加代价，避免误触并优先走空地瞬移 */
-export const EVENT_DETOUR_COST = 50;
-
-/** 启用血瓶绕路时，给加血拾取道具格赋予的强绕路代价 */
-export const POTION_DETOUR_COST = 1000;
 
 /**
  * 判断地图某格是否为会增加勇士生命值的拾取类血瓶道具

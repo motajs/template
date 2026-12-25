@@ -6,14 +6,12 @@ import {
     isScriptedDoorOpen,
     onFloorTransitionSettled
 } from '@/data/hero';
+import { AUTOSAVE_FLUSH_INTERVAL } from '../constant';
 import {
     SETTING_AUTOSAVE_ON_DOOR,
     SETTING_AUTOSAVE_ON_FLOOR,
     SETTING_AUTOSAVE_ON_ITEM
 } from '../misc';
-
-/** 自动存档定期异步落盘间隔（毫秒），仅存在脏快照时才触发写入 */
-const AUTOSAVE_FLUSH_INTERVAL = 30_000;
 
 /** 按客户端实例追踪自动存档栈是否存在尚未落盘到 IndexedDB 的更新 */
 const dirtyMap = new WeakMap<IClientBase, boolean>();

@@ -9,6 +9,7 @@ import {
 import { IClientCore } from '@user/client-modules';
 import { consumeNextFloorTransitionTime } from '@/data/hero/floor';
 import { getMapAttachedData } from '@/data/map';
+import { FG_BLUR_ALPHA } from '../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
 import { SETTING_FLOOR_CHANGE_TIME } from '../misc';
@@ -207,9 +208,6 @@ export class ClientFloorChangeHooks
         }
     }
 }
-
-/** 勇士走入前景图块下方时的自动虚化不透明度 */
-const FG_BLUR_ALPHA = 0.35;
 
 /**
  * 前景自动虚化钩子（`blurFg`）：勇士进入 `fg` / `fg2` 前景图块覆盖区域时仅在视觉层降低不透明度，

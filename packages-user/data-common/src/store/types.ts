@@ -84,8 +84,10 @@ export interface ITileRawData {
     readonly faceIds: [dir: FaceDirection, num: number][];
     /** 门类图块的开门配置（钥匙需求、动画帧间隔、开关门音效等） */
     readonly doorInfo?: ITileDoorInfo;
-    /** 是否可被破墙镐或地震卷轴破坏（未填时回退默认可破坏墙体列表） */
+    /** 是否可被破墙镐或地震卷轴破坏（为 true 时允许破坏） */
     readonly canBreak?: boolean;
+    /** 是否可被冰冻徽章冻结消除（为 true 时允许消除） */
+    readonly canFreeze?: boolean;
 }
 
 export interface ITileStore {

@@ -8,6 +8,7 @@ export * from './misc';
 export * from './plugin';
 export * from './replay';
 
+export * from './config';
 export * from './constant';
 export * from './entry';
 export * from './initialize';

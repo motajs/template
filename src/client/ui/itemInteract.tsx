@@ -12,19 +12,9 @@ import {
     FULL_LOC,
     STATUS_BAR_WIDTH
 } from '../uiConstant';
+import { SMART_ITEM_LIST } from '../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
-
-/** 快捷键 4 智能依次尝试使用的安全/面向类道具顺序（地震、上下楼、跳跃靴等强破坏或位移道具仍需通过道具栏主动触发） */
-const SMART_ITEM_LIST: readonly string[] = [
-    'icePickaxe',
-    'freezeBadge',
-    'lifeWand',
-    'poisonWine',
-    'weakWine',
-    'curseWine',
-    'superWine'
-];
 
 const tipFont = Font.defaults({ size: 14, weight: 700 });
 const btnFont = Font.defaults({ size: 13 });

@@ -1,3 +1,4 @@
+export * from './config';
 export * from './constant';
 export * from './effect';
 export * from './entry';
