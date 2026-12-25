@@ -1,3 +1,4 @@
+export * from './blockTransition';
 export * from './easing';
 export * from './imageOverlay';
 export * from './screen';

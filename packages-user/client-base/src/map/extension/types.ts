@@ -1,3 +1,4 @@
+import { ExcitationCurve } from '@motajs/animate';
 import { ITexture } from '@motajs/render';
 import { IHeroLocation, IMapLayer } from '@user/data-base';
 import { ISaveableContent } from '@user/data-common';
@@ -134,6 +135,24 @@ export interface IMapHeroRenderer extends ISaveableContent<IMapHeroRendererSave>
      * @param alpha 不透明度
      */
     setAlpha(alpha: number): void;
+
+    /**
+     * 在指定时长内将勇士不透明度平滑过渡至目标值
+     * @param alpha 目标不透明度（0 到 1）
+     * @param time 过渡时长（毫秒），小于等于 0 时立即生效
+     * @param curve 速率曲线，默认线性
+     */
+    transitionAlpha(
+        alpha: number,
+        time?: number,
+        curve?: ExcitationCurve
+    ): Promise<void>;
+
+    /**
+     * 立即中止进行中的勇士不透明度过渡
+     * @param snapToTarget 为 true 时立即落位到目标不透明度，默认 true
+     */
+    stopAlphaTransition(snapToTarget?: boolean): void;
 
     /**
      * 设置跟随者的不透明度

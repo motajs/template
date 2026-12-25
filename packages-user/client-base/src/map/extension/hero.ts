@@ -30,14 +30,33 @@ import {
     IMapHeroRendererSave
 } from './types';
 import {
+    ExcitationCurve,
     ExcitationCurve2D,
     IExcitable,
     IExcitableController,
-    IExcitation
+    IExcitation,
+    linear
 } from '@motajs/animate';
 
 /** 默认的移动时长 */
 const DEFAULT_TIME = 100;
+/** 默认线性插值曲线 */
+const LINEAR_CURVE: ExcitationCurve = linear();
+
+interface IHeroAlphaTransition {
+    /** 起始不透明度 */
+    readonly startAlpha: number;
+    /** 目标不透明度 */
+    readonly targetAlpha: number;
+    /** 过渡时长（毫秒） */
+    readonly duration: number;
+    /** 速率曲线 */
+    readonly curve: ExcitationCurve;
+    /** 起始时间戳，首次激励时写入 */
+    startTime: number | null;
+    /** 过渡结束或被中止时的回调 */
+    readonly resolve: () => void;
+}
 
 interface IHeroRenderEntity {
     /** 覆盖层图块对象 */
@@ -100,6 +119,8 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     private skipAnimate: boolean = false;
     /** 勇士不透明度，切层重建时保留 */
     private heroAlpha: number = 1;
+    /** 当前进行中的勇士不透明度过渡任务 */
+    private alphaTransition: IHeroAlphaTransition | null = null;
     /** 勇士是否可见，切层重建时保留 */
     private heroVisible: boolean = true;
     /** 勇士自定义贴图别名，空字符串表示使用默认贴图 */
@@ -305,7 +326,44 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         for (const entity of this.entities) {
             entity.mover.excited(time);
         }
+        this.tickAlphaTransition(time);
         this.tick(time);
+    }
+
+    /**
+     * 推进进行中的勇士不透明度过渡动画
+     * @param time 当前时间戳
+     */
+    private tickAlphaTransition(time: number): void {
+        const task = this.alphaTransition;
+        if (!task) return;
+        if (task.startTime === null) {
+            task.startTime = time;
+        }
+        const elapsed = time - task.startTime;
+        const ratio = clamp(elapsed / task.duration, 0, 1);
+        const eased = task.curve(ratio);
+        const nextAlpha =
+            task.startAlpha + (task.targetAlpha - task.startAlpha) * eased;
+        this.applyHeroAlpha(nextAlpha);
+        if (ratio >= 1) {
+            this.alphaTransition = null;
+            this.applyHeroAlpha(task.targetAlpha);
+            task.resolve();
+        }
+    }
+
+    /**
+     * 写入勇士不透明度并同步到当前勇士覆盖层图块（不中断过渡任务）
+     * @param alpha 目标不透明度
+     */
+    private applyHeroAlpha(alpha: number): void {
+        this.heroAlpha = clamp(alpha, 0, 1);
+        const heroEntity = this.getHeroEntity();
+        if (!heroEntity) return;
+        const effective = this.getEffectiveHeroAlpha();
+        heroEntity.alpha = effective;
+        heroEntity.block.setAlpha(effective);
     }
 
     /**
@@ -392,12 +450,42 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     }
 
     setAlpha(alpha: number): void {
-        this.heroAlpha = clamp(alpha, 0, 1);
-        const heroEntity = this.getHeroEntity();
-        if (!heroEntity) return;
-        const effective = this.getEffectiveHeroAlpha();
-        heroEntity.alpha = effective;
-        heroEntity.block.setAlpha(effective);
+        this.stopAlphaTransition(false);
+        this.applyHeroAlpha(alpha);
+    }
+
+    transitionAlpha(
+        alpha: number,
+        time: number = 0,
+        curve: ExcitationCurve = LINEAR_CURVE
+    ): Promise<void> {
+        const targetAlpha = clamp(alpha, 0, 1);
+        this.stopAlphaTransition(false);
+        if (time <= 0 || this.skipAnimate) {
+            this.applyHeroAlpha(targetAlpha);
+            return Promise.resolve();
+        }
+        const startAlpha = this.heroAlpha;
+        return new Promise<void>(resolve => {
+            this.alphaTransition = {
+                startAlpha,
+                targetAlpha,
+                duration: time,
+                curve,
+                startTime: null,
+                resolve
+            };
+        });
+    }
+
+    stopAlphaTransition(snapToTarget: boolean = true): void {
+        const task = this.alphaTransition;
+        if (!task) return;
+        this.alphaTransition = null;
+        if (snapToTarget) {
+            this.applyHeroAlpha(task.targetAlpha);
+        }
+        task.resolve();
     }
 
     setPosition(x: number, y: number): void {
@@ -839,6 +927,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
     }
 
     destroy(): void {
+        this.stopAlphaTransition(false);
         if (this.excitationController) {
             this.excitationController.revoke();
             this.excitationController = null;

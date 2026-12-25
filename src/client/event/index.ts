@@ -3,6 +3,7 @@ export * from './audio';
 export * from './effect';
 export * from './hero';
 export * from './image';
+export * from './map';
 export * from './registrations';
 export * from './sleep';
 export * from './types';

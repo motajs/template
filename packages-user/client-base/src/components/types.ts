@@ -1,3 +1,5 @@
+import { ExcitationCurve } from '@motajs/animate';
+import { ElementAnchor, ElementLocator } from '@motajs/render';
 import {
     IUIController,
     IUIDefaultPropsBase,
@@ -6,6 +8,25 @@ import {
 import { TextboxProps } from './textbox';
 import { TextContentTyper } from './textboxTyper';
 import { ITextureManager } from '../material';
+
+export interface ITextboxDefaultStyle {
+    /** 默认文本框定位 */
+    loc?: ElementLocator;
+    /** 默认文本框锚点 */
+    anc?: ElementAnchor;
+    /** 默认窗口皮肤图片 id */
+    winskin?: ImageIds;
+    /** 默认背景色 */
+    backColor?: CanvasStyle;
+    /** 默认边框色 */
+    borderColor?: CanvasStyle;
+    /** 默认标题颜色 */
+    titleFill?: CanvasStyle;
+    /** 默认内边距 */
+    padding?: number;
+    /** 默认打字机每字间隔（毫秒） */
+    interval?: number;
+}
 
 export interface ITextboxInfo {
     /** 文本框对应的 UI 实例 */
@@ -65,4 +86,44 @@ export interface ITextboxManager {
      * 显示所有文本框
      */
     showAllTextbox(): void;
+
+    /**
+     * 获取当前默认对话框样式配置快照
+     */
+    getDefaultStyle(): Readonly<ITextboxDefaultStyle>;
+
+    /**
+     * 更新默认对话框样式配置
+     * @param style 要更新的样式字段
+     * @param reset 是否先清空旧的默认样式再应用新字段
+     */
+    setDefaultStyle(style: ITextboxDefaultStyle, reset?: boolean): void;
+
+    /**
+     * 将默认对话框样式重置为空
+     */
+    resetDefaultStyle(): void;
+
+    /**
+     * 平滑移动或立即重定位指定编号的文本框
+     * @param code 文本框编号
+     * @param loc 目标定位，缺省时不修改位置
+     * @param anc 目标锚点，缺省时不修改锚点
+     * @param time 过渡时长（毫秒），默认 0 表示立即移动
+     * @param curve 速率曲线，默认线性
+     */
+    moveTextbox(
+        code: number,
+        loc?: ElementLocator,
+        anc?: ElementAnchor,
+        time?: number,
+        curve?: ExcitationCurve
+    ): Promise<void>;
+
+    /**
+     * 中止指定编号（或全部）文本框进行中的位移动画
+     * @param code 文本框编号，缺省中止全部
+     * @param snapToTarget 为 true 时立即落位到目标位置，默认 true
+     */
+    stopTextboxMove(code?: number, snapToTarget?: boolean): void;
 }

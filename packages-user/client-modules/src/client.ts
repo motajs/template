@@ -238,7 +238,10 @@ export class ClientCore extends CoreState implements IClientCore {
         this.vueApp.provide('@default/maps', this.maps);
         this.vueApp.provide('@default/state', this);
 
-        this.mainTextboxManager = new TextboxManager(this.materials);
+        this.mainTextboxManager = new TextboxManager(
+            this.materials,
+            this.gameExcitation
+        );
         this.mainSettings = new SettingSystem();
         this.weather = markRaw(
             new WeatherController(

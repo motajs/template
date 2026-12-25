@@ -23,11 +23,7 @@ import { HelpUI } from './help';
 import { selectExistSave } from './save';
 import { openViewMap } from './viewmap';
 import { SettingPageUI } from './setting';
-import { GameTitleUI } from './title';
-import { clearTextboxQueue } from './textbox';
-import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
-import { IMainClientPlugin } from '../initialize';
-import { IClientCore } from '@user/client-modules';
+import { resetSceneToTitle } from './sceneFlow';
 import {
     downloadAllSaves,
     downloadCurrentReplay,
@@ -115,22 +111,7 @@ export async function confirmStopReplay(
  * @param state 客户端主状态对象
  */
 export async function returnToGameTitle(state: IClientBase): Promise<void> {
-    await state.eventSystem.abortAll();
-    clearTextboxQueue(state);
-    state.animationManager.stopAll();
-    state.heroRenderer.stopAnimate();
-    const core = state as Partial<IClientCore>;
-    const mainPlugin = core.getClientPlugin?.<IMainClientPlugin>(
-        MAIN_CLIENT_PLUGIN_ID
-    );
-    mainPlugin?.plugin.screenEffect.reset();
-    mainPlugin?.plugin.viewportController.reset();
-    mainPlugin?.plugin.imageOverlay.reset();
-    core.weather?.clearWeather();
-    state.replaySystem.releaseSandbox();
-    state.mainUIController.closeAll();
-    state.sceneController.closeAll();
-    state.sceneController.open(GameTitleUI, {});
+    await resetSceneToTitle(state, { resetState: false });
 }
 
 export interface MainSettingsProps

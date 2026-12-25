@@ -4,6 +4,7 @@ import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import { clamp, isNil } from 'lodash-es';
 import { runEventTask } from '@/data/event';
+import { resolveCurve } from '../effect';
 import {
     IFollowEventParam,
     ISetHeroIconEventParam,
@@ -104,40 +105,16 @@ export class EventSetHeroOpacity implements BuiltInFunction<
             return;
         }
 
-        const startAlpha = this.state.heroRenderer.getAlpha();
-        let cancelled = false;
-        let finish: (() => void) | null = null;
-        const task = new Promise<void>(resolve => {
-            let startTime: number | null = null;
-            const excitation = this.state.gameExcitation;
-            const step = {
-                excited: (timestamp: number) => {
-                    if (cancelled) return;
-                    if (startTime === null) {
-                        startTime = timestamp;
-                    }
-                    const elapsed = timestamp - startTime;
-                    const ratio = Math.min(1, Math.max(0, elapsed / duration));
-                    this.state.heroRenderer.setAlpha(
-                        startAlpha + (targetAlpha - startAlpha) * ratio
-                    );
-                    if (ratio >= 1) {
-                        excitation.remove(step);
-                        resolve();
-                    }
-                }
-            };
-            finish = () => {
-                cancelled = true;
-                excitation.remove(step);
-                this.state.heroRenderer.setAlpha(targetAlpha);
-                resolve();
-            };
-            excitation.add(step);
-        });
-
+        const curve = resolveCurve(param.curve);
+        const task = this.state.heroRenderer.transitionAlpha(
+            targetAlpha,
+            duration,
+            curve
+        );
         if (!env) return task;
-        return runEventTask(env, task, param.async, () => finish?.());
+        return runEventTask(env, task, param.async, () => {
+            this.state.heroRenderer.stopAlphaTransition(true);
+        });
     }
 }
 

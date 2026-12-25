@@ -318,13 +318,16 @@ describe('remaining client dialogue, prompt, and replay events', () => {
             emitTip,
             tileStore: { num: vi.fn().mockReturnValue(212) },
             mainUIController: { id: 'main-ui' },
+            mainTextboxManager: {
+                getDefaultStyle: () => textStyle
+            },
             replaySystem
         } as unknown as IClientCore;
 
         new EventTip(mockState).func({ text: '获得提示', icon: 'wizard' });
         expect(emitTip).toHaveBeenCalledWith('获得提示', 212);
 
-        await new EventText(mockState, textStyle).func({
+        await new EventText(mockState).func({
             title: '老人',
             icon: 'wizard',
             text: '你好'
@@ -340,7 +343,7 @@ describe('remaining client dialogue, prompt, and replay events', () => {
             })
         );
 
-        await new EventAutoText(mockState, textStyle).func({
+        await new EventAutoText(mockState).func({
             text: '自动关闭',
             time: 1200
         });
@@ -367,8 +370,8 @@ describe('remaining client dialogue, prompt, and replay events', () => {
         // 回放中 text/autoText/scrollText 均静默跳过
         vi.clearAllMocks();
         replaySystem.sandbox = { playing: true };
-        await new EventText(mockState, textStyle).func({ text: 'skip' });
-        await new EventAutoText(mockState, textStyle).func({ text: 'skip' });
+        await new EventText(mockState).func({ text: 'skip' });
+        await new EventAutoText(mockState).func({ text: 'skip' });
         await new EventScrollText(mockState).func({ text: 'skip' });
         expect(uiMocks.showTextbox).not.toHaveBeenCalled();
         expect(uiMocks.showScrollText).not.toHaveBeenCalled();

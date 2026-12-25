@@ -184,43 +184,59 @@ describe('batch 3 client audio and ui event built-ins', () => {
 
     // 验证 setText 更新样式配置、moveTextBox 与 clearTextBox 调用主文本框管理器
     it('updates shared textStyle and controls mainTextboxManager', () => {
-        const textStyle: IEventTextStyle = {};
-        const vBind: Record<string, unknown> = {};
+        const defaultStyle: IEventTextStyle = {};
         const deleteAllTextbox = vi.fn();
         const deleteTextbox = vi.fn();
+        const moveTextbox = vi.fn().mockResolvedValue(undefined);
+        const stopTextboxMove = vi.fn();
         const mockState = {
             replaySystem: { sandbox: null },
             mainTextboxManager: {
-                getTextboxInfo: vi.fn().mockReturnValue({
-                    instance: { vBind }
-                }),
+                getDefaultStyle: () => defaultStyle,
+                setDefaultStyle: (style: IEventTextStyle, reset?: boolean) => {
+                    if (reset) {
+                        for (const key of Object.keys(defaultStyle)) {
+                            delete (defaultStyle as Record<string, unknown>)[
+                                key
+                            ];
+                        }
+                    }
+                    Object.assign(defaultStyle, style);
+                },
+                moveTextbox,
+                stopTextboxMove,
                 deleteAllTextbox,
                 deleteTextbox
             }
         } as unknown as IClientCore;
 
-        new EventSetText(textStyle).func({
+        new EventSetText(mockState).func({
             loc: [10, 20, 300, 120],
             interval: 25,
             padding: 16,
             titleFill: '#ffcc00'
         });
-        expect(textStyle.loc).toEqual([10, 20, 300, 120]);
-        expect(textStyle.interval).toBe(25);
-        expect(textStyle.padding).toBe(16);
-        expect(textStyle.titleFill).toBe('#ffcc00');
+        expect(defaultStyle.loc).toEqual([10, 20, 300, 120]);
+        expect(defaultStyle.interval).toBe(25);
+        expect(defaultStyle.padding).toBe(16);
+        expect(defaultStyle.titleFill).toBe('#ffcc00');
 
-        new EventSetText(textStyle).func({ reset: true });
-        expect(textStyle.loc).toBeUndefined();
-        expect(textStyle.interval).toBeUndefined();
+        new EventSetText(mockState).func({ reset: true });
+        expect(defaultStyle.loc).toBeUndefined();
+        expect(defaultStyle.interval).toBeUndefined();
 
         new EventMoveTextBox(mockState).func({
             code: 2,
             loc: [100, 120, 300, 150],
             anc: [0.5, 0.5]
         });
-        expect(vBind.loc).toEqual([100, 120, 300, 150]);
-        expect(vBind.anc).toEqual([0.5, 0.5]);
+        expect(moveTextbox).toHaveBeenCalledWith(
+            2,
+            [100, 120, 300, 150],
+            [0.5, 0.5],
+            0,
+            expect.any(Function)
+        );
 
         new EventClearTextBox(mockState).func({ code: 2 });
         expect(deleteTextbox).toHaveBeenCalledWith(2);

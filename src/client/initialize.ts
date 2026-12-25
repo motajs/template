@@ -21,6 +21,8 @@ import {
     MAIN_CLIENT_PLUGIN_ID
 } from './constant';
 import {
+    BlockTransitionController,
+    IBlockTransitionController,
     IImageOverlayController,
     IMapViewportEventController,
     ImageOverlayController,
@@ -54,6 +56,8 @@ export interface IMainClientPlugin extends IClientPluginDefine {
     readonly viewportController: IMapViewportEventController;
     /** 图片 / 立绘覆盖层控制器 */
     readonly imageOverlay: IImageOverlayController;
+    /** 图块渐变过渡控制器 */
+    readonly blockTransition: IBlockTransitionController;
 }
 
 export class MainClientPlugin implements IMainClientPlugin {
@@ -64,6 +68,7 @@ export class MainClientPlugin implements IMainClientPlugin {
     screenEffect!: IScreenEffectController;
     viewportController!: IMapViewportEventController;
     imageOverlay!: IImageOverlayController;
+    blockTransition!: IBlockTransitionController;
 
     /** 加载器钩子 */
     private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
@@ -114,6 +119,9 @@ export class MainClientPlugin implements IMainClientPlugin {
         this.imageOverlay = new ImageOverlayController(
             state.gameExcitation,
             state.materials
+        );
+        this.blockTransition = new BlockTransitionController(
+            state.gameExcitation
         );
 
         // 挂载回放分层快照回退控制器
@@ -223,7 +231,8 @@ export class MainClientPlugin implements IMainClientPlugin {
             state,
             this.screenEffect,
             this.viewportController,
-            this.imageOverlay
+            this.imageOverlay,
+            this.blockTransition
         );
         state.mainUIController.setBackground(MainBackgroundUI, {});
     }
@@ -338,9 +347,11 @@ export class MainClientPlugin implements IMainClientPlugin {
                 this.imageOverlay.reset();
                 this.screenEffect.reset();
                 this.viewportController.reset();
+                this.blockTransition.reset();
                 resetEventAudioVolumes(state);
                 state.weather.clearWeather();
                 state.animationManager.stopAll();
+                state.mainTextboxManager.resetDefaultStyle();
                 clearTextboxQueue(state);
                 state.save.clearAutosaveStack();
             });

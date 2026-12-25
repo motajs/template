@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WebLoadStarter } from '@motajs/loader';
 import { IClientCore } from '@user/client-modules';
+import { MapHeroRenderer } from '../../../../packages-user/client-base/src/map/extension/hero';
+import { FaceManager, RoleFaceBinder } from '@user/data-common';
 import { Enemy } from '@user/data-base';
 import { CoreState } from '@user/data-state';
 import {
@@ -55,7 +57,8 @@ vi.mock('@motajs/render', () => {
         }
     }
     return {
-        Font: MockFont
+        Font: MockFont,
+        TextureRowSplitter: class {}
     };
 });
 vi.mock('../../misc', async () => {
@@ -220,21 +223,25 @@ describe('Section 3 Audit — Client Features', () => {
         );
     });
 
-    // 验证 EventSetHeroOpacity 支持平滑过渡时长并在完成时精准落到目标不透明度
+    // 验证 EventSetHeroOpacity 委托 MapHeroRenderer.transitionAlpha 平滑过渡并在完成时精准落到目标不透明度
     it('tweens heroRenderer alpha smoothly when EventSetHeroOpacity receives time > 0', async () => {
         const excitation = createFakeExcitation();
-        let currentAlpha = 1;
-        const setAlpha = vi.fn((a: number) => {
-            currentAlpha = a;
-        });
+        const heroRenderer = new MapHeroRenderer(
+            {
+                manager: {
+                    getImageByAlias: () => null,
+                    getTile: () => null
+                }
+            } as never,
+            excitation as never,
+            new FaceManager(),
+            new RoleFaceBinder()
+        );
 
         const state = createMinimalCoreState();
         const client = Object.assign(state, {
             gameExcitation: excitation,
-            heroRenderer: {
-                getAlpha: () => currentAlpha,
-                setAlpha
-            }
+            heroRenderer
         }) as unknown as IClientCore;
 
         const env: IBlockEventEnv = {
@@ -255,15 +262,16 @@ describe('Section 3 Audit — Client Features', () => {
 
         excitation.tick(1000);
         excitation.tick(1100);
-        expect(currentAlpha).toBeCloseTo(0.6, 5);
+        expect(heroRenderer.getAlpha()).toBeCloseTo(0.6, 5);
 
         excitation.tick(1200);
         await promise;
-        expect(currentAlpha).toBeCloseTo(0.2, 5);
+        expect(heroRenderer.getAlpha()).toBeCloseTo(0.2, 5);
 
         // time <= 0 时立即同步生效
         ev.func({ opacity: 0.9 }, env);
-        expect(currentAlpha).toBeCloseTo(0.9, 5);
+        expect(heroRenderer.getAlpha()).toBeCloseTo(0.9, 5);
+        heroRenderer.destroy();
     });
 
     // 验证切层过渡在屏幕完全变黑瞬间才切换楼层与勇士坐标，且淡出结束前始终处于锁定态

@@ -1,6 +1,6 @@
 import { AudioLocationArray } from '@motajs/audio';
 import { ElementAnchor, ElementLocator } from '@motajs/render';
-import { AnimationTarget } from '@user/client-base';
+import { AnimationTarget, ITextboxDefaultStyle } from '@user/client-base';
 import { ChoiceItem, ChoiceKey } from '../ui/choices';
 import {
     CurveInput,
@@ -89,26 +89,9 @@ export interface IScrollTextEventParam {
     readonly pad?: number;
 }
 
-export interface IEventTextStyle {
-    /** 默认文本框定位 */
-    loc?: ElementLocator;
-    /** 默认文本框锚点 */
-    anc?: ElementAnchor;
-    /** 默认窗口皮肤图片 id */
-    winskin?: ImageIds;
-    /** 默认背景色 */
-    backColor?: CanvasStyle;
-    /** 默认边框色 */
-    borderColor?: CanvasStyle;
-    /** 默认标题颜色 */
-    titleFill?: CanvasStyle;
-    /** 默认内边距 */
-    padding?: number;
-    /** 默认打字机每字间隔（毫秒） */
-    interval?: number;
-}
+export type IEventTextStyle = ITextboxDefaultStyle;
 
-export interface ISetTextEventParam extends IEventTextStyle {
+export interface ISetTextEventParam extends ITextboxDefaultStyle {
     /** 是否重置为默认样式 */
     readonly reset?: boolean;
 }
@@ -127,6 +110,8 @@ export interface IMoveTextBoxEventParam {
     readonly anc?: ElementAnchor;
     /** 可选平滑移动时长（毫秒），默认 0 表示立即移动 */
     readonly time?: number;
+    /** 可选移动速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
     /** 是否在后台异步执行平滑移动 */
     readonly async?: boolean;
 }
@@ -397,6 +382,8 @@ export interface ISetHeroOpacityEventParam {
     readonly opacity: number;
     /** 可选渐变时长（毫秒），默认 0 表示立即设置 */
     readonly time?: number;
+    /** 可选渐变速率曲线（函数或 `@motajs/animate` 曲线配置），默认线性 */
+    readonly curve?: CurveInput;
     /** 是否在后台异步执行渐变 */
     readonly async?: boolean;
 }

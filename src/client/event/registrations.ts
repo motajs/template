@@ -1,6 +1,7 @@
 import { IClientCore } from '@user/client-modules';
 import { HEADLESS_UI_EVENT_NAMES } from '@/data/event';
 import {
+    IBlockTransitionController,
     IImageOverlayController,
     IMapViewportEventController,
     IScreenEffectController
@@ -55,6 +56,7 @@ import {
     EventUnfollow
 } from './hero';
 import { EventAnimate, EventStopAnimate } from './animation';
+import { ClientEventAnimateSetBlock } from './map';
 import { ClientEventSleep } from './sleep';
 import {
     EventHideImage,
@@ -63,7 +65,6 @@ import {
     EventScaleImage,
     EventShowImage
 } from './image';
-import { IEventTextStyle } from './types';
 
 /**
  * 向渲染端主对象动态注册渲染、UI、音频与画面特效事件内建函数
@@ -71,17 +72,17 @@ import { IEventTextStyle } from './types';
  * @param screenEffect 画面特效控制器
  * @param viewportController 地图视口控制器
  * @param imageOverlay 图片覆盖层控制器
+ * @param blockTransition 图块渐变过渡控制器
  */
 export function registerClientEvents(
     state: IClientCore,
     screenEffect: IScreenEffectController,
     viewportController: IMapViewportEventController,
-    imageOverlay: IImageOverlayController
+    imageOverlay: IImageOverlayController,
+    blockTransition: IBlockTransitionController
 ): void {
-    const textStyle: IEventTextStyle = {};
-
-    // 卸载数据端默认的无头实现，由渲染端完整 UI 版本接管
-    for (const name of HEADLESS_UI_EVENT_NAMES) {
+    // 卸载数据端默认的无头实现，由渲染端完整版本接管
+    for (const name of [...HEADLESS_UI_EVENT_NAMES, 'animateSetBlock']) {
         if (state.eventSystem.hasBuiltIn(name)) {
             state.eventSystem.unregisterBuiltIn(name);
         }
@@ -90,9 +91,9 @@ export function registerClientEvents(
     state.eventSystem.registerBuiltIns([
         // 对话与提示
         new EventTip(state),
-        new EventText(state, textStyle, viewportController),
-        new EventAutoText(state, textStyle, viewportController),
-        new EventSetText(textStyle),
+        new EventText(state, viewportController),
+        new EventAutoText(state, viewportController),
+        new EventSetText(state),
         new EventMoveTextBox(state),
         new EventClearTextBox(state),
         new EventScrollText(state),
@@ -148,9 +149,10 @@ export function registerClientEvents(
         new EventRotateImage(state, imageOverlay),
         new EventScaleImage(state, imageOverlay),
 
-        // 动画与客户端延时控制
+        // 动画、图块过渡与客户端延时控制
         new EventAnimate(state),
         new EventStopAnimate(state),
+        new ClientEventAnimateSetBlock(state, blockTransition),
         new ClientEventSleep(state)
     ]);
 }

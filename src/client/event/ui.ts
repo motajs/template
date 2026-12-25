@@ -11,7 +11,6 @@ import { formatText } from '@/data/misc';
 import { consumePassiveReplay } from '@/data/replay';
 import { IShopPlugin } from '@/data/plugin/shop';
 import { IClientShopPlugin } from '../plugin/shop';
-import { getStateReseter } from '../misc';
 import { isAutosaveForbidden, markAutosaveDirty } from '../hook/autosave';
 import {
     FULL_LOC,
@@ -36,7 +35,7 @@ import {
     showTextbox
 } from '../ui/textbox';
 import { runEventTask } from '@/data/event';
-import { GameTitleUI } from '../ui/title';
+import { resetSceneToTitle } from '../ui/sceneFlow';
 import {
     IWaitInputResult,
     waitEventInput,
@@ -45,7 +44,8 @@ import {
 import {
     IImageOverlayController,
     IMapViewportEventController,
-    IScreenEffectController
+    IScreenEffectController,
+    resolveCurve
 } from '../effect';
 import {
     IAutoSaveEventParam,
@@ -56,7 +56,6 @@ import {
     IChoicesEventParam,
     IClearTextBoxEventParam,
     IConfirmEventParam,
-    IEventTextStyle,
     IExitEventParam,
     IInputEventParam,
     ILoseEventParam,
@@ -138,12 +137,13 @@ export class EventText implements BuiltInFunction<
 
     constructor(
         private readonly state: IClientCore,
-        private readonly textStyle: IEventTextStyle,
         private readonly viewportController?: IMapViewportEventController
     ) {}
 
     async func(param: ITextEventParam) {
         if (isReplaying(this.state)) return;
+
+        const textStyle = this.state.mainTextboxManager.getDefaultStyle();
 
         let iconNum: number | undefined;
         if (!isNil(param.icon)) {
@@ -153,22 +153,22 @@ export class EventText implements BuiltInFunction<
             }
         }
 
-        let loc = param.loc ?? this.textStyle.loc;
-        let anc = param.anc ?? this.textStyle.anc;
+        let loc = param.loc ?? textStyle.loc;
+        let anc = param.anc ?? textStyle.anc;
         if (param.bubble && !param.loc && this.viewportController) {
             const bubbleLayout = resolveBubbleTextboxLayout(
                 this.state,
                 this.viewportController,
                 param.bubble,
-                this.textStyle.loc?.[2],
-                this.textStyle.loc?.[3]
+                textStyle.loc?.[2],
+                textStyle.loc?.[3]
             );
             loc = bubbleLayout.loc;
             anc = param.anc ?? bubbleLayout.anc;
         }
 
         const options = {
-            ...this.textStyle,
+            ...textStyle,
             text: formatText(param.text, this.state),
             title: param.title ? formatText(param.title, this.state) : void 0,
             icon: iconNum,
@@ -195,12 +195,13 @@ export class EventAutoText implements BuiltInFunction<
 
     constructor(
         private readonly state: IClientCore,
-        private readonly textStyle: IEventTextStyle,
         private readonly viewportController?: IMapViewportEventController
     ) {}
 
     async func(param: IAutoTextEventParam) {
         if (isReplaying(this.state)) return;
+
+        const textStyle = this.state.mainTextboxManager.getDefaultStyle();
 
         let iconNum: number | undefined;
         if (!isNil(param.icon)) {
@@ -210,22 +211,22 @@ export class EventAutoText implements BuiltInFunction<
             }
         }
 
-        let loc = param.loc ?? this.textStyle.loc;
-        let anc = param.anc ?? this.textStyle.anc;
+        let loc = param.loc ?? textStyle.loc;
+        let anc = param.anc ?? textStyle.anc;
         if (param.bubble && !param.loc && this.viewportController) {
             const bubbleLayout = resolveBubbleTextboxLayout(
                 this.state,
                 this.viewportController,
                 param.bubble,
-                this.textStyle.loc?.[2],
-                this.textStyle.loc?.[3]
+                textStyle.loc?.[2],
+                textStyle.loc?.[3]
             );
             loc = bubbleLayout.loc;
             anc = param.anc ?? bubbleLayout.anc;
         }
 
         await showTextbox(this.state, {
-            ...this.textStyle,
+            ...textStyle,
             text: formatText(param.text, this.state),
             title: param.title ? formatText(param.title, this.state) : void 0,
             icon: iconNum,
@@ -244,29 +245,10 @@ export class EventSetText implements BuiltInFunction<
 > {
     name: string = 'setText';
 
-    constructor(private readonly textStyle: IEventTextStyle) {}
+    constructor(private readonly state: IClientCore) {}
 
     func(param: ISetTextEventParam) {
-        if (param.reset) {
-            delete this.textStyle.loc;
-            delete this.textStyle.anc;
-            delete this.textStyle.winskin;
-            delete this.textStyle.backColor;
-            delete this.textStyle.borderColor;
-            delete this.textStyle.titleFill;
-            delete this.textStyle.padding;
-            delete this.textStyle.interval;
-        }
-        if (!isNil(param.loc)) this.textStyle.loc = param.loc;
-        if (!isNil(param.anc)) this.textStyle.anc = param.anc;
-        if (!isNil(param.winskin)) this.textStyle.winskin = param.winskin;
-        if (!isNil(param.backColor)) this.textStyle.backColor = param.backColor;
-        if (!isNil(param.borderColor)) {
-            this.textStyle.borderColor = param.borderColor;
-        }
-        if (!isNil(param.titleFill)) this.textStyle.titleFill = param.titleFill;
-        if (!isNil(param.padding)) this.textStyle.padding = param.padding;
-        if (!isNil(param.interval)) this.textStyle.interval = param.interval;
+        this.state.mainTextboxManager.setDefaultStyle(param, param.reset);
     }
 }
 
@@ -279,71 +261,20 @@ export class EventMoveTextBox implements BuiltInFunction<
     constructor(private readonly state: IClientCore) {}
 
     func(param: IMoveTextBoxEventParam, env?: IBlockEventEnv) {
-        const info = this.state.mainTextboxManager.getTextboxInfo(param.code);
-        if (!info) return;
-        const bind = info.instance.vBind as Record<string, unknown>;
-        if (!isNil(param.anc)) {
-            bind.anc = param.anc;
-        }
-        if (isNil(param.loc)) return;
-
-        const targetLoc = param.loc;
         const duration = isReplaying(this.state) ? 0 : (param.time ?? 0);
-        const startLoc = bind.loc as ElementLocator | undefined;
-        if (duration <= 0 || !startLoc) {
-            bind.loc = targetLoc;
-            return;
-        }
-
-        const sx = startLoc[0] ?? 0;
-        const sy = startLoc[1] ?? 0;
-        const sw = startLoc[2];
-        const sh = startLoc[3];
-        const tx = targetLoc[0] ?? sx;
-        const ty = targetLoc[1] ?? sy;
-        const tw = targetLoc[2] ?? sw;
-        const th = targetLoc[3] ?? sh;
-
-        let cancelled = false;
-        let finish: (() => void) | null = null;
-        const task = new Promise<void>(resolve => {
-            let startTime: number | null = null;
-            const excitation = this.state.gameExcitation;
-            const step = {
-                excited: (timestamp: number) => {
-                    if (cancelled) return;
-                    if (startTime === null) {
-                        startTime = timestamp;
-                    }
-                    const elapsed = timestamp - startTime;
-                    const ratio = Math.min(1, Math.max(0, elapsed / duration));
-                    bind.loc = [
-                        sx + (tx - sx) * ratio,
-                        sy + (ty - sy) * ratio,
-                        sw !== undefined && tw !== undefined
-                            ? sw + (tw - sw) * ratio
-                            : tw,
-                        sh !== undefined && th !== undefined
-                            ? sh + (th - sh) * ratio
-                            : th
-                    ];
-                    if (ratio >= 1) {
-                        excitation.remove(step);
-                        resolve();
-                    }
-                }
-            };
-            finish = () => {
-                cancelled = true;
-                excitation.remove(step);
-                bind.loc = targetLoc;
-                resolve();
-            };
-            excitation.add(step);
-        });
-
+        const curve = resolveCurve(param.curve);
+        const task = this.state.mainTextboxManager.moveTextbox(
+            param.code,
+            param.loc,
+            param.anc,
+            duration,
+            curve
+        );
+        if (duration <= 0) return;
         if (!env) return task;
-        return runEventTask(env, task, param.async, () => finish?.());
+        return runEventTask(env, task, param.async, () => {
+            this.state.mainTextboxManager.stopTextboxMove(param.code, true);
+        });
     }
 }
 
@@ -795,18 +726,12 @@ export class EventRestart implements BuiltInFunction<
     ) {}
 
     async func() {
-        await this.state.eventSystem.abortAll();
-        clearTextboxQueue(this.state);
-        this.screenEffect.reset();
-        this.viewportController.reset();
-        this.imageOverlay.reset();
-        this.state.animationManager.stopAll();
-        this.state.weather.clearWeather();
-        this.state.mainUIController.closeAll();
-        this.state.sceneController.closeAll();
-        const reseter = getStateReseter(this.state);
-        reseter?.reset();
-        this.state.sceneController.open(GameTitleUI, {});
+        await resetSceneToTitle(this.state, {
+            resetState: true,
+            screenEffect: this.screenEffect,
+            viewportController: this.viewportController,
+            imageOverlay: this.imageOverlay
+        });
     }
 }
 
@@ -883,18 +808,12 @@ export class EventWin implements BuiltInFunction<
         });
         if (param.noexit) return;
 
-        await this.state.eventSystem.abortAll();
-        clearTextboxQueue(this.state);
-        this.screenEffect.reset();
-        this.viewportController.reset();
-        this.imageOverlay.reset();
-        this.state.animationManager.stopAll();
-        this.state.weather.clearWeather();
-        this.state.mainUIController.closeAll();
-        this.state.sceneController.closeAll();
-        const reseter = getStateReseter(this.state);
-        reseter?.reset();
-        this.state.sceneController.open(GameTitleUI, {});
+        await resetSceneToTitle(this.state, {
+            resetState: true,
+            screenEffect: this.screenEffect,
+            viewportController: this.viewportController,
+            imageOverlay: this.imageOverlay
+        });
     }
 }
 
@@ -939,18 +858,12 @@ export async function triggerGameLose(
         }
     }
 
-    await state.eventSystem.abortAll();
-    clearTextboxQueue(state);
-    screenEffect.reset();
-    viewportController.reset();
-    imageOverlay.reset();
-    state.animationManager.stopAll();
-    state.weather.clearWeather();
-    state.mainUIController.closeAll();
-    state.sceneController.closeAll();
-    const reseter = getStateReseter(state);
-    reseter?.reset();
-    state.sceneController.open(GameTitleUI, {});
+    await resetSceneToTitle(state, {
+        resetState: true,
+        screenEffect,
+        viewportController,
+        imageOverlay
+    });
 }
 
 export class EventLose implements BuiltInFunction<
