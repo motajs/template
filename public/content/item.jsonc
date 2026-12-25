@@ -338,9 +338,13 @@
         "text": "可装备道具，增加 10 点攻击。",
         "hideInToolbox": false,
         "equip": {
-            "slots": ["武器"],
+            "slots": [
+                "武器"
+            ],
             "animate": "sword",
-            "value": { "atk": 10 },
+            "value": {
+                "atk": 10
+            },
             "percentage": {},
             "loadEvent": null,
             "unloadEvent": null
@@ -353,9 +357,13 @@
         "text": "可装备道具，增加 10 点防御。",
         "hideInToolbox": false,
         "equip": {
-            "slots": ["盾牌"],
+            "slots": [
+                "盾牌"
+            ],
             "animate": "hand",
-            "value": { "def": 10 },
+            "value": {
+                "def": 10
+            },
             "percentage": {},
             "loadEvent": null,
             "unloadEvent": null
@@ -384,9 +392,9 @@
     },
     {
         "num": 117,
-        "category": 2,
-        "name": "新物品",
-        "text": "",
+        "category": 1,
+        "name": "楼层示意图",
+        "text": "随时可以打开看",
         "hideInToolbox": false
     },
     {

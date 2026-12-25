@@ -1,0 +1,2286 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "xx:easyIntro": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "（简单难度：怪物减伤20%，血瓶数值翻倍！）"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:levelUpSound": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "playSound",
+                "builtIn": true,
+                "parameters": {
+                    "name": "77.mp3"
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "tip",
+                "builtIn": true,
+                "parameters": {
+                    "text": "恭喜升级"
+                }
+            }
+        ]
+    },
+    "xx:useMapItem": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "showImage",
+                "builtIn": true,
+                "parameters": {
+                    "code": 1,
+                    "image": "map.png",
+                    "x": 0,
+                    "y": 0,
+                    "opacity": 1,
+                    "time": 0
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "wait",
+                "builtIn": true,
+                "parameters": {},
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "hideImage",
+                "builtIn": true,
+                "parameters": {
+                    "code": 1,
+                    "time": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D1:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[16.png,0,0]这里……便是秋月君的心魔世界麽……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]啊呦！真是可爱的小希希啊，在这里看到了小希希，真的太好了呢"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]啊啊，是……是秋月的母亲大人……掌控者美兮前辈！！！！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]啦啦啦啦啦，美兮愚蠢的女儿啊！拥有最强大的杀戮天赋，却想着走向守护者系，真是好愚蠢的呢！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]啊，是因为秋月是最善良的秋月啊……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]总之呢，美兮是一定不可以让这样的事情发生的啦，所以如此华丽的作战战术登场！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[秋月]\f[13.png,0,0]对……对不起！美兮大人！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]美兮是不会怪这么可爱的小希希的！不过呢。这里是秋月的心魔世界，这里所有的魔物都是曾经被秋月击杀过！甚至部分发生了变异！你要好好战斗才行的哦。美兮是不能直接战斗的！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[秋月]\f[12.png,0,0]好……好的……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]不过也为难可怜的小希希这种辅助元素使了，美兮虽然不可以直接战斗，但是美夕可以增加你的巨大的生命能量的哦！记住，一定要消灭最终心魔啊！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "setValue",
+                "builtIn": true,
+                "parameters": {
+                    "name": "status:hp",
+                    "value": 1400000,
+                    "operator": "+="
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "（系统提示：生命值增加了140W）"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[希希]\f[12.png,0,0]啊啊啊，希希，，能打死好多魔物了！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]加油啊呦！期待你和小秋月再次相逢的季节……哪……一定好美丽！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "setValue",
+                "builtIn": true,
+                "parameters": {
+                    "name": "flag:2区",
+                    "value": 1
+                }
+            },
+            {
+                "type": 1,
+                "functionName": "setValue",
+                "builtIn": true,
+                "parameters": {
+                    "name": "flag:3区",
+                    "value": 1
+                }
+            }
+        ]
+    },
+    "xx:D1:cf_5_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D2",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D1:afterBattle_7_11": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[16.png,0,0]美兮前辈，为什么这些魔物在心魔世界中会复活啊"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]因为心魔，进行了“拜魔”"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]“拜魔”？"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]是哦，所谓“拜魔”，就是魔物对序列魔王的祭拜，“拜魔”后，不死不灭。守护系只能暂时消灭肉体，魔物很快就会复活，杀戮系虽然消灭魔物后，魔物也能复活，但是会对稍微的消弱序列魔王的一点点实力！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]哪……哪怎么才能彻底消灭魔物呢……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]消灭序列魔王，即可消灭所有“拜魔”这个序列的所有魔物！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[13.png,0,0]啊……啊 ，希希想消灭魔王"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]傻萌傻可爱的小希希哦，序列魔王……等你以后来消灭哦！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[12.png,0,0]好……好的……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]（傻希希，序列……岂是那么容易消灭的哦，纵使天赋绝顶的美兮，配合无数掌控者--毁灭者，仍然要牺牲掉身体才消灭了一个序列18的魔物……）"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]（若不是人类……还有守护系中，超越掌控者的存在……这个世界……早已被魔物占领，可是如果不能出现超越毁灭者的杀戮系出现，，只能苟且求生，终究无法反攻……秋月……预言中的出现，会是人类的希望么……）"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D2:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[16.png,0,0]这个奇怪的感觉是……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]哈喽，没感觉错哈哦！我已经把一颗守护系的修炼种子与希希融合了，杀戮的秋月……需要希希来守护！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]原来如此么……希希也有守护的一天，真是太开心了……我要~守护最可爱的秋月酱！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]战斗！！！！！！！！！！！！"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D2:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D3",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D2:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D5",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D2:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D1",
+                    "x": 5,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D3:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D2",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D3:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D4",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D4:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D3",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D4:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D25",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D5:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D2",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D5:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D6",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D5:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D8",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D6:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D5",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D6:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D7",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D7:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D6",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D7:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D9",
+                    "x": 5,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D8:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D5",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D8:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D15",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D9:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D10",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D9:cf_5_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D7",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D10:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D9",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D10:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D11",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D10:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D15",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D11:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isArea2First"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "status:money",
+                                    "value": 50,
+                                    "operator": "-="
+                                }
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]突然感觉灰蒙蒙的了……"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]是我可爱秋月世界也~这，是说我可怜的小秋月也有着不开心的时候，咳……咳是因为太早的让孩子独自成长么……万物均有代价，但是为了守护这个世界，总有无可奈何！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使]\f[19.png,0,0]希希明白了……往后由希希来守护秋月的开心&&&&&"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "flag:2区",
+                                    "value": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "xx:D11:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D10",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D11:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D12",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D12:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D11",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D12:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D13",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D12:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D14",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D13:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D12",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D14:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D12",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D15:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isArea2First"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]突然感觉灰蒙蒙的了……"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]是我可爱秋月世界也~这，是说我可怜的小秋月也有着不开心的时候，咳……咳是因为太早的让孩子独自成长么……万物均有代价，但是为了守护这个世界，总有无可奈何！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使]\f[19.png,0,0]希希明白了……往后由希希来守护秋月的开心&&&&&"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "flag:2区",
+                                    "value": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "xx:D15:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D8",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D15:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D10",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D15:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D16",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D16:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D15",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D16:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D19",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D16:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D17",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D17:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D16",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D17:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D18",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D18:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D17",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D18:cf_12_8": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D29",
+                    "x": 0,
+                    "y": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D19:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D16",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D19:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D20",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D20:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D19",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D20:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D21",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D21:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isArea3First"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]又是新的场景拉！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]绿芽在棕色的泥土中成长……秋月，只向往着守望这净土，守护希望，期盼希望"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]可是……不除尽这混乱不堪的魔物，就算是这么希望和平的秋月。也不得不战斗，可恶啊，这灰暗的世界！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]这绿芽呀，真漂亮……希希和秋月^一定^一定可以的*"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "flag:3区",
+                                    "value": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "xx:D21:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D20",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D21:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D22",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D22:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D21",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D22:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D24",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D22:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D23",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D23:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D22",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D23:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D26",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D23:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D31",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D23:cf_7_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D28",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D24:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D22",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D24:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D25",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D25:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isArea3First"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]又是新的场景拉！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]绿芽在棕色的泥土中成长……秋月，只向往着守望这净土，守护希望，期盼希望"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]可是……不除尽这混乱不堪的魔物，就算是这么希望和平的秋月。也不得不战斗，可恶啊，这灰暗的世界！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]这绿芽呀，真漂亮……希希和秋月^一定^一定可以的*"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "flag:3区",
+                                    "value": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "xx:D25:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D24",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D25:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D4",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D26:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D23",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D26:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D27",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D27:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D29",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D27:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D26",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D27:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D30",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D28:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D23",
+                    "x": 7,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D29:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": {
+                            "$expr": "xx:isArea3First"
+                        },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]又是新的场景拉！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]绿芽在棕色的泥土中成长……秋月，只向往着守望这净土，守护希望，期盼希望"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[美兮]\f[48.png,0,0]可是……不除尽这混乱不堪的魔物，就算是这么希望和平的秋月。也不得不战斗，可恶啊，这灰暗的世界！"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "text",
+                                "builtIn": true,
+                                "parameters": {
+                                    "text": "\t[元素使(希希)]\f[16.png,0,0]这绿芽呀，真漂亮……希希和秋月^一定^一定可以的*"
+                                },
+                                "async": true
+                            },
+                            {
+                                "type": 1,
+                                "functionName": "setValue",
+                                "builtIn": true,
+                                "parameters": {
+                                    "name": "flag:3区",
+                                    "value": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "xx:D29:cf_0_4": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D18",
+                    "x": 12,
+                    "y": 8
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D29:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D27",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D30:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D27",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D31:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[16.png,0,0]这里……好像体验到杀戮的气息了……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]瓦卡亚，可爱又坚强的希希……没想到能走到这一步"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]（《镜花水月》《似梦似幻》《如真如假》都经历了，即使是美兮，都不明白这宿命的轮回！）"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]（但是……接下来，就是《窥虚化实》了，比起年幼的秋月，希希要更坚强一些，表面的可爱，隐藏着如此巨大的坚强能量，她会和秋月成长到……哪……一天么……）"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]总之……！加油啊！小希希！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[19.png,0,0]吆索拉！！！战斗！！"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D31:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D23",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D31:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D32",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D32:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D31",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D32:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D34",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D32:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D35",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D32:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D33",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D33:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D32",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D34:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D32",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D35:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D32",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D35:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D36",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D36:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D37",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D36:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D35",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D37:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D36",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D37:cf_12_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D40",
+                    "x": 0,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D37:cf_10_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D38",
+                    "x": 6,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D37:cf_7_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D39",
+                    "x": 6,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D38:cf_6_12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D37",
+                    "x": 10,
+                    "y": 0
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D39:cf_6_0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D37",
+                    "x": 7,
+                    "y": 12
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D40:firstArrive": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[16.png,0,0]心魔！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]是哦…一个小小魔物…仅仅是“拜魔”了序列68的诱惑魔王，就已经使的希希和秋月如此苦恼，"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使(希希)]\f[19.png,0,0]哪……哪所有魔物都拜魔了，希希会被打死……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]“拜魔”有很多条件的啦，小希希现在不知道，以后就会知道啦！"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D40:cf_0_6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": "D37",
+                    "x": 12,
+                    "y": 6
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D40:ev_7_5": {
+        "trigger": "OnTouch",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "2023.6.25更新内容，BOSS伤害从177390提升至180610(此项改动只影响困难难度)"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "修复了怪物头像重叠问题"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D40:beforeBattle_8_6": {
+        "trigger": "OnBeforeBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[希希]\f[13.png,0,0]希希！！！！来了！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]加油！！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[心魔,devilKnight]同我……永生……堕落……"
+                },
+                "async": true
+            }
+        ]
+    },
+    "xx:D40:afterBattle_8_6": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[19.png,0,0]希希……希希赢了！！！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "setCurtain",
+                "builtIn": true,
+                "parameters": {
+                    "color": "rgba(14, 13, 13, 1)",
+                    "time": 500,
+                    "keep": true
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]太厉害了！小希希！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[元素使]\f[12.png,0,0]谢谢美兮大人……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[希希……]\f[12.png,0,0]美丽可爱的秋月君……希希找你来了……"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]加油哦，小希希，美兮要离开了，一定要坚持自己的路哦！"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[希希……]\f[12.png,0,0]好的……美兮前辈！希希会的&&"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "text",
+                "builtIn": true,
+                "parameters": {
+                    "text": "\t[美兮]\f[48.png,0,0]（残酷的任务却又让两个孩子承担……真是不尽责的大人啊，希望……不要怪美兮）"
+                },
+                "async": true
+            },
+            {
+                "type": 1,
+                "functionName": "win",
+                "builtIn": true,
+                "parameters": {
+                    "reason": "久别是为了下次重逢"
+                },
+                "async": true
+            }
+        ]
+    }
+}

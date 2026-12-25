@@ -143,6 +143,14 @@ export class MainDamageCalculator implements IDamageCalculator<
 
         damage += (turn - 1) * enemyPerDamage;
 
+        // 希希传说简单难度（心之初）：扣护盾前伤害下调 20%
+        if (
+            !this.inGuard &&
+            handler.state.flags.getFieldValue<string>('hard') === '心之初'
+        ) {
+            damage = Math.floor(damage * 0.8);
+        }
+
         // 魔防
         damage -= mdef;
 
