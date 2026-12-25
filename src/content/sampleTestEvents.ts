@@ -781,7 +781,7 @@ async function handleUnderSign(
 ): Promise<void> {
     await callBuiltIn(env, 'text', {
         title: '地下大地图 B1（20x15）',
-        text: '本层配置了 underGround=true，且位于楼层列表末尾。\n1. 回地上层后按 G 飞回本层，应自动落至上楼梯 (2,2) 而非下楼梯 (17,12)。\n2. 走到右下角可测试大地图视口跟随、气泡边界钳位与 wait 偏移坐标。\n3. 按 PageUp/PageDown 打开浏览地图测试 [B] 书签 ★ 与 [V] 显伤开关。',
+        text: '本层配置了 underGround=true，且位于楼层列表末尾。\n1. 回地上层后按 G 飞回本层，应自动落至上楼梯 (2,2) 而非下楼梯 (17,12)。\n2. 走到右下角可测试大地图视口跟随、气泡边界钳位与 wait 偏移坐标。\n3. 按 PageUp/PageDown 打开浏览地图测试拖拽缩放与显伤开关。',
         bubble: {
             target: TextBubbleTargetType.Position,
             x: 4,

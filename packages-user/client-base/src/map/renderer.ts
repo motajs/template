@@ -1543,8 +1543,9 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         const arr = this.backgroundVertex;
         const left = -1;
         const right = (mapRenderWidth / this.renderWidth) * 2 - 1;
-        const top = -1;
-        const bottom = (mapRenderHeight / this.renderHeight) * 2 - 1;
+        // WebGL2 NDC 纵轴向上：地图顶边 (y=0) 位于 +1，底边 (y=mapHeight) 向下延伸
+        const top = 1;
+        const bottom = 1 - (mapRenderHeight / this.renderHeight) * 2;
         // 左下角
         arr[0] = left;
         arr[1] = bottom;

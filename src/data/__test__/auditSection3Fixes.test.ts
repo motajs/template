@@ -583,6 +583,20 @@ describe('Section 3 Audit — Shop Currency, QuickShop Damage Lock, Doors, Fly &
         state.hero.location.setFloor(surface, true);
 
         expect(resolveFlyTargetPosition(state, 'B1')).toEqual([1, 1]);
+
+        // 非平面楼传飞回当前层：地下层回到上楼梯 (1,1)，地上层回到下楼梯 (3,3)
+        surface.eventLayer!.setBlock(30, 0, 0); // upFloor
+        surface.eventLayer!.setBlock(31, 3, 3); // downFloor
+        state.hero.location.setPos(2, 2);
+        expect(resolveFlyTargetPosition(state, 'MT0')).toEqual([3, 3]);
+
+        state.hero.location.setFloor(under, true);
+        state.hero.location.setPos(2, 2);
+        expect(resolveFlyTargetPosition(state, 'B1')).toEqual([1, 1]);
+
+        // 开启平面楼传记录后，飞回当前层保持原位
+        state.flags.setFieldValue('flyRecordLocation', true);
+        expect(resolveFlyTargetPosition(state, 'B1')).toEqual([2, 2]);
     });
 
     // 验证 replaceBlock、setFloorActive、setAreaActive 与 hideStatusBar(toolbox) 事件行为

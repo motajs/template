@@ -157,7 +157,7 @@ export const ListSelector = defineComponent<
     });
 
     return () => (
-        <container loc={loc.value} nocache>
+        <container loc={loc.value}>
             <Scroll
                 ref={scrollRef}
                 loc={[0, 0, width.value, height.value]}
@@ -194,7 +194,7 @@ export const ListSelector = defineComponent<
                                 stroke
                                 fill
                                 lineWidth={1}
-                                circle={[lx.value + pad.value, lh.value / 2, 3]}
+                                circle={[lx.value, lh.value / 2, 3]}
                                 strokeStyle={color}
                                 fillStyle={nowItem === i ? fill : '#000'}
                             />

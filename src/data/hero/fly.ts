@@ -2,7 +2,7 @@ import { IGameMap, IHeroLocationHooks, IMapLayer } from '@user/data-base';
 import { ReplayCode } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { getMapAttachedData } from '../map';
-import { changeFloorWithEvents } from './floor';
+import { changeFloorWithEvents, setNextFloorTransitionTime } from './floor';
 
 /** 楼层传送前置校验结果 */
 export interface IFlyCheckResult {
@@ -196,24 +196,26 @@ export function checkCanFlyTo(
 
 /**
  * 计算飞往目标楼层后的落点坐标：
- * 1. 若开启平面楼传记录（`flyRecordLocation`）且有历史离开坐标，则优先落回该坐标；
+ * 1. 若开启平面楼传记录（`flyRecordLocation`）：飞往当前层保持原位，飞往其他层优先落回历史离开坐标；
  * 2. 若目标楼层定义了 `flyPoint`，则落至 `flyPoint`；
- * 3. 否则按楼层索引方向选择对应楼梯（向上飞落 `downFloor`，向下飞落 `upFloor`），并回退到另一个楼梯或 `[0, 0]`。
+ * 3. 非平面楼传飞往当前层时，地下层落 `upFloor`、地上层落 `downFloor`（回退另一楼梯或当前坐标）；
+ * 4. 跨层按楼层索引方向选择对应楼梯（向上飞落 `downFloor`，向下飞落 `upFloor`，地下层反向）。
  */
 export function resolveFlyTargetPosition(
     state: IStateSystem,
     targetFloorId: string
 ): readonly [number, number] {
     const loc = state.hero.location;
-    if (loc.floorId === targetFloorId) {
-        return [loc.x, loc.y];
-    }
-
     const recordLoc = state.flags.getFieldValueDefaults(
         'flyRecordLocation',
         false
     );
+    const sameFloor = loc.floorId === targetFloorId;
+
     if (recordLoc) {
+        if (sameFloor) {
+            return [loc.x, loc.y];
+        }
         const saved = getRecordedFlyLocation(state, targetFloorId);
         if (saved) return saved;
     }
@@ -226,19 +228,27 @@ export function resolveFlyTargetPosition(
         return [attached.flyPoint.x, attached.flyPoint.y];
     }
 
-    const list = state.maps.maps;
-    const curIndex = loc.floorId ? list.indexOf(loc.floorId) : -1;
-    const dstIndex = list.indexOf(targetFloorId);
-    const rawGoingUp = dstIndex > curIndex;
-    // 地下层（underGround）与地上层楼梯方向相反：下到地下层优先落到回地面的上楼梯
-    const goingUp = attached?.underGround ? !rawGoingUp : rawGoingUp;
-
     const downCoord = attached?.downFloor
         ? ([attached.downFloor.x, attached.downFloor.y] as const)
         : findStairCoord(state, targetMap.eventLayer, 'downFloor');
     const upCoord = attached?.upFloor
         ? ([attached.upFloor.x, attached.upFloor.y] as const)
         : findStairCoord(state, targetMap.eventLayer, 'upFloor');
+
+    if (sameFloor) {
+        // 非平面楼传飞回当前层：地下层回上楼梯，地上层回下楼梯
+        if (attached?.underGround) {
+            return upCoord ?? downCoord ?? [loc.x, loc.y];
+        }
+        return downCoord ?? upCoord ?? [loc.x, loc.y];
+    }
+
+    const list = state.maps.maps;
+    const curIndex = loc.floorId ? list.indexOf(loc.floorId) : -1;
+    const dstIndex = list.indexOf(targetFloorId);
+    const rawGoingUp = dstIndex > curIndex;
+    // 地下层（underGround）与地上层楼梯方向相反：下到地下层优先落到回地面的上楼梯
+    const goingUp = attached?.underGround ? !rawGoingUp : rawGoingUp;
 
     if (goingUp) {
         if (downCoord) return downCoord;
@@ -333,6 +343,8 @@ export async function flyToFloor(
         state.replaySystem.record(ReplayCode.Fly, targetFloorId);
     }
 
+    // 楼层传送按旧版惯例直接切换楼层，不播放切层黑屏渐变
+    setNextFloorTransitionTime(state, 0);
     await changeFloorWithEvents(state, state.eventSystem, {
         target: targetMap,
         x,

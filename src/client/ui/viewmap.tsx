@@ -61,16 +61,23 @@ import {
     getFlyableFloors,
     getViewableFloors
 } from '@/data/hero';
-import {
-    IEnemyAttr,
-    IHeroAttr,
-    ignoreCurrentReplaySafety
-} from '@user/data-common';
+import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { IEnemyContext } from '@user/data-system';
 import { BookUI } from './book';
 
 /** 顶部与底部渐变操作栏高度 */
 const BAR_HEIGHT = 64;
+/** 左侧楼层列表纵坐标 */
+const LEFT_LIST_Y = 140;
+/** 左侧楼层列表高度（上下各预留 140px 放置标题、上下移按钮与退出） */
+const LEFT_LIST_HEIGHT = STATUS_BAR_HEIGHT - 280;
+/** 左侧楼层列表定位 */
+const LEFT_LIST_LOC: ElementLocator = [
+    8,
+    LEFT_LIST_Y,
+    STATUS_BAR_WIDTH - 24,
+    LEFT_LIST_HEIGHT
+];
 /** 右侧信息栏分割线纵坐标 */
 const RIGHT_DIVIDER_Y = 292;
 /** 右侧信息栏底部按钮区域高度 */
@@ -118,35 +125,6 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             ? getFlyableFloors(props.state)
             : getViewableFloors(props.state)
     );
-    const markedFloors = ref<Set<string>>(
-        new Set(props.state.flags.getFieldValue<string[]>('markedFloors') ?? [])
-    );
-    const displayFloors = computed<[string, string][]>(() =>
-        viewableFloor.value.map(([id, title]) => [
-            id,
-            markedFloors.value.has(id) ? `★ ${title}` : title
-        ])
-    );
-
-    const toggleMarkCurrentFloor = () => {
-        const id = now.value;
-        if (!id) return;
-        const next = new Set(markedFloors.value);
-        const marked = !next.has(id);
-        if (marked) {
-            next.add(id);
-        } else {
-            next.delete(id);
-        }
-        markedFloors.value = next;
-        ignoreCurrentReplaySafety();
-        props.state.flags.setFieldValue('markedFloors', [...next]);
-        const map = props.state.maps.getMap(id);
-        const title = map ? map.title : id;
-        tip.value?.drawTip(
-            marked ? `已标记楼层 ${title} [B]` : `已取消标记 ${title} [B]`
-        );
-    };
 
     const tip = ref<TipExpose>();
     const statistics = shallowRef<StatisticsDataOneFloor>();
@@ -167,12 +145,26 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     const now = ref<string>(initialFloor);
 
     const floorId = computed(() => now.value);
+    const currentFloorTitle = computed(() => {
+        const hit = viewableFloor.value.find(([id]) => id === now.value);
+        if (hit) return hit[1];
+        const map = props.state.maps.getMap(now.value);
+        return map ? map.title : now.value;
+    });
+
+    const toggleShowDamage = () => {
+        showDamage.value = !showDamage.value;
+        refreshPreviewText();
+        tip.value?.drawTip(
+            showDamage.value ? '已开启浏览显伤 [V]' : '已关闭浏览显伤 [V]'
+        );
+    };
 
     //#region 按键实现
 
     const PAN_STEP = 32;
     const panCamera = (dx: number, dy: number) => {
-        renderer.transform.translate(dx, dy);
+        moveCamera(dx, dy);
     };
 
     const key = useKey(props.state.hotkey.system)!;
@@ -186,30 +178,27 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         key.implement('@ui/plane-fly-next-10', () => changeFloor(10));
         key.implement('@ui/plane-fly-prev-10', () => changeFloor(-10));
         key.implement('@common/confirm', () => void fly());
+        // 楼传界面再次按 G 关闭楼传，不触发传送
+        key.implement('@ui/fly', () => close());
     } else if (isFlyMode) {
         key.implement('@ui/fly-next', () => changeFloor(1));
         key.implement('@ui/fly-prev', () => changeFloor(-1));
         key.implement('@ui/fly-next-10', () => changeFloor(10));
         key.implement('@ui/fly-prev-10', () => changeFloor(-10));
         key.implement('@common/confirm', () => void fly());
+        // 楼传界面再次按 G 关闭楼传，不触发传送
+        key.implement('@ui/fly', () => close());
     } else {
         key.implement('@ui/view-map-next', () => changeFloor(1));
         key.implement('@ui/view-map-prev', () => changeFloor(-1));
         key.implement('@ui/view-map-next-10', () => changeFloor(10));
         key.implement('@ui/view-map-prev-10', () => changeFloor(-10));
+        key.implement('@ui/view-map-fly', () => void fly());
         key.implement('@common/confirm', () => close());
     }
     key.implement('@ui/view-map-book', () => openBook());
-    key.implement('@ui/view-map-fly', () => void fly());
     key.implement('@ui/view-map-reset', () => resetCamera());
-    key.implement('@ui/view-map-damage', () => {
-        showDamage.value = !showDamage.value;
-        refreshPreviewText();
-        tip.value?.drawTip(
-            showDamage.value ? '已开启浏览显伤 [V]' : '已关闭浏览显伤 [V]'
-        );
-    });
-    key.implement('@ui/view-map-mark', toggleMarkCurrentFloor);
+    key.implement('@ui/view-map-damage', toggleShowDamage);
     key.implement('@common/exit', () => props.controller.close(props.instance));
 
     //#region 功能函数
@@ -367,17 +356,37 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         refreshPreviewText();
     };
 
+    const MIN_CAMERA_SCALE = 0.25;
+    const MAX_CAMERA_SCALE = 4;
+
     const moveCamera = (dx: number, dy: number) => {
+        const { renderWidth, renderHeight } = renderer;
+        if (renderWidth <= 0 || renderHeight <= 0) return;
+        // renderer.transform 使用 WebGL2 NDC（[-1, 1]，Y 轴向上），需先将像素增量换算为 NDC 增量
+        const ndcDx = (2 * dx) / renderWidth;
+        const ndcDy = (-2 * dy) / renderHeight;
         renderer.transform.translate(
-            dx / renderer.transform.scaleX,
-            dy / renderer.transform.scaleX
+            ndcDx / renderer.transform.scaleX,
+            ndcDy / renderer.transform.scaleY
         );
     };
 
     const scaleCamera = (scale: number, x: number, y: number) => {
-        const [cx, cy] = renderer.transform.untransformed(x, y);
+        const { renderWidth, renderHeight } = renderer;
+        if (renderWidth <= 0 || renderHeight <= 0) return;
+        const currScale = renderer.transform.scaleX;
+        const nextScale = clamp(
+            currScale * scale,
+            MIN_CAMERA_SCALE,
+            MAX_CAMERA_SCALE
+        );
+        const factor = nextScale / currScale;
+        if (Math.abs(factor - 1) < 1e-4) return;
+        const ndcX = (2 * x) / renderWidth - 1;
+        const ndcY = 1 - (2 * y) / renderHeight;
+        const [cx, cy] = renderer.transform.untransformed(ndcX, ndcY);
         renderer.transform.translate(cx, cy);
-        renderer.transform.scale(scale);
+        renderer.transform.scale(factor);
         renderer.transform.translate(-cx, -cy);
     };
 
@@ -385,7 +394,9 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     const clickTop = (ev: IActionEvent) => {
         const col = MAP_WIDTH / 3;
-        if (ev.offsetX < col * 2) {
+        if (ev.offsetX < col) {
+            toggleShowDamage();
+        } else if (ev.offsetX < col * 2) {
             changeFloor(1);
         } else {
             resetCamera();
@@ -513,12 +524,19 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     const clickMap = (ev: IActionEvent) => {
         if (movement > 5) return;
-        if (ev.touch) {
-            if (touches.size === 0) {
+        const trigger = () => {
+            if (isFlyMode) {
+                void fly();
+            } else {
                 close();
             }
+        };
+        if (ev.touch) {
+            if (touches.size === 0) {
+                trigger();
+            }
         } else {
-            close();
+            trigger();
         }
     };
 
@@ -549,11 +567,71 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAIN_HEIGHT]}
                 lineWidth={1}
             />
-            <ListSelector
-                loc={[0, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
-                list={displayFloors.value}
-                v-model:now={now.value}
-            />
+            <container
+                loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                nocache
+            >
+                <text
+                    text={currentFloorTitle.value}
+                    loc={[HALF_STATUS_WIDTH, 24]}
+                    anc={[0.5, 0.5]}
+                />
+                <g-line
+                    line={[48, 40, STATUS_BAR_WIDTH - 48, 40]}
+                    lineWidth={1}
+                />
+                <text
+                    text="「 上移十层 」"
+                    loc={[HALF_STATUS_WIDTH, 70]}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={() => changeFloor(10)}
+                />
+                <text
+                    text="「 上移一层 」"
+                    loc={[HALF_STATUS_WIDTH, 110]}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={() => changeFloor(1)}
+                />
+                <ListSelector
+                    loc={LEFT_LIST_LOC}
+                    list={viewableFloor.value}
+                    v-model:now={now.value}
+                    alignRight
+                    reverse
+                />
+                <text
+                    text="「 下移一层 」"
+                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 110]}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={() => changeFloor(-1)}
+                />
+                <text
+                    text="「 下移十层 」"
+                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 70]}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={() => changeFloor(-10)}
+                />
+                <g-line
+                    line={[
+                        48,
+                        STATUS_BAR_HEIGHT - 40,
+                        STATUS_BAR_WIDTH - 48,
+                        STATUS_BAR_HEIGHT - 40
+                    ]}
+                    lineWidth={1}
+                />
+                <text
+                    text="退出"
+                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 24]}
+                    anc={[0.5, 0.5]}
+                    cursor="pointer"
+                    onClick={close}
+                />
+            </container>
             <map-render
                 renderer={renderer}
                 loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
@@ -573,7 +651,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
             <Tip
                 ref={tip}
                 zIndex={40}
-                loc={[STATUS_BAR_WIDTH + 8, 8, 200, 32]}
+                loc={[STATUS_BAR_WIDTH + 8, BAR_HEIGHT + 4, 200, 32]}
                 pad={[12, 6]}
                 corner={16}
             />
@@ -596,6 +674,13 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 onEnter={enterBottom}
                 onLeave={leaveBottom}
                 onClick={clickBottom}
+            />
+            <text
+                text={showDamage.value ? '「 隐藏显伤 」' : '「 显示显伤 」'}
+                loc={[32 + STATUS_BAR_WIDTH, 24]}
+                anc={[0, 0.5]}
+                zIndex={20}
+                noevent
             />
             <text
                 text="上移地图"

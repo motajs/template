@@ -13,7 +13,7 @@ import { clamp } from 'lodash-es';
 export class MapViewport
     implements IMapViewportController, ITransformUpdatable<Transform>
 {
-    transform: Transform = new Transform();
+    transform: Transform;
     /** 顶点生成器 */
     readonly vertex: IMapVertexGenerator;
 
@@ -22,6 +22,8 @@ export class MapViewport
 
     constructor(readonly renderer: IMapRenderer) {
         this.vertex = renderer.vertex;
+        // 构造时即绑定渲染器自身的变换矩阵，确保平移/缩放同步刷新可见分块缓存
+        this.transform = renderer.transform;
         this.transform.bind(this);
     }
 
@@ -71,27 +73,58 @@ export class MapViewport
             width,
             height
         } = this.vertex.block;
-        // 其实只需要算左上角和右下角就行了
-        const [left, top] = this.transform.untransformed(-1, -1);
-        const [right, bottom] = this.transform.untransformed(1, 1);
-        const cl = (left * renderWidth) / cellWidth;
-        const ct = (top * renderHeight) / cellHeight;
-        const cr = (right * renderWidth) / cellWidth;
-        const cb = (bottom * renderHeight) / cellHeight;
-        const blockLeft = clamp(Math.floor(cl / blockWidth), 0, width - 1);
-        const blockRight = clamp(Math.floor(cr / blockWidth), 0, width - 1);
-        const blockTop = clamp(Math.floor(ct / blockHeight), 0, height - 1);
-        const blockBottom = clamp(Math.floor(cb / blockHeight), 0, height - 1);
-
         const renderArea: IMapRenderArea[] = [];
         const updateArea: IMapRenderArea[] = [];
         const blockList: IChunkData<IMapVertexBlock>[] = [];
 
-        // 内层横向外层纵向的话，索引在换行之前都是连续的，方便整合
-        for (let ny = blockTop; ny <= blockBottom; ny++) {
-            for (let nx = blockLeft; nx <= blockRight; nx++) {
-                const block = this.vertex.block.getChunkByLoc(nx, ny)!;
-                blockList.push(block);
+        if (
+            width > 0 &&
+            height > 0 &&
+            renderWidth > 0 &&
+            renderHeight > 0 &&
+            cellWidth > 0 &&
+            cellHeight > 0
+        ) {
+            // 将屏幕四角 NDC 反变换回地图局部 NDC，再按 WebGL2 Y 轴向上约定换算为格坐标
+            const [x0, y0] = this.transform.untransformed(-1, 1);
+            const [x1, y1] = this.transform.untransformed(1, 1);
+            const [x2, y2] = this.transform.untransformed(-1, -1);
+            const [x3, y3] = this.transform.untransformed(1, -1);
+            const minNdcX = Math.min(x0, x1, x2, x3);
+            const maxNdcX = Math.max(x0, x1, x2, x3);
+            const minNdcY = Math.min(y0, y1, y2, y3);
+            const maxNdcY = Math.max(y0, y1, y2, y3);
+
+            const tilesX = renderWidth / cellWidth;
+            const tilesY = renderHeight / cellHeight;
+            const cl = (minNdcX + 1) * 0.5 * tilesX;
+            const cr = (maxNdcX + 1) * 0.5 * tilesX;
+            const ct = (1 - maxNdcY) * 0.5 * tilesY;
+            const cb = (1 - minNdcY) * 0.5 * tilesY;
+
+            const rawLeft = Math.floor(cl / blockWidth);
+            const rawRight = Math.floor((cr - 1e-6) / blockWidth);
+            const rawTop = Math.floor(ct / blockHeight);
+            const rawBottom = Math.floor((cb - 1e-6) / blockHeight);
+
+            if (
+                rawRight >= 0 &&
+                rawLeft < width &&
+                rawBottom >= 0 &&
+                rawTop < height
+            ) {
+                const blockLeft = clamp(rawLeft, 0, width - 1);
+                const blockRight = clamp(rawRight, 0, width - 1);
+                const blockTop = clamp(rawTop, 0, height - 1);
+                const blockBottom = clamp(rawBottom, 0, height - 1);
+
+                // 内层横向外层纵向的话，索引在换行之前都是连续的，方便整合
+                for (let ny = blockTop; ny <= blockBottom; ny++) {
+                    for (let nx = blockLeft; nx <= blockRight; nx++) {
+                        const block = this.vertex.block.getChunkByLoc(nx, ny)!;
+                        blockList.push(block);
+                    }
+                }
             }
         }
 

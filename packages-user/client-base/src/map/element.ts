@@ -48,11 +48,21 @@ export class MapRenderItem extends RenderItem implements IMapRenderItem {
      */
     private sizeGL(width: number, height: number) {
         if (!this.renderer || width <= 0 || height <= 0) return;
+        this.renderer.setRenderSize(width, height);
+        // 画布尺寸已冻结（如辅助渲染器 expandMapRenderer）时不得修改画布大小，视口必须与实际画布一致避免异常放大
+        if (this.renderer.canvasSizeFreezed) {
+            this.renderer.setViewport(
+                0,
+                0,
+                this.renderer.canvas.width,
+                this.renderer.canvas.height
+            );
+            return;
+        }
         const ratio = this.highResolution ? devicePixelRatio : 1;
         const scale = ratio * this.scale;
         const w = Math.max(1, Math.round(width * scale));
         const h = Math.max(1, Math.round(height * scale));
-        this.renderer.setRenderSize(width, height);
         this.renderer.setCanvasSize(w, h);
         this.renderer.setViewport(0, 0, w, h);
     }

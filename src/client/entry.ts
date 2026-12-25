@@ -4,6 +4,7 @@ import {
     IClientCore,
     IClientCoreConfig
 } from '@user/client-modules';
+import { clamp } from 'lodash-es';
 import {
     CLIENT_CORE_URL,
     RENDER_CANVAS,
@@ -25,6 +26,31 @@ import {
 } from './uiConstant';
 import { createRendererScene } from './ui/scene';
 
+/** 辅助地图渲染器相对逻辑尺寸的最大物理像素倍率上限 */
+const MAX_EXPAND_PIXEL_SCALE = 3;
+
+/**
+ * 按当前窗口适配缩放与设备像素比计算辅助地图渲染器的固定物理画布尺寸，
+ * 使其与主地图渲染器清晰度对齐，同时保持画布冻结避免缩略图反复重建帧缓冲
+ */
+function resolveExpandMapSize(): readonly [width: number, height: number] {
+    if (typeof window === 'undefined') {
+        return [MAP_WIDTH, MAP_HEIGHT];
+    }
+    const viewW = window.innerWidth;
+    const viewH = window.innerHeight;
+    if (viewW <= 0 || viewH <= 0 || RENDER_WIDTH <= 0 || RENDER_HEIGHT <= 0) {
+        return [MAP_WIDTH, MAP_HEIGHT];
+    }
+    const fitScale = Math.min(viewW / RENDER_WIDTH, viewH / RENDER_HEIGHT);
+    const dpr = window.devicePixelRatio || 1;
+    const pixelScale = clamp(fitScale * dpr, 1, MAX_EXPAND_PIXEL_SCALE);
+    return [
+        Math.max(1, Math.round(MAP_WIDTH * pixelScale)),
+        Math.max(1, Math.round(MAP_HEIGHT * pixelScale))
+    ];
+}
+
 /**
  * 创建渲染端配置对象
  * @param starter 加载启动器
@@ -32,6 +58,7 @@ import { createRendererScene } from './ui/scene';
 export function createClientCoreConfig(
     starter: ILoadTaskStarter
 ): IClientCoreConfig {
+    const [expandWidth, expandHeight] = resolveExpandMapSize();
     const config: IClientCoreConfig = {
         clientURL: CLIENT_CORE_URL,
         tilesetReserve: TILESET_RESERVE,
@@ -43,8 +70,8 @@ export function createClientCoreConfig(
         mapCellHeight: CELL_HEIGHT,
         mapBlockWidth: MAP_BLOCK_WIDTH,
         mapBlockHeight: MAP_BLOCK_HEIGHT,
-        expandMapRendererWidth: MAP_WIDTH,
-        expandMapRendererHeight: MAP_HEIGHT,
+        expandMapRendererWidth: expandWidth,
+        expandMapRendererHeight: expandHeight,
         createInitialComponent: createRendererScene,
         clientPlugins: [new MainClientPlugin(), ...clientPlugins],
 

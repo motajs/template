@@ -384,10 +384,6 @@ export function initializeHotkey(state: IClientCore) {
         system.addCommand('@ui/view-map-damage', '显伤开关', {
             defaults: [[KeyCode.KeyV]],
             priority: 10
-        }),
-        system.addCommand('@ui/view-map-mark', '标记楼层', {
-            defaults: [[KeyCode.KeyB]],
-            priority: 10
         })
     ]);
 
