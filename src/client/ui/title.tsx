@@ -10,8 +10,13 @@ import { HALF_HEIGHT, HALF_WIDTH, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
 import {
     getStateReseter,
     importLocalReplay,
+    notifyParentWindow,
+    parseUrlReplayParams,
+    reportStartGame,
+    resolveReplaySnapshotFromUrl,
     SETTING_BGM_ENABLED,
-    SETTING_SOUND_ENABLED
+    SETTING_SOUND_ENABLED,
+    startReplayFromSnapshot
 } from '@/client/misc';
 import { ElementLocator, Font } from '@motajs/render';
 import {
@@ -25,6 +30,7 @@ import {
 import { IClientConfig } from '@user/client-modules';
 import { saveLoad } from './save';
 import { MainSceneUI } from './main';
+import { openReplayVerify } from './replayVerify';
 import { adjustCover } from '@user/client-base';
 import { cosh, CurveMode, linear } from '@motajs/animate';
 import { sleep } from '@motajs/common';
@@ -80,6 +86,9 @@ export interface GameTitleProps extends DefaultProps, IGameUIPropsBase {}
 const gameTitleProps = {
     props: ['controller', 'instance', 'state']
 } satisfies SetupComponentOptions<GameTitleProps>;
+
+/** 确保单次页面加载期间仅自动消费一次 URL 录像参数，避免回标题后重复触发 */
+let urlReplayConsumed = false;
 
 export const GameTitle = defineComponent<GameTitleProps>(props => {
     const materials = props.state.materials;
@@ -225,6 +234,9 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         const loc: ElementLocator = [0, 0, MAIN_WIDTH, MAIN_HEIGHT];
         const success = await saveLoad(props.controller, loc);
         if (success) {
+            notifyParentWindow('loadSave', {
+                name: coreConfig?.name ?? ''
+            });
             props.controller.close(props.instance);
             props.controller.open(MainSceneUI, {});
             await nextTick();
@@ -266,6 +278,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         }
         props.controller.close(props.instance);
         props.controller.open(MainSceneUI, {});
+        void reportStartGame(props.state, hardName);
 
         // 依次执行开局事件与所选难度的附加事件
         const startEventId = coreConfig?.init.startEvent ?? '';
@@ -428,6 +441,32 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         if (clientConfig && clientConfig.titleBGM) {
             if (props.state.bgmPlayer.playingBGM !== clientConfig.titleBGM) {
                 props.state.bgmPlayer.play(clientConfig.titleBGM);
+            }
+        }
+        if (!urlReplayConsumed) {
+            const urlReq = parseUrlReplayParams();
+            if (urlReq) {
+                urlReplayConsumed = true;
+                void resolveReplaySnapshotFromUrl(props.state, urlReq).then(
+                    snapshot => {
+                        if (!snapshot) {
+                            props.state.emitTip('链接中的录像解析失败！');
+                            return;
+                        }
+                        if (urlReq.verify) {
+                            openReplayVerify(
+                                props.state.mainUIController,
+                                snapshot,
+                                '验证链接录像'
+                            );
+                            return;
+                        }
+                        if (startReplayFromSnapshot(props.state, snapshot)) {
+                            props.controller.close(props.instance);
+                            props.controller.open(MainSceneUI, {});
+                        }
+                    }
+                );
             }
         }
     });

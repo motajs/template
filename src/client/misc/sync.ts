@@ -74,7 +74,7 @@ function getSyncGameName(state: IClientBase): string {
 /**
  * 将二进制数组编码为 Base64 字符串
  */
-function uint8ArrayToBase64(bytes: Uint8Array): string {
+export function uint8ArrayToBase64(bytes: Uint8Array): string {
     let binary = '';
     for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
         const chunk = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
@@ -86,7 +86,7 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
 /**
  * 将 Base64 字符串解码为二进制数组，格式非法时返回 `null`
  */
-function base64ToUint8Array(base64: string): Uint8Array | null {
+export function base64ToUint8Array(base64: string): Uint8Array | null {
     const clean = base64.replace(/\s+/g, '');
     if (clean.length === 0 || clean.length % 4 !== 0) return null;
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) return null;

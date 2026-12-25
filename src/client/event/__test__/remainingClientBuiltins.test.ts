@@ -132,7 +132,18 @@ vi.mock('../../ui/waitInput', () => ({
     waitEventInput: vi.fn()
 }));
 vi.mock('../../misc', () => ({
-    getStateReseter: () => ({ reset: uiMocks.reset })
+    getStateReseter: () => ({ reset: uiMocks.reset }),
+    downloadCurrentReplay: vi.fn(),
+    getCookie: vi.fn().mockReturnValue(null),
+    notifyParentWindow: vi.fn(),
+    openTowerCommentPage: vi.fn(),
+    SiteUploadStatus: {
+        Success: 0,
+        Skipped: 1,
+        NetworkError: 2,
+        ServerError: 3
+    },
+    uploadWinScore: vi.fn().mockResolvedValue({ status: 1, body: '' })
 }));
 
 beforeEach(() => {

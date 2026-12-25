@@ -35,6 +35,14 @@ import {
     showTextbox
 } from '../ui/textbox';
 import { runEventTask } from '@/data/event';
+import {
+    downloadCurrentReplay,
+    getCookie,
+    notifyParentWindow,
+    openTowerCommentPage,
+    SiteUploadStatus,
+    uploadWinScore
+} from '../misc';
 import { resetSceneToTitle } from '../ui/sceneFlow';
 import {
     IWaitInputResult,
@@ -802,11 +810,98 @@ export class EventWin implements BuiltInFunction<
         }
         if (isReplaying(this.state)) return;
 
+        const ending = param.reason ?? '恭喜通关';
+        const norank = Boolean(
+            param.norank ||
+            this.state.flags.getFieldValueDefaults?.('norank', false)
+        );
+        const debugMode = Boolean(
+            this.state.flags.getFieldValueDefaults?.('debugPass', false) ||
+            this.state.flags.getFieldValueDefaults?.('debug', false)
+        );
+
+        notifyParentWindow('win', {
+            ending,
+            norank,
+            hp: this.state.hero?.attribute?.getFinalAttribute?.('hp') ?? 0
+        });
+
         await showTextbox(this.state, {
             title: '恭喜通关',
             text: param.reason ?? '恭喜你获得了游戏胜利！'
         });
         if (param.noexit) return;
+
+        // 完整通关流程：调试态跳过上传，正常态按旧站顺序依次询问成绩上传、录像下载与榜单评论跳转
+        if (debugMode) {
+            await showTextbox(this.state, {
+                title: '系统提示',
+                text: '调试模式下无法上传成绩'
+            });
+        } else {
+            const wantRecord = await getConfirm(
+                this.state.mainUIController,
+                '你想记录你的ID和成绩吗？',
+                MODAL_LOC,
+                MODAL_ANC,
+                { defaultYes: true }
+            );
+            if (wantRecord) {
+                const cookieId = getCookie('id') ?? '';
+                const hint = cookieId
+                    ? `请输入你的ID：\n（输入数字用户编号 ${cookieId} 可成为蓝名成绩并计入用户通关数）`
+                    : '请输入你的ID：\n（登录状态下输入数字用户编号可成为蓝名成绩并计入用户通关数）';
+                const username = await getInput(
+                    this.state.mainUIController,
+                    hint,
+                    INPUT_LOC,
+                    POP_BOX_WIDTH,
+                    {
+                        anc: MODAL_ANC,
+                        input: { value: cookieId }
+                    }
+                );
+                const result = await uploadWinScore(this.state, {
+                    username,
+                    ending,
+                    norank
+                });
+                if (
+                    result.status === SiteUploadStatus.NetworkError ||
+                    result.status === SiteUploadStatus.ServerError
+                ) {
+                    this.state.emitTip?.('成绩上传失败，建议下载录像保存！');
+                }
+            } else {
+                await uploadWinScore(this.state, {
+                    username: null,
+                    ending,
+                    norank
+                });
+            }
+
+            const wantDownload = await getConfirm(
+                this.state.mainUIController,
+                '你想下载录像吗？',
+                MODAL_LOC,
+                MODAL_ANC,
+                { defaultYes: false }
+            );
+            if (wantDownload) {
+                downloadCurrentReplay(this.state);
+            }
+
+            const wantRate = await getConfirm(
+                this.state.mainUIController,
+                '恭喜通关！你想查看榜单、评论，\n以及评分和标色投票吗？',
+                MODAL_LOC,
+                MODAL_ANC,
+                { defaultYes: false }
+            );
+            if (wantRate) {
+                openTowerCommentPage(this.state);
+            }
+        }
 
         await resetSceneToTitle(this.state, {
             resetState: true,
@@ -830,6 +925,8 @@ export async function triggerGameLose(
     state.flags.setFieldValue('lose', true);
     state.hero?.location?.mover?.clear();
     if (isReplaying(state)) return;
+
+    notifyParentWindow('lose', { reason: reason ?? '' });
 
     await showTextbox(state, {
         title: '游戏结束',
