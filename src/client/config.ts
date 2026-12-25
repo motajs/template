@@ -69,7 +69,23 @@ export const ITEM_USE_SOUNDS: Readonly<Record<string, string>> = {
 
 //#endregion
 
-//#region 显伤配色与后缀
+//#region 数值格式化与显伤配色
+
+export interface INumberFormatPair {
+    /** 进位数字，例如一万就应该写 1e4 */
+    readonly start: number;
+    /** 进位对应的缩写标记 */
+    readonly flag: string;
+}
+
+/** 默认的数值缩写进位配置（要求 `start` 严格递增） */
+export const DEFAULT_FORMAT_PAIR: readonly INumberFormatPair[] = [
+    { start: 1e4, flag: 'w' },
+    { start: 1e8, flag: 'e' },
+    { start: 1e12, flag: 'z' },
+    { start: 1e16, flag: 'j' },
+    { start: 1e20, flag: 'g' }
+];
 
 export interface IDamageColorPair {
     /** 伤害占勇士当前生命值的比例阈值（例如 1/3 表示伤害低于 1/3 生命值时匹配），须按升序排列 */

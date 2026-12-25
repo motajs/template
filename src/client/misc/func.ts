@@ -21,29 +21,25 @@ import { ICoreStateCoreConfig } from '@user/data-state';
 import { isNil } from 'lodash-es';
 import {
     DEFAULT_DAMAGE_COLOR_CONFIG,
+    DEFAULT_FORMAT_PAIR,
     DEFAULT_ITEM_DETAIL_COLOR_CONFIG,
     IDamageColorConfig,
     IDamageColorPair,
-    IItemDetailColorConfig
+    IItemDetailColorConfig,
+    INumberFormatPair
 } from '../config';
 
-export { DEFAULT_DAMAGE_COLOR_CONFIG, DEFAULT_ITEM_DETAIL_COLOR_CONFIG };
-export type { IDamageColorConfig, IDamageColorPair, IItemDetailColorConfig };
-
-export interface INumberFormatPair {
-    /** 进位数字，例如一万就应该写 1e4 */
-    readonly start: number;
-    /** 改进位对应的缩写标记 */
-    readonly flag: string;
-}
-
-const DEFAULT_FORMAT_PAIR: INumberFormatPair[] = [
-    { start: 1e4, flag: 'w' },
-    { start: 1e8, flag: 'e' },
-    { start: 1e12, flag: 'z' },
-    { start: 1e16, flag: 'j' },
-    { start: 1e20, flag: 'g' }
-];
+export {
+    DEFAULT_DAMAGE_COLOR_CONFIG,
+    DEFAULT_FORMAT_PAIR,
+    DEFAULT_ITEM_DETAIL_COLOR_CONFIG
+};
+export type {
+    IDamageColorConfig,
+    IDamageColorPair,
+    IItemDetailColorConfig,
+    INumberFormatPair
+};
 
 /**
  * 格式化数字为缩写字符串
@@ -54,7 +50,7 @@ const DEFAULT_FORMAT_PAIR: INumberFormatPair[] = [
 export function formatNumber(
     num?: number,
     digit: number = 6,
-    pairs: INumberFormatPair[] = DEFAULT_FORMAT_PAIR
+    pairs: readonly INumberFormatPair[] = DEFAULT_FORMAT_PAIR
 ): string {
     if (isNil(num)) return '???';
     if (!isFinite(num)) return 'Inf';
