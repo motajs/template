@@ -659,12 +659,14 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             }
         });
         key.implement('@ui/save-right', () => {
+            if (!pageRef.value) return;
             const count = grid.value.count;
             if (selected.value < count - 1) {
                 selected.value++;
-            } else {
-                selected.value = 0;
-                pageRef.value?.movePage(1);
+            } else if (now.value < totalPages.value - 1) {
+                // 常规分页下 0 号位为自动存档，按右翻页停在本页第一个普通存档（1 号位）；仅看收藏模式无自动存档仍停 0 号位
+                selected.value = favOnly.value ? 0 : Math.min(1, count - 1);
+                pageRef.value.movePage(1);
             }
         });
         key.implement('@ui/save-favorite', toggleFavoriteSelected);

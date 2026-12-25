@@ -38,7 +38,7 @@ import {
     STATUS_BAR_WIDTH
 } from '../uiConstant';
 import { openViewMap } from './viewmap';
-import { openReplay, openSettings } from './menu';
+import { confirmStopReplay, openReplay, openSettings } from './menu';
 import { DefaultProps, transitioned } from '@motajs/render-vue';
 import {
     IReplaySandbox,
@@ -55,7 +55,6 @@ import {
     stepReplayForward,
     stepReplaySpeedDown,
     stepReplaySpeedUp,
-    stopReplay,
     toggleReplayPlayPause
 } from '../misc';
 
@@ -474,7 +473,7 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
         props.sandbox?.pause();
     };
     const stop = () => {
-        stopReplay(props.state);
+        void confirmStopReplay(props.state);
     };
     const speedDown = () => {
         stepReplaySpeedDown(props.state);
@@ -518,6 +517,7 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
             />
             <DoubleArrow
                 loc={middle(2, 0, ICON_SIZE_MIDDLE)}
+                anc={[0.5, 0.5]}
                 scale={[-1, 1]}
                 onClick={speedDown}
                 cursor="pointer"

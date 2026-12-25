@@ -96,6 +96,11 @@ export async function equipWithEvents(
         return { equipped: false, unloadedUid };
     }
 
+    const equippedItem = state.hero.items.equipment.get(uid)?.item;
+    if (equippedItem) {
+        state.emitTip(`已装备：${equippedItem.name}`, equippedItem.num);
+    }
+
     const replacedUid = unloadedUid ?? prevUid;
     if (!isNil(replacedUid) && replacedUid !== uid) {
         await triggerEquipEvent(state, eventSystem, replacedUid, 'unloadEvent');
@@ -127,6 +132,10 @@ export async function unequipWithEvents(
     }
 
     if (!isNil(unloadedUid)) {
+        const unloadedItem = state.hero.items.equipment.get(unloadedUid)?.item;
+        if (unloadedItem) {
+            state.emitTip(`已卸下：${unloadedItem.name}`, unloadedItem.num);
+        }
         await triggerEquipEvent(state, eventSystem, unloadedUid, 'unloadEvent');
     }
     return unloadedUid;

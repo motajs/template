@@ -39,7 +39,8 @@ import {
     useBigKey,
     useEarthquake,
     useIcePickaxe,
-    useJumpShoes
+    useJumpShoes,
+    waitLastItemUseEvent
 } from '../hero';
 import { initializeReplay } from '../replay';
 import { eventExpressions } from '@/content/event';
@@ -293,6 +294,39 @@ describe('Section 2 audit fixes (data layer)', () => {
         expect(state.hero.location.mover.getConfig().ignoreTerrain).toBe(
             prevIgnore
         );
+    });
+
+    // 验证同步触发破冰镐后，waitLastItemUseEvent 会完整等待开门动画结束才返回
+    it('awaits icePickaxe openDoor animation through waitLastItemUseEvent', async () => {
+        const state = createMinimalState();
+        const blocks = new Array<number>(25).fill(0);
+        blocks[1 * 5 + 2] = 85;
+        const map = addSimpleFloor(state, 'f1', blocks);
+        state.hero.location.setFloor(map, true);
+        state.hero.location.setPos(2, 2);
+        state.hero.location.mover.setFaceDir(FaceDirection.Up);
+
+        const animGate = Promise.withResolvers<void>();
+        map.eventLayer!.addHook({
+            onOpenDoor: () => animGate.promise
+        });
+
+        // 模拟同步 useEffect 不 await 直接调用 useIcePickaxe
+        void useIcePickaxe(state);
+        let settled = false;
+        const waiting = waitLastItemUseEvent(state).then(() => {
+            settled = true;
+        });
+
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(settled).toBe(false);
+        expect(map.eventLayer!.getBlock(2, 1)).toBe(85);
+
+        animGate.resolve();
+        await waiting;
+        expect(settled).toBe(true);
+        expect(map.eventLayer!.getBlock(2, 1)).toBe(0);
     });
 
     // 验证数据端 EventSleep 在常规模式下等待指定时长，并在 verifyMode 下立刻跳过

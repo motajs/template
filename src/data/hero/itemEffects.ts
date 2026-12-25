@@ -111,31 +111,41 @@ export function canUseBigKey(state: ICoreState): boolean {
 }
 
 /** 使用大黄门钥匙：开启当前楼层全部黄门（带开门动画与 `OnAfterOpenDoor` 触发） */
-export async function useBigKey(state: ICoreState): Promise<void> {
+export function useBigKey(state: ICoreState): Promise<void> {
     const layer = state.hero.location.map?.eventLayer;
-    if (!layer) return;
+    if (!layer) return Promise.resolve();
     const doorNum = state.tileStore.num('yellowDoor');
-    if (doorNum === undefined) return;
-    await withLockedAction(state, async () => {
-        const width = layer.width;
-        const data = layer.getMapData();
-        const tasks: Promise<boolean>[] = [];
-        for (let i = 0; i < data.length; i++) {
-            if (data[i] !== doorNum) continue;
-            const x = i % width;
-            const y = Math.floor(i / width);
-            tasks.push(
-                openDoorWithEvents(state, state.eventSystem, layer, x, y, false)
-            );
-        }
-        if (tasks.length > 0) {
-            state.emitTip(
-                '已使用大黄门钥匙，开启本层全部黄门！',
-                state.tileStore.num('bigKey')
-            );
-            await Promise.all(tasks);
-        }
-    });
+    if (doorNum === undefined) return Promise.resolve();
+    return trackItemUseTask(
+        state,
+        withLockedAction(state, async () => {
+            const width = layer.width;
+            const data = layer.getMapData();
+            const tasks: Promise<boolean>[] = [];
+            for (let i = 0; i < data.length; i++) {
+                if (data[i] !== doorNum) continue;
+                const x = i % width;
+                const y = Math.floor(i / width);
+                tasks.push(
+                    openDoorWithEvents(
+                        state,
+                        state.eventSystem,
+                        layer,
+                        x,
+                        y,
+                        false
+                    )
+                );
+            }
+            if (tasks.length > 0) {
+                state.emitTip(
+                    '已使用大黄门钥匙，开启本层全部黄门！',
+                    state.tileStore.num('bigKey')
+                );
+                await Promise.all(tasks);
+            }
+        })
+    );
 }
 
 /** 判断勇士面前是否存在可被破墙镐破坏的墙 */
@@ -167,24 +177,27 @@ export function canUseIcePickaxe(state: ICoreState): boolean {
 }
 
 /** 使用破冰镐：破坏勇士面前的冰墙（带开门动画与 `OnAfterOpenDoor` 触发） */
-export async function useIcePickaxe(state: ICoreState): Promise<void> {
+export function useIcePickaxe(state: ICoreState): Promise<void> {
     const layer = state.hero.location.map?.eventLayer;
     const front = getFrontCoord(state, 1);
-    if (!layer || !front) return;
-    await withLockedAction(state, async () => {
-        state.emitTip(
-            '已使用破冰镐破坏面前的冰墙！',
-            state.tileStore.num('icePickaxe')
-        );
-        await openDoorWithEvents(
-            state,
-            state.eventSystem,
-            layer,
-            front[0],
-            front[1],
-            false
-        );
-    });
+    if (!layer || !front) return Promise.resolve();
+    return trackItemUseTask(
+        state,
+        withLockedAction(state, async () => {
+            state.emitTip(
+                '已使用破冰镐破坏面前的冰墙！',
+                state.tileStore.num('icePickaxe')
+            );
+            await openDoorWithEvents(
+                state,
+                state.eventSystem,
+                layer,
+                front[0],
+                front[1],
+                false
+            );
+        })
+    );
 }
 
 /** 判断勇士面前是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
@@ -220,9 +233,12 @@ export function useBomb(state: ICoreState): void {
     layer.removeBlock(tx, ty);
     state.emitTip('已使用炸弹炸毁面前的怪物！', state.tileStore.num('bomb'));
     if (afterEvents.length > 0) {
-        void state.eventSystem.executor.execute<void>(afterEvents, {
-            custom: {}
-        });
+        void trackItemUseTask(
+            state,
+            state.eventSystem.executor.execute<void>(afterEvents, {
+                custom: {}
+            })
+        );
     }
 }
 
@@ -351,12 +367,15 @@ export function useRelativeFloorFly(state: ICoreState, delta: number): void {
         delta > 0 ? '已使用上楼器！' : '已使用下楼器！',
         state.tileStore.num(delta > 0 ? 'upFly' : 'downFly')
     );
-    void changeFloorWithEvents(state, state.eventSystem, {
-        target: targetMap,
-        x: loc.x,
-        y: loc.y,
-        face: loc.mover.faceDirection
-    });
+    void trackItemUseTask(
+        state,
+        changeFloorWithEvents(state, state.eventSystem, {
+            target: targetMap,
+            x: loc.x,
+            y: loc.y,
+            face: loc.mover.faceDirection
+        })
+    );
 }
 
 /** 判断跳跃靴前方两格位置是否可落脚 */
@@ -368,28 +387,31 @@ export function canUseJumpShoes(state: ICoreState): boolean {
 }
 
 /** 使用跳跃靴：播放跳跃动画并落至前方两格处 */
-export async function useJumpShoes(state: ICoreState): Promise<void> {
+export function useJumpShoes(state: ICoreState): Promise<void> {
     const target = getFrontCoord(state, 2);
-    if (!target) return;
-    await withLockedAction(state, async () => {
-        const loc = state.hero.location;
-        const mover = loc.mover;
-        const prevIgnore = mover.getConfig().ignoreTerrain;
-        mover.config({ ignoreTerrain: true });
-        mover.jump(target[0], target[1], false);
-        const ctrl = mover.start();
-        if (ctrl) {
-            await ctrl.onEnd;
-        }
-        mover.config({ ignoreTerrain: prevIgnore });
-        if (loc.x !== target[0] || loc.y !== target[1]) {
-            loc.setPos(target[0], target[1]);
-        }
-        state.emitTip(
-            '已使用跳跃靴向前跳跃！',
-            state.tileStore.num('jumpShoes')
-        );
-    });
+    if (!target) return Promise.resolve();
+    return trackItemUseTask(
+        state,
+        withLockedAction(state, async () => {
+            const loc = state.hero.location;
+            const mover = loc.mover;
+            const prevIgnore = mover.getConfig().ignoreTerrain;
+            mover.config({ ignoreTerrain: true });
+            mover.jump(target[0], target[1], false);
+            const ctrl = mover.start();
+            if (ctrl) {
+                await ctrl.onEnd;
+            }
+            mover.config({ ignoreTerrain: prevIgnore });
+            if (loc.x !== target[0] || loc.y !== target[1]) {
+                loc.setPos(target[0], target[1]);
+            }
+            state.emitTip(
+                '已使用跳跃靴向前跳跃！',
+                state.tileStore.num('jumpShoes')
+            );
+        })
+    );
 }
 
 //#endregion
@@ -514,17 +536,40 @@ export function useSkillDoubleStrike(state: ICoreState): void {
 
 //#endregion
 
-/** 按核心状态追踪最近一次由 `HeroItemUseEventHooks` 触发的道具使用事件任务 */
-const pendingItemUseEventMap = new WeakMap<ICoreState, Promise<unknown>>();
+/** 按核心状态追踪进行中的异步道具使用任务（涵盖异步 `useEffect` 与 `useEvent`） */
+const pendingItemUseTasksMap = new WeakMap<ICoreState, Set<Promise<unknown>>>();
 
 /**
- * 等待最近一次通过 `useItem` 触发的道具 `useEvent` 执行完毕（供录像回放与交互入口同步等待）
+ * 登记一次异步道具使用任务，使录像回放与交互入口能够统一等待其动画和事件完成
+ */
+function trackItemUseTask<T>(state: ICoreState, task: Promise<T>): Promise<T> {
+    let tasks = pendingItemUseTasksMap.get(state);
+    if (!tasks) {
+        tasks = new Set();
+        pendingItemUseTasksMap.set(state, tasks);
+    }
+    tasks.add(task);
+    void task.finally(() => {
+        const current = pendingItemUseTasksMap.get(state);
+        if (!current) return;
+        current.delete(task);
+        if (current.size === 0) {
+            pendingItemUseTasksMap.delete(state);
+        }
+    });
+    return task;
+}
+
+/**
+ * 等待当前所有通过 `useItem` 触发的异步道具动画与 `useEvent` 执行完毕（供录像回放与交互入口同步等待）
  * @param state 数据端主对象
  */
 export async function waitLastItemUseEvent(state: ICoreState): Promise<void> {
-    const pending = pendingItemUseEventMap.get(state);
-    if (!pending) return;
-    await pending;
+    while (true) {
+        const tasks = pendingItemUseTasksMap.get(state);
+        if (!tasks || tasks.size === 0) return;
+        await Promise.all([...tasks]);
+    }
 }
 
 /**
@@ -537,12 +582,9 @@ export class HeroItemUseEventHooks implements IHeroItemsHooks {
         const raw = this.state.itemStore.getData(num);
         const eventId = raw?.effect?.useEvent;
         if (!eventId) return;
-        const task = executeEventById(this.state, eventId, { itemNum: num });
-        pendingItemUseEventMap.set(this.state, task);
-        void task.finally(() => {
-            if (pendingItemUseEventMap.get(this.state) === task) {
-                pendingItemUseEventMap.delete(this.state);
-            }
-        });
+        void trackItemUseTask(
+            this.state,
+            executeEventById(this.state, eventId, { itemNum: num })
+        );
     }
 }

@@ -439,12 +439,13 @@ export function startReplayFromBeginning(state: IClientBase): boolean {
     const route = cloneReplayArray(
         state.replaySystem.saveState(SaveCompression.NoCompression)
     );
-    const sandbox = state.replaySystem.createReplaySandbox({
+    state.replaySystem.createReplaySandbox({
         route,
         reseter,
-        startIndex: 0
+        startIndex: 0,
+        autoStopOnComplete: false
     });
-    sandbox.play();
+    state.emitTip('已进入录像回放（暂停中），按空格或点击播放开始');
     return true;
 }
 
@@ -482,13 +483,13 @@ export async function startReplayFromSave(
     const saveReseter: IStateReseter = {
         reset: () => reseter.resetFromSave(save)
     };
-    const sandbox = state.replaySystem.createReplaySandbox({
+    state.replaySystem.createReplaySandbox({
         route: currentRoute,
         reseter: saveReseter,
-        startIndex: saveRoute.length
+        startIndex: saveRoute.length,
+        autoStopOnComplete: false
     });
-    sandbox.play();
-    state.emitTip('回退到存档节点');
+    state.emitTip('已回退到存档节点（暂停中）');
     return true;
 }
 
@@ -522,13 +523,13 @@ export function resumeReplayBetweenSaves(
         return false;
     }
     const noopReseter: IStateReseter = { reset: () => {} };
-    const sandbox = state.replaySystem.createReplaySandbox({
+    state.replaySystem.createReplaySandbox({
         route: route2,
         reseter: noopReseter,
-        startIndex: route1.length
+        startIndex: route1.length,
+        autoStopOnComplete: false
     });
-    sandbox.play();
-    state.emitTip('接续播放录像');
+    state.emitTip('已进入接续录像（暂停中）');
     return true;
 }
 
@@ -563,13 +564,13 @@ export async function startReplayRestFromSave(
     // 新格式：remaining 保存严格未播放尾段，主字段保存已执行历史
     if (saveReplay.remaining && saveReplay.remaining.length > 0) {
         const route = cloneReplayArray(saveReplay.remaining);
-        const sandbox = state.replaySystem.createReplaySandbox({
+        state.replaySystem.createReplaySandbox({
             route,
             reseter: saveReseter,
-            startIndex: 0
+            startIndex: 0,
+            autoStopOnComplete: false
         });
-        sandbox.play();
-        state.emitTip('播放存档剩余录像');
+        state.emitTip('已加载存档剩余录像（暂停中）');
         return true;
     }
 
@@ -582,13 +583,13 @@ export async function startReplayRestFromSave(
         return false;
     }
     const route = cloneReplayArray(saveReplay);
-    const sandbox = state.replaySystem.createReplaySandbox({
+    state.replaySystem.createReplaySandbox({
         route,
         reseter: saveReseter,
-        startIndex: saveReplay.replayIndex
+        startIndex: saveReplay.replayIndex,
+        autoStopOnComplete: false
     });
-    sandbox.play();
-    state.emitTip('播放存档剩余录像');
+    state.emitTip('已加载存档剩余录像（暂停中）');
     return true;
 }
 
@@ -627,12 +628,13 @@ export async function importLocalReplay(
     const bytes = new Uint8Array(buffer);
     const decoded = state.cbor.fromCBOR<IReplaySystemSave>(bytes);
     const route = cloneReplayArray(decoded.data);
-    const sandbox = state.replaySystem.createReplaySandbox({
+    state.replaySystem.createReplaySandbox({
         route,
         reseter,
-        startIndex: 0
+        startIndex: 0,
+        autoStopOnComplete: false
     });
-    sandbox.play();
+    state.emitTip('已导入录像（暂停中）');
     return true;
 }
 

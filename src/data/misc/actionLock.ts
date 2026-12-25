@@ -2,6 +2,33 @@ import { IStateBase } from '@user/data-base';
 
 /** 按数据状态追踪当前活跃的显式行为锁定嵌套计数 */
 const actionLockDepthMap = new WeakMap<IStateBase, number>();
+/** 按数据状态追踪行为锁从 0 变为激活时的监听回调集合 */
+const actionLockEnterListenersMap = new WeakMap<IStateBase, Set<() => void>>();
+
+/**
+ * 订阅玩家行为锁进入事件（锁定计数从 0 变为 1 时触发），返回取消订阅函数
+ * @param state 数据层状态对象
+ * @param listener 进入行为锁时执行的回调
+ */
+export function onActionLockEnter(
+    state: IStateBase,
+    listener: () => void
+): () => void {
+    let listeners = actionLockEnterListenersMap.get(state);
+    if (!listeners) {
+        listeners = new Set();
+        actionLockEnterListenersMap.set(state, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+        const current = actionLockEnterListenersMap.get(state);
+        if (!current) return;
+        current.delete(listener);
+        if (current.size === 0) {
+            actionLockEnterListenersMap.delete(state);
+        }
+    };
+}
 
 /**
  * 显式增加一层玩家行为锁（可嵌套，需与 `unlockAction` 成对调用）
@@ -10,6 +37,14 @@ const actionLockDepthMap = new WeakMap<IStateBase, number>();
 export function lockAction(state: IStateBase): void {
     const depth = actionLockDepthMap.get(state) ?? 0;
     actionLockDepthMap.set(state, depth + 1);
+    if (depth === 0) {
+        const listeners = actionLockEnterListenersMap.get(state);
+        if (listeners) {
+            for (const fn of [...listeners]) {
+                fn();
+            }
+        }
+    }
 }
 
 /**

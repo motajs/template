@@ -1,10 +1,61 @@
 import { IClientCore } from '@user/client-modules';
 import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
+import { onActionLockEnter } from '@/data/misc';
 import { ClientAutosaveHooks } from './autosave';
 import { ClientCombatHooks, ClientMapDamageHooks } from './combat';
 import { ClientFgBlurHooks, ClientFloorChangeHooks } from './floor';
 import { ClientHeroItemHooks } from './item';
 import { ClientMapDamageDisplay } from './damage';
+
+/**
+ * 统一托管勇士站立帧守卫：在任意阻塞性交互（行为锁、战斗及支援怪跳跃、切层、事件、阻击/捕捉位移）
+ * 开始时自动将勇士行走动画重置为站立帧，避免各业务钩子分散重复调用 `stopAnimate`
+ */
+function bindHeroIdleAnimationGuard(state: IClientCore): () => void {
+    const stopHeroWalk = () => {
+        state.heroRenderer?.stopAnimate();
+    };
+    const dataPlugin =
+        state.getDataPlugin<IDataMainPlugin>(MAIN_DATA_PLUGIN_ID);
+
+    const unsubActionLock = onActionLockEnter(state, stopHeroWalk);
+    const combatIdleHook = state.combat.addHook({
+        onBeforeCombat: async () => {
+            stopHeroWalk();
+        }
+    });
+    const floorIdleHook = state.hero.addHook({
+        onBeforeChangeFloor: async () => {
+            stopHeroWalk();
+        }
+    });
+    const mapDamageIdleHook = dataPlugin?.plugin.mapDamageTrigger.addHook({
+        onTriggerMapDamage(damage) {
+            if (damage.extra.repulse.size > 0 || damage.extra.catch.size > 0) {
+                stopHeroWalk();
+            }
+        }
+    });
+    const executorIdleHook = state.eventSystem.executor.addHook({
+        onBeforeExecuteEvent(events) {
+            const hasExecutable = events.some(inv => {
+                const ev = state.eventStore.getEvent(inv.id);
+                return !!ev && ev.trigger === inv.env.trigger;
+            });
+            if (hasExecutable) {
+                stopHeroWalk();
+            }
+        }
+    });
+
+    return () => {
+        unsubActionLock();
+        combatIdleHook.unload();
+        floorIdleHook.unload();
+        mapDamageIdleHook?.unload();
+        executorIdleHook.unload();
+    };
+}
 
 /**
  * 初始化渲染端业务钩子（需在加载完成且勇士位置与道具系统就绪后调用）
@@ -30,18 +81,7 @@ export function initializeClientHooks(state: IClientCore): () => void {
     fgBlurHooks.init();
     const autosaveHooks = new ClientAutosaveHooks(state);
     autosaveHooks.init();
-    // 任意匹配的地图事件开始执行时，将勇士行走动画重置为站立帧，避免事件阻塞期间原地踏步
-    const executorHook = state.eventSystem.executor.addHook({
-        onBeforeExecuteEvent(events) {
-            const hasExecutable = events.some(inv => {
-                const ev = state.eventStore.getEvent(inv.id);
-                return !!ev && ev.trigger === inv.env.trigger;
-            });
-            if (hasExecutable) {
-                state.heroRenderer.stopAnimate();
-            }
-        }
-    });
+    const disposeHeroIdleGuard = bindHeroIdleAnimationGuard(state);
 
     return () => {
         heroStateHook.unload();
@@ -50,7 +90,7 @@ export function initializeClientHooks(state: IClientCore): () => void {
         itemHook.unload();
         combatHook.unload();
         mapDamageHook?.unload();
-        executorHook.unload();
+        disposeHeroIdleGuard();
         damageDisplay.destroy();
         fgBlurHooks.destroy();
         autosaveHooks.destroy();

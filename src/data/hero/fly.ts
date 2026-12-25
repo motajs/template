@@ -1,4 +1,10 @@
-import { IGameMap, IHeroLocationHooks, IMapLayer } from '@user/data-base';
+import {
+    IGameMap,
+    IHeroChangeFloorInfo,
+    IHeroLocationHooks,
+    IHeroStateHooks,
+    IMapLayer
+} from '@user/data-base';
 import { ReplayCode } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
 import { getMapAttachedData } from '../map';
@@ -359,15 +365,36 @@ export async function flyToFloor(
  * - 切入任何楼层时自动标记为已到访
  * - 离开上一楼层时记录最后坐标，供平面楼传 `flyRecordLocation` 使用
  */
-export class FlyFloorRecordHooks implements IHeroLocationHooks {
+export class FlyFloorRecordHooks
+    implements IHeroStateHooks, IHeroLocationHooks
+{
     private lastFloorId: string | null = null;
     private lastX: number = 0;
     private lastY: number = 0;
+    /** 标记本次切层已由 `onBeforeChangeFloor` 记录离开坐标，避免随后 `setPos -> setFloor` 用目标层坐标覆盖源层记录 */
+    private recordedByChangeFloor: boolean = false;
 
     constructor(private readonly state: IStateSystem) {}
 
-    onSetFloor(map: IGameMap | null): void {
-        if (this.lastFloorId && this.lastFloorId !== map?.floorId) {
+    async onBeforeChangeFloor(info: IHeroChangeFloorInfo): Promise<void> {
+        const loc = this.state.hero.location;
+        const curFloor = loc.floorId;
+        if (curFloor && curFloor !== info.target.floorId) {
+            recordFlyLocation(this.state, curFloor, loc.x, loc.y);
+            this.recordedByChangeFloor = true;
+        }
+    }
+
+    onSetFloor(map: IGameMap | null, silent: boolean = false): void {
+        const alreadyRecorded = this.recordedByChangeFloor;
+        this.recordedByChangeFloor = false;
+        // 静默切层（读档、重置、回退快照恢复）与已由 onBeforeChangeFloor 记录的切层不再写离开坐标
+        if (
+            !silent &&
+            !alreadyRecorded &&
+            this.lastFloorId &&
+            this.lastFloorId !== map?.floorId
+        ) {
             recordFlyLocation(
                 this.state,
                 this.lastFloorId,
@@ -379,7 +406,9 @@ export class FlyFloorRecordHooks implements IHeroLocationHooks {
             this.lastFloorId = map.floorId;
             this.lastX = this.state.hero.location.x;
             this.lastY = this.state.hero.location.y;
-            markFloorVisited(this.state, map.floorId);
+            if (!silent) {
+                markFloorVisited(this.state, map.floorId);
+            }
         } else {
             this.lastFloorId = null;
         }

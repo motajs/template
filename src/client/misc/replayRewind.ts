@@ -1,5 +1,13 @@
+import { IExcitable, IExcitation } from '@motajs/animate';
 import { IClientBase } from '@user/client-base';
-import { IReplaySandbox, SaveCompression } from '@user/data-common';
+import {
+    IReplayArray,
+    IReplaySandbox,
+    ReplayCode,
+    ReplayCommandType,
+    ReplayCommandWidth,
+    SaveCompression
+} from '@user/data-common';
 import { isNil } from 'lodash-es';
 
 /** 录像回放可选倍速档位 */
@@ -9,6 +17,71 @@ export const REPLAY_PRESET_SPEEDS: readonly number[] = [1, 2, 3, 6, 12, 24];
 
 /** 默认回放快照栈最大容量（与自动存档默认上限对齐） */
 const DEFAULT_REWIND_STACK_SIZE = 50;
+
+/** 瞬时录像步在 1x 倍速下的基础视觉停顿时长（毫秒），按 `gameExcitation` 随倍速缩放 */
+const DEFAULT_INSTANT_STEP_PACING_MS = 500;
+
+export const REPLAY_STEP_PACING_MS: Readonly<
+    Partial<Record<ReplayCode, number>>
+> = {
+    [ReplayCode.Teleport]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.Fly]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.UseItem]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.Equip]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.Unequip]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.Pick]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.Turn]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.ShopBuy]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.ShopSell]: DEFAULT_INSTANT_STEP_PACING_MS,
+    [ReplayCode.QuickShop]: DEFAULT_INSTANT_STEP_PACING_MS
+};
+
+/**
+ * 按统一游戏动画时钟等待一段可被暂停或停止即刻打断的视觉停顿（用于防止瞬时录像步连续闪过）
+ */
+function waitReplayPacing(
+    state: IClientBase,
+    sandbox: IReplaySandbox,
+    durationMs: number
+): Promise<void> {
+    if (durationMs <= 0) return Promise.resolve();
+    const excitation = (state as Partial<IClientBase>).gameExcitation as
+        | IExcitation<number>
+        | undefined;
+    if (!excitation) return Promise.resolve();
+    return new Promise<void>(resolve => {
+        const start = excitation.payload();
+        let done = false;
+        let tickCtrl: ReturnType<IExcitation<number>['add']> = null;
+        let sandboxCtrl: { unload(): void } | null = null;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            tickCtrl?.revoke();
+            sandboxCtrl?.unload();
+            resolve();
+        };
+        const listener: IExcitable<number> = {
+            excited: timestamp => {
+                if (
+                    sandbox.pausing ||
+                    sandbox.ended ||
+                    timestamp - start >= durationMs
+                ) {
+                    finish();
+                }
+            }
+        };
+        sandboxCtrl = sandbox.addHook({
+            onPauseReplay: finish,
+            onStopReplay: finish
+        });
+        tickCtrl = excitation.add(listener);
+        if (!tickCtrl) {
+            finish();
+        }
+    });
+}
 
 export interface IReplayCheckpoint {
     /** 该快照对应的回放已执行步数 */
@@ -187,11 +260,60 @@ export class ReplayRewindStack {
     }
 }
 
+/**
+ * 直接从指令缓冲区读取指定索引处的录像指令码（O(1)，无需解码参数）
+ */
+function getReplayCommandCode(route: IReplayArray, index: number): number {
+    const view = new DataView(route.getCommandArray());
+    if (route.commandWidth === ReplayCommandWidth.Uint8) {
+        return view.getUint8(index * 2 + 1);
+    }
+    return view.getUint16(index * 3 + 1);
+}
+
+/**
+ * 判断指定步索引是否为合法的主动录像步边界（即即将执行主动指令，或已到达录像末尾）
+ */
+function isActiveStepBoundary(
+    state: IClientBase,
+    route: IReplayArray,
+    index: number
+): boolean {
+    if (index < 0 || index > route.length) return false;
+    if (index === route.length) return true;
+    const code = getReplayCommandCode(route, index);
+    const cmd = state.replaySystem.getCommand(code);
+    return Boolean(cmd && cmd.type === ReplayCommandType.Active);
+}
+
+/**
+ * 从当前已播步索引向前查找回退指定个「主动录像步」后的目标边界索引，自动跳过被动录像步
+ */
+export function findRewindTargetIndex(
+    state: IClientBase,
+    route: IReplayArray,
+    current: number,
+    base: number,
+    steps: number
+): number {
+    let remaining = Math.max(1, Math.floor(steps));
+    for (let idx = current - 1; idx >= base; idx--) {
+        if (!isActiveStepBoundary(state, route, idx)) continue;
+        remaining--;
+        if (remaining === 0) {
+            return idx;
+        }
+    }
+    return base;
+}
+
 class ReplayRewindController {
     readonly stack: ReplayRewindStack = new ReplayRewindStack();
 
-    /** 当前是否正在执行回退重建沙箱（避免触发清空快照栈） */
+    /** 当前是否正在执行回退流程（防止并发重入） */
     rewinding: boolean = false;
+    /** 当前是否正在切换重建沙箱（避免触发清空或重置快照栈） */
+    rebuildingSandbox: boolean = false;
     /** 当前沙箱挂接的钩子卸载函数 */
     private sandboxHook: { unload(): void } | null = null;
 
@@ -210,7 +332,7 @@ class ReplayRewindController {
         this.sandboxHook?.unload();
         this.sandboxHook = null;
 
-        if (!this.rewinding) {
+        if (!this.rebuildingSandbox) {
             const baseline = this.state.saveState(
                 SaveCompression.NoCompression
             );
@@ -218,19 +340,45 @@ class ReplayRewindController {
         }
 
         this.sandboxHook = sandbox.addHook({
-            onStep: async () => {
-                if (this.rewinding) return;
+            onStep: async step => {
+                if (this.rebuildingSandbox) return;
+                const cmd = this.state.replaySystem.getCommand(step.command);
+                // 被动录像步在主动指令执行中途消费，不可作为回退检查点，避免还原到半执行态或触发告警码 194
+                if (!cmd || cmd.type !== ReplayCommandType.Active) return;
+                const index = sandbox.getReplayed();
+                if (!isActiveStepBoundary(this.state, sandbox.route, index)) {
+                    return;
+                }
                 const snapshot = this.state.saveState(
                     SaveCompression.NoCompression
                 );
-                this.stack.record(sandbox.getReplayed(), snapshot);
+                this.stack.record(index, snapshot);
+
+                // 连续播放瞬时录像步时插入随倍速缩放的短暂停顿；回退补跑、单步和无头验证模式跳过停顿
+                if (
+                    !this.rewinding &&
+                    !this.state.verifyMode &&
+                    sandbox.playing &&
+                    !sandbox.pausing &&
+                    !sandbox.ended
+                ) {
+                    const pacing =
+                        REPLAY_STEP_PACING_MS[step.command as ReplayCode] ?? 0;
+                    if (pacing > 0) {
+                        await waitReplayPacing(this.state, sandbox, pacing);
+                    }
+                }
             },
             onPauseReplay: () => {
-                if (this.rewinding) return;
+                if (this.rebuildingSandbox) return;
+                const index = sandbox.getReplayed();
+                if (!isActiveStepBoundary(this.state, sandbox.route, index)) {
+                    return;
+                }
                 const snapshot = this.state.saveState(
                     SaveCompression.NoCompression
                 );
-                this.stack.record(sandbox.getReplayed(), snapshot);
+                this.stack.record(index, snapshot);
             }
         });
     }
@@ -238,7 +386,7 @@ class ReplayRewindController {
     private onSandboxReleased(): void {
         this.sandboxHook?.unload();
         this.sandboxHook = null;
-        if (!this.rewinding) {
+        if (!this.rebuildingSandbox) {
             this.stack.clear();
         }
     }
@@ -303,7 +451,8 @@ export async function rewindReplay(
 
     const current = sandbox.getReplayed();
     const base = ctrl.stack.baseIndex;
-    const target = Math.max(base, current - Math.max(1, Math.floor(steps)));
+    const route = sandbox.route;
+    const target = findRewindTargetIndex(state, route, current, base, steps);
     if (target >= current) {
         state.emitTip('已在回放起点，无法继续回退！');
         return false;
@@ -315,31 +464,42 @@ export async function rewindReplay(
         return false;
     }
 
-    const route = sandbox.route;
     const prevSpeed = sandbox.speed;
+    const autoStop = sandbox.autoStopOnComplete;
 
     ctrl.rewinding = true;
+    ctrl.rebuildingSandbox = true;
     ctrl.stack.trimAfter(target);
 
-    // 恢复最近锚点快照并重建沙箱（保留快照栈与剩余未播尾段）
+    // 清理残余特效与行走动画后恢复最近主动边界快照，并重建保留末尾暂停策略的沙箱
+    state.animationManager.stopAll();
+    state.heroRenderer.stopAnimate();
     state.loadState(checkpoint.snapshot, SaveCompression.NoCompression);
     const nextSandbox = state.replaySystem.createReplaySandbox({
         route,
         reseter: { reset: () => {} },
-        startIndex: checkpoint.stepIndex
+        startIndex: checkpoint.stepIndex,
+        autoStopOnComplete: autoStop
     });
+    ctrl.rebuildingSandbox = false;
 
     if (checkpoint.stepIndex < target) {
         state.heroRenderer.setSkipAnimate(true);
         state.doorRenderer.setSkipAnimate(true);
         state.dynamicTileRenderer.setSkipAnimate(true);
-        await nextSandbox.playTo(target);
-        state.heroRenderer.setSkipAnimate(false);
-        state.doorRenderer.setSkipAnimate(false);
-        state.dynamicTileRenderer.setSkipAnimate(false);
+        await nextSandbox.playTo(target).finally(() => {
+            state.heroRenderer.setSkipAnimate(false);
+            state.doorRenderer.setSkipAnimate(false);
+            state.dynamicTileRenderer.setSkipAnimate(false);
+        });
 
-        const targetSnapshot = state.saveState(SaveCompression.NoCompression);
-        ctrl.stack.record(nextSandbox.getReplayed(), targetSnapshot);
+        const landed = nextSandbox.getReplayed();
+        if (isActiveStepBoundary(state, route, landed)) {
+            const targetSnapshot = state.saveState(
+                SaveCompression.NoCompression
+            );
+            ctrl.stack.record(landed, targetSnapshot);
+        }
     }
 
     nextSandbox.setSpeed(prevSpeed);

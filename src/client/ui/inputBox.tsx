@@ -179,13 +179,15 @@ export const InputBox = defineComponent<
         height.value = h + inputHeight.value + padding.value * 4 + buttonHeight;
     };
 
-    const change = (value: string) => {
-        emit('change', value);
+    const change = (next: string) => {
+        value.value = next;
+        emit('change', next);
     };
 
-    const input = (value: string) => {
-        emit('update:value', value);
-        emit('input', value);
+    const input = (next: string) => {
+        value.value = next;
+        emit('update:value', next);
+        emit('input', next);
     };
 
     const updateYesSize = (width: number, height: number) => {
@@ -278,7 +280,7 @@ export const InputBox = defineComponent<
             <Input
                 {...(props.input ?? {})}
                 loc={inputLoc.value}
-                v-model={value.value}
+                v-model:value={value.value}
                 zIndex={10}
                 circle={[4]}
                 onChange={change}

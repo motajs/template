@@ -248,14 +248,14 @@ export class EventSetText implements BuiltInFunction<
 
     func(param: ISetTextEventParam) {
         if (param.reset) {
-            this.textStyle.loc = void 0;
-            this.textStyle.anc = void 0;
-            this.textStyle.winskin = void 0;
-            this.textStyle.backColor = void 0;
-            this.textStyle.borderColor = void 0;
-            this.textStyle.titleFill = void 0;
-            this.textStyle.padding = void 0;
-            this.textStyle.interval = void 0;
+            delete this.textStyle.loc;
+            delete this.textStyle.anc;
+            delete this.textStyle.winskin;
+            delete this.textStyle.backColor;
+            delete this.textStyle.borderColor;
+            delete this.textStyle.titleFill;
+            delete this.textStyle.padding;
+            delete this.textStyle.interval;
         }
         if (!isNil(param.loc)) this.textStyle.loc = param.loc;
         if (!isNil(param.anc)) this.textStyle.anc = param.anc;

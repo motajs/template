@@ -5,10 +5,19 @@ import {
     Background,
     IGameUIPropsBase,
     Progress,
+    Scroll,
+    ScrollExpose,
     useKey
 } from '@user/client-base';
 import { IReplayArraySnapshot } from '@user/data-common';
-import { computed, defineComponent, onMounted, onUnmounted, ref } from 'vue';
+import {
+    computed,
+    defineComponent,
+    nextTick,
+    onMounted,
+    onUnmounted,
+    ref
+} from 'vue';
 import {
     IVerifyReplayResult,
     IVerifyReplayTipEntry,
@@ -22,8 +31,19 @@ const PANEL_WIDTH = 380;
 const PANEL_HEIGHT_COMPACT = 210;
 /** 展开 Tip 日志时的弹窗高度 */
 const PANEL_HEIGHT_EXPANDED = 370;
-/** 日志区最多渲染最近多少条 */
-const MAX_VISIBLE_LOGS = 8;
+/** Tip 日志列表最多保留条数 */
+const MAX_STORED_LOGS = 2000;
+/** 日志区外框与内部滚动区尺寸 */
+const LOG_BOX_WIDTH = PANEL_WIDTH - 48;
+const LOG_BOX_HEIGHT = 166;
+const LOG_SCROLL_PAD = 6;
+const LOG_LINE_HEIGHT = 19;
+const LOG_SCROLL_LOC: ElementLocator = [
+    LOG_SCROLL_PAD,
+    LOG_SCROLL_PAD,
+    LOG_BOX_WIDTH - LOG_SCROLL_PAD * 2,
+    LOG_BOX_HEIGHT - LOG_SCROLL_PAD * 2
+];
 
 const TITLE_FONT = Font.defaults({ size: 18, weight: 700 });
 const BODY_FONT = Font.defaults({ size: 13 });
@@ -50,8 +70,20 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
     const progress = ref(0);
     const result = ref<IVerifyReplayResult | null>(null);
     const recentLogs = ref<IVerifyReplayTipEntry[]>([]);
+    const logScrollRef = ref<ScrollExpose>();
 
     let canceled = false;
+
+    const scrollLogsToBottom = () => {
+        void nextTick(() => {
+            const scroller = logScrollRef.value;
+            if (!scroller) return;
+            const maxPos = scroller.getScrollLength();
+            if (maxPos > 0) {
+                scroller.scrollTo(maxPos);
+            }
+        });
+    };
 
     const panelHeight = computed(() =>
         showLogs.value ? PANEL_HEIGHT_EXPANDED : PANEL_HEIGHT_COMPACT
@@ -104,6 +136,9 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
 
     const toggleLogs = () => {
         showLogs.value = !showLogs.value;
+        if (showLogs.value) {
+            scrollLogsToBottom();
+        }
     };
 
     const key = useKey(props.state.hotkey.system)!;
@@ -125,10 +160,18 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
                 progress.value = info.progress;
             },
             onTip: entry => {
+                const scroller = logScrollRef.value;
+                const wasNearBottom =
+                    !scroller ||
+                    scroller.getScrollLength() - scroller.getScrollPos() <=
+                        LOG_LINE_HEIGHT * 2;
                 const list = recentLogs.value;
                 list.push(entry);
-                if (list.length > 200) {
-                    list.splice(0, list.length - 200);
+                if (list.length > MAX_STORED_LOGS) {
+                    list.splice(0, list.length - MAX_STORED_LOGS);
+                }
+                if (showLogs.value && wasNearBottom) {
+                    scrollLogsToBottom();
                 }
             }
         }).then(res => {
@@ -143,7 +186,7 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
 
     return () => {
         const h = panelHeight.value;
-        const visibleLogs = recentLogs.value.slice(-MAX_VISIBLE_LOGS);
+        const logs = recentLogs.value;
         const btnY = h - 38;
         return (
             <container loc={panelLoc.value} anc={PANEL_ANC}>
@@ -199,34 +242,40 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
                     />
                 ) : null}
                 {showLogs.value ? (
-                    <container loc={[24, 150, PANEL_WIDTH - 48, 166]}>
+                    <container loc={[24, 150, LOG_BOX_WIDTH, LOG_BOX_HEIGHT]}>
                         <g-rectr
-                            loc={[0, 0, PANEL_WIDTH - 48, 166]}
+                            loc={[0, 0, LOG_BOX_WIDTH, LOG_BOX_HEIGHT]}
                             circle={[4]}
                             fill
                             stroke
                             fillStyle="rgba(0, 0, 0, 0.45)"
                             strokeStyle="#445566"
                         />
-                        {visibleLogs.length === 0 ? (
+                        {logs.length === 0 ? (
                             <text
                                 text="暂无 Tip 日志"
-                                loc={[(PANEL_WIDTH - 48) / 2, 83]}
+                                loc={[LOG_BOX_WIDTH / 2, LOG_BOX_HEIGHT / 2]}
                                 anc={[0.5, 0.5]}
                                 font={LOG_FONT}
                                 fillStyle="#888888"
                             />
                         ) : (
-                            visibleLogs.map((entry, idx) => (
-                                <text
-                                    key={`${entry.step}-${idx}`}
-                                    text={`[#${entry.step}] ${entry.text}`}
-                                    loc={[8, 14 + idx * 19]}
-                                    anc={[0, 0.5]}
-                                    font={LOG_FONT}
-                                    fillStyle="#dddddd"
-                                />
-                            ))
+                            <Scroll
+                                ref={logScrollRef}
+                                loc={LOG_SCROLL_LOC}
+                                padEnd={8}
+                            >
+                                {logs.map((entry, idx) => (
+                                    <text
+                                        key={`${entry.step}-${idx}`}
+                                        text={`[#${entry.step}] ${entry.text}`}
+                                        loc={[2, 10 + idx * LOG_LINE_HEIGHT]}
+                                        anc={[0, 0.5]}
+                                        font={LOG_FONT}
+                                        fillStyle="#dddddd"
+                                    />
+                                ))}
+                            </Scroll>
                         )}
                     </container>
                 ) : null}

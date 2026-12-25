@@ -198,6 +198,67 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
 /** 模态文本框输入拦截遮罩 UI */
 export const TextboxMaskUI = new GameUI('textbox-mask', TextboxMask);
 
+/** 自定义边框/底色模式下未指定背景色时的默认底色 */
+const DEFAULT_CUSTOM_BACK_COLOR = 'rgba(18, 22, 32, 0.92)';
+
+/**
+ * 合并默认文本框样式与调用方覆写项：
+ * - 显式过滤 `undefined` 键，防止 `setText({ reset: true })` 等残留键覆盖默认样式；
+ * - 未显式指定 `winskin` 但传入了 `borderColor` / `strokeColor` / `backColor` 时自动退出 winskin 模式，确保自定义配色立即生效。
+ */
+function buildTextboxProps(
+    state: IClientCore,
+    options: IShowTextboxOptions,
+    typer: TextContentTyper
+): TextboxProps {
+    const {
+        code: _code,
+        hideBackground: _hideBg,
+        autoCloseTime: _autoClose,
+        interval: _interval,
+        borderColor,
+        loc,
+        anc,
+        winskin,
+        backColor,
+        strokeColor,
+        titleFont,
+        titleFill,
+        titlePadding,
+        padding,
+        materials,
+        ...rest
+    } = options;
+
+    const resolvedStroke = strokeColor ?? borderColor;
+    const hasCustomColors =
+        resolvedStroke !== undefined || backColor !== undefined;
+    let resolvedWinskin: TextboxProps['winskin'];
+    if (winskin && winskin.length > 0) {
+        resolvedWinskin = winskin;
+    } else if (!hasCustomColors) {
+        resolvedWinskin = 'winskin.png';
+    }
+    const resolvedBackColor =
+        backColor ??
+        (resolvedWinskin === undefined ? DEFAULT_CUSTOM_BACK_COLOR : undefined);
+
+    return {
+        ...rest,
+        winskin: resolvedWinskin,
+        backColor: resolvedBackColor,
+        strokeColor: resolvedStroke,
+        titleFont: titleFont ?? DEFAULT_TITLE_FONT,
+        titleFill: titleFill ?? 'gold',
+        titlePadding: titlePadding ?? 6,
+        padding: padding ?? 12,
+        materials: materials ?? state.materials,
+        loc: loc ?? DEFAULT_BOX_LOC,
+        anc: anc ?? DEFAULT_BOX_ANC,
+        typer
+    };
+}
+
 /**
  * 打开单个模态文本框并等待其关闭（内部实现，调用方需通过 `showTextbox` 串行队列进入）
  */
@@ -209,11 +270,7 @@ function openModalTextbox(
         code: explicitCode,
         hideBackground,
         autoCloseTime,
-        interval,
-        borderColor,
-        loc,
-        anc,
-        ...rest
+        interval
     } = options;
     const code = explicitCode ?? modalCodeCounter++;
 
@@ -226,7 +283,7 @@ function openModalTextbox(
     }
 
     const typer = markRaw(
-        rest.typer ??
+        options.typer ??
             new TextContentTyper({
                 font: DEFAULT_BODY_FONT,
                 fillStyle: '#ffffff',
@@ -235,19 +292,7 @@ function openModalTextbox(
             })
     );
 
-    const textboxProps: TextboxProps = {
-        winskin: 'winskin.png',
-        titleFont: DEFAULT_TITLE_FONT,
-        titleFill: 'gold',
-        titlePadding: 6,
-        padding: 12,
-        materials: state.materials,
-        ...rest,
-        strokeColor: rest.strokeColor ?? borderColor,
-        loc: loc ?? DEFAULT_BOX_LOC,
-        anc: anc ?? DEFAULT_BOX_ANC,
-        typer
-    };
+    const textboxProps = buildTextboxProps(state, options, typer);
 
     const info = state.mainTextboxManager.createTextbox(code, textboxProps);
     let typing = false;
@@ -398,14 +443,7 @@ export function createAsyncTextbox(
     state: IClientCore,
     options: IShowTextboxOptions
 ): number {
-    const {
-        code: explicitCode,
-        interval,
-        borderColor,
-        loc,
-        anc,
-        ...rest
-    } = options;
+    const { code: explicitCode, interval } = options;
     const code = explicitCode ?? modalCodeCounter++;
 
     if (explicitCode !== void 0) {
@@ -413,7 +451,7 @@ export function createAsyncTextbox(
     }
 
     const typer = markRaw(
-        rest.typer ??
+        options.typer ??
             new TextContentTyper({
                 font: DEFAULT_BODY_FONT,
                 fillStyle: '#ffffff',
@@ -422,19 +460,7 @@ export function createAsyncTextbox(
             })
     );
 
-    const textboxProps: TextboxProps = {
-        winskin: 'winskin.png',
-        titleFont: DEFAULT_TITLE_FONT,
-        titleFill: 'gold',
-        titlePadding: 6,
-        padding: 12,
-        materials: state.materials,
-        ...rest,
-        strokeColor: rest.strokeColor ?? borderColor,
-        loc: loc ?? DEFAULT_BOX_LOC,
-        anc: anc ?? DEFAULT_BOX_ANC,
-        typer
-    };
+    const textboxProps = buildTextboxProps(state, options, typer);
 
     state.mainTextboxManager.createTextbox(code, textboxProps);
     return code;

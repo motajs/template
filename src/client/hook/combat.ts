@@ -132,10 +132,6 @@ export class ClientMapDamageHooks implements IMapDamageTriggerHooks {
     constructor(readonly state: IClientCore) {}
 
     onTriggerMapDamage(damage: Readonly<IMapDamageInfo>): void {
-        // 阻击后退或捕捉移动期间勇士原地等待动态图块动画完成，先将勇士行走动画切回站立帧
-        if (damage.extra.repulse.size > 0 || damage.extra.catch.size > 0) {
-            this.state.heroRenderer?.stopAnimate();
-        }
         if (damage.damage <= 0 && damage.extra.repulse.size === 0) return;
 
         const animData = this.state.animationManager.getAnimation(

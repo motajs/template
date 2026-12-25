@@ -102,7 +102,8 @@ export class ReplaySystem
         const sandbox = new ReplaySandbox(
             config.route,
             this,
-            config.startIndex ?? 0
+            config.startIndex ?? 0,
+            config.autoStopOnComplete ?? true
         );
         this.sandbox = sandbox;
         sandbox.addHook({

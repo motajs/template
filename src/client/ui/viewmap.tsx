@@ -116,9 +116,6 @@ const viewMapProps = {
 export const ViewMap = defineComponent<ViewMapProps>(props => {
     const renderer = props.state.expandMapRenderer;
     const isFlyMode = props.mode === 'fly';
-    const isPlaneFly =
-        isFlyMode &&
-        props.state.flags.getFieldValueDefaults('flyRecordLocation', false);
 
     const viewableFloor = shallowRef<[string, string][]>(
         isFlyMode
@@ -162,25 +159,8 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     //#region 按键实现
 
-    const PAN_STEP = 32;
-    const panCamera = (dx: number, dy: number) => {
-        moveCamera(dx, dy);
-    };
-
     const key = useKey(props.state.hotkey.system)!;
-    if (isPlaneFly) {
-        key.implement('@ui/plane-fly-up', () => panCamera(0, PAN_STEP));
-        key.implement('@ui/plane-fly-down', () => panCamera(0, -PAN_STEP));
-        key.implement('@ui/plane-fly-left', () => panCamera(PAN_STEP, 0));
-        key.implement('@ui/plane-fly-right', () => panCamera(-PAN_STEP, 0));
-        key.implement('@ui/plane-fly-next', () => changeFloor(1));
-        key.implement('@ui/plane-fly-prev', () => changeFloor(-1));
-        key.implement('@ui/plane-fly-next-10', () => changeFloor(10));
-        key.implement('@ui/plane-fly-prev-10', () => changeFloor(-10));
-        key.implement('@common/confirm', () => void fly());
-        // 楼传界面再次按 G 关闭楼传，不触发传送
-        key.implement('@ui/fly', () => close());
-    } else if (isFlyMode) {
+    if (isFlyMode) {
         key.implement('@ui/fly-next', () => changeFloor(1));
         key.implement('@ui/fly-prev', () => changeFloor(-1));
         key.implement('@ui/fly-next-10', () => changeFloor(10));

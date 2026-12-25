@@ -10,9 +10,11 @@ import {
 import { IStateSystem } from '@user/data-system';
 import { logger } from '@motajs/common';
 import {
+    equipWithEvents,
     flyToFloor,
     pickNextItem,
     turnHeroDirection,
+    unequipWithEvents,
     waitLastItemUseEvent
 } from '../hero';
 import {
@@ -75,6 +77,15 @@ export abstract class BaseReplayCommand implements IReplayCommand {
     abstract wrappedExecute(
         step: IReplayStepHandler
     ): Promise<ReplayCommandResult>;
+
+    protected logStepFailure(step: IReplayStepHandler, detail: string): void {
+        const loc = this.state.hero.location;
+        const pos = `${loc.floorId ?? 'unknown'}(${loc.x},${loc.y})`;
+        const params = JSON.stringify(step.params);
+        logger.log(
+            `[Replay(${this.name})] step #${step.index} (code=${step.command}, params=${params}) failed at ${pos}: ${detail}`
+        );
+    }
 
     execute(step: IReplayStepHandler): Promise<ReplayCommandResult> {
         if (!this.assertParameter(this.name, step.params, this.paramTypes)) {
@@ -217,9 +228,14 @@ export class ReplayEquip extends BaseReplayCommand implements IReplayCommand {
             number,
             boolean
         ];
-        const equipment = this.state.hero.equip;
-        equipment.equip(uid, slot, autoUnload);
-        if (equipment.getEquipped(slot) !== uid) {
+        const res = await equipWithEvents(
+            this.state,
+            uid,
+            slot,
+            autoUnload,
+            false
+        );
+        if (!res.equipped) {
             logger.error(2007, uid.toString(), slot.toString());
             return ReplayCommandResult.Failed;
         }
@@ -242,9 +258,8 @@ export class ReplayUnequip extends BaseReplayCommand implements IReplayCommand {
     ): Promise<ReplayCommandResult> {
         // Parameter: [number slot]
         const slot = step.params[0] as number;
-        const equipment = this.state.hero.equip;
-        equipment.unequip(slot);
-        if (equipment.getEquipped(slot) !== void 0) {
+        await unequipWithEvents(this.state, slot, false);
+        if (this.state.hero.equip.getEquipped(slot) !== void 0) {
             logger.error(2008, slot.toString());
             return ReplayCommandResult.Failed;
         }
@@ -262,10 +277,16 @@ export class ReplayPick extends BaseReplayCommand implements IReplayCommand {
     protected readonly name: string = 'pick';
     protected readonly paramTypes: readonly string[] = [];
 
-    async wrappedExecute(): Promise<ReplayCommandResult> {
+    async wrappedExecute(
+        step: IReplayStepHandler
+    ): Promise<ReplayCommandResult> {
         // Parameter: []
         const picked = await pickNextItem(this.state);
         if (!picked) {
+            this.logStepFailure(
+                step,
+                `pickNextItem returned false (moving=${this.state.hero.location.mover.moving}, face=${this.state.hero.location.mover.faceDirection})`
+            );
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
@@ -285,6 +306,10 @@ export class ReplayTurn extends BaseReplayCommand implements IReplayCommand {
         const direction = step.params[0] as FaceDirection;
         const turned = turnHeroDirection(this.state, direction);
         if (turned === null) {
+            this.logStepFailure(
+                step,
+                `turnHeroDirection returned null (moving=${this.state.hero.location.mover.moving}, targetDir=${direction})`
+            );
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
@@ -308,6 +333,10 @@ export class ReplayFly extends BaseReplayCommand implements IReplayCommand {
         const floorId = step.params[0] as string;
         const result = await flyToFloor(this.state, floorId);
         if (!result.ok) {
+            this.logStepFailure(
+                step,
+                `flyToFloor('${floorId}') failed: ${result.reason ?? 'unknown'}`
+            );
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
@@ -339,9 +368,15 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
         ];
         const core = this.state as Partial<ICoreState>;
         const plugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
-        if (!plugin) return ReplayCommandResult.Failed;
+        if (!plugin) {
+            this.logStepFailure(step, 'data-shop-plugin missing');
+            return ReplayCommandResult.Failed;
+        }
         const shopState = plugin.plugin.manager.getShop(shopId);
-        if (!shopState) return ReplayCommandResult.Failed;
+        if (!shopState) {
+            this.logStepFailure(step, `shop '${shopId}' not found`);
+            return ReplayCommandResult.Failed;
+        }
 
         const prev = plugin.plugin.shop.getCurrentShop();
         plugin.plugin.shop.openShop(shopState);
@@ -351,9 +386,14 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
         } else {
             plugin.plugin.shop.closeShop();
         }
-        return result === ShopTradeResult.Success
-            ? ReplayCommandResult.Success
-            : ReplayCommandResult.Failed;
+        if (result !== ShopTradeResult.Success) {
+            this.logStepFailure(
+                step,
+                `buyItem(shop='${shopId}', item=${itemNum}, count=${count}) returned ${result}`
+            );
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
     }
 }
 
@@ -381,9 +421,15 @@ export class ReplayShopSell
         ];
         const core = this.state as Partial<ICoreState>;
         const plugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
-        if (!plugin) return ReplayCommandResult.Failed;
+        if (!plugin) {
+            this.logStepFailure(step, 'data-shop-plugin missing');
+            return ReplayCommandResult.Failed;
+        }
         const shopState = plugin.plugin.manager.getShop(shopId);
-        if (!shopState) return ReplayCommandResult.Failed;
+        if (!shopState) {
+            this.logStepFailure(step, `shop '${shopId}' not found`);
+            return ReplayCommandResult.Failed;
+        }
 
         const prev = plugin.plugin.shop.getCurrentShop();
         plugin.plugin.shop.openShop(shopState);
@@ -393,9 +439,14 @@ export class ReplayShopSell
         } else {
             plugin.plugin.shop.closeShop();
         }
-        return result === ShopTradeResult.Success
-            ? ReplayCommandResult.Success
-            : ReplayCommandResult.Failed;
+        if (result !== ShopTradeResult.Success) {
+            this.logStepFailure(
+                step,
+                `sellItem(shop='${shopId}', item=${itemNum}, count=${count}) returned ${result}`
+            );
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
     }
 }
 
@@ -414,7 +465,14 @@ export class ReplayQuickShop
         // Parameter: [string eventId]
         const eventId = step.params[0] as string;
         const ok = await triggerQuickShopEvent(this.state, eventId);
-        return ok ? ReplayCommandResult.Success : ReplayCommandResult.Failed;
+        if (!ok) {
+            this.logStepFailure(
+                step,
+                `triggerQuickShopEvent('${eventId}') returned false`
+            );
+            return ReplayCommandResult.Failed;
+        }
+        return ReplayCommandResult.Success;
     }
 }
 

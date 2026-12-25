@@ -77,7 +77,8 @@ export class ReplaySandbox
     constructor(
         readonly route: IReplayArray,
         readonly system: IReplaySystem,
-        startIndex: number
+        startIndex: number,
+        readonly autoStopOnComplete: boolean = true
     ) {
         super();
         const clampedStart = Math.max(0, Math.min(startIndex, route.length));
@@ -302,6 +303,34 @@ export class ReplaySandbox
     //#region 录像控制
 
     /**
+     * 处理全部录像步播完后的收尾行为：
+     * - `autoStopOnComplete` 为 `true` 时直接结束并触发 `onStopReplay`；
+     * - 为 `false` 时在末尾保持暂停态并触发 `onPauseReplay` 与 `onCompleteReplay`，以便外部提示用户决定是否退出或回退。
+     */
+    private handleReplayEnding(): void {
+        if (this.autoStopOnComplete) {
+            this.ended = true;
+            this.forEachHook(hook => hook.onStopReplay?.());
+            const result = this.finishLoop(true, false);
+            if (this.completedNormally) {
+                this.forEachHook(hook => hook.onCompleteReplay?.(result));
+            }
+            return;
+        }
+        const normal = this.completedNormally;
+        this.ending = false;
+        this.completedNormally = false;
+        this.pausing = true;
+        this.needPause = false;
+        this.pauseResolve();
+        this.forEachHook(hook => hook.onPauseReplay?.());
+        const result = this.finishLoop(true, false);
+        if (normal) {
+            this.forEachHook(hook => hook.onCompleteReplay?.(result));
+        }
+    }
+
+    /**
      * 开始录像重播循环
      */
     private async startReplayLoop() {
@@ -350,12 +379,7 @@ export class ReplaySandbox
             );
         }
         if (this.ending) {
-            this.ended = true;
-            this.forEachHook(hook => hook.onStopReplay?.());
-            const result = this.finishLoop(true, false);
-            if (this.completedNormally) {
-                this.forEachHook(hook => hook.onCompleteReplay?.(result));
-            }
+            this.handleReplayEnding();
             return;
         }
         if (failed) {
@@ -500,13 +524,22 @@ export class ReplaySandbox
             await Promise.all(
                 this.forEachHook(hook => hook.onStep?.(res.step!))
             );
-        } else if (this.ending && !this.ended) {
-            this.ended = true;
-            this.forEachHook(hook => hook.onStopReplay?.());
-            const result = this.finishLoop(true, false);
-            if (this.completedNormally) {
-                this.forEachHook(hook => hook.onCompleteReplay?.(result));
+            // 交互式末尾暂停模式下，单步执行完最后一条指令后即刻收尾并提示播完，避免额外多按一次单步
+            if (
+                !this.autoStopOnComplete &&
+                !this.appendingStep &&
+                !this.ended
+            ) {
+                const ne = await this.finalizeLast();
+                if (this.checkReplayStatus(ne, 'finalize')) {
+                    this.last = -1;
+                    this.ending = true;
+                    this.completedNormally = true;
+                    this.handleReplayEnding();
+                }
             }
+        } else if (this.ending && !this.ended) {
+            this.handleReplayEnding();
         } else if (!this.ended && res.step) {
             const result = this.finishLoop(false, false);
             this.forEachHook(hook => hook.onReplayError?.(result));

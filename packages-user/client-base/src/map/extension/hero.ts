@@ -890,6 +890,8 @@ class MapHeroMoverHook implements Partial<IObjectMoverHooks<IHeroLocation>> {
             ) {
                 this.hero.turn(mover.faceDirection);
             }
+            // 未发生跨格位移（如撞怪开战、开门、撞墙或触发事件）时立刻回归站立帧，避免等待期间原地踏步
+            this.hero.stopAnimate();
             return;
         }
         switch (step.type) {

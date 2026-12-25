@@ -176,6 +176,8 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     readonly speed: number;
     /** 当前是否正在播放，当调用 `play` 后，调用 `stop` 前，此值会是 `true` */
     readonly playing: boolean;
+    /** 播放完毕时是否自动停止并释放沙箱；为 `false` 时在末尾暂停并触发 `onCompleteReplay` */
+    readonly autoStopOnComplete: boolean;
     /** 播放沙盒使用的录像数组 */
     readonly route: IReplayArray;
 
@@ -469,6 +471,8 @@ export interface IReplaySandboxConfig {
     startIndex?: number;
     /** 初始化使用的存档对象 */
     save?: Map<string, unknown>;
+    /** 播完全部录像步时是否自动停止并释放沙箱，默认 `true` */
+    autoStopOnComplete?: boolean;
 }
 
 export interface IReplaySystemSave {

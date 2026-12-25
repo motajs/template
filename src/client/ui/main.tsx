@@ -21,7 +21,7 @@ import {
     IFlagCommonField,
     IFlagCommonFieldHooks
 } from '@user/data-base';
-import { IHookController } from '@motajs/common';
+import { IHookController, logger } from '@motajs/common';
 import {
     ElementAnchor,
     ElementLocator,
@@ -81,7 +81,12 @@ import { ToolBoxUI } from './toolbox';
 import { applySaveToState, isSaveForbidden, saveLoad, saveSave } from './save';
 import { openFlyUI, openViewMap } from './viewmap';
 import { openQuickShop } from '../plugin/shop';
-import { openReplay, openSettings, returnToGameTitle } from './menu';
+import {
+    confirmStopReplay,
+    openReplay,
+    openSettings,
+    returnToGameTitle
+} from './menu';
 import { openStatistics } from './statistics';
 import { HelpUI } from './help';
 import { getConfirm } from './choices';
@@ -149,7 +154,7 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
         toggleReplayPlayPause(state);
     });
     replayKey.implement('@replay/stop', () => {
-        void stopReplay(state);
+        void confirmStopReplay(state);
     });
     replayKey.implement('@replay/speed-up', () => {
         stepReplaySpeedUp(state);
@@ -303,28 +308,44 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         sandboxOutcomeHook?.unload();
         sandboxOutcomeHook = null;
         if (!sandbox || state.verifyMode) return;
+        let confirmingComplete = false;
         sandboxOutcomeHook = sandbox.addHook({
             onCompleteReplay: () => {
-                if (state.replaySystem.sandbox !== sandbox) return;
+                if (
+                    confirmingComplete ||
+                    state.replaySystem.sandbox !== sandbox
+                ) {
+                    return;
+                }
+                confirmingComplete = true;
                 void (async () => {
                     const exitReplay = await getConfirm(
                         state.mainUIController,
-                        '录像播放完毕，是否退出回放并继续游玩？（取消则保持当前状态以便回退）',
+                        '录像已播放完毕，是否停止回放并继续游玩？（取消则保持暂停以便回退查看）',
                         CONFIRM_LOC,
                         CONFIRM_ANC
-                    );
+                    ).finally(() => {
+                        confirmingComplete = false;
+                    });
                     if (exitReplay && state.replaySystem.sandbox === sandbox) {
-                        state.replaySystem.releaseSandbox();
+                        await stopReplay(state);
                         state.emitTip('录像播放完毕，已切回手操模式！');
                     }
                 })();
             },
             onReplayError: result => {
                 if (state.replaySystem.sandbox !== sandbox) return;
+                const failed = result.failedStep;
+                const stepDesc = failed
+                    ? `（指令码 ${failed.command}，参数 ${JSON.stringify(failed.params)}）`
+                    : '';
+                logger.log(
+                    `[ReplayError] step ${result.replayed + 1}/${result.total}${stepDesc} at ${state.hero.location.floorId ?? 'unknown'}(${state.hero.location.x},${state.hero.location.y})`
+                );
                 void (async () => {
                     const doRewind = await getConfirm(
                         state.mainUIController,
-                        `录像在第 ${result.replayed + 1}/${result.total} 步出现异常，是否回退至上一个检查点？（取消则中止回放）`,
+                        `录像在第 ${result.replayed + 1}/${result.total} 步${stepDesc}出现异常，是否回退至上一个检查点？（取消则确认是否中止回放）`,
                         CONFIRM_LOC,
                         CONFIRM_ANC
                     );
@@ -332,7 +353,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     if (doRewind) {
                         await rewindReplay(state, 1);
                     } else {
-                        await stopReplay(state);
+                        await confirmStopReplay(
+                            state,
+                            '确认要中止录像回放并切回手操模式吗？（取消则停留在异常现场以便检查）'
+                        );
                     }
                 })();
             }

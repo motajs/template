@@ -428,21 +428,17 @@ export class EventReplaceBlock implements BuiltInFunction<
         if (fromNum === toNum) return 0;
 
         const data = layer.getMapData();
-        const width = layer.width;
-        const targets: [number, number][] = [];
+        let replaced = 0;
         for (let i = 0; i < data.length; i++) {
-            if (data[i] === fromNum) {
-                targets.push([i % width, Math.floor(i / width)]);
-            }
+            if (data[i] !== fromNum) continue;
+            data[i] = toNum;
+            replaced++;
         }
-        for (const [x, y] of targets) {
-            if (toNum === 0) {
-                layer.removeBlock(x, y);
-            } else {
-                layer.setBlock(toNum, x, y);
-            }
+        // 使用单次区域写入代替逐格 setBlock/removeBlock，避免高频 updateBlock 触发告警码 83
+        if (replaced > 0) {
+            layer.putMapData(data, 0, 0, layer.width);
         }
-        return targets.length;
+        return replaced;
     }
 }
 

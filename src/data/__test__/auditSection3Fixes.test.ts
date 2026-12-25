@@ -20,7 +20,11 @@ import { attachMapData } from '../map';
 import { initializeEnemy, ISpecial23Value } from '../enemy';
 import { EnemyCombatHooks, EnemyMoveHooks } from '../enemy/hook';
 import { openDoorWithEvents } from '../hero/door';
-import { resolveFlyTargetPosition } from '../hero/fly';
+import {
+    FlyFloorRecordHooks,
+    getRecordedFlyLocation,
+    resolveFlyTargetPosition
+} from '../hero/fly';
 import {
     canUseQuickShop,
     DataShopPlugin,
@@ -597,6 +601,33 @@ describe('Section 3 Audit — Shop Currency, QuickShop Damage Lock, Doors, Fly &
         // 开启平面楼传记录后，飞回当前层保持原位
         state.flags.setFieldValue('flyRecordLocation', true);
         expect(resolveFlyTargetPosition(state, 'B1')).toEqual([2, 2]);
+    });
+
+    // 验证通过 hero.changeFloor 切层时记录的是源层离开坐标，而非目标层落点坐标
+    it('records departure coordinates rather than target coordinates during changeFloor', async () => {
+        const state = createBaseState();
+        const fA = state.maps.fromRaw(createRawMap('FA', 13, 13))!;
+        const fB = state.maps.fromRaw(createRawMap('FB', 13, 13))!;
+        state.maps.setMapList(['FA', 'FB']);
+        state.flags.setFieldValue('flyRecordLocation', true);
+
+        const flyHooks = new FlyFloorRecordHooks(state);
+        state.hero.addHook(flyHooks);
+        state.hero.location.addHook(flyHooks);
+
+        state.hero.location.setPos(6, 11);
+        state.hero.location.setFloor(fA, true);
+
+        // 从 FA (6,11) 切层到 FB (8,3)，源层 FA 记录的离开坐标必须为 (6,11) 而非 (8,3)
+        await state.hero.changeFloor({
+            target: fB,
+            x: 8,
+            y: 3,
+            face: FaceDirection.Down
+        });
+
+        expect(getRecordedFlyLocation(state, 'FA')).toEqual([6, 11]);
+        expect(resolveFlyTargetPosition(state, 'FA')).toEqual([6, 11]);
     });
 
     // 验证 replaceBlock、setFloorActive、setAreaActive 与 hideStatusBar(toolbox) 事件行为

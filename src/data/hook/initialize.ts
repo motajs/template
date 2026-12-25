@@ -38,7 +38,9 @@ export function initializeHooks(state: ICoreState) {
     state.hero.attribute.addHook(new MainHeroAttributeHooks(state));
     state.hero.location.addHook(new MainHeroLocationHooks(state));
     state.hero.location.addHook(new PathfindingFloorHooks(state));
-    state.hero.location.addHook(new FlyFloorRecordHooks(state));
+    const flyFloorHooks = new FlyFloorRecordHooks(state);
+    state.hero.addHook(flyFloorHooks);
+    state.hero.location.addHook(flyFloorHooks);
     state.hero.location.mover.addHook(new MainHeroMoverHooks(state));
     state.hero.location.mover.addHook(new ReplayRouteFoldingHooks(state));
     state.pathfinding.addHook(new MainPathfindingSystemHooks(state));

@@ -9,6 +9,7 @@ import {
 } from '@user/data-common';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { buildEnemyPrefabsFromConfig } from '../enemy';
+import { markFloorVisited } from '../hero/fly';
 import { attachMapData } from '../map';
 import { DEFAULT_RANDOM_SEED, resetRandom } from './random';
 import { IShopPlugin } from '../plugin/shop';
@@ -220,9 +221,12 @@ export class CoreStateReseter implements ICoreStateReseter {
             hook();
         }
 
-        // 8. 最后切入初始楼层，统一驱动怪物上下文、主地图渲染器、显伤与 BGM 更新
+        // 8. 最后切入初始楼层，统一驱动怪物上下文、主地图渲染器、显伤与 BGM 更新，并标记初始层已到访
         const initFloor = state.maps.getMap(heroInit.floorId);
         state.hero.location.setFloor(initFloor, true);
+        if (initFloor) {
+            markFloorVisited(state, initFloor.floorId);
+        }
 
         state.replaySystem.revert();
     }

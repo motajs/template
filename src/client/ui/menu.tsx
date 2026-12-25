@@ -41,6 +41,7 @@ import {
     startReplayFromBeginning,
     startReplayFromSave,
     startReplayRestFromSave,
+    stopReplay,
     syncLoadFromServer,
     SyncLoadStatus,
     syncUploadAllSaves,
@@ -73,6 +74,41 @@ const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
 const VIRTUAL_KEY_LOC: ElementLocator = [8, HALF_HEIGHT, MAIN_WIDTH - 16, 290];
 /** 虚拟键盘面板的锚点 */
 const VIRTUAL_KEY_ANC: ElementAnchor = [0, 0.5];
+
+/** 记录当前正在弹出退出录像确认框的状态，避免重复堆叠弹窗 */
+const confirmingStopReplayStates = new WeakSet<IClientBase>();
+
+/**
+ * 弹出二次确认后停止当前录像回放并切回手操模式；弹出前自动暂停播放，取消时保持暂停态
+ * @param state 客户端主状态对象
+ * @param message 自定义确认文案
+ */
+export async function confirmStopReplay(
+    state: IClientBase,
+    message: string = '确认要停止录像回放并切回手操模式吗？'
+): Promise<boolean> {
+    const sandbox = state.replaySystem.sandbox;
+    if (!sandbox || confirmingStopReplayStates.has(state)) return false;
+
+    confirmingStopReplayStates.add(state);
+    if (sandbox.playing && !sandbox.pausing) {
+        await sandbox.pause();
+    }
+    const confirmed = await getConfirm(
+        state.mainUIController,
+        message,
+        CONFIRM_LOC,
+        CONFIRM_ANC
+    ).finally(() => {
+        confirmingStopReplayStates.delete(state);
+    });
+    if (!confirmed || state.replaySystem.sandbox !== sandbox) {
+        return false;
+    }
+    await stopReplay(state);
+    state.emitTip('已停止录像回放，切回手操模式！');
+    return true;
+}
 
 /**
  * 统一执行完整清场并返回标题场景（中止事件、清理对话框队列/动画/特效/视口/天气与录像沙箱）
