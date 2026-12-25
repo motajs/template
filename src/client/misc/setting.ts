@@ -133,7 +133,7 @@ export function initializeSettings(state: IClientCore): void {
         min: 0,
         max: 1,
         step: 0.05,
-        defaultValue: 1
+        defaultValue: 0.5
     });
     bgmVolume.addHook({
         onUpdateValue: () => {
@@ -493,4 +493,8 @@ export function initializeSettings(state: IClientCore): void {
         autosaveLimit
     ]);
     settings.setGroup('system', '系统设置', [routeFolding]);
+
+    // 首次启动尚无持久化设置时，也立即将默认音量同步到播放器
+    applyEffectiveBgmVolume(state);
+    applyEffectiveSoundVolume(state);
 }

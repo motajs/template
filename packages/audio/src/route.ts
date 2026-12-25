@@ -7,6 +7,7 @@ import {
 } from '@motajs/common';
 import { AudioEffect } from './effect';
 import {
+    IAudioInput,
     IAudioRoute,
     AudioStatus,
     IAudioRouteHooks,
@@ -58,6 +59,8 @@ export class AudioRoute
     stopIdentifier: number = 0;
     /** 每次发起或取消播放时自增，避免等待 AudioContext.resume 期间被停播后仍继续起播 */
     private playIdentifier: number = 0;
+    /** 可选的自定义输出汇入目标（如播放器共享总音量节点），缺省直连上下文主输出 */
+    private destination: IAudioInput | null = null;
 
     constructor(
         public readonly source: IAudioSource,
@@ -93,6 +96,14 @@ export class AudioRoute
         this.endTime = time;
     }
 
+    setDestination(target: IAudioInput | null) {
+        this.destination = target;
+    }
+
+    private resolveDestination(): IAudioInput {
+        return this.destination ?? { input: this.player.getDestination() };
+    }
+
     /**
      * 开始播放这个音频
      * @param when 从音频的什么时候开始播放，单位秒
@@ -103,13 +114,14 @@ export class AudioRoute
         this.link();
         await this.player.ac.resume();
         if (this.playIdentifier !== identifier) return;
+        const dest = this.resolveDestination();
         if (this.effectRoute.length > 0) {
             const first = this.effectRoute[0];
             this.source.connect(first);
             const last = this.effectRoute.at(-1)!;
-            last.connect({ input: this.player.getDestination() });
+            last.connect(dest);
         } else {
-            this.source.connect({ input: this.player.getDestination() });
+            this.source.connect(dest);
         }
         this.source.play(when);
         this.status = AudioStatus.Playing;

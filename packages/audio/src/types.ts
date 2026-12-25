@@ -234,6 +234,13 @@ export interface IAudioRoute extends IAudioOutput, IHookable<IAudioRouteHooks> {
     setEndTime(time: number): void;
 
     /**
+     * 指定路由末端汇入的目标输入节点（用于汇入共享总线增益节点而不被单条路由销毁时断开）；
+     * 传 `null` 恢复默认汇入音频上下文主输出。
+     * @param target 目标输入节点
+     */
+    setDestination(target: IAudioInput | null): void;
+
+    /**
      * 开始播放这个音频
      * @param when 从音频的什么时候开始播放，单位秒
      */

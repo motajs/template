@@ -386,7 +386,7 @@ export const SubPageSettingComponent = defineComponent<
     };
 
     return () => (
-        <container loc={props.loc} width={props.width}>
+        <container loc={props.loc} width={props.width} nocache>
             <g-rectr
                 loc={buttonLoc.value}
                 circle={[4]}

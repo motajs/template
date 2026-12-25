@@ -1,5 +1,10 @@
-import { logger } from '@motajs/common';
-import { IAudioVolumeEffect, IMotaAudioContext, ISoundPlayer } from './types';
+import { IHookController, logger } from '@motajs/common';
+import {
+    IAudioSourceHooks,
+    IAudioVolumeEffect,
+    IMotaAudioContext,
+    ISoundPlayer
+} from './types';
 
 type LocationArray = [number, number, number];
 
@@ -13,6 +18,11 @@ export class SoundPlayer implements ISoundPlayer {
     readonly playing: Set<number> = new Set();
     /** 播放实例 id 到音效名称的映射 */
     private readonly playingNames: Map<number, string> = new Map();
+    /** 播放实例 id 到音频源结束钩子的映射 */
+    private readonly playingHooks: Map<
+        number,
+        IHookController<IAudioSourceHooks>
+    > = new Map();
     /** 等待单个音效结束的回调表（键为播放 id） */
     private readonly endResolvers: Map<number, (() => void)[]> = new Map();
     /** 音量节点 */
@@ -23,6 +33,8 @@ export class SoundPlayer implements ISoundPlayer {
 
     constructor(public readonly ac: IMotaAudioContext) {
         this.gain = ac.createVolumeEffect();
+        // 共享总音量节点一次性直连主输出，各音效路由作为汇入端接入，避免单音效结束销毁时断开共享总线
+        this.gain.connect?.({ input: ac.getDestination() });
     }
 
     /**
@@ -93,21 +105,37 @@ export class SoundPlayer implements ISoundPlayer {
             source.setPlaybackRate(pitch);
         }
         const route = this.ac.createRoute(source);
-        const stereo = this.ac.createStereoEffect();
-        stereo.setPosition(position[0], position[1], position[2]);
-        stereo.setOrientation(orientation[0], orientation[1], orientation[2]);
-        route.addEffect([stereo, this.gain]);
+        route.setDestination(this.gain);
+        // 仅在显式指定非原点 3D 位置时挂载 PannerNode，避免默认 equalpower 声像公式对中心音效额外衰减 -3dB
+        const useSpatial =
+            position[0] !== 0 || position[1] !== 0 || position[2] !== 0;
+        if (useSpatial) {
+            const stereo = this.ac.createStereoEffect();
+            stereo.setPosition(position[0], position[1], position[2]);
+            stereo.setOrientation(
+                orientation[0],
+                orientation[1],
+                orientation[2]
+            );
+            route.addEffect(stereo);
+        }
         this.ac.addRoute(`sounds.${soundNum}`, route);
-        route.play();
-        // 清理垃圾
-        source.output.addEventListener('ended', () => {
-            this.playing.delete(soundNum);
-            this.playingNames.delete(soundNum);
-            this.ac.removeRoute(`sounds.${soundNum}`);
-            this.notifySoundEnded(soundNum);
-        });
         this.playing.add(soundNum);
         this.playingNames.set(soundNum, id);
+
+        // 通过音频源 onEnd 钩子监听真正起播节点的结束事件，避免在异步 resume 前挂到旧占位节点上漏触发
+        const hook = source.addHook({
+            onEnd: () => {
+                hook.unload();
+                this.playingHooks.delete(soundNum);
+                this.playing.delete(soundNum);
+                this.playingNames.delete(soundNum);
+                this.ac.removeRoute(`sounds.${soundNum}`);
+                this.notifySoundEnded(soundNum);
+            }
+        });
+        this.playingHooks.set(soundNum, hook);
+        void route.play();
         return soundNum;
     }
 
@@ -117,6 +145,11 @@ export class SoundPlayer implements ISoundPlayer {
      */
     stop(num: number) {
         const id = `sounds.${num}`;
+        const hook = this.playingHooks.get(num);
+        if (hook) {
+            hook.unload();
+            this.playingHooks.delete(num);
+        }
         const route = this.ac.getRoute(id);
         if (route) {
             route.stop();
@@ -143,6 +176,10 @@ export class SoundPlayer implements ISoundPlayer {
      * 停止播放所有音效
      */
     stopAllSounds() {
+        for (const hook of this.playingHooks.values()) {
+            hook.unload();
+        }
+        this.playingHooks.clear();
         this.playing.forEach(v => {
             const id = `sounds.${v}`;
             const route = this.ac.getRoute(id);

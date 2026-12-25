@@ -31,8 +31,9 @@ const enum GraphicModeProp {
     StrokeAndFill
 }
 
-/** 用于点击检测的画布 */
+/** 用于点击检测的画布（保持 1:1 单位矩阵，避免非整数 devicePixelRatio 下 1x1 画布取整缩放导致命中区偏差） */
 const testCanvas = new MotaOffscreenCanvas2D(false);
+testCanvas.setHD(false);
 testCanvas.size(1, 1);
 
 export abstract class GraphicItemBase
@@ -116,29 +117,28 @@ export abstract class GraphicItemBase
         this.refreshCache();
         const path = this.cachePath;
         if (!path) return false;
-        const fixX = x * devicePixelRatio;
-        const fixY = y * devicePixelRatio;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.lineWidth = this.lineWidth;
         ctx.lineCap = this.lineCap;
         ctx.lineJoin = this.lineJoin;
         ctx.setLineDash(this.lineDash);
         switch (this.mode) {
             case GraphicMode.Fill:
-                return ctx.isPointInPath(path, fixX, fixY, this.fillRule);
+                return ctx.isPointInPath(path, x, y, this.fillRule);
             case GraphicMode.Stroke:
                 if (this.actionStroke) {
-                    return ctx.isPointInStroke(path, fixX, fixY);
+                    return ctx.isPointInStroke(path, x, y);
                 } else {
                     return (
-                        ctx.isPointInPath(path, fixX, fixY, this.fillRule) ||
-                        ctx.isPointInStroke(path, fixX, fixY)
+                        ctx.isPointInPath(path, x, y, this.fillRule) ||
+                        ctx.isPointInStroke(path, x, y)
                     );
                 }
             case GraphicMode.FillAndStroke:
             case GraphicMode.StrokeAndFill:
                 return (
-                    ctx.isPointInPath(path, fixX, fixY, this.fillRule) ||
-                    ctx.isPointInStroke(path, fixX, fixY)
+                    ctx.isPointInPath(path, x, y, this.fillRule) ||
+                    ctx.isPointInStroke(path, x, y)
                 );
         }
     }

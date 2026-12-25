@@ -60,6 +60,10 @@ export class BGMPlayer implements IBGMPlayer {
 
     constructor(public readonly ac: IMotaAudioContext) {
         this.mainGain = ac.createVolumeEffect();
+        const dest = ac.getDestination?.();
+        if (dest) {
+            this.mainGain.connect?.({ input: dest });
+        }
     }
 
     setMaxCacheSize(size: number): void {
@@ -212,7 +216,8 @@ export class BGMPlayer implements IBGMPlayer {
             source.setSource(url);
             source.setLoop(true);
             const route = this.ac.createRoute(source);
-            route.addEffect([gain, this.mainGain]);
+            route.setDestination?.(this.mainGain);
+            route.addEffect(gain);
             this.ac.addRoute(this.getId(id), route);
             this.setTransition(id, route, gain);
         } else {
@@ -221,7 +226,8 @@ export class BGMPlayer implements IBGMPlayer {
             stream.pipe(source);
             source.setLoop(true);
             const route = this.ac.createRoute(source);
-            route.addEffect([gain, this.mainGain]);
+            route.setDestination?.(this.mainGain);
+            route.addEffect(gain);
             this.ac.addRoute(this.getId(id), route);
             this.setTransition(id, route, gain);
         }
