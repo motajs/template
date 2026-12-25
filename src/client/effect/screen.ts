@@ -1,10 +1,9 @@
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
 import { clamp } from 'lodash-es';
-import { Ref, ref, shallowRef } from 'vue';
+import { Ref, ref } from 'vue';
 import {
     IScreenEffectController,
     IScreenEffectSave,
-    IScreenLightConfig,
     VibrateDirection
 } from './types';
 
@@ -131,7 +130,6 @@ export class ScreenEffectController
     readonly vibrateOffsetY: Ref<number> = ref(0);
     readonly floorTransitionTitle: Ref<string> = ref('');
     readonly floorTransitionAlpha: Ref<number> = ref(0);
-    readonly light: Ref<IScreenLightConfig | null> = shallowRef(null);
 
     /** 是否启用闪屏与震动特效 */
     private effectsEnabled: boolean = true;
@@ -356,21 +354,6 @@ export class ScreenEffectController
         }
     }
 
-    drawLight(config: IScreenLightConfig | null): void {
-        this.light.value = config
-            ? {
-                  ...config,
-                  extraLights: config.extraLights
-                      ? config.extraLights.map(p => ({ ...p }))
-                      : void 0
-              }
-            : null;
-    }
-
-    clearLight(): void {
-        this.light.value = null;
-    }
-
     screenFlash(
         color: string,
         alpha: number,
@@ -523,21 +506,12 @@ export class ScreenEffectController
         this.stopVibrate();
         this.stopFloorTransition();
         this.floorTransitionTitle.value = '';
-        this.light.value = null;
     }
 
     saveState(): IScreenEffectSave {
         return {
             curtainColor: this.curtainColor.value,
-            curtainKeep: this.keepCurtain,
-            light: this.light.value
-                ? {
-                      ...this.light.value,
-                      extraLights: this.light.value.extraLights
-                          ? this.light.value.extraLights.map(p => ({ ...p }))
-                          : void 0
-                  }
-                : null
+            curtainKeep: this.keepCurtain
         };
     }
 
@@ -551,7 +525,6 @@ export class ScreenEffectController
             0,
             Boolean(save?.curtainKeep)
         );
-        this.drawLight(save?.light ?? null);
     }
 
     destroy(): void {

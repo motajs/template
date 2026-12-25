@@ -27,7 +27,6 @@ import {
     ElementLocator,
     IActionEvent,
     IWheelEvent,
-    MotaOffscreenCanvas2D,
     Transform
 } from '@motajs/render';
 import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
@@ -237,8 +236,6 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         MAIN_CLIENT_PLUGIN_ID
     );
     const screenEffect = mainClientPlugin?.plugin.screenEffect ?? null;
-    const viewportController =
-        mainClientPlugin?.plugin.viewportController ?? null;
     const imageOverlay = mainClientPlugin?.plugin.imageOverlay ?? null;
     /** 提示组件引用 */
     const tipRef = ref<TipExpose>();
@@ -357,80 +354,22 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         }
     });
 
-    /** 灯光遮罩刷新计数（勇士移动或切层时触发重绘） */
-    const lightTick = ref(0);
-    const lightMoveHook = state.hero.location.mover.addHook({
+    const pathMoveHook = state.hero.location.mover.addHook({
         onStepEnd: async () => {
             pathFeedback.advanceWalkGuide(
                 state.hero.location.x,
                 state.hero.location.y
             );
-            if (screenEffect?.light.value) {
-                lightTick.value++;
-            }
         },
         onMoveEnd: async () => {
             pathFeedback.clearWalkGuide();
-        },
-        onSetPos: () => {
-            if (screenEffect?.light.value) {
-                lightTick.value++;
-            }
         }
     });
-    const lightFloorHook = state.hero.location.addHook({
+    const pathFloorHook = state.hero.location.addHook({
         onSetFloor: () => {
             pathFeedback.clearAll();
-            if (screenEffect?.light.value) {
-                lightTick.value++;
-            }
         }
     });
-
-    const renderLightOverlay = (canvas: MotaOffscreenCanvas2D) => {
-        const ctx = canvas.ctx;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const light = screenEffect?.light.value;
-        if (!light) return;
-
-        ctx.save();
-        ctx.fillStyle = light.color;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.globalCompositeOperation = 'destination-out';
-
-        const offsetX = viewportController ? viewportController.offsetX : 0;
-        const offsetY = viewportController ? viewportController.offsetY : 0;
-
-        const drawHole = (cx: number, cy: number, radius: number) => {
-            if (radius <= 0) return;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-            grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-            grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.85)');
-            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-            ctx.fill();
-        };
-
-        if (light.followHero !== false) {
-            const visual = state.heroRenderer.getHeroVisualPos();
-            const hx = visual ? visual.x : state.hero.location.x;
-            const hy = visual ? visual.y : state.hero.location.y;
-            const cx = (hx + 0.5) * CELL_WIDTH - offsetX;
-            const cy = (hy + 0.5) * CELL_HEIGHT - offsetY;
-            drawHole(cx, cy, light.radius);
-        } else if (light.x !== undefined && light.y !== undefined) {
-            drawHole(light.x - offsetX, light.y - offsetY, light.radius);
-        }
-
-        if (light.extraLights) {
-            for (const p of light.extraLights) {
-                drawHole(p.x - offsetX, p.y - offsetY, p.radius);
-            }
-        }
-        ctx.restore();
-    };
 
     onMounted(() => {
         const floor = state.hero.location.map;
@@ -529,8 +468,8 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         sandboxOutcomeHook?.unload();
         replayScopeHook.unload();
         moverHook.unload();
-        lightMoveHook.unload();
-        lightFloorHook.unload();
+        pathMoveHook.unload();
+        pathFloorHook.unload();
         pathFeedbackHook.unload();
         pathFeedback.destroy();
     });
@@ -923,16 +862,6 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                     zIndex={6}
                 />
-                {screenEffect && screenEffect.light.value ? (
-                    <custom
-                        id="main-light"
-                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={8}
-                        noevent
-                        render={renderLightOverlay}
-                        bindings={[screenEffect.light.value, lightTick.value]}
-                    />
-                ) : null}
                 <container
                     loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                     zIndex={10}

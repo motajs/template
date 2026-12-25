@@ -49,7 +49,6 @@ import {
     resolveCurve,
     ScreenEffectController
 } from '../index';
-import { EventDrawLight } from '../../event/effect';
 import { EventAnimateSetBlock } from '../../../data/event/map';
 import { DefaultPassPredicateImpl } from '../../../data/hero/predicate';
 
@@ -110,8 +109,8 @@ describe('P3 visual, effect, animation and gameplay features', () => {
         expect(resolveCurve(direct)).toBe(direct);
     });
 
-    // 验证 ScreenEffectController 的开关禁用、灯光遮罩、EventDrawLight 与存读档持久化
-    it('supports screen effect toggle, light overlay, and save/load persistence', async () => {
+    // 验证 ScreenEffectController 的开关禁用、幕布与存读档持久化
+    it('supports screen effect toggle and curtain save/load persistence', async () => {
         const { excitation, tick } = createManualExcitation();
         const ctrl = new ScreenEffectController(excitation);
 
@@ -122,30 +121,16 @@ describe('P3 visual, effect, animation and gameplay features', () => {
         expect(ctrl.vibrateOffsetX.value).toBe(0);
         expect(ctrl.flashAlpha.value).toBe(0);
 
-        // 设置幕布与灯光并验证存档往返
+        // 设置幕布并验证存档往返
         await ctrl.setCurtain('rgba(10, 20, 30, 0.5)', 0);
-        const drawLightFn = new EventDrawLight(ctrl);
-        drawLightFn.func({
-            color: 'rgba(0, 0, 0, 0.9)',
-            radius: 120,
-            followHero: true,
-            extraLights: [{ x: 64, y: 96, radius: 48 }]
-        });
-        expect(ctrl.light.value?.radius).toBe(120);
-        expect(ctrl.light.value?.extraLights).toHaveLength(1);
 
         const saved = ctrl.saveState();
         ctrl.reset();
         expect(ctrl.curtainColor.value).toBe('');
-        expect(ctrl.light.value).toBeNull();
 
         ctrl.loadState(saved);
         expect(ctrl.curtainColor.value).toBe('rgba(10, 20, 30, 0.5)');
-        expect(ctrl.light.value?.radius).toBe(120);
 
-        // clear: true 清除灯光
-        drawLightFn.func({ clear: true });
-        expect(ctrl.light.value).toBeNull();
         tick(16);
         ctrl.destroy();
     });

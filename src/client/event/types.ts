@@ -5,7 +5,6 @@ import { ChoiceItem, ChoiceKey } from '../ui/choices';
 import {
     CurveInput,
     IImageOverlayCrop,
-    ILightPoint,
     IMoveImageOptions,
     IRotateImageOptions,
     IScaleImageOptions,
@@ -354,23 +353,6 @@ export interface ISetViewportEventParam {
     readonly curve?: CurveInput;
     /** 是否在后台异步执行 */
     readonly async?: boolean;
-}
-
-export interface IDrawLightEventParam {
-    /** 环境暗幕颜色（默认 `'rgba(0, 0, 0, 0.92)'`） */
-    readonly color?: string;
-    /** 主光源半径（像素），<= 0 或 clear 为 true 时清除灯光 */
-    readonly radius?: number;
-    /** 是否跟随勇士作为主光源中心，默认 true */
-    readonly followHero?: boolean;
-    /** 不跟随勇士时的主光源横坐标（像素） */
-    readonly x?: number;
-    /** 不跟随勇士时的主光源纵坐标（像素） */
-    readonly y?: number;
-    /** 附加的固定点光源列表 */
-    readonly extraLights?: readonly ILightPoint[];
-    /** 为 true 时直接清除灯光遮罩 */
-    readonly clear?: boolean;
 }
 
 export interface ISetWeatherEventParam {

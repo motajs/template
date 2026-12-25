@@ -637,7 +637,9 @@ async function handleEventsFxAudioNpc(
             ['curtainOn', '开启跨层紫色幕布'],
             ['curtainOff', '清除幕布'],
             ['flashVibrate', '闪屏震动 + 音效'],
-            ['lightRain', '开启灯光 + 下雨'],
+            ['lightNormal', '光照：普通圆形光 + 下雨'],
+            ['lightTyndall', '光照：贴地遮挡 + 丁达尔'],
+            ['lightOverhead', '光照：高射光 + 斜射光柱'],
             ['clearFx', '清除灯光与天气'],
             ['hideBar', '隐藏状态栏 2 秒'],
             ['cancel', '返回']
@@ -667,11 +669,99 @@ async function handleEventsFxAudioNpc(
         });
         await callBuiltIn(env, 'waitAsync', { includeSound: true });
         await callBuiltIn(env, 'tip', { text: '特效与音效全部等待结束！' });
-    } else if (choice === 'lightRain') {
-        await callBuiltIn(env, 'drawLight', { radius: 110, followHero: true });
+    } else if (choice === 'lightNormal') {
+        await callBuiltIn(env, 'clearLights', { disable: false });
+        await callBuiltIn(env, 'setLightAmbient', {
+            color: 'rgba(10, 14, 28, 0.86)',
+            immerse: 4,
+            blur: 3,
+            time: 300
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'heroNormal',
+            followHero: true,
+            radius: 4.5,
+            innerRadius: 1.2,
+            color: 'rgba(255, 224, 150, 0.25)',
+            occluded: false
+        });
         await callBuiltIn(env, 'setWeather', { name: 'rain', level: 6 });
+    } else if (choice === 'lightTyndall') {
+        await callBuiltIn(env, 'setWeather', { name: null });
+        await callBuiltIn(env, 'clearLights', { disable: false });
+        await callBuiltIn(env, 'setLightAmbient', {
+            color: 'rgba(6, 10, 22, 0.9)',
+            immerse: 4,
+            blur: 3,
+            time: 300
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'heroTorch',
+            followHero: true,
+            radius: 5.5,
+            innerRadius: 1.0,
+            color: 'rgba(255, 210, 130, 0.35)',
+            occluded: true,
+            height: 0.5,
+            tyndall: 0.5
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'pillarShaft',
+            x: 4.5,
+            y: 10.0,
+            radius: 7.5,
+            innerRadius: 1.0,
+            color: 'rgba(255, 165, 70, 0.55)',
+            occluded: true,
+            height: 0.45,
+            tyndall: 0.7
+        });
+    } else if (choice === 'lightOverhead') {
+        await callBuiltIn(env, 'setWeather', { name: null });
+        await callBuiltIn(env, 'clearLights', { disable: false });
+        await callBuiltIn(env, 'setLightAmbient', {
+            color: 'rgba(8, 12, 26, 0.88)',
+            immerse: 4,
+            blur: 3,
+            time: 300
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'overheadNorth',
+            x: 9.5,
+            y: 1.8,
+            radius: 7.5,
+            innerRadius: 1.5,
+            color: 'rgba(170, 215, 255, 0.42)',
+            occluded: true,
+            height: 2.2,
+            tyndall: 0.55
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'overheadPillars',
+            x: 4.5,
+            y: 10.2,
+            radius: 7.5,
+            innerRadius: 1.5,
+            color: 'rgba(255, 220, 150, 0.45)',
+            occluded: true,
+            height: 2.2,
+            tyndall: 0.55
+        });
+        await callBuiltIn(env, 'addLight', {
+            id: 'heroFollowOverhead',
+            followHero: true,
+            radius: 4.5,
+            innerRadius: 1.0,
+            color: 'rgba(255, 240, 200, 0.25)',
+            occluded: true,
+            height: 2.0,
+            tyndall: 0.35
+        });
     } else if (choice === 'clearFx') {
-        await callBuiltIn(env, 'drawLight', { clear: true });
+        await callBuiltIn(env, 'clearLights', {
+            disable: true,
+            includeGlobal: true
+        });
         await callBuiltIn(env, 'setWeather', { name: null });
     } else if (choice === 'hideBar') {
         await callBuiltIn(env, 'hideStatusBar', { toolbox: true });

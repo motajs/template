@@ -40,7 +40,6 @@ import {
     EventStopSound
 } from './audio';
 import {
-    EventDrawLight,
     EventScreenFlash,
     EventSetCurtain,
     EventSetViewport,
@@ -133,7 +132,6 @@ export function registerClientEvents(
         new EventVibrate(screenEffect),
         new EventSetViewport(viewportController),
         new EventSetWeather(state),
-        new EventDrawLight(screenEffect),
 
         // 勇士渲染与跟随者
         new EventFollow(state),

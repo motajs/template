@@ -11,39 +11,11 @@ export const enum VibrateDirection {
     Vertical
 }
 
-/** 自定义点光源条目 */
-export interface ILightPoint {
-    /** 光源中心横坐标（像素） */
-    readonly x: number;
-    /** 光源中心纵坐标（像素） */
-    readonly y: number;
-    /** 光源半径（像素） */
-    readonly radius: number;
-}
-
-/** 灯光视野遮罩配置 */
-export interface IScreenLightConfig {
-    /** 环境暗幕颜色（如 `'rgba(0, 0, 0, 0.92)'`） */
-    readonly color: string;
-    /** 主光源半径（像素） */
-    readonly radius: number;
-    /** 是否跟随勇士作为主光源中心，默认 true */
-    readonly followHero?: boolean;
-    /** 不跟随勇士时的主光源横坐标（像素） */
-    readonly x?: number;
-    /** 不跟随勇士时的主光源纵坐标（像素） */
-    readonly y?: number;
-    /** 附加的固定点光源列表 */
-    readonly extraLights?: readonly ILightPoint[];
-}
-
 export interface IScreenEffectSave {
     /** 当前幕布颜色字符串 */
     readonly curtainColor: string;
     /** 幕布是否在切层时继续保持 */
     readonly curtainKeep?: boolean;
-    /** 当前灯光视野遮罩配置 */
-    readonly light: IScreenLightConfig | null;
 }
 
 export interface IScreenEffectController extends ISaveableContent<IScreenEffectSave> {
@@ -63,25 +35,12 @@ export interface IScreenEffectController extends ISaveableContent<IScreenEffectS
     readonly floorTransitionTitle: Ref<string>;
     /** 切层过渡动画不透明度（0 到 1） */
     readonly floorTransitionAlpha: Ref<number>;
-    /** 当前灯光视野遮罩配置，null 表示未开启 */
-    readonly light: Ref<IScreenLightConfig | null>;
 
     /**
      * 启用或禁用剧烈闪屏与震屏特效（供舒适度设置使用）
      * @param enabled 是否启用
      */
     setEffectsEnabled(enabled: boolean): void;
-
-    /**
-     * 设置或清除灯光视野遮罩（传入 null 关闭）
-     * @param config 灯光配置
-     */
-    drawLight(config: IScreenLightConfig | null): void;
-
-    /**
-     * 清除当前灯光视野遮罩
-     */
-    clearLight(): void;
 
     /**
      * 设置画面色调幕布，支持按指定时长平滑过渡
