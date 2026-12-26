@@ -4,16 +4,10 @@ import { GameUI, SetupComponentOptions } from '@motajs/system';
 import { IGameUIPropsBase } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import { defineComponent, onBeforeMount, onBeforeUnmount } from 'vue';
-import {
-    CELL_HEIGHT,
-    CELL_WIDTH,
-    FULL_LOC,
-    MAP_HEIGHT,
-    MAP_WIDTH,
-    STATUS_BAR_WIDTH
-} from '../uiConstant';
+import { CELL_HEIGHT, CELL_WIDTH, MAP_HEIGHT, MAP_WIDTH } from '../uiConstant';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
+import { viewport } from '../viewport';
 
 export const enum WaitInputType {
     /** 超时结束 */
@@ -79,8 +73,8 @@ export const WaitInputMask = defineComponent<IWaitInputMaskProps>(props => {
             'hideStatusBar',
             false
         );
-        const relX = ev.offsetX - (hideStatus ? 0 : STATUS_BAR_WIDTH);
-        const relY = ev.offsetY;
+        const relX = ev.offsetX - (hideStatus ? 0 : viewport.mapX.value);
+        const relY = ev.offsetY - (hideStatus ? 0 : viewport.mapY.value);
         const inMapArea =
             relX >= 0 && relY >= 0 && relX < MAP_WIDTH && relY < MAP_HEIGHT;
         let gx = -1;
@@ -154,7 +148,7 @@ export const WaitInputMask = defineComponent<IWaitInputMaskProps>(props => {
 
     return () => (
         <container
-            loc={FULL_LOC}
+            loc={viewport.fullLoc.value}
             cursor="pointer"
             onClick={handleClick}
             nocache

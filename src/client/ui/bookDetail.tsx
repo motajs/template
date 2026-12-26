@@ -27,7 +27,7 @@ import {
 } from '@user/data-system';
 import { IReadonlyEnemy, ISpecial } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { viewport } from '@/client';
 import { formatNumber } from '@/client/misc';
 import { ISpecial9Value } from '@/data/enemy';
 import { DefaultProps } from '@motajs/render-vue';
@@ -89,8 +89,10 @@ const noSpecialFont = Font.defaults({ size: 24 });
 /** 临界表字体 */
 const criticalFont = Font.defaults({ size: 12 });
 
-/** 内容区域左右内边距 */
+/** 内容区域左右内边距（横屏） */
 const CONTENT_PAD_X = 24;
+/** 竖屏内容区域左右内边距 */
+const PORTRAIT_CONTENT_PAD_X = 12;
 /** 顶部摘要属性的高度 */
 const SUMMARY_HEIGHT = 80;
 /** 多变体切换栏高度 */
@@ -110,14 +112,12 @@ const SUMMARY_INTERVAL = 14;
 
 /** 底部按钮区预留高度 */
 const FOOTER_HEIGHT = 40;
-/** 临界表数量 */
+/** 临界表数量（横屏） */
 const CRITICAL_COUNT = 8;
+/** 竖屏临界表数量 */
+const PORTRAIT_CRITICAL_COUNT = 6;
 /** 临界表高度 */
 const CRITICAL_HEIGHT = 56;
-/** 临界表左边缘位置 */
-const CRITICAL_LEFT = CONTENT_PAD_X;
-/** 临界表宽度 */
-const CRITICAL_WIDTH = MAIN_WIDTH - CONTENT_PAD_X * 2;
 /** 临界表左侧表头宽度 */
 const CRITICAL_LABEL_WIDTH = 40;
 /** 临界表的网格间距 */
@@ -126,37 +126,10 @@ const CRITICAL_INTERVAL = 4;
 const CRITICAL_FORMAT_DIGIT = 4;
 /** 未破防临界伤害显示颜色 */
 const CRITICAL_BREAK_COLOR = '#ff8866';
-
-/** 特殊属性列表区域的横坐标 */
-const SPECIAL_LEFT = CONTENT_PAD_X;
-/** 特殊属性列表区域的宽度 */
-const SPECIAL_WIDTH = MAIN_WIDTH - CONTENT_PAD_X * 2;
-/** 底部临界表区域的起始纵坐标 */
-const CRITICAL_TOP = MAIN_HEIGHT - FOOTER_HEIGHT - CRITICAL_HEIGHT;
 /** 描述文本首次测量前使用的回退高度 */
 const SPECIAL_MIN_HEIGHT = 20;
 /** 相邻两行特殊属性之间的纵向间隔 */
 const SPECIAL_GAP = 8;
-
-/** 顶部怪物主信息区域的定位符 */
-const MAIN_INFO_LOC: ElementLocator = [0, 0, MAIN_WIDTH, SUMMARY_HEIGHT];
-/** 变体切换标签滚动区宽度 */
-const VARIANT_SCROLL_WIDTH =
-    MAIN_WIDTH - CONTENT_PAD_X * 2 - VARIANT_LABEL_WIDTH;
-/** 变体切换标签滚动区定位符 */
-const VARIANT_SCROLL_LOC: ElementLocator = [
-    CONTENT_PAD_X + VARIANT_LABEL_WIDTH,
-    SUMMARY_HEIGHT + 3,
-    VARIANT_SCROLL_WIDTH,
-    VARIANT_PILL_HEIGHT + 2
-];
-/** 临界表容器位置 */
-const CRITICAL_LOC: ElementLocator = [
-    CRITICAL_LEFT,
-    CRITICAL_TOP,
-    CRITICAL_WIDTH,
-    CRITICAL_HEIGHT
-];
 
 /**
  * 为属性变体生成切换标签文案
@@ -224,6 +197,41 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
         { immediate: true }
     );
 
+    const contentPadX = computed(() =>
+        viewport.isPortrait.value ? PORTRAIT_CONTENT_PAD_X : CONTENT_PAD_X
+    );
+    const totalW = computed(() => viewport.width.value);
+    const totalH = computed(() => viewport.height.value);
+    const specialWidth = computed(() => totalW.value - contentPadX.value * 2);
+    const criticalWidth = computed(() => totalW.value - contentPadX.value * 2);
+    const criticalTop = computed(
+        () => totalH.value - FOOTER_HEIGHT - CRITICAL_HEIGHT
+    );
+    const criticalCount = computed(() =>
+        viewport.isPortrait.value ? PORTRAIT_CRITICAL_COUNT : CRITICAL_COUNT
+    );
+    const variantScrollWidth = computed(
+        () => totalW.value - contentPadX.value * 2 - VARIANT_LABEL_WIDTH
+    );
+    const variantScrollLoc = computed<ElementLocator>(() => [
+        contentPadX.value + VARIANT_LABEL_WIDTH,
+        SUMMARY_HEIGHT + 3,
+        variantScrollWidth.value,
+        VARIANT_PILL_HEIGHT + 2
+    ]);
+    const mainInfoLoc = computed<ElementLocator>(() => [
+        0,
+        0,
+        totalW.value,
+        SUMMARY_HEIGHT
+    ]);
+    const criticalLoc = computed<ElementLocator>(() => [
+        contentPadX.value,
+        criticalTop.value,
+        criticalWidth.value,
+        CRITICAL_HEIGHT
+    ]);
+
     const variantOffset = computed(() =>
         hasMultipleVariants.value ? VARIANT_BAR_HEIGHT : 0
     );
@@ -234,11 +242,11 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
     const specialTop = computed(
         () => metaBarTop.value + META_BAR_HEIGHT + SUMMARY_INTERVAL
     );
-    const specialHeight = computed(() => CRITICAL_TOP - specialTop.value);
+    const specialHeight = computed(() => criticalTop.value - specialTop.value);
     const specialScrollLoc = computed<ElementLocator>(() => [
-        SPECIAL_LEFT,
+        contentPadX.value,
         specialTop.value,
-        SPECIAL_WIDTH,
+        specialWidth.value,
         specialHeight.value
     ]);
 
@@ -250,7 +258,7 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
         const count = criticals.value.length;
         if (count === 0) return null;
         return adjustGrid2(
-            CRITICAL_WIDTH - CRITICAL_LABEL_WIDTH,
+            criticalWidth.value - CRITICAL_LABEL_WIDTH,
             CRITICAL_HEIGHT,
             count,
             1,
@@ -435,7 +443,8 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
             return;
         }
         const list: IEnemyCritical[] = [];
-        for (let i = 0; i < CRITICAL_COUNT; i++) {
+        const maxCount = criticalCount.value;
+        for (let i = 0; i < maxCount; i++) {
             const next = gen.next();
             if (next.done) break;
             else list.push(next.value);
@@ -443,8 +452,10 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
         criticals.value = list;
     };
 
-    // 当前怪物或模式变化后重算临界表，current 为空时置空
-    watch(current, value => getCriticals(value), { immediate: true });
+    // 当前怪物、模式或横竖屏临界列数变化后重算临界表，current 为空时置空
+    watch([current, criticalCount], ([value]) => getCriticals(value), {
+        immediate: true
+    });
 
     /** 将临界表数值按精简位数格式化为展示字符串 */
     const formatCritical = (value: number) =>
@@ -477,11 +488,11 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
         const itemLeft = index * step;
         const itemRight = itemLeft + VARIANT_PILL_WIDTH;
         const viewLeft = scroll.getScrollPos();
-        const viewRight = viewLeft + VARIANT_SCROLL_WIDTH;
+        const viewRight = viewLeft + variantScrollWidth.value;
         if (itemLeft < viewLeft) {
             scroll.scrollTo(itemLeft, 120);
         } else if (itemRight > viewRight) {
-            scroll.scrollTo(itemRight - VARIANT_SCROLL_WIDTH, 120);
+            scroll.scrollTo(itemRight - variantScrollWidth.value, 120);
         }
     };
 
@@ -504,230 +515,241 @@ export const BookDetail = defineComponent<BookDetailProps>(props => {
             selectVariant(next);
         });
 
-    return () => (
-        <container loc={FULL_LOC}>
-            <EnemyOne
-                loc={MAIN_INFO_LOC}
-                context={props.context}
-                enemy={props.enemy}
-                view={activeView.value ? markRaw(activeView.value) : undefined}
-                locator={props.locator}
-                computed={mode.value === DetailMode.Computed}
-                selected={false}
-                materials={props.state.materials}
-            />
-            {hasMultipleVariants.value && (
-                <container
-                    loc={[
-                        0,
-                        0,
-                        MAIN_WIDTH,
-                        SUMMARY_HEIGHT + VARIANT_BAR_HEIGHT
-                    ]}
-                    nocache
-                >
-                    <text
-                        text="个体状态:"
-                        loc={[
-                            CONTENT_PAD_X,
-                            SUMMARY_HEIGHT + VARIANT_BAR_HEIGHT / 2
-                        ]}
-                        anc={[0, 0.5]}
-                        font={criticalFont}
-                        fillStyle="#aaaaaa"
-                        noevent
-                    />
-                    <Scroll
-                        ref={variantScrollRef}
-                        hor
-                        noscroll
-                        loc={VARIANT_SCROLL_LOC}
+    return () => {
+        const padX = contentPadX.value;
+        const w = totalW.value;
+        const h = totalH.value;
+        const spW = specialWidth.value;
+        return (
+            <container loc={viewport.fullLoc.value}>
+                <EnemyOne
+                    loc={mainInfoLoc.value}
+                    context={props.context}
+                    enemy={props.enemy}
+                    view={
+                        activeView.value ? markRaw(activeView.value) : undefined
+                    }
+                    locator={props.locator}
+                    computed={mode.value === DetailMode.Computed}
+                    selected={false}
+                    materials={props.state.materials}
+                />
+                {hasMultipleVariants.value && (
+                    <container
+                        loc={[0, 0, w, SUMMARY_HEIGHT + VARIANT_BAR_HEIGHT]}
+                        nocache
                     >
-                        {variantList.value.map((variant, index) => {
-                            const active = index === variantIndex.value;
-                            const pillX =
-                                index * (VARIANT_PILL_WIDTH + VARIANT_PILL_GAP);
-                            const label = formatVariantLabel(variant);
-                            return (
-                                <container
-                                    key={index}
-                                    loc={[
-                                        pillX,
-                                        0,
-                                        VARIANT_PILL_WIDTH,
-                                        VARIANT_PILL_HEIGHT
-                                    ]}
-                                    cursor="pointer"
-                                    onClick={() => selectVariant(index)}
-                                    nocache
-                                >
-                                    <g-rectr
+                        <text
+                            text="个体状态:"
+                            loc={[
+                                padX,
+                                SUMMARY_HEIGHT + VARIANT_BAR_HEIGHT / 2
+                            ]}
+                            anc={[0, 0.5]}
+                            font={criticalFont}
+                            fillStyle="#aaaaaa"
+                            noevent
+                        />
+                        <Scroll
+                            ref={variantScrollRef}
+                            hor
+                            noscroll
+                            loc={variantScrollLoc.value}
+                        >
+                            {variantList.value.map((variant, index) => {
+                                const active = index === variantIndex.value;
+                                const pillX =
+                                    index *
+                                    (VARIANT_PILL_WIDTH + VARIANT_PILL_GAP);
+                                const label = formatVariantLabel(variant);
+                                return (
+                                    <container
+                                        key={index}
                                         loc={[
-                                            0,
+                                            pillX,
                                             0,
                                             VARIANT_PILL_WIDTH,
                                             VARIANT_PILL_HEIGHT
                                         ]}
-                                        circle={[4]}
-                                        fill
-                                        stroke
-                                        fillStyle={
-                                            active
-                                                ? 'rgba(255, 215, 0, 0.22)'
-                                                : 'rgba(255, 255, 255, 0.06)'
-                                        }
-                                        strokeStyle={
-                                            active
-                                                ? 'gold'
-                                                : 'rgba(255, 255, 255, 0.28)'
-                                        }
-                                        lineWidth={1}
-                                        noevent
-                                    />
-                                    <text
-                                        text={label}
-                                        loc={[
-                                            VARIANT_PILL_WIDTH / 2,
-                                            VARIANT_PILL_HEIGHT / 2
-                                        ]}
-                                        anc={[0.5, 0.5]}
-                                        font={criticalFont}
-                                        fillStyle={active ? 'gold' : '#dddddd'}
-                                        noevent
-                                    />
-                                </container>
-                            );
-                        })}
-                    </Scroll>
+                                        cursor="pointer"
+                                        onClick={() => selectVariant(index)}
+                                        nocache
+                                    >
+                                        <g-rectr
+                                            loc={[
+                                                0,
+                                                0,
+                                                VARIANT_PILL_WIDTH,
+                                                VARIANT_PILL_HEIGHT
+                                            ]}
+                                            circle={[4]}
+                                            fill
+                                            stroke
+                                            fillStyle={
+                                                active
+                                                    ? 'rgba(255, 215, 0, 0.22)'
+                                                    : 'rgba(255, 255, 255, 0.06)'
+                                            }
+                                            strokeStyle={
+                                                active
+                                                    ? 'gold'
+                                                    : 'rgba(255, 255, 255, 0.28)'
+                                            }
+                                            lineWidth={1}
+                                            noevent
+                                        />
+                                        <text
+                                            text={label}
+                                            loc={[
+                                                VARIANT_PILL_WIDTH / 2,
+                                                VARIANT_PILL_HEIGHT / 2
+                                            ]}
+                                            anc={[0.5, 0.5]}
+                                            font={criticalFont}
+                                            fillStyle={
+                                                active ? 'gold' : '#dddddd'
+                                            }
+                                            noevent
+                                        />
+                                    </container>
+                                );
+                            })}
+                        </Scroll>
+                    </container>
+                )}
+                <text
+                    text={metaSummary.value}
+                    hidden={!metaSummary.value}
+                    loc={[padX, metaBarTop.value + META_BAR_HEIGHT / 2]}
+                    anc={[0, 0.5]}
+                    font={criticalFont}
+                    fillStyle="#b8d4ff"
+                    noevent
+                />
+                <g-line
+                    line={[padX, dividerY.value, w - padX, dividerY.value]}
+                    lineDash={[1, 1]}
+                    lineWidth={1}
+                    strokeStyle="#999"
+                />
+                <Scroll loc={specialScrollLoc.value}>
+                    {specialRows.value.map(row => {
+                        const textLoc: ElementLocator = [0, row.textTop];
+                        const text = `[c=${row.special.getNameColor()}]${row.special.getSpecialName()}[/c]: ${row.special.getDescription()}`;
+                        const typer = markRaw(
+                            new TextContentTyper({
+                                font: specialFont,
+                                fillStyle: '#ddd',
+                                interval: 0
+                            })
+                        );
+                        return [
+                            <TextContent
+                                text={text}
+                                width={spW}
+                                loc={textLoc}
+                                typer={typer}
+                                autoHeight
+                                onUpdateHeight={(height: number) =>
+                                    updateTextHeight(row.special.code, height)
+                                }
+                            />
+                        ];
+                    })}
+                </Scroll>
+                <text
+                    text="无特殊属性"
+                    hidden={specials.value.length > 0}
+                    loc={[
+                        padX + spW / 2,
+                        specialTop.value + specialHeight.value / 2
+                    ]}
+                    anc={[0.5, 0.5]}
+                    font={noSpecialFont}
+                    fillStyle="#888"
+                />
+                <container loc={criticalLoc.value}>
+                    <text
+                        text={current.value?.hasSpecial(8) ? '加防' : '加攻'}
+                        loc={[
+                            0,
+                            CRITICAL_HEIGHT * 0.25 + criticalFont.size / 2
+                        ]}
+                        anc={[0, 1]}
+                        font={criticalFont}
+                    />
+                    <text
+                        text={isUnbreakable.value ? '破伤' : '减伤'}
+                        loc={[
+                            0,
+                            CRITICAL_HEIGHT * 0.75 + criticalFont.size / 2
+                        ]}
+                        anc={[0, 1]}
+                        font={criticalFont}
+                        fillStyle={
+                            isUnbreakable.value
+                                ? CRITICAL_BREAK_COLOR
+                                : '#ffffff'
+                        }
+                    />
+                    {grid.value?.locs.map((loc, index) => {
+                        const top = loc[1]!;
+                        const rowH = loc[3]!;
+                        const x = CRITICAL_LABEL_WIDTH + loc[0]!;
+                        const row1Bottom =
+                            top + rowH * 0.25 + criticalFont.size / 2;
+                        const row2Bottom =
+                            top + rowH * 0.75 + criticalFont.size / 2;
+                        const c = criticals.value[index];
+                        const unbreakable = !isFinite(c.baseInfo.damage);
+                        const text1 = formatCritical(c.nextDiff);
+                        let text2 = formatCritical(-c.damageDiff);
+                        let color2 = '#ffffff';
+                        if (unbreakable) {
+                            text2 = isFinite(c.info.damage)
+                                ? formatCritical(c.info.damage)
+                                : '无法战斗';
+                            color2 = CRITICAL_BREAK_COLOR;
+                        }
+                        return [
+                            <text
+                                text={text1}
+                                loc={[x, row1Bottom]}
+                                anc={[0, 1]}
+                                font={criticalFont}
+                            />,
+                            <text
+                                text={text2}
+                                loc={[x, row2Bottom]}
+                                anc={[0, 1]}
+                                font={criticalFont}
+                                fillStyle={color2}
+                            />
+                        ];
+                    })}
                 </container>
-            )}
-            <text
-                text={metaSummary.value}
-                hidden={!metaSummary.value}
-                loc={[CONTENT_PAD_X, metaBarTop.value + META_BAR_HEIGHT / 2]}
-                anc={[0, 0.5]}
-                font={criticalFont}
-                fillStyle="#b8d4ff"
-                noevent
-            />
-            <g-line
-                line={[
-                    CONTENT_PAD_X,
-                    dividerY.value,
-                    MAIN_WIDTH - CONTENT_PAD_X,
-                    dividerY.value
-                ]}
-                lineDash={[1, 1]}
-                lineWidth={1}
-                strokeStyle="#999"
-            />
-            <Scroll loc={specialScrollLoc.value}>
-                {specialRows.value.map(row => {
-                    const textLoc: ElementLocator = [0, row.textTop];
-                    const text = `[c=${row.special.getNameColor()}]${row.special.getSpecialName()}[/c]: ${row.special.getDescription()}`;
-                    const typer = markRaw(
-                        new TextContentTyper({
-                            font: specialFont,
-                            fillStyle: '#ddd',
-                            interval: 0
-                        })
-                    );
-                    return [
-                        <TextContent
-                            text={text}
-                            width={SPECIAL_WIDTH}
-                            loc={textLoc}
-                            typer={typer}
-                            autoHeight
-                            onUpdateHeight={(height: number) =>
-                                updateTextHeight(row.special.code, height)
-                            }
-                        />
-                    ];
-                })}
-            </Scroll>
-            <text
-                text="无特殊属性"
-                hidden={specials.value.length > 0}
-                loc={[
-                    SPECIAL_LEFT + SPECIAL_WIDTH / 2,
-                    specialTop.value + specialHeight.value / 2
-                ]}
-                anc={[0.5, 0.5]}
-                font={noSpecialFont}
-                fillStyle="#888"
-            />
-            <container loc={CRITICAL_LOC}>
+                {/* 左下切换按钮 / 右下返回按钮 */}
                 <text
-                    text={current.value?.hasSpecial(8) ? '加防' : '加攻'}
-                    loc={[0, CRITICAL_HEIGHT * 0.25 + criticalFont.size / 2]}
+                    text={toggleText.value}
+                    loc={[padX, h - 18]}
                     anc={[0, 1]}
-                    font={criticalFont}
+                    font={statFont}
+                    cursor="pointer"
+                    fillStyle="gold"
+                    onClick={toggleMode}
                 />
                 <text
-                    text={isUnbreakable.value ? '破伤' : '减伤'}
-                    loc={[0, CRITICAL_HEIGHT * 0.75 + criticalFont.size / 2]}
-                    anc={[0, 1]}
-                    font={criticalFont}
-                    fillStyle={
-                        isUnbreakable.value ? CRITICAL_BREAK_COLOR : '#ffffff'
-                    }
+                    text="返回上一级"
+                    loc={[w - padX, h - 18]}
+                    anc={[1, 1]}
+                    font={statFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={close}
                 />
-                {grid.value?.locs.map((loc, index) => {
-                    const top = loc[1]!;
-                    const h = loc[3]!;
-                    const x = CRITICAL_LABEL_WIDTH + loc[0]!;
-                    const row1Bottom = top + h * 0.25 + criticalFont.size / 2;
-                    const row2Bottom = top + h * 0.75 + criticalFont.size / 2;
-                    const c = criticals.value[index];
-                    const unbreakable = !isFinite(c.baseInfo.damage);
-                    const text1 = formatCritical(c.nextDiff);
-                    let text2 = formatCritical(-c.damageDiff);
-                    let color2 = '#ffffff';
-                    if (unbreakable) {
-                        text2 = isFinite(c.info.damage)
-                            ? formatCritical(c.info.damage)
-                            : '无法战斗';
-                        color2 = CRITICAL_BREAK_COLOR;
-                    }
-                    return [
-                        <text
-                            text={text1}
-                            loc={[x, row1Bottom]}
-                            anc={[0, 1]}
-                            font={criticalFont}
-                        />,
-                        <text
-                            text={text2}
-                            loc={[x, row2Bottom]}
-                            anc={[0, 1]}
-                            font={criticalFont}
-                            fillStyle={color2}
-                        />
-                    ];
-                })}
             </container>
-            {/* 左下切换按钮 / 右下返回按钮 */}
-            <text
-                text={toggleText.value}
-                loc={[24, MAIN_HEIGHT - 18]}
-                anc={[0, 1]}
-                font={statFont}
-                cursor="pointer"
-                fillStyle="gold"
-                onClick={toggleMode}
-            />
-            <text
-                text="返回上一级"
-                loc={[MAIN_WIDTH - 24, MAIN_HEIGHT - 18]}
-                anc={[1, 1]}
-                font={statFont}
-                cursor="pointer"
-                fillStyle="#ffffff"
-                onClick={close}
-            />
-        </container>
-    );
+        );
+    };
 }, bookDetailProps);
 
 /** 怪物详细信息的 UI 控制器 */

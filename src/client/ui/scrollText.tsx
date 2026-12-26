@@ -2,8 +2,8 @@ import { ElementLocator } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { IGameUIPropsBase, ScrollText, useKey } from '@user/client-base';
-import { defineComponent } from 'vue';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '../uiConstant';
+import { computed, defineComponent } from 'vue';
+import { viewport } from '../viewport';
 
 export interface IScrollTextModalProps extends IGameUIPropsBase, DefaultProps {
     /** 滚动文本内容 */
@@ -35,17 +35,20 @@ const scrollTextModalProps = {
 const DEFAULT_MARGIN_X = 32;
 /** 默认滚动区域竖直边距 */
 const DEFAULT_MARGIN_Y = 24;
-/** 默认滚动区域定位 */
-const DEFAULT_SCROLL_LOC: ElementLocator = [
-    DEFAULT_MARGIN_X,
-    DEFAULT_MARGIN_Y,
-    MAIN_WIDTH - DEFAULT_MARGIN_X * 2,
-    MAIN_HEIGHT - DEFAULT_MARGIN_Y * 2
-];
 
 export const ScrollTextModal = defineComponent<IScrollTextModalProps>(props => {
-    const loc = props.boxLoc ?? DEFAULT_SCROLL_LOC;
-    const width = loc[2] ?? MAIN_WIDTH - DEFAULT_MARGIN_X * 2;
+    const loc = computed<ElementLocator>(() => {
+        if (props.boxLoc) return props.boxLoc;
+        return [
+            DEFAULT_MARGIN_X,
+            DEFAULT_MARGIN_Y,
+            viewport.width.value - DEFAULT_MARGIN_X * 2,
+            viewport.height.value - DEFAULT_MARGIN_Y * 2
+        ];
+    });
+    const width = computed(
+        () => loc.value[2] ?? viewport.width.value - DEFAULT_MARGIN_X * 2
+    );
 
     const finish = () => {
         props.controller.close(props.instance);
@@ -56,10 +59,10 @@ export const ScrollTextModal = defineComponent<IScrollTextModalProps>(props => {
     key.implement('@common/confirm', finish).implement('@common/exit', finish);
 
     return () => (
-        <container loc={FULL_LOC} onClick={finish} nocache>
+        <container loc={viewport.fullLoc.value} onClick={finish} nocache>
             <ScrollText
-                loc={loc}
-                width={width}
+                loc={loc.value}
+                width={width.value}
                 text={props.text}
                 speed={props.speed}
                 pad={props.pad}

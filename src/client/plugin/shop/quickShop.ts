@@ -9,7 +9,7 @@ import {
     QuickShopTargetType,
     triggerQuickShopEvent
 } from '@/data/plugin/shop';
-import { HALF_HEIGHT, HALF_WIDTH } from '@/client/uiConstant';
+import { getViewportModalLoc } from '@/client/viewport';
 import { ChoiceItem, getChoice } from '@/client/ui/choices';
 import { ShopUI } from './shop';
 
@@ -85,7 +85,7 @@ export async function openQuickShop(
     const selected = await getChoice(
         controller,
         items,
-        [HALF_WIDTH, HALF_HEIGHT, 260, 220],
+        getViewportModalLoc(260, 220),
         [0.5, 0.5],
         { title: '快捷商店' }
     );

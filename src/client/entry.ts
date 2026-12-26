@@ -25,6 +25,7 @@ import {
     MAP_WIDTH
 } from './uiConstant';
 import { createRendererScene } from './ui/scene';
+import { syncViewportFromWindow, viewport } from './viewport';
 
 /** 辅助地图渲染器相对逻辑尺寸的最大物理像素倍率上限 */
 const MAX_EXPAND_PIXEL_SCALE = 3;
@@ -39,10 +40,12 @@ function resolveExpandMapSize(): readonly [width: number, height: number] {
     }
     const viewW = window.innerWidth;
     const viewH = window.innerHeight;
-    if (viewW <= 0 || viewH <= 0 || RENDER_WIDTH <= 0 || RENDER_HEIGHT <= 0) {
+    const renderW = viewport.width.value || RENDER_WIDTH;
+    const renderH = viewport.height.value || RENDER_HEIGHT;
+    if (viewW <= 0 || viewH <= 0 || renderW <= 0 || renderH <= 0) {
         return [MAP_WIDTH, MAP_HEIGHT];
     }
-    const fitScale = Math.min(viewW / RENDER_WIDTH, viewH / RENDER_HEIGHT);
+    const fitScale = Math.min(viewW / renderW, viewH / renderH);
     const dpr = window.devicePixelRatio || 1;
     const pixelScale = clamp(fitScale * dpr, 1, MAX_EXPAND_PIXEL_SCALE);
     return [
@@ -58,14 +61,15 @@ function resolveExpandMapSize(): readonly [width: number, height: number] {
 export function createClientCoreConfig(
     starter: ILoadTaskStarter
 ): IClientCoreConfig {
+    syncViewportFromWindow();
     const [expandWidth, expandHeight] = resolveExpandMapSize();
     const config: IClientCoreConfig = {
         clientURL: CLIENT_CORE_URL,
         tilesetReserve: TILESET_RESERVE,
         tilesetUnit: TILESET_UNIT,
         rendererCanvas: RENDER_CANVAS,
-        renderWidth: RENDER_WIDTH,
-        renderHeight: RENDER_HEIGHT,
+        renderWidth: viewport.width.value,
+        renderHeight: viewport.height.value,
         mapCellWidth: CELL_WIDTH,
         mapCellHeight: CELL_HEIGHT,
         mapBlockWidth: MAP_BLOCK_WIDTH,

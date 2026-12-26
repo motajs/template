@@ -28,15 +28,15 @@ import { KeyCode, SetupComponentOptions } from '@motajs/system';
 import { applySaveToState, isSaveForbidden, saveSave, saveLoad } from './save';
 import { hasActiveTextbox } from './textbox';
 import { isActionLockActive } from '@/data/misc';
+import { STATUS_BAR_WIDTH } from '../uiConstant';
 import {
-    FULL_LOC,
-    HALF_HEIGHT,
-    HALF_WIDTH,
-    MAIN_HEIGHT,
-    MAIN_WIDTH,
-    POP_BOX_WIDTH,
-    STATUS_BAR_WIDTH
-} from '../uiConstant';
+    BOTTOM_TOOLBAR_HEIGHT,
+    getViewportFullLoc,
+    getViewportKeyboardLayout,
+    getViewportMenuLoc,
+    getViewportModalLoc,
+    PORTRAIT_MAIN_WIDTH
+} from '../viewport';
 import { openViewMap } from './viewmap';
 import { confirmStopReplay, openReplay, openSettings } from './menu';
 import { DefaultProps, transitioned } from '@motajs/render-vue';
@@ -119,14 +119,65 @@ const ICON_FONT = new Font('Verdana', 12);
 /** 数字你能的字体 */
 const NUMPAD_FONT = new Font('Verdana', 14);
 
-interface ToolbarProps extends DefaultProps, IClientBaseExtended {}
+/** 竖屏底部工具栏图标尺寸与网格参数（416 x 128，2 行 x 7 列） */
+const P_PLAY_COLS = 7;
+const P_PLAY_CELL_W = Math.floor(PORTRAIT_MAIN_WIDTH / P_PLAY_COLS);
+const P_PLAY_ROW_H = BOTTOM_TOOLBAR_HEIGHT / 2;
+const P_PLAY_START_X = Math.floor(
+    (PORTRAIT_MAIN_WIDTH - P_PLAY_CELL_W * P_PLAY_COLS) / 2
+);
+const P_ICON_BIG = 38;
+const P_ICON_MID = 34;
+
+/** 竖屏底部录像工具栏按钮参数（顶行 10 项，底行进度条） */
+const P_REPLAY_COLS = 10;
+const P_REPLAY_CELL_W = Math.floor(PORTRAIT_MAIN_WIDTH / P_REPLAY_COLS);
+const P_REPLAY_START_X = Math.floor(
+    (PORTRAIT_MAIN_WIDTH - P_REPLAY_CELL_W * P_REPLAY_COLS) / 2
+);
+const P_REPLAY_BTN_Y = 38;
+const P_REPLAY_PAD = 14;
+const P_REPLAY_BAR_Y = BOTTOM_TOOLBAR_HEIGHT - 16;
+const P_REPLAY_TEXT_Y = P_REPLAY_BAR_Y - 12;
+
+/** 竖屏底部数字键参数 */
+const P_NUM_CELL_W = Math.floor((PORTRAIT_MAIN_WIDTH - 16) / 10);
+const P_NUM_BTN_W = P_NUM_CELL_W - 6;
+const P_NUM_BTN_H = 44;
+
+const pPlayBox = (col: number, row: number, size: number): ElementLocator => {
+    const cx = P_PLAY_START_X + col * P_PLAY_CELL_W + P_PLAY_CELL_W / 2;
+    const cy = row * P_PLAY_ROW_H + P_PLAY_ROW_H / 2;
+    return [cx - size / 2, cy - size / 2, size, size];
+};
+
+const pPlayMid = (col: number, row: number, size?: number): ElementLocator => {
+    const cx = P_PLAY_START_X + col * P_PLAY_CELL_W + P_PLAY_CELL_W / 2;
+    const cy = row * P_PLAY_ROW_H + P_PLAY_ROW_H / 2;
+    return [cx, cy, size, size];
+};
+
+const pReplayBox = (col: number, size: number): ElementLocator => {
+    const cx = P_REPLAY_START_X + col * P_REPLAY_CELL_W + P_REPLAY_CELL_W / 2;
+    return [cx - size / 2, P_REPLAY_BTN_Y - size / 2, size, size];
+};
+
+const pReplayMid = (col: number, size?: number): ElementLocator => {
+    const cx = P_REPLAY_START_X + col * P_REPLAY_CELL_W + P_REPLAY_CELL_W / 2;
+    return [cx, P_REPLAY_BTN_Y, size, size];
+};
+
+interface ToolbarProps extends DefaultProps, IClientBaseExtended {
+    /** 是否以移动端竖屏底部横排样式渲染 */
+    portrait?: boolean;
+}
 
 type ToolbarEmits = {
     numpad: () => void;
 };
 
 const toolbarProps = {
-    props: ['state'],
+    props: ['state', 'portrait'],
     emits: ['numpad']
 } satisfies SetupComponentOptions<
     ToolbarProps,
@@ -198,17 +249,21 @@ export const PlayingToolbar = defineComponent<
         });
     };
     const fly = () => {
-        openFlyUI(props.state.mainUIController, props.state, FULL_LOC);
+        openFlyUI(
+            props.state.mainUIController,
+            props.state,
+            getViewportFullLoc()
+        );
     };
     const save = () => {
         if (isSaveForbidden(props.state)) {
             props.state.emitTip('当前禁止存档！');
             return;
         }
-        saveSave(props.state.mainUIController, FULL_LOC);
+        saveSave(props.state.mainUIController, getViewportFullLoc());
     };
     const load = () => {
-        saveLoad(props.state.mainUIController, FULL_LOC);
+        saveLoad(props.state.mainUIController, getViewportFullLoc());
     };
     const equip = () => {
         props.state.mainUIController.open(EquipBoxUI, {
@@ -220,11 +275,12 @@ export const PlayingToolbar = defineComponent<
         openQuickShop(props.state.mainUIController, props.state);
     };
     const key = async () => {
+        const kb = getViewportKeyboardLayout();
         const result = await getVirtualKeyOnce(
             props.state.mainUIController,
-            [8, HALF_HEIGHT, MAIN_WIDTH - 16, 290],
-            [0, 0.5],
-            { backdropLoc: FULL_LOC }
+            kb.loc,
+            kb.anc,
+            { backdropLoc: getViewportFullLoc() }
         );
         if (!result) return;
         await nextTick();
@@ -262,129 +318,227 @@ export const PlayingToolbar = defineComponent<
     };
     const numpad = () => emit('numpad');
     const view = () => {
-        openViewMap(props.state.mainUIController, FULL_LOC);
+        openViewMap(props.state.mainUIController, getViewportFullLoc());
     };
     const replay = () => {
-        openReplay(props.state.mainUIController, [
-            HALF_WIDTH,
-            HALF_HEIGHT,
-            POP_BOX_WIDTH,
-            0
-        ]);
+        openReplay(props.state.mainUIController, getViewportModalLoc());
     };
     const settings = () => {
-        openSettings(props.state.mainUIController, [
-            HALF_WIDTH,
-            HALF_HEIGHT,
-            POP_BOX_WIDTH,
-            MAIN_HEIGHT - 72
-        ]);
+        openSettings(props.state.mainUIController, getViewportMenuLoc());
     };
 
-    return () => (
-        <container>
-            <image
-                image={bookIcon}
-                loc={icb(0, 0)}
-                noanti
-                onClick={book}
-                cursor="pointer"
-            />
-            <image
-                image={toolIcon}
-                loc={icb(1, 0)}
-                noanti
-                onClick={tool}
-                cursor="pointer"
-            />
-            <image
-                image={flyIcon}
-                loc={icb(2, 0)}
-                noanti
-                onClick={fly}
-                cursor="pointer"
-            />
-            <image
-                image={saveIcon}
-                loc={icb(3, 0)}
-                noanti
-                onClick={save}
-                cursor="pointer"
-            />
-            <image
-                image={loadIcon}
-                loc={icb(4, 0)}
-                noanti
-                onClick={load}
-                cursor="pointer"
-            />
-            <image
-                image={equipIcon}
-                loc={icb(0, 1)}
-                noanti
-                onClick={equip}
-                cursor="pointer"
-            />
-            <image
-                image={shopIcon}
-                loc={icb(1, 1)}
-                noanti
-                onClick={shop}
-                cursor="pointer"
-            />
-            <image
-                image={keyIcon}
-                loc={icb(2, 1)}
-                noanti
-                onClick={key}
-                cursor="pointer"
-            />
-            <RollbackIcon
-                loc={icm(3, 1)}
-                strokeStyle="#eee"
-                onClick={undo}
-                cursor="pointer"
-            />
-            <RetweetIcon
-                loc={icm(4, 1)}
-                strokeStyle="#eee"
-                onClick={redo}
-                cursor="pointer"
-            />
-            <NumpadIcon
-                loc={icm(0, 2)}
-                strokeStyle="#eee"
-                onClick={numpad}
-                cursor="pointer"
-            />
-            <ViewMapIcon
-                loc={icm(1, 2)}
-                strokeStyle="#eee"
-                onClick={view}
-                cursor="pointer"
-            />
-            <ReplayIcon
-                loc={icm(3, 2)}
-                strokeStyle="#eee"
-                onClick={replay}
-                cursor="pointer"
-            />
-            <text
-                text="R"
-                loc={middle(3, 2)}
-                anc={[0.5, 0.5]}
-                font={ICON_FONT}
-                noevent
-            />
-            <image
-                image={setIcon}
-                loc={icb(4, 2)}
-                noanti
-                onClick={settings}
-                cursor="pointer"
-            />
-        </container>
-    );
+    return () => {
+        if (props.portrait) {
+            return (
+                <container>
+                    <image
+                        image={bookIcon}
+                        loc={pPlayBox(0, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={book}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={toolIcon}
+                        loc={pPlayBox(1, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={tool}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={flyIcon}
+                        loc={pPlayBox(2, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={fly}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={saveIcon}
+                        loc={pPlayBox(3, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={save}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={loadIcon}
+                        loc={pPlayBox(4, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={load}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={equipIcon}
+                        loc={pPlayBox(5, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={equip}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={shopIcon}
+                        loc={pPlayBox(6, 0, P_ICON_BIG)}
+                        noanti
+                        onClick={shop}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={keyIcon}
+                        loc={pPlayBox(0, 1, P_ICON_BIG)}
+                        noanti
+                        onClick={key}
+                        cursor="pointer"
+                    />
+                    <RollbackIcon
+                        loc={pPlayBox(1, 1, P_ICON_MID)}
+                        strokeStyle="#eee"
+                        onClick={undo}
+                        cursor="pointer"
+                    />
+                    <RetweetIcon
+                        loc={pPlayBox(2, 1, P_ICON_MID)}
+                        strokeStyle="#eee"
+                        onClick={redo}
+                        cursor="pointer"
+                    />
+                    <NumpadIcon
+                        loc={pPlayBox(3, 1, P_ICON_MID)}
+                        strokeStyle="#eee"
+                        onClick={numpad}
+                        cursor="pointer"
+                    />
+                    <ViewMapIcon
+                        loc={pPlayBox(4, 1, P_ICON_MID)}
+                        strokeStyle="#eee"
+                        onClick={view}
+                        cursor="pointer"
+                    />
+                    <ReplayIcon
+                        loc={pPlayBox(5, 1, P_ICON_MID)}
+                        strokeStyle="#eee"
+                        onClick={replay}
+                        cursor="pointer"
+                    />
+                    <text
+                        text="R"
+                        loc={pPlayMid(5, 1)}
+                        anc={[0.5, 0.5]}
+                        font={ICON_FONT}
+                        noevent
+                    />
+                    <image
+                        image={setIcon}
+                        loc={pPlayBox(6, 1, P_ICON_BIG)}
+                        noanti
+                        onClick={settings}
+                        cursor="pointer"
+                    />
+                </container>
+            );
+        }
+        return (
+            <container>
+                <image
+                    image={bookIcon}
+                    loc={icb(0, 0)}
+                    noanti
+                    onClick={book}
+                    cursor="pointer"
+                />
+                <image
+                    image={toolIcon}
+                    loc={icb(1, 0)}
+                    noanti
+                    onClick={tool}
+                    cursor="pointer"
+                />
+                <image
+                    image={flyIcon}
+                    loc={icb(2, 0)}
+                    noanti
+                    onClick={fly}
+                    cursor="pointer"
+                />
+                <image
+                    image={saveIcon}
+                    loc={icb(3, 0)}
+                    noanti
+                    onClick={save}
+                    cursor="pointer"
+                />
+                <image
+                    image={loadIcon}
+                    loc={icb(4, 0)}
+                    noanti
+                    onClick={load}
+                    cursor="pointer"
+                />
+                <image
+                    image={equipIcon}
+                    loc={icb(0, 1)}
+                    noanti
+                    onClick={equip}
+                    cursor="pointer"
+                />
+                <image
+                    image={shopIcon}
+                    loc={icb(1, 1)}
+                    noanti
+                    onClick={shop}
+                    cursor="pointer"
+                />
+                <image
+                    image={keyIcon}
+                    loc={icb(2, 1)}
+                    noanti
+                    onClick={key}
+                    cursor="pointer"
+                />
+                <RollbackIcon
+                    loc={icm(3, 1)}
+                    strokeStyle="#eee"
+                    onClick={undo}
+                    cursor="pointer"
+                />
+                <RetweetIcon
+                    loc={icm(4, 1)}
+                    strokeStyle="#eee"
+                    onClick={redo}
+                    cursor="pointer"
+                />
+                <NumpadIcon
+                    loc={icm(0, 2)}
+                    strokeStyle="#eee"
+                    onClick={numpad}
+                    cursor="pointer"
+                />
+                <ViewMapIcon
+                    loc={icm(1, 2)}
+                    strokeStyle="#eee"
+                    onClick={view}
+                    cursor="pointer"
+                />
+                <ReplayIcon
+                    loc={icm(3, 2)}
+                    strokeStyle="#eee"
+                    onClick={replay}
+                    cursor="pointer"
+                />
+                <text
+                    text="R"
+                    loc={middle(3, 2)}
+                    anc={[0.5, 0.5]}
+                    font={ICON_FONT}
+                    noevent
+                />
+                <image
+                    image={setIcon}
+                    loc={icb(4, 2)}
+                    noanti
+                    onClick={settings}
+                    cursor="pointer"
+                />
+            </container>
+        );
+    };
 }, toolbarProps);
 
 export interface ReplayingProps extends ToolbarProps {
@@ -395,7 +549,7 @@ export interface ReplayingProps extends ToolbarProps {
 }
 
 const replayingProps = {
-    props: ['sandbox', 'replaySystem', 'state']
+    props: ['sandbox', 'replaySystem', 'state', 'portrait']
 } satisfies SetupComponentOptions<ReplayingProps>;
 
 export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
@@ -489,10 +643,10 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
             props.state.emitTip('当前禁止存档！');
             return;
         }
-        saveSave(props.state.mainUIController, FULL_LOC);
+        saveSave(props.state.mainUIController, getViewportFullLoc());
     };
     const view = () => {
-        openViewMap(props.state.mainUIController, FULL_LOC);
+        openViewMap(props.state.mainUIController, getViewportFullLoc());
     };
     const rewind = () => {
         rewindReplay(props.state, 1);
@@ -501,78 +655,190 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
         stepReplayForward(props.state);
     };
 
-    return () => (
-        <container cursor="pointer">
-            {playing.value ? (
-                <PauseIcon loc={icm(0, 0)} onClick={pause} cursor="pointer" />
-            ) : (
-                <PlayIcon loc={icm(0, 0)} onClick={play} cursor="pointer" />
-            )}
-            <g-rectr
-                loc={middle(1, 0, 16)}
-                anc={[0.5, 0.5]}
-                circle={[2]}
-                onClick={stop}
-                cursor="pointer"
-            />
-            <DoubleArrow
-                loc={middle(2, 0, ICON_SIZE_MIDDLE)}
-                anc={[0.5, 0.5]}
-                scale={[-1, 1]}
-                onClick={speedDown}
-                cursor="pointer"
-            />
-            <text
-                text={speedText.value}
-                loc={middle(3, 0)}
-                anc={[0.5, 0.5]}
-                font={font1}
-            />
-            <DoubleArrow loc={icm(4, 0)} onClick={speedUp} cursor="pointer" />
-            <image
-                image={bookIcon}
-                loc={icb(0, 1)}
-                noanti
-                onClick={book}
-                cursor="pointer"
-            />
-            <image
-                image={saveIcon}
-                loc={icb(1, 1)}
-                noanti
-                onClick={save}
-                cursor="pointer"
-            />
-            <ViewMapIcon loc={icm(2, 1)} onClick={view} cursor="pointer" />
-            <StepForward
-                loc={middle(3, 1, ICON_SIZE_MIDDLE)}
-                anc={[0.5, 0.5]}
-                scale={[-1, 1]}
-                onClick={rewind}
-                cursor="pointer"
-            />
-            <StepForward loc={icm(4, 1)} onClick={step} cursor="pointer" />
-            <text
-                text={progressText1.value}
-                loc={[PROGRESS_PAD, PROGRESS_TEXT_Y]}
-                anc={[0, 1]}
-                font={font2}
-            />
-            <text
-                text={progressText2.value}
-                loc={[STATUS_BAR_WIDTH - PROGRESS_PAD, PROGRESS_TEXT_Y]}
-                anc={[1, 1]}
-                font={font2}
-            />
-            <Progress
-                loc={PROGRESS_LOC}
-                anc={[0, 0.5]}
-                progress={progress.value}
-                lineWidth={PROGRESS_HEIGHT}
-                success="lightgreen"
-            />
-        </container>
-    );
+    return () => {
+        if (props.portrait) {
+            return (
+                <container cursor="pointer">
+                    {playing.value ? (
+                        <PauseIcon
+                            loc={pReplayBox(0, P_ICON_MID)}
+                            onClick={pause}
+                            cursor="pointer"
+                        />
+                    ) : (
+                        <PlayIcon
+                            loc={pReplayBox(0, P_ICON_MID)}
+                            onClick={play}
+                            cursor="pointer"
+                        />
+                    )}
+                    <g-rectr
+                        loc={pReplayMid(1, 16)}
+                        anc={[0.5, 0.5]}
+                        circle={[2]}
+                        onClick={stop}
+                        cursor="pointer"
+                    />
+                    <DoubleArrow
+                        loc={pReplayMid(2, P_ICON_MID)}
+                        anc={[0.5, 0.5]}
+                        scale={[-1, 1]}
+                        onClick={speedDown}
+                        cursor="pointer"
+                    />
+                    <text
+                        text={speedText.value}
+                        loc={pReplayMid(3)}
+                        anc={[0.5, 0.5]}
+                        font={font1}
+                    />
+                    <DoubleArrow
+                        loc={pReplayBox(4, P_ICON_MID)}
+                        onClick={speedUp}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={bookIcon}
+                        loc={pReplayBox(5, P_ICON_BIG)}
+                        noanti
+                        onClick={book}
+                        cursor="pointer"
+                    />
+                    <image
+                        image={saveIcon}
+                        loc={pReplayBox(6, P_ICON_BIG)}
+                        noanti
+                        onClick={save}
+                        cursor="pointer"
+                    />
+                    <ViewMapIcon
+                        loc={pReplayBox(7, P_ICON_MID)}
+                        onClick={view}
+                        cursor="pointer"
+                    />
+                    <StepForward
+                        loc={pReplayMid(8, P_ICON_MID)}
+                        anc={[0.5, 0.5]}
+                        scale={[-1, 1]}
+                        onClick={rewind}
+                        cursor="pointer"
+                    />
+                    <StepForward
+                        loc={pReplayBox(9, P_ICON_MID)}
+                        onClick={step}
+                        cursor="pointer"
+                    />
+                    <text
+                        text={progressText1.value}
+                        loc={[P_REPLAY_PAD, P_REPLAY_TEXT_Y]}
+                        anc={[0, 1]}
+                        font={font2}
+                    />
+                    <text
+                        text={progressText2.value}
+                        loc={[
+                            PORTRAIT_MAIN_WIDTH - P_REPLAY_PAD,
+                            P_REPLAY_TEXT_Y
+                        ]}
+                        anc={[1, 1]}
+                        font={font2}
+                    />
+                    <Progress
+                        loc={[
+                            P_REPLAY_PAD,
+                            P_REPLAY_BAR_Y,
+                            PORTRAIT_MAIN_WIDTH - P_REPLAY_PAD * 2,
+                            PROGRESS_HEIGHT
+                        ]}
+                        anc={[0, 0.5]}
+                        progress={progress.value}
+                        lineWidth={PROGRESS_HEIGHT}
+                        success="lightgreen"
+                    />
+                </container>
+            );
+        }
+        return (
+            <container cursor="pointer">
+                {playing.value ? (
+                    <PauseIcon
+                        loc={icm(0, 0)}
+                        onClick={pause}
+                        cursor="pointer"
+                    />
+                ) : (
+                    <PlayIcon loc={icm(0, 0)} onClick={play} cursor="pointer" />
+                )}
+                <g-rectr
+                    loc={middle(1, 0, 16)}
+                    anc={[0.5, 0.5]}
+                    circle={[2]}
+                    onClick={stop}
+                    cursor="pointer"
+                />
+                <DoubleArrow
+                    loc={middle(2, 0, ICON_SIZE_MIDDLE)}
+                    anc={[0.5, 0.5]}
+                    scale={[-1, 1]}
+                    onClick={speedDown}
+                    cursor="pointer"
+                />
+                <text
+                    text={speedText.value}
+                    loc={middle(3, 0)}
+                    anc={[0.5, 0.5]}
+                    font={font1}
+                />
+                <DoubleArrow
+                    loc={icm(4, 0)}
+                    onClick={speedUp}
+                    cursor="pointer"
+                />
+                <image
+                    image={bookIcon}
+                    loc={icb(0, 1)}
+                    noanti
+                    onClick={book}
+                    cursor="pointer"
+                />
+                <image
+                    image={saveIcon}
+                    loc={icb(1, 1)}
+                    noanti
+                    onClick={save}
+                    cursor="pointer"
+                />
+                <ViewMapIcon loc={icm(2, 1)} onClick={view} cursor="pointer" />
+                <StepForward
+                    loc={middle(3, 1, ICON_SIZE_MIDDLE)}
+                    anc={[0.5, 0.5]}
+                    scale={[-1, 1]}
+                    onClick={rewind}
+                    cursor="pointer"
+                />
+                <StepForward loc={icm(4, 1)} onClick={step} cursor="pointer" />
+                <text
+                    text={progressText1.value}
+                    loc={[PROGRESS_PAD, PROGRESS_TEXT_Y]}
+                    anc={[0, 1]}
+                    font={font2}
+                />
+                <text
+                    text={progressText2.value}
+                    loc={[STATUS_BAR_WIDTH - PROGRESS_PAD, PROGRESS_TEXT_Y]}
+                    anc={[1, 1]}
+                    font={font2}
+                />
+                <Progress
+                    loc={PROGRESS_LOC}
+                    anc={[0, 0.5]}
+                    progress={progress.value}
+                    lineWidth={PROGRESS_HEIGHT}
+                    success="lightgreen"
+                />
+            </container>
+        );
+    };
 }, replayingProps);
 
 export const NumpadToolbar = defineComponent<
@@ -644,91 +910,181 @@ export const NumpadToolbar = defineComponent<
         }
     };
 
-    return () => (
-        <container>
-            <container loc={[0, 0, 180, 81]}>
-                {nums
-                    .map((v, i) => {
-                        const col = i % 5;
-                        const row = Math.floor(i / 5);
-                        return [
-                            <g-rectr
-                                loc={ics(col, row)}
-                                circle={[4]}
-                                stroke
-                                onClick={() => clickNum(v)}
-                                cursor="pointer"
-                            />,
-                            <text
-                                text={v.toString()}
-                                loc={middle(col, row)}
-                                anc={[0.5, 0.5]}
-                                font={NUMPAD_FONT}
-                                noevent
-                            />
-                        ];
-                    })
-                    .flat()}
+    return () => {
+        if (props.portrait) {
+            return (
+                <container>
+                    {nums
+                        .map((v, i) => {
+                            const x = 8 + i * P_NUM_CELL_W + 3;
+                            const y = 12;
+                            return [
+                                <g-rectr
+                                    loc={[x, y, P_NUM_BTN_W, P_NUM_BTN_H]}
+                                    circle={[6]}
+                                    stroke
+                                    onClick={() => clickNum(v)}
+                                    cursor="pointer"
+                                />,
+                                <text
+                                    text={v.toString()}
+                                    loc={[
+                                        x + P_NUM_BTN_W / 2,
+                                        y + P_NUM_BTN_H / 2
+                                    ]}
+                                    anc={[0.5, 0.5]}
+                                    font={NUMPAD_FONT}
+                                    noevent
+                                />
+                            ];
+                        })
+                        .flat()}
+                    <NumpadIcon
+                        loc={[16, 75, P_ICON_MID, P_ICON_MID]}
+                        strokeStyle="gold"
+                        onClick={numpad}
+                        cursor="pointer"
+                    />
+                    <g-rectr
+                        loc={[72, 70, 96, 44]}
+                        circle={[6]}
+                        stroke
+                        fill
+                        fillStyle={ctrlColor.value}
+                        onClick={clickCtrl}
+                        cursor="pointer"
+                    />
+                    <text
+                        text="Ctrl"
+                        loc={[120, 92]}
+                        anc={[0.5, 0.5]}
+                        fillStyle={ctrlTextColor.value}
+                        font={NUMPAD_FONT}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[184, 70, 96, 44]}
+                        circle={[6]}
+                        stroke
+                        fill
+                        fillStyle={shiftColor.value}
+                        onClick={clickShift}
+                        cursor="pointer"
+                    />
+                    <text
+                        text="Shift"
+                        loc={[232, 92]}
+                        anc={[0.5, 0.5]}
+                        fillStyle={shiftTextColor.value}
+                        font={NUMPAD_FONT}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[296, 70, 96, 44]}
+                        circle={[6]}
+                        stroke
+                        fill
+                        fillStyle={altColor.value}
+                        onClick={clickAlt}
+                        cursor="pointer"
+                    />
+                    <text
+                        text="Alt"
+                        loc={[344, 92]}
+                        anc={[0.5, 0.5]}
+                        fillStyle={altTextColor.value}
+                        font={NUMPAD_FONT}
+                        noevent
+                    />
+                </container>
+            );
+        }
+        return (
+            <container>
+                <container loc={[0, 0, 180, 81]}>
+                    {nums
+                        .map((v, i) => {
+                            const col = i % 5;
+                            const row = Math.floor(i / 5);
+                            return [
+                                <g-rectr
+                                    loc={ics(col, row)}
+                                    circle={[4]}
+                                    stroke
+                                    onClick={() => clickNum(v)}
+                                    cursor="pointer"
+                                />,
+                                <text
+                                    text={v.toString()}
+                                    loc={middle(col, row)}
+                                    anc={[0.5, 0.5]}
+                                    font={NUMPAD_FONT}
+                                    noevent
+                                />
+                            ];
+                        })
+                        .flat()}
+                </container>
+                <g-rectr
+                    loc={CTRL_LOC}
+                    circle={[4]}
+                    stroke
+                    fill
+                    fillStyle={ctrlColor.value}
+                    onClick={clickCtrl}
+                    cursor="pointer"
+                ></g-rectr>
+                <text
+                    text="Ctrl"
+                    loc={CTRL_TEXT_LOC}
+                    anc={[0.5, 0.5]}
+                    fillStyle={ctrlTextColor.value}
+                    font={NUMPAD_FONT}
+                    noevent
+                />
+                <g-rectr
+                    loc={SHIFT_LOC}
+                    circle={[4]}
+                    stroke
+                    fill
+                    fillStyle={shiftColor.value}
+                    onClick={clickShift}
+                    cursor="pointer"
+                ></g-rectr>
+                <text
+                    text="Shift"
+                    loc={SHIFT_TEXT_LOC}
+                    anc={[0.5, 0.5]}
+                    fillStyle={shiftTextColor.value}
+                    font={NUMPAD_FONT}
+                    noevent
+                />
+                <g-rectr
+                    loc={ALT_LOC}
+                    circle={[4]}
+                    stroke
+                    fill
+                    fillStyle={altColor.value}
+                    onClick={clickAlt}
+                    cursor="pointer"
+                ></g-rectr>
+                <text
+                    text="Alt"
+                    loc={ALT_TEXT_LOC}
+                    anc={[0.5, 0.5]}
+                    fillStyle={altTextColor.value}
+                    font={NUMPAD_FONT}
+                    noevent
+                />
+                <NumpadIcon
+                    loc={icm(0, 2)}
+                    strokeStyle="gold"
+                    onClick={numpad}
+                    cursor="pointer"
+                />
             </container>
-            <g-rectr
-                loc={CTRL_LOC}
-                circle={[4]}
-                stroke
-                fill
-                fillStyle={ctrlColor.value}
-                onClick={clickCtrl}
-                cursor="pointer"
-            ></g-rectr>
-            <text
-                text="Ctrl"
-                loc={CTRL_TEXT_LOC}
-                anc={[0.5, 0.5]}
-                fillStyle={ctrlTextColor.value}
-                font={NUMPAD_FONT}
-                noevent
-            />
-            <g-rectr
-                loc={SHIFT_LOC}
-                circle={[4]}
-                stroke
-                fill
-                fillStyle={shiftColor.value}
-                onClick={clickShift}
-                cursor="pointer"
-            ></g-rectr>
-            <text
-                text="Shift"
-                loc={SHIFT_TEXT_LOC}
-                anc={[0.5, 0.5]}
-                fillStyle={shiftTextColor.value}
-                font={NUMPAD_FONT}
-                noevent
-            />
-            <g-rectr
-                loc={ALT_LOC}
-                circle={[4]}
-                stroke
-                fill
-                fillStyle={altColor.value}
-                onClick={clickAlt}
-                cursor="pointer"
-            ></g-rectr>
-            <text
-                text="Alt"
-                loc={ALT_TEXT_LOC}
-                anc={[0.5, 0.5]}
-                fillStyle={altTextColor.value}
-                font={NUMPAD_FONT}
-                noevent
-            />
-            <NumpadIcon
-                loc={icm(0, 2)}
-                strokeStyle="gold"
-                onClick={numpad}
-                cursor="pointer"
-            />
-        </container>
-    );
+        );
+    };
 }, toolbarProps);
 
 export const MixedToolbar = defineComponent<ReplayingProps>(props => {
@@ -740,14 +1096,23 @@ export const MixedToolbar = defineComponent<ReplayingProps>(props => {
 
     return () =>
         inNumpad.value ? (
-            <NumpadToolbar onNumpad={onNumpad} state={props.state} />
+            <NumpadToolbar
+                onNumpad={onNumpad}
+                state={props.state}
+                portrait={props.portrait}
+            />
         ) : props.sandbox ? (
             <ReplayingToolbar
                 sandbox={props.sandbox}
                 state={props.state}
                 replaySystem={props.replaySystem}
+                portrait={props.portrait}
             />
         ) : (
-            <PlayingToolbar onNumpad={onNumpad} state={props.state} />
+            <PlayingToolbar
+                onNumpad={onNumpad}
+                state={props.state}
+                portrait={props.portrait}
+            />
         );
 }, replayingProps);

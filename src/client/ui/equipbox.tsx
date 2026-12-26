@@ -12,7 +12,7 @@ import {
 } from '@user/client-base';
 import { EquipStatus, IEquipmentState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { viewport } from '@/client';
 import { equipWithEvents, unequipWithEvents } from '@/data/hero';
 import { resolveItemText } from '@/data/misc';
 import { QuickEquipUI } from './quickEquip';
@@ -47,25 +47,23 @@ const equipBoxProps = {
 
 //#region 布局常量
 
-/** 左侧状态区域宽度 */
+/** 左侧状态区域宽度（横屏） */
 const STATUS_WIDTH = 180;
 /** 左侧状态区域标题占用的高度 */
 const STATUS_HEADER = 28;
 /** 左侧状态区域每一行的高度 */
 const STATUS_ROW_HEIGHT = 26;
-/** 右侧区域起始横坐标 */
+/** 右侧区域起始横坐标（横屏） */
 const RIGHT_LEFT = STATUS_WIDTH;
-/** 右侧区域宽度 */
-const RIGHT_WIDTH = MAIN_WIDTH - RIGHT_LEFT;
-/** 装备描述区域顶部纵坐标 */
+/** 装备描述区域顶部纵坐标（横屏） */
 const DESC_TOP = 8;
-/** 装备描述区域高度 */
+/** 装备描述区域高度（横屏） */
 const DESC_HEIGHT = 100;
 /** 描述列表区域的顶部纵坐标，装备名与装备孔占用其上方的 56 像素 */
 const DESC_LIST_TOP = DESC_TOP + 56;
 /** 描述列表区域的高度 */
 const DESC_LIST_HEIGHT = DESC_HEIGHT - 56;
-/** 装备槽区域顶部纵坐标 */
+/** 装备槽区域顶部纵坐标（横屏） */
 const SLOT_TOP = DESC_TOP + DESC_HEIGHT + 4;
 /** 装备槽区域高度（含圆角正方形槽框与框外槽位名） */
 const SLOT_HEIGHT = 96;
@@ -79,14 +77,12 @@ const SLOT_BOX_TOP = 6;
 const SLOT_ICON_SIZE = 38;
 /** 槽位描述在边框外的纵坐标 */
 const SLOT_NAME_Y = SLOT_BOX_TOP + SLOT_BOX_SIZE + 14;
-/** 拥有装备区域顶部纵坐标 */
+/** 拥有装备区域顶部纵坐标（横屏） */
 const OWNED_TOP = SLOT_TOP + SLOT_HEIGHT + 4;
 /** 拥有装备区域标题占用的高度 */
 const OWNED_HEADER = 22;
-/** 拥有装备网格区域的顶部纵坐标 */
+/** 拥有装备网格区域的顶部纵坐标（横屏） */
 const OWNED_LIST_TOP = OWNED_TOP + OWNED_HEADER;
-/** 拥有装备网格区域的高度，底部为退出按钮留出空间 */
-const OWNED_LIST_HEIGHT = MAIN_HEIGHT - OWNED_LIST_TOP - 32;
 /** 拥有装备网格内单个圆角正方形图标格尺寸 */
 const OWNED_CELL_SIZE = 48;
 /** 拥有装备网格格间距 */
@@ -95,44 +91,8 @@ const OWNED_CELL_GAP = 8;
 const OWNED_GRID_PAD = 8;
 /** 拥有装备网格单格步长 */
 const OWNED_CELL_STEP = OWNED_CELL_SIZE + OWNED_CELL_GAP;
-/** 拥有装备网格每行列数 */
-const OWNED_GRID_COLS = Math.max(
-    1,
-    Math.floor(
-        (RIGHT_WIDTH - OWNED_GRID_PAD * 2 + OWNED_CELL_GAP) / OWNED_CELL_STEP
-    )
-);
 /** 拥有装备格内图标尺寸 */
 const OWNED_ICON_SIZE = 34;
-
-/** 状态区滚动区域的外接矩形（底部预留 36px 放置「保存套装」按钮） */
-const STATUS_SCROLL_LOC: ElementLocator = [
-    0,
-    STATUS_HEADER,
-    STATUS_WIDTH,
-    MAIN_HEIGHT - STATUS_HEADER - 36
-];
-/** 描述区滚动区域的外接矩形 */
-const DESC_SCROLL_LOC: ElementLocator = [
-    RIGHT_LEFT,
-    DESC_LIST_TOP,
-    RIGHT_WIDTH,
-    DESC_LIST_HEIGHT
-];
-/** 装备槽区滚动区域的外接矩形 */
-const SLOT_SCROLL_LOC: ElementLocator = [
-    RIGHT_LEFT,
-    SLOT_TOP,
-    RIGHT_WIDTH,
-    SLOT_HEIGHT
-];
-/** 拥有装备区滚动区域的外接矩形 */
-const OWNED_SCROLL_LOC: ElementLocator = [
-    RIGHT_LEFT,
-    OWNED_LIST_TOP,
-    RIGHT_WIDTH,
-    OWNED_LIST_HEIGHT
-];
 /** 拖拽浮层图标的尺寸 */
 const DRAG_ICON_SIZE = 44;
 /** 判定为拖拽所需的最小移动距离（像素） */
@@ -454,11 +414,32 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
         hold.safelyUnload();
     };
 
+    /** 拥有装备网格可用宽度 */
+    const ownedGridWidth = computed(() =>
+        viewport.isPortrait.value
+            ? viewport.width.value
+            : viewport.width.value - RIGHT_LEFT
+    );
+    /** 拥有装备网格每行列数 */
+    const ownedGridCols = computed(() =>
+        Math.max(
+            1,
+            Math.floor(
+                (ownedGridWidth.value - OWNED_GRID_PAD * 2 + OWNED_CELL_GAP) /
+                    OWNED_CELL_STEP
+            )
+        )
+    );
+
     const key = useKey(props.state.hotkey.system)!;
     key.implement('@common/select-left', () => moveSelection(-1))
         .implement('@common/select-right', () => moveSelection(1))
-        .implement('@common/select-up', () => moveSelection(-OWNED_GRID_COLS))
-        .implement('@common/select-down', () => moveSelection(OWNED_GRID_COLS))
+        .implement('@common/select-up', () =>
+            moveSelection(-ownedGridCols.value)
+        )
+        .implement('@common/select-down', () =>
+            moveSelection(ownedGridCols.value)
+        )
         .implement('@common/confirm', confirmSelected)
         .implement('@common/exit', exit)
         .implement('@ui/command', exit)
@@ -496,6 +477,143 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
 
     //#region 渲染
 
+    const renderSlotsScroll = (scrollLoc: ElementLocator) => (
+        <Scroll hor noscroll loc={scrollLoc}>
+            {hero.equip.slots.map((name, i) => {
+                const slotEquip = equippedList.value[i];
+                const isSelected =
+                    !!slotEquip && slotEquip.uid === selected.value;
+                const isHoverDrop = dragging.value && hoverSlot.value === i;
+                const cellX = i * SLOT_CELL_WIDTH;
+                const boxX = cellX + (SLOT_CELL_WIDTH - SLOT_BOX_SIZE) / 2;
+                const iconOffset = (SLOT_BOX_SIZE - SLOT_ICON_SIZE) / 2;
+                const slotBoxLoc: ElementLocator = [
+                    boxX,
+                    SLOT_BOX_TOP,
+                    SLOT_BOX_SIZE,
+                    SLOT_BOX_SIZE
+                ];
+                const slotIconLoc: ElementLocator = [
+                    boxX + iconOffset,
+                    SLOT_BOX_TOP + iconOffset,
+                    SLOT_ICON_SIZE,
+                    SLOT_ICON_SIZE
+                ];
+                const slotNameLoc: ElementLocator = [
+                    cellX + SLOT_CELL_WIDTH / 2,
+                    SLOT_NAME_Y
+                ];
+                let boxFill = 'rgba(255, 255, 255, 0.08)';
+                if (isHoverDrop) {
+                    boxFill = 'rgba(255, 204, 0, 0.24)';
+                } else if (isSelected) {
+                    boxFill = 'rgba(255, 204, 0, 0.14)';
+                }
+                const highlighted = isSelected || isHoverDrop;
+                return [
+                    <g-rectr
+                        loc={slotBoxLoc}
+                        circle={[8]}
+                        fill
+                        stroke
+                        fillStyle={boxFill}
+                        strokeStyle={highlighted ? 'gold' : '#666666'}
+                        lineWidth={highlighted ? 2 : 1}
+                        cursor="pointer"
+                        onEnter={getSlotEnter(i)}
+                        onLeave={getSlotLeave(i)}
+                    />,
+                    <Icon
+                        icon={slotEquip ? slotEquip.item.num : 0}
+                        materials={props.state.materials}
+                        loc={slotIconLoc}
+                        cursor="pointer"
+                        onEnter={getSlotEnter(i)}
+                        onLeave={getSlotLeave(i)}
+                        onDown={getSlotDown(slotEquip, i)}
+                    />,
+                    <text
+                        text={name}
+                        loc={slotNameLoc}
+                        anc={[0.5, 0.5]}
+                        font={labelFont}
+                        fillStyle="#cccccc"
+                        noevent
+                    />
+                ];
+            })}
+        </Scroll>
+    );
+
+    const renderOwnedScroll = (
+        scrollLoc: ElementLocator,
+        equippedSet: Set<number>
+    ) => {
+        const cols = ownedGridCols.value;
+        return (
+            <Scroll noscroll loc={scrollLoc}>
+                {owned.value.map((item, i) => {
+                    const isSelected = item.uid === selected.value;
+                    const isEquipped = equippedSet.has(item.uid);
+                    const col = i % cols;
+                    const row = Math.floor(i / cols);
+                    const cellX = OWNED_GRID_PAD + col * OWNED_CELL_STEP;
+                    const cellY = 4 + row * OWNED_CELL_STEP;
+                    const iconPad = (OWNED_CELL_SIZE - OWNED_ICON_SIZE) / 2;
+                    const ownedCellLoc: ElementLocator = [
+                        cellX,
+                        cellY,
+                        OWNED_CELL_SIZE,
+                        OWNED_CELL_SIZE
+                    ];
+                    const ownedIconLoc: ElementLocator = [
+                        cellX + iconPad,
+                        cellY + iconPad,
+                        OWNED_ICON_SIZE,
+                        OWNED_ICON_SIZE
+                    ];
+                    let cellFill = 'rgba(255, 255, 255, 0.06)';
+                    let cellStroke = '#555555';
+                    if (isSelected) {
+                        cellFill = 'rgba(255, 204, 0, 0.25)';
+                        cellStroke = 'gold';
+                    } else if (isEquipped) {
+                        cellFill = 'rgba(102, 255, 136, 0.12)';
+                        cellStroke = '#66cc88';
+                    }
+                    return [
+                        <g-rectr
+                            loc={ownedCellLoc}
+                            circle={[6]}
+                            fill
+                            stroke
+                            fillStyle={cellFill}
+                            strokeStyle={cellStroke}
+                            lineWidth={isSelected ? 2 : 1}
+                            cursor="pointer"
+                            onDown={getOwnedDown(item.uid)}
+                        />,
+                        <Icon
+                            icon={item.item.num}
+                            materials={props.state.materials}
+                            loc={ownedIconLoc}
+                            noevent
+                        />,
+                        // Scroll 会覆盖直接子元素的 hidden，未装备时以空文本隐藏 E 标记
+                        <text
+                            text={isEquipped ? 'E' : ''}
+                            loc={[cellX + OWNED_CELL_SIZE - 4, cellY + 2]}
+                            anc={[1, 0]}
+                            font={badgeFont}
+                            fillStyle="#66ff88"
+                            noevent
+                        />
+                    ];
+                })}
+            </Scroll>
+        );
+    };
+
     return () => {
         void version.value;
         const equip = selectedEquip.value;
@@ -519,13 +637,233 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
             DRAG_ICON_SIZE
         ];
         const equippedSet = equippedUidSet.value;
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+
+        if (viewport.isPortrait.value) {
+            const halfW = w / 2;
+            const statusTop = 34;
+            const statusHeight = 46;
+            const slotTop = 86;
+            const descTop = slotTop + SLOT_HEIGHT + 4;
+            const ownedTop = descTop + 88;
+            const ownedListTop = ownedTop + OWNED_HEADER;
+            const ownedListH = Math.max(80, h - ownedListTop - 34);
+
+            return (
+                <container
+                    loc={viewport.fullLoc.value}
+                    onMove={onMove}
+                    onUp={endPress}
+                >
+                    <text
+                        text="装备栏"
+                        loc={[12, 16]}
+                        anc={[0, 0.5]}
+                        font={titleFont}
+                        fillStyle="gold"
+                    />
+                    <text
+                        text="道具栏 ->"
+                        loc={[w - 12, 16]}
+                        anc={[1, 0.5]}
+                        font={titleFont}
+                        cursor="pointer"
+                        fillStyle="gold"
+                        onClick={toTool}
+                    />
+                    <g-line
+                        line={[8, 30, w - 8, 30]}
+                        strokeStyle="rgba(255, 255, 255, 0.2)"
+                        lineWidth={1}
+                    />
+                    {/* 竖屏紧凑两列状态与属性差值条 */}
+                    <Scroll noscroll loc={[0, statusTop, w, statusHeight]}>
+                        {attributes.map((attr, i) => {
+                            const value = hero.attribute.getFinalAttribute(
+                                attr.id
+                            );
+                            let delta = 0;
+                            if (d) {
+                                const raw = d[attr.id];
+                                if (typeof raw === 'number') delta = raw;
+                            }
+                            const col = i % 2;
+                            const row = Math.floor(i / 2);
+                            const x0 = col * halfW;
+                            const cy = row * 22 + 11;
+                            const valueX =
+                                delta === 0 ? x0 + halfW - 12 : x0 + halfW - 60;
+                            let deltaText = '';
+                            if (delta > 0) deltaText = `(+${delta})`;
+                            else if (delta < 0) deltaText = `(${delta})`;
+                            return [
+                                <text
+                                    text={attr.name}
+                                    loc={[x0 + 12, cy]}
+                                    anc={[0, 0.5]}
+                                    font={labelFont}
+                                    fillStyle="#dddddd"
+                                />,
+                                <text
+                                    text={String(value)}
+                                    loc={[valueX, cy]}
+                                    anc={[1, 0.5]}
+                                    font={labelFont}
+                                    fillStyle="#ffffff"
+                                />,
+                                <text
+                                    text={deltaText}
+                                    loc={[x0 + halfW - 12, cy]}
+                                    anc={[1, 0.5]}
+                                    font={labelFont}
+                                    fillStyle={
+                                        delta > 0 ? '#57ff78' : '#ff5a5a'
+                                    }
+                                />
+                            ];
+                        })}
+                    </Scroll>
+                    <g-line
+                        line={[8, 82, w - 8, 82]}
+                        strokeStyle="rgba(255, 255, 255, 0.2)"
+                        lineWidth={1}
+                    />
+                    {renderSlotsScroll([0, slotTop, w, SLOT_HEIGHT])}
+                    <g-line
+                        line={[8, descTop - 2, w - 8, descTop - 2]}
+                        strokeStyle="rgba(255, 255, 255, 0.2)"
+                        lineWidth={1}
+                    />
+                    <text
+                        text="未选择装备"
+                        loc={[12, descTop + 4]}
+                        anc={[0, 0]}
+                        font={labelFont}
+                        fillStyle="#888888"
+                        hidden={!!equip}
+                    />
+                    <text
+                        text={equipTitle}
+                        loc={[12, descTop + 4]}
+                        anc={[0, 0]}
+                        font={titleFont}
+                        fillStyle="gold"
+                        hidden={!equip}
+                    />
+                    <text
+                        text={equip ? `装备孔：${slotText}` : ''}
+                        loc={[12, descTop + 24]}
+                        anc={[0, 0]}
+                        font={labelFont}
+                        fillStyle="#bbbbbb"
+                        hidden={!equip}
+                    />
+                    <text
+                        text={
+                            isSelectedEquipped
+                                ? '「 卸下装备 」'
+                                : '「 穿戴装备 」'
+                        }
+                        loc={[w - 12, descTop + 16]}
+                        anc={[1, 0.5]}
+                        font={titleFont}
+                        fillStyle={isSelectedEquipped ? '#ffaaaa' : '#66ff99'}
+                        cursor="pointer"
+                        hidden={!equip}
+                        onClick={confirmSelected}
+                    />
+                    <Scroll noscroll loc={[4, descTop + 42, w - 8, 42]}>
+                        <TextContent
+                            text={equipDesc}
+                            width={w - 24}
+                            loc={[8, 2, w - 24, 38]}
+                            typer={typer}
+                        />
+                    </Scroll>
+                    <g-line
+                        line={[8, ownedTop - 2, w - 8, ownedTop - 2]}
+                        strokeStyle="rgba(255, 255, 255, 0.2)"
+                        lineWidth={1}
+                    />
+                    <text
+                        text="拥有装备"
+                        loc={[12, ownedTop + 2]}
+                        anc={[0, 0]}
+                        font={titleFont}
+                        fillStyle="gold"
+                    />
+                    {renderOwnedScroll(
+                        [0, ownedListTop, w, ownedListH],
+                        equippedSet
+                    )}
+                    <text
+                        text="保存套装"
+                        loc={[12, h - 10]}
+                        anc={[0, 1]}
+                        font={titleFont}
+                        cursor="pointer"
+                        fillStyle="gold"
+                        onClick={openQuickEquip}
+                    />
+                    <text
+                        text="退出"
+                        loc={[w - 12, h - 10]}
+                        anc={[1, 1]}
+                        font={titleFont}
+                        cursor="pointer"
+                        fillStyle="#ffffff"
+                        onClick={exit}
+                    />
+                    <Icon
+                        icon={dragNum.value > 0 ? dragNum.value : 0}
+                        materials={props.state.materials}
+                        loc={dragLoc}
+                        noevent
+                        zIndex={100}
+                        hidden={!dragging.value}
+                    />
+                </container>
+            );
+        }
+
+        const rightW = w - RIGHT_LEFT;
+        const ownedListH = h - OWNED_LIST_TOP - 32;
+        const statusScrollLoc: ElementLocator = [
+            0,
+            STATUS_HEADER,
+            STATUS_WIDTH,
+            h - STATUS_HEADER - 36
+        ];
+        const descScrollLoc: ElementLocator = [
+            RIGHT_LEFT,
+            DESC_LIST_TOP,
+            rightW,
+            DESC_LIST_HEIGHT
+        ];
+        const slotScrollLoc: ElementLocator = [
+            RIGHT_LEFT,
+            SLOT_TOP,
+            rightW,
+            SLOT_HEIGHT
+        ];
+        const ownedScrollLoc: ElementLocator = [
+            RIGHT_LEFT,
+            OWNED_LIST_TOP,
+            rightW,
+            ownedListH
+        ];
 
         return (
-            <container loc={FULL_LOC} onMove={onMove} onUp={endPress}>
+            <container
+                loc={viewport.fullLoc.value}
+                onMove={onMove}
+                onUp={endPress}
+            >
                 {/* 右上角跳到道具栏 */}
                 <text
                     text="道具栏 →"
-                    loc={[MAIN_WIDTH - 8, 8]}
+                    loc={[w - 8, 8]}
                     anc={[1, 0]}
                     font={titleFont}
                     cursor="pointer"
@@ -540,7 +878,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     font={titleFont}
                     fillStyle="gold"
                 />
-                <Scroll noscroll loc={STATUS_SCROLL_LOC}>
+                <Scroll noscroll loc={statusScrollLoc}>
                     {/* 每行属性名、数值与增减值，直接作为 Scroll 子项 */}
                     {attributes.map((attr, i) => {
                         const value = hero.attribute.getFinalAttribute(attr.id);
@@ -614,84 +952,17 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     fillStyle="#bbbbbb"
                     hidden={!equip}
                 />
-                <Scroll noscroll loc={DESC_SCROLL_LOC}>
+                <Scroll noscroll loc={descScrollLoc}>
                     <TextContent
                         text={equipDesc}
-                        width={RIGHT_WIDTH - 16}
-                        loc={[8, 4, RIGHT_WIDTH - 16, DESC_HEIGHT - 60]}
+                        width={rightW - 16}
+                        loc={[8, 4, rightW - 16, DESC_HEIGHT - 60]}
                         typer={typer}
                     />
                 </Scroll>
 
                 {/* 装备槽区：圆角正方形槽框 + 框外槽位描述 */}
-                <Scroll hor noscroll loc={SLOT_SCROLL_LOC}>
-                    {hero.equip.slots.map((name, i) => {
-                        const slotEquip = equippedList.value[i];
-                        const isSelected =
-                            !!slotEquip && slotEquip.uid === selected.value;
-                        const isHoverDrop =
-                            dragging.value && hoverSlot.value === i;
-                        const cellX = i * SLOT_CELL_WIDTH;
-                        const boxX =
-                            cellX + (SLOT_CELL_WIDTH - SLOT_BOX_SIZE) / 2;
-                        const iconOffset = (SLOT_BOX_SIZE - SLOT_ICON_SIZE) / 2;
-                        const slotBoxLoc: ElementLocator = [
-                            boxX,
-                            SLOT_BOX_TOP,
-                            SLOT_BOX_SIZE,
-                            SLOT_BOX_SIZE
-                        ];
-                        const slotIconLoc: ElementLocator = [
-                            boxX + iconOffset,
-                            SLOT_BOX_TOP + iconOffset,
-                            SLOT_ICON_SIZE,
-                            SLOT_ICON_SIZE
-                        ];
-                        const slotNameLoc: ElementLocator = [
-                            cellX + SLOT_CELL_WIDTH / 2,
-                            SLOT_NAME_Y
-                        ];
-                        let boxFill = 'rgba(255, 255, 255, 0.08)';
-                        if (isHoverDrop) {
-                            boxFill = 'rgba(255, 204, 0, 0.24)';
-                        } else if (isSelected) {
-                            boxFill = 'rgba(255, 204, 0, 0.14)';
-                        }
-                        const highlighted = isSelected || isHoverDrop;
-                        return [
-                            <g-rectr
-                                loc={slotBoxLoc}
-                                circle={[8]}
-                                fill
-                                stroke
-                                fillStyle={boxFill}
-                                strokeStyle={highlighted ? 'gold' : '#666666'}
-                                lineWidth={highlighted ? 2 : 1}
-                                cursor="pointer"
-                                onEnter={getSlotEnter(i)}
-                                onLeave={getSlotLeave(i)}
-                            />,
-                            // 拖动起手仍在图标上，圆角槽框负责悬停与落点判定
-                            <Icon
-                                icon={slotEquip ? slotEquip.item.num : 0}
-                                materials={props.state.materials}
-                                loc={slotIconLoc}
-                                cursor="pointer"
-                                onEnter={getSlotEnter(i)}
-                                onLeave={getSlotLeave(i)}
-                                onDown={getSlotDown(slotEquip, i)}
-                            />,
-                            <text
-                                text={name}
-                                loc={slotNameLoc}
-                                anc={[0.5, 0.5]}
-                                font={labelFont}
-                                fillStyle="#cccccc"
-                                noevent
-                            />
-                        ];
-                    })}
-                </Scroll>
+                {renderSlotsScroll(slotScrollLoc)}
 
                 {/* 拥有装备区：纯图标圆角正方形网格，已装备角标显示 E */}
                 <text
@@ -701,71 +972,12 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     font={titleFont}
                     fillStyle="gold"
                 />
-                <Scroll noscroll loc={OWNED_SCROLL_LOC}>
-                    {owned.value.map((item, i) => {
-                        const isSelected = item.uid === selected.value;
-                        const isEquipped = equippedSet.has(item.uid);
-                        const col = i % OWNED_GRID_COLS;
-                        const row = Math.floor(i / OWNED_GRID_COLS);
-                        const cellX = OWNED_GRID_PAD + col * OWNED_CELL_STEP;
-                        const cellY = 4 + row * OWNED_CELL_STEP;
-                        const iconPad = (OWNED_CELL_SIZE - OWNED_ICON_SIZE) / 2;
-                        const ownedCellLoc: ElementLocator = [
-                            cellX,
-                            cellY,
-                            OWNED_CELL_SIZE,
-                            OWNED_CELL_SIZE
-                        ];
-                        const ownedIconLoc: ElementLocator = [
-                            cellX + iconPad,
-                            cellY + iconPad,
-                            OWNED_ICON_SIZE,
-                            OWNED_ICON_SIZE
-                        ];
-                        let cellFill = 'rgba(255, 255, 255, 0.06)';
-                        let cellStroke = '#555555';
-                        if (isSelected) {
-                            cellFill = 'rgba(255, 204, 0, 0.25)';
-                            cellStroke = 'gold';
-                        } else if (isEquipped) {
-                            cellFill = 'rgba(102, 255, 136, 0.12)';
-                            cellStroke = '#66cc88';
-                        }
-                        return [
-                            <g-rectr
-                                loc={ownedCellLoc}
-                                circle={[6]}
-                                fill
-                                stroke
-                                fillStyle={cellFill}
-                                strokeStyle={cellStroke}
-                                lineWidth={isSelected ? 2 : 1}
-                                cursor="pointer"
-                                onDown={getOwnedDown(item.uid)}
-                            />,
-                            <Icon
-                                icon={item.item.num}
-                                materials={props.state.materials}
-                                loc={ownedIconLoc}
-                                noevent
-                            />,
-                            // Scroll 会覆盖直接子元素的 hidden，未装备时以空文本隐藏 E 标记
-                            <text
-                                text={isEquipped ? 'E' : ''}
-                                loc={[cellX + OWNED_CELL_SIZE - 4, cellY + 2]}
-                                anc={[1, 0]}
-                                font={badgeFont}
-                                fillStyle="#66ff88"
-                                noevent
-                            />
-                        ];
-                    })}
-                </Scroll>
+                {renderOwnedScroll(ownedScrollLoc, equippedSet)}
 
                 {/* 左下角保存套装按钮 */}
                 <text
                     text="保存套装"
-                    loc={[12, MAIN_HEIGHT - 10]}
+                    loc={[12, h - 10]}
                     anc={[0, 1]}
                     font={titleFont}
                     cursor="pointer"
@@ -776,7 +988,7 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                 {/* 右下角退出按钮 */}
                 <text
                     text="退出"
-                    loc={[MAIN_WIDTH - 12, MAIN_HEIGHT - 10]}
+                    loc={[w - 12, h - 10]}
                     anc={[1, 1]}
                     font={titleFont}
                     cursor="pointer"

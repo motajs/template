@@ -47,29 +47,23 @@ import {
 import { IReplaySystemSave, SaveCompression } from '@user/data-common';
 import { openReplayVerify } from './replayVerify';
 import {
-    CENTER_LOC,
-    FULL_LOC,
-    HALF_HEIGHT,
-    HALF_WIDTH,
-    MAIN_HEIGHT,
-    MAIN_WIDTH,
-    POP_BOX_WIDTH
+    getViewportCenterLoc,
+    getViewportFullLoc,
+    getViewportKeyboardLayout,
+    getViewportModalLoc,
+    POP_BOX_WIDTH,
+    viewport
 } from '@/client';
 
 /** 菜单选择项的垂直间隔 */
 const MENU_INTERVAL = 8;
-/** 主菜单选择框的最大高度 */
-const MAIN_MENU_MAX_HEIGHT = MAIN_HEIGHT - 64;
 /** 菜单选择框的默认锚点 */
 const MENU_ANC: ElementAnchor = [0.5, 0.5];
-/** 确认框的位置与尺寸 */
-const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 /** 确认框的锚点 */
 const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
-/** 虚拟键盘面板的位置与尺寸（按主键盘区 2.36:1 比例预留标题栏与充裕按键面积） */
-const VIRTUAL_KEY_LOC: ElementLocator = [8, HALF_HEIGHT, MAIN_WIDTH - 16, 290];
-/** 虚拟键盘面板的锚点 */
-const VIRTUAL_KEY_ANC: ElementAnchor = [0, 0.5];
+
+const getConfirmLoc = (): ElementLocator =>
+    getViewportModalLoc(POP_BOX_WIDTH, 0);
 
 /** 记录当前正在弹出退出录像确认框的状态，避免重复堆叠弹窗 */
 const confirmingStopReplayStates = new WeakSet<IClientBase>();
@@ -93,7 +87,7 @@ export async function confirmStopReplay(
     const confirmed = await getConfirm(
         state.mainUIController,
         message,
-        CONFIRM_LOC,
+        getConfirmLoc(),
         CONFIRM_ANC
     ).finally(() => {
         confirmingStopReplayStates.delete(state);
@@ -173,11 +167,12 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                 const hotkeySystem = props.state.hotkey.system;
                 controller.closeAll();
                 await nextTick();
+                const kb = getViewportKeyboardLayout();
                 const result = await getVirtualKeyOnce(
                     controller,
-                    VIRTUAL_KEY_LOC,
-                    VIRTUAL_KEY_ANC,
-                    { backdropLoc: FULL_LOC }
+                    kb.loc,
+                    kb.anc,
+                    { backdropLoc: getViewportFullLoc() }
                 );
                 if (!result) break;
                 // 等虚拟键盘卸载释放按键作用域后再触发，确保按键落入主场景作用域
@@ -186,7 +181,7 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                 break;
             }
             case MainChoice.ViewMap: {
-                openViewMap(props.controller, FULL_LOC);
+                openViewMap(props.controller, getViewportFullLoc());
                 break;
             }
             case MainChoice.Replay: {
@@ -218,7 +213,7 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '确认要返回标题吗？',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {
@@ -239,7 +234,7 @@ export const MainSettings = defineComponent<MainSettingsProps>(props => {
             anc={props.anc ?? MENU_ANC}
             choices={choices}
             onChoose={choose}
-            maxHeight={MAIN_MENU_MAX_HEIGHT}
+            maxHeight={viewport.height.value - 64}
             interval={MENU_INTERVAL}
             freshScope={false}
         />
@@ -287,7 +282,10 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
                 break;
             }
             case ReplayChoice.StartFromSave: {
-                const index = await selectExistSave(props.controller, FULL_LOC);
+                const index = await selectExistSave(
+                    props.controller,
+                    getViewportFullLoc()
+                );
                 if (index === -2) break;
                 props.controller.closeAll();
                 await nextTick();
@@ -297,7 +295,7 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
             case ReplayChoice.ResumeReplay: {
                 const index1 = await selectExistSave(
                     props.controller,
-                    FULL_LOC
+                    getViewportFullLoc()
                 );
                 if (index1 === -2) break;
                 const save1 = await props.state.save.load(index1);
@@ -312,13 +310,13 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '[步骤2]请选择第二个存档。\n[c=yellow]该存档必须是前一个存档的后续。[/c]\n将尝试播放到此存档。',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (!confirm) break;
                 const index2 = await selectExistSave(
                     props.controller,
-                    FULL_LOC
+                    getViewportFullLoc()
                 );
                 if (index2 === -2) break;
                 const save2 = await props.state.save.load(index2);
@@ -332,7 +330,10 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
                 break;
             }
             case ReplayChoice.ReplayRest: {
-                const index = await selectExistSave(props.controller, FULL_LOC);
+                const index = await selectExistSave(
+                    props.controller,
+                    getViewportFullLoc()
+                );
                 if (index === -2) break;
                 props.controller.closeAll();
                 await nextTick();
@@ -434,7 +435,7 @@ export const GameInfo = defineComponent<MainSettingsProps>(props => {
                 await getConfirm(
                     props.controller,
                     infoLines.join('\n'),
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 break;
@@ -446,7 +447,7 @@ export const GameInfo = defineComponent<MainSettingsProps>(props => {
                     const confirm = await getConfirm(
                         props.controller,
                         '即将离开本游戏，跳转至工程页面，确认跳转？',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                     if (confirm) {
@@ -464,7 +465,7 @@ export const GameInfo = defineComponent<MainSettingsProps>(props => {
                     const confirm = await getConfirm(
                         props.controller,
                         '即将离开本游戏，跳转至评论页面，确认跳转？',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                     if (confirm) {
@@ -545,13 +546,14 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                 const code = await getInput(
                     props.controller,
                     '请输入存档编号+密码',
-                    CENTER_LOC,
-                    POP_BOX_WIDTH
+                    getViewportCenterLoc(),
+                    POP_BOX_WIDTH,
+                    { anc: CONFIRM_ANC }
                 );
                 if (!code) break;
                 const result = await waitbox(
                     props.controller,
-                    CENTER_LOC,
+                    getViewportCenterLoc(),
                     POP_BOX_WIDTH,
                     syncLoadFromServer(props.state, code),
                     { text: '正在同步，请稍后...' }
@@ -563,21 +565,21 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         '同步成功！\n所有本地存档均已更新。',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 } else if (result.status === SyncLoadStatus.InvalidFormat) {
                     await getConfirm(
                         props.controller,
                         '不合法的存档编号+密码！请检查格式！',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 } else if (result.status === SyncLoadStatus.ParseError) {
                     await getConfirm(
                         props.controller,
                         '出错啦！\n存档解析失败。',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 } else {
@@ -587,7 +589,7 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         text,
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 }
@@ -608,7 +610,7 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         '全部存档已导入完成',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 }
@@ -618,13 +620,13 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '你确定要清除【当前游戏】的所有本地存档？此行为不可逆！！！',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {
                     await waitbox(
                         props.controller,
-                        CENTER_LOC,
+                        getViewportCenterLoc(),
                         POP_BOX_WIDTH,
                         props.state.save.clearSaves(),
                         { text: '正在清空，请稍后...' }
@@ -632,7 +634,7 @@ export const SyncSave = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         '当前塔的存档已被清空',
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 }
@@ -684,13 +686,13 @@ export const SyncSaveSelect = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '你确定要同步全部存档么？这可能在存档较多的时候比较慢。',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {
                     const result = await waitbox(
                         props.controller,
-                        CENTER_LOC,
+                        getViewportCenterLoc(),
                         POP_BOX_WIDTH,
                         syncUploadAllSaves(props.state),
                         { text: '正在同步，请稍后...' }
@@ -698,7 +700,7 @@ export const SyncSaveSelect = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         formatUploadMessage(result.status, result.msg),
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 }
@@ -709,13 +711,13 @@ export const SyncSaveSelect = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '确定要同步当前存档吗？',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {
                     const result = await waitbox(
                         props.controller,
-                        CENTER_LOC,
+                        getViewportCenterLoc(),
                         POP_BOX_WIDTH,
                         syncUploadCurrentSave(props.state),
                         { text: '正在同步，请稍后...' }
@@ -723,7 +725,7 @@ export const SyncSaveSelect = defineComponent<MainSettingsProps>(props => {
                     await getConfirm(
                         props.controller,
                         formatUploadMessage(result.status, result.msg),
-                        CONFIRM_LOC,
+                        getConfirmLoc(),
                         CONFIRM_ANC
                     );
                 }
@@ -764,13 +766,13 @@ export const DownloadSaveSelect = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '确认要下载所有存档吗？',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {
                     await waitbox(
                         props.controller,
-                        CENTER_LOC,
+                        getViewportCenterLoc(),
                         POP_BOX_WIDTH,
                         downloadAllSaves(props.state),
                         { text: '请等待处理完毕' }
@@ -782,7 +784,7 @@ export const DownloadSaveSelect = defineComponent<MainSettingsProps>(props => {
                 const confirm = await getConfirm(
                     props.controller,
                     '确认要下载当前存档吗？',
-                    CONFIRM_LOC,
+                    getConfirmLoc(),
                     CONFIRM_ANC
                 );
                 if (confirm) {

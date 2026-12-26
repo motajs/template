@@ -31,8 +31,10 @@ import {
 import { clamp, mean } from 'lodash-es';
 import { calculateStatisticsOne, StatisticsDataOneFloor } from './statistics';
 import {
+    BOTTOM_TOOLBAR_HEIGHT,
     ENABLE_RIGHT_STATUS_BAR,
-    FULL_LOC,
+    getViewportFullLoc,
+    HALF_MAP_HEIGHT,
     HALF_MAP_WIDTH,
     HALF_STATUS_WIDTH,
     MAIN_HEIGHT,
@@ -40,7 +42,9 @@ import {
     MAP_WIDTH,
     RIGHT_STATUS_POS,
     STATUS_BAR_HEIGHT,
-    STATUS_BAR_WIDTH
+    STATUS_BAR_WIDTH,
+    TOP_STATUS_BAR_HEIGHT,
+    viewport
 } from '@/client';
 import {
     formatNumber,
@@ -101,6 +105,12 @@ const RIGHT_LOC_3: ElementLocator = [
 ];
 /** 右侧提示字体 */
 const rightFont = new Font(Font.defaultFamily, 15);
+/** 竖屏顶部标题字体 */
+const portraitTitleFont = new Font(Font.defaultFamily, 15, void 0, 700);
+/** 竖屏操作按钮字体 */
+const portraitActionFont = new Font(Font.defaultFamily, 14);
+/** 竖屏楼层统计摘要字体 */
+const portraitStatsFont = new Font(Font.defaultFamily, 11);
 
 export interface ViewMapProps extends IGameUIPropsBase, BaseProps {
     loc: ElementLocator;
@@ -535,261 +545,536 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     //#region 组件树
 
-    return () => (
-        <container loc={props.loc} nocache>
-            <g-rect fillStyle="black" fill loc={FULL_LOC} />
-            <g-rect stroke zIndex={100} loc={FULL_LOC} noevent />
-            <g-line
-                line={[STATUS_BAR_WIDTH, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
-                lineWidth={1}
-            />
-            <g-line
-                line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAIN_HEIGHT]}
-                lineWidth={1}
-            />
-            <container
-                loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
-                nocache
-            >
-                <text
-                    text={currentFloorTitle.value}
-                    loc={[HALF_STATUS_WIDTH, 24]}
-                    anc={[0.5, 0.5]}
-                />
-                <g-line
-                    line={[48, 40, STATUS_BAR_WIDTH - 48, 40]}
-                    lineWidth={1}
-                />
-                <text
-                    text="「 上移十层 」"
-                    loc={[HALF_STATUS_WIDTH, 70]}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={() => changeFloor(10)}
-                />
-                <text
-                    text="「 上移一层 」"
-                    loc={[HALF_STATUS_WIDTH, 110]}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={() => changeFloor(1)}
-                />
-                <ListSelector
-                    loc={LEFT_LIST_LOC}
-                    list={viewableFloor.value}
-                    v-model:now={now.value}
-                    alignRight
-                    reverse
-                />
-                <text
-                    text="「 下移一层 」"
-                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 110]}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={() => changeFloor(-1)}
-                />
-                <text
-                    text="「 下移十层 」"
-                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 70]}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={() => changeFloor(-10)}
-                />
-                <g-line
-                    line={[
-                        48,
-                        STATUS_BAR_HEIGHT - 40,
-                        STATUS_BAR_WIDTH - 48,
-                        STATUS_BAR_HEIGHT - 40
-                    ]}
-                    lineWidth={1}
-                />
-                <text
-                    text="退出"
-                    loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 24]}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={close}
-                />
-            </container>
-            <map-render
-                renderer={renderer}
-                loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
-                onDown={downMap}
-                onMove={moveMap}
-                onUp={upMap}
-                onLeave={leaveMap}
-                onWheel={wheelMap}
-                onClick={clickMap}
-            >
-                <MapText
-                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                    manager={previewTextManager.value}
+    const renderPortrait = () => {
+        const fullLoc = viewport.fullLoc.value;
+        const stat = statistics.value;
+        return (
+            <container loc={fullLoc} nocache>
+                <g-rect fillStyle="black" fill loc={fullLoc} />
+                <g-rect stroke zIndex={100} loc={fullLoc} noevent />
+                <container
+                    loc={[0, 0, MAP_WIDTH, TOP_STATUS_BAR_HEIGHT]}
+                    nocache
+                >
+                    <text
+                        text={currentFloorTitle.value}
+                        font={portraitTitleFont}
+                        loc={[12, 24]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={showDamage.value ? '隐藏显伤' : '显示显伤'}
+                        font={portraitActionFont}
+                        fillStyle="#aaddff"
+                        loc={[296, 24]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={toggleShowDamage}
+                    />
+                    <text
+                        text="重置视角"
+                        font={portraitActionFont}
+                        fillStyle="#ffdd88"
+                        loc={[404, 24]}
+                        anc={[1, 0.5]}
+                        cursor="pointer"
+                        onClick={resetCamera}
+                    />
+                    <g-line
+                        line={[8, 48, MAP_WIDTH - 8, 48]}
+                        strokeStyle="rgba(255, 255, 255, 0.22)"
+                        lineWidth={1}
+                    />
+                    <text
+                        text="<<10"
+                        font={portraitActionFont}
+                        loc={[34, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(-10)}
+                    />
+                    <text
+                        text="<1"
+                        font={portraitActionFont}
+                        loc={[94, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(-1)}
+                    />
+                    <text
+                        text="1>"
+                        font={portraitActionFont}
+                        loc={[154, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(1)}
+                    />
+                    <text
+                        text="10>>"
+                        font={portraitActionFont}
+                        loc={[214, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(10)}
+                    />
+                    <g-line
+                        line={[252, 60, 252, 88]}
+                        strokeStyle="rgba(255, 255, 255, 0.22)"
+                        lineWidth={1}
+                    />
+                    <text
+                        text="- 缩小"
+                        font={portraitActionFont}
+                        loc={[298, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() =>
+                            scaleCamera(0.85, HALF_MAP_WIDTH, HALF_MAP_HEIGHT)
+                        }
+                    />
+                    <text
+                        text="+ 放大"
+                        font={portraitActionFont}
+                        loc={[372, 74]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() =>
+                            scaleCamera(1.18, HALF_MAP_WIDTH, HALF_MAP_HEIGHT)
+                        }
+                    />
+                    <g-line
+                        line={[8, 100, MAP_WIDTH - 8, 100]}
+                        strokeStyle="rgba(255, 255, 255, 0.18)"
+                        lineWidth={1}
+                    />
+                    <text
+                        text={`怪物：${stat?.enemyCount ?? 0}`}
+                        font={portraitStatsFont}
+                        fillStyle="#dddddd"
+                        loc={[16, 122]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <text
+                        text={`血瓶：${stat?.potionCount ?? 0} (+${format(stat?.potionValue)})`}
+                        font={portraitStatsFont}
+                        fillStyle="#dddddd"
+                        loc={[140, 122]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <text
+                        text={`宝石：${stat?.gemCount ?? 0}`}
+                        font={portraitStatsFont}
+                        fillStyle="#dddddd"
+                        loc={[312, 122]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <text
+                        text={`攻击：+${format(stat?.atkValue)}`}
+                        font={portraitStatsFont}
+                        fillStyle="#ffbbbb"
+                        loc={[16, 154]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <text
+                        text={`防御：+${format(stat?.defValue)}`}
+                        font={portraitStatsFont}
+                        fillStyle="#bbddff"
+                        loc={[148, 154]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <text
+                        text={`护盾：+${format(stat?.mdefValue)}`}
+                        font={portraitStatsFont}
+                        fillStyle="#bbffbb"
+                        loc={[286, 154]}
+                        anc={[0, 0.5]}
+                        noevent
+                    />
+                    <g-line
+                        line={[
+                            0,
+                            TOP_STATUS_BAR_HEIGHT,
+                            MAP_WIDTH,
+                            TOP_STATUS_BAR_HEIGHT
+                        ]}
+                        lineWidth={1}
+                    />
+                </container>
+                <map-render
                     renderer={renderer}
+                    loc={[0, TOP_STATUS_BAR_HEIGHT, MAP_WIDTH, MAP_HEIGHT]}
+                    onDown={downMap}
+                    onMove={moveMap}
+                    onUp={upMap}
+                    onLeave={leaveMap}
+                    onWheel={wheelMap}
+                    onClick={clickMap}
+                >
+                    <MapText
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        manager={previewTextManager.value}
+                        renderer={renderer}
+                    />
+                </map-render>
+                <Tip
+                    ref={tip}
+                    zIndex={40}
+                    loc={[8, TOP_STATUS_BAR_HEIGHT + 8, 220, 32]}
+                    pad={[12, 6]}
+                    corner={16}
                 />
-            </map-render>
-            <Tip
-                ref={tip}
-                zIndex={40}
-                loc={[STATUS_BAR_WIDTH + 8, BAR_HEIGHT + 4, 200, 32]}
-                pad={[12, 6]}
-                corner={16}
-            />
-            <custom
-                loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, 64]}
-                render={renderTop}
-                alpha={topAlpha.value}
-                zIndex={10}
-                cursor="pointer"
-                onEnter={enterTop}
-                onLeave={leaveTop}
-                onClick={clickTop}
-            />
-            <custom
-                loc={[STATUS_BAR_WIDTH, MAP_HEIGHT - 64, MAP_WIDTH, 64]}
-                render={renderBottom}
-                alpha={bottomAlpha.value}
-                zIndex={10}
-                cursor="pointer"
-                onEnter={enterBottom}
-                onLeave={leaveBottom}
-                onClick={clickBottom}
-            />
-            <text
-                text={showDamage.value ? '「 隐藏显伤 」' : '「 显示显伤 」'}
-                loc={[32 + STATUS_BAR_WIDTH, 24]}
-                anc={[0, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <text
-                text="上移地图"
-                loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, 24]}
-                anc={[0.5, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <text
-                text="下移地图"
-                loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
-                anc={[0.5, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <text
-                text="「 怪物手册 」"
-                loc={[32 + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
-                anc={[0, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <text
-                text="「 传送至此 」"
-                loc={[RIGHT_STATUS_POS - 32, MAP_HEIGHT - 24]}
-                anc={[1, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <text
-                text="「 重置视角 」"
-                loc={[RIGHT_STATUS_POS - 32, 24]}
-                anc={[1, 0.5]}
-                zIndex={20}
-                noevent
-            />
-            <container
-                loc={[RIGHT_STATUS_POS, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
-                hidden={!ENABLE_RIGHT_STATUS_BAR}
-            >
+                <container
+                    loc={[
+                        0,
+                        TOP_STATUS_BAR_HEIGHT + MAP_HEIGHT,
+                        MAP_WIDTH,
+                        BOTTOM_TOOLBAR_HEIGHT
+                    ]}
+                    nocache
+                >
+                    <g-line line={[0, 0, MAP_WIDTH, 0]} lineWidth={1} />
+                    <text
+                        text="单指拖动地图  |  双指缩放地图  |  点击按钮切换楼层"
+                        font={portraitStatsFont}
+                        fillStyle="#aaaaaa"
+                        loc={[HALF_MAP_WIDTH, 26]}
+                        anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[16, 54, 118, 46]}
+                        circle={[8]}
+                        fill
+                        stroke
+                        fillStyle="rgba(255, 255, 255, 0.08)"
+                        strokeStyle="rgba(255, 255, 255, 0.25)"
+                        lineWidth={1}
+                        cursor="pointer"
+                        onClick={openBook}
+                    />
+                    <text
+                        text="怪物手册"
+                        font={portraitActionFont}
+                        loc={[75, 77]}
+                        anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[149, 54, 118, 46]}
+                        circle={[8]}
+                        fill
+                        stroke
+                        fillStyle="rgba(255, 215, 0, 0.14)"
+                        strokeStyle="gold"
+                        lineWidth={1}
+                        cursor="pointer"
+                        onClick={fly}
+                    />
+                    <text
+                        text="传送至此"
+                        font={portraitActionFont}
+                        fillStyle="#ffdd88"
+                        loc={[208, 77]}
+                        anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[282, 54, 118, 46]}
+                        circle={[8]}
+                        fill
+                        stroke
+                        fillStyle="rgba(255, 120, 120, 0.12)"
+                        strokeStyle="rgba(255, 160, 160, 0.45)"
+                        lineWidth={1}
+                        cursor="pointer"
+                        onClick={close}
+                    />
+                    <text
+                        text="退出"
+                        font={portraitActionFont}
+                        fillStyle="#ffcccc"
+                        loc={[341, 77]}
+                        anc={[0.5, 0.5]}
+                        noevent
+                    />
+                </container>
+            </container>
+        );
+    };
+
+    const renderLandscape = () => {
+        const fullLoc = viewport.fullLoc.value;
+        return (
+            <container loc={fullLoc} nocache>
+                <g-rect fillStyle="black" fill loc={fullLoc} />
+                <g-rect stroke zIndex={100} loc={fullLoc} noevent />
+                <g-line
+                    line={[STATUS_BAR_WIDTH, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
+                    lineWidth={1}
+                />
+                <g-line
+                    line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAIN_HEIGHT]}
+                    lineWidth={1}
+                />
+                <container
+                    loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                    nocache
+                >
+                    <text
+                        text={currentFloorTitle.value}
+                        loc={[HALF_STATUS_WIDTH, 24]}
+                        anc={[0.5, 0.5]}
+                    />
+                    <g-line
+                        line={[48, 40, STATUS_BAR_WIDTH - 48, 40]}
+                        lineWidth={1}
+                    />
+                    <text
+                        text="「 上移十层 」"
+                        loc={[HALF_STATUS_WIDTH, 70]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(10)}
+                    />
+                    <text
+                        text="「 上移一层 」"
+                        loc={[HALF_STATUS_WIDTH, 110]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(1)}
+                    />
+                    <ListSelector
+                        loc={LEFT_LIST_LOC}
+                        list={viewableFloor.value}
+                        v-model:now={now.value}
+                        alignRight
+                        reverse
+                    />
+                    <text
+                        text="「 下移一层 」"
+                        loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 110]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(-1)}
+                    />
+                    <text
+                        text="「 下移十层 」"
+                        loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 70]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={() => changeFloor(-10)}
+                    />
+                    <g-line
+                        line={[
+                            48,
+                            STATUS_BAR_HEIGHT - 40,
+                            STATUS_BAR_WIDTH - 48,
+                            STATUS_BAR_HEIGHT - 40
+                        ]}
+                        lineWidth={1}
+                    />
+                    <text
+                        text="退出"
+                        loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 24]}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={close}
+                    />
+                </container>
+                <map-render
+                    renderer={renderer}
+                    loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, MAP_HEIGHT]}
+                    onDown={downMap}
+                    onMove={moveMap}
+                    onUp={upMap}
+                    onLeave={leaveMap}
+                    onWheel={wheelMap}
+                    onClick={clickMap}
+                >
+                    <MapText
+                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                        manager={previewTextManager.value}
+                        renderer={renderer}
+                    />
+                </map-render>
+                <Tip
+                    ref={tip}
+                    zIndex={40}
+                    loc={[STATUS_BAR_WIDTH + 8, BAR_HEIGHT + 4, 200, 32]}
+                    pad={[12, 6]}
+                    corner={16}
+                />
+                <custom
+                    loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, 64]}
+                    render={renderTop}
+                    alpha={topAlpha.value}
+                    zIndex={10}
+                    cursor="pointer"
+                    onEnter={enterTop}
+                    onLeave={leaveTop}
+                    onClick={clickTop}
+                />
+                <custom
+                    loc={[STATUS_BAR_WIDTH, MAP_HEIGHT - 64, MAP_WIDTH, 64]}
+                    render={renderBottom}
+                    alpha={bottomAlpha.value}
+                    zIndex={10}
+                    cursor="pointer"
+                    onEnter={enterBottom}
+                    onLeave={leaveBottom}
+                    onClick={clickBottom}
+                />
                 <text
-                    text="鼠标 / 单指拖动地图"
-                    font={rightFont}
-                    loc={[90, 24]}
+                    text={
+                        showDamage.value ? '「 隐藏显伤 」' : '「 显示显伤 」'
+                    }
+                    loc={[32 + STATUS_BAR_WIDTH, 24]}
+                    anc={[0, 0.5]}
+                    zIndex={20}
+                    noevent
+                />
+                <text
+                    text="上移地图"
+                    loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, 24]}
                     anc={[0.5, 0.5]}
-                    fillStyle="yellow"
+                    zIndex={20}
+                    noevent
                 />
                 <text
-                    text="Alt+滚轮 / 双指缩放地图"
-                    font={rightFont}
-                    loc={[90, 48]}
+                    text="下移地图"
+                    loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
                     anc={[0.5, 0.5]}
-                    fillStyle="yellow"
+                    zIndex={20}
+                    noevent
                 />
-                <text
-                    text="Ctrl+滚轮 / 滚轮切换地图"
-                    font={rightFont}
-                    loc={[90, 72]}
-                    anc={[0.5, 0.5]}
-                    fillStyle="yellow"
-                />
-                <g-line line={[12, 96, 168, 96]} lineWidth={1} />
-                <text
-                    text={`怪物数量：${statistics.value?.enemyCount}`}
-                    loc={[20, 120]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`血瓶数量：${statistics.value?.potionCount}`}
-                    loc={[20, 144]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`宝石数量：${statistics.value?.gemCount}`}
-                    loc={[20, 168]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`血瓶数值：${format(statistics.value?.potionValue)}`}
-                    loc={[20, 192]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`攻击数值：${format(statistics.value?.atkValue)}`}
-                    loc={[20, 216]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`防御数值：${format(statistics.value?.defValue)}`}
-                    loc={[20, 240]}
-                    anc={[0, 0.5]}
-                />
-                <text
-                    text={`智慧数值：${format(statistics.value?.mdefValue)}`}
-                    loc={[20, 264]}
-                    anc={[0, 0.5]}
-                />
-                <g-line line={[12, 292, 168, 292]} lineWidth={1} />
                 <text
                     text="「 怪物手册 」"
-                    loc={RIGHT_LOC_1}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={openBook}
+                    loc={[32 + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
+                    anc={[0, 0.5]}
+                    zIndex={20}
+                    noevent
                 />
                 <text
                     text="「 传送至此 」"
-                    loc={RIGHT_LOC_2}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={fly}
+                    loc={[RIGHT_STATUS_POS - 32, MAP_HEIGHT - 24]}
+                    anc={[1, 0.5]}
+                    zIndex={20}
+                    noevent
                 />
                 <text
                     text="「 重置视角 」"
-                    loc={RIGHT_LOC_3}
-                    anc={[0.5, 0.5]}
-                    cursor="pointer"
-                    onClick={resetCamera}
+                    loc={[RIGHT_STATUS_POS - 32, 24]}
+                    anc={[1, 0.5]}
+                    zIndex={20}
+                    noevent
                 />
+                <container
+                    loc={[
+                        RIGHT_STATUS_POS,
+                        0,
+                        STATUS_BAR_WIDTH,
+                        STATUS_BAR_HEIGHT
+                    ]}
+                    hidden={!ENABLE_RIGHT_STATUS_BAR}
+                >
+                    <text
+                        text="鼠标 / 单指拖动地图"
+                        font={rightFont}
+                        loc={[90, 24]}
+                        anc={[0.5, 0.5]}
+                        fillStyle="yellow"
+                    />
+                    <text
+                        text="Alt+滚轮 / 双指缩放地图"
+                        font={rightFont}
+                        loc={[90, 48]}
+                        anc={[0.5, 0.5]}
+                        fillStyle="yellow"
+                    />
+                    <text
+                        text="Ctrl+滚轮 / 滚轮切换地图"
+                        font={rightFont}
+                        loc={[90, 72]}
+                        anc={[0.5, 0.5]}
+                        fillStyle="yellow"
+                    />
+                    <g-line line={[12, 96, 168, 96]} lineWidth={1} />
+                    <text
+                        text={`怪物数量：${statistics.value?.enemyCount}`}
+                        loc={[20, 120]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`血瓶数量：${statistics.value?.potionCount}`}
+                        loc={[20, 144]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`宝石数量：${statistics.value?.gemCount}`}
+                        loc={[20, 168]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`血瓶数值：${format(statistics.value?.potionValue)}`}
+                        loc={[20, 192]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`攻击数值：${format(statistics.value?.atkValue)}`}
+                        loc={[20, 216]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`防御数值：${format(statistics.value?.defValue)}`}
+                        loc={[20, 240]}
+                        anc={[0, 0.5]}
+                    />
+                    <text
+                        text={`智慧数值：${format(statistics.value?.mdefValue)}`}
+                        loc={[20, 264]}
+                        anc={[0, 0.5]}
+                    />
+                    <g-line line={[12, 292, 168, 292]} lineWidth={1} />
+                    <text
+                        text="「 怪物手册 」"
+                        loc={RIGHT_LOC_1}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={openBook}
+                    />
+                    <text
+                        text="「 传送至此 」"
+                        loc={RIGHT_LOC_2}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={fly}
+                    />
+                    <text
+                        text="「 重置视角 」"
+                        loc={RIGHT_LOC_3}
+                        anc={[0.5, 0.5]}
+                        cursor="pointer"
+                        onClick={resetCamera}
+                    />
+                </container>
             </container>
-        </container>
-    );
+        );
+    };
+
+    return () =>
+        viewport.isPortrait.value ? renderPortrait() : renderLandscape();
 }, viewMapProps);
 
 export const ViewMapUI = new GameUI('view-map', ViewMap);
 
 export function openViewMap(
     controller: IUIController<IGameUIPropsBase>,
-    loc: ElementLocator,
+    loc: ElementLocator = getViewportFullLoc(),
     props?: Partial<ViewMapProps>
 ) {
     controller.open(ViewMapUI, {
@@ -804,7 +1089,7 @@ export function openViewMap(
 export function openFlyUI(
     controller: IUIController<IGameUIPropsBase>,
     state: IClientBase,
-    loc: ElementLocator
+    loc: ElementLocator = getViewportFullLoc()
 ): boolean {
     const check = checkCanFlyFrom(state, true);
     if (!check.ok) {

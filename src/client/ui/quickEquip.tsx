@@ -4,7 +4,7 @@ import { computed, defineComponent, ref } from 'vue';
 import { Icon, IGameUIPropsBase, Scroll, useKey } from '@user/client-base';
 import { IHeroState } from '@user/data-base';
 import { ignoreCurrentReplaySafety, IHeroAttr } from '@user/data-common';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { viewport } from '@/client';
 
 export interface QuickEquipProps extends IGameUIPropsBase {
     /** 勇士状态对象 */
@@ -31,29 +31,15 @@ const SLOT_KEYS: readonly string[] = [
     '0'
 ];
 
-/** 弹窗外框定位 */
+/** 弹窗外框边距（横屏） */
 const PANEL_PAD_X = 40;
 const PANEL_PAD_Y = 22;
-const PANEL_WIDTH = MAIN_WIDTH - PANEL_PAD_X * 2;
-const PANEL_HEIGHT = MAIN_HEIGHT - PANEL_PAD_Y * 2;
-const PANEL_LOC: ElementLocator = [
-    PANEL_PAD_X,
-    PANEL_PAD_Y,
-    PANEL_WIDTH,
-    PANEL_HEIGHT
-];
+/** 竖屏弹窗外框水平边距 */
+const PORTRAIT_PANEL_PAD_X = 12;
 /** 弹窗标题栏高度 */
 const HEADER_HEIGHT = 34;
 /** 滚动区边距 */
 const SCROLL_PAD = 10;
-const SCROLL_WIDTH = PANEL_WIDTH - SCROLL_PAD * 2;
-const SCROLL_HEIGHT = PANEL_HEIGHT - HEADER_HEIGHT - SCROLL_PAD * 2;
-const SCROLL_LOC: ElementLocator = [
-    SCROLL_PAD,
-    HEADER_HEIGHT + SCROLL_PAD,
-    SCROLL_WIDTH,
-    SCROLL_HEIGHT
-];
 
 /** 列表行内左侧「套装 X」标签区域宽度 */
 const LABEL_WIDTH = 66;
@@ -66,12 +52,8 @@ const ICON_OFFSET = (CELL_SIZE - ICON_SIZE) / 2;
 /** 行内上下留白与行间间距 */
 const ROW_PAD_Y = 6;
 const ROW_GAP = 8;
-/** 行净宽度（为右侧滚动条预留 14px） */
-const ROW_WIDTH = SCROLL_WIDTH - 14;
-/** 右侧装备图标区可用宽度与每行可容纳的装备槽数 */
+/** 右侧装备图标区左偏移 */
 const GRID_LEFT = LABEL_WIDTH + 6;
-const GRID_WIDTH = ROW_WIDTH - GRID_LEFT - 8;
-const GRID_COLS = Math.max(1, Math.floor((GRID_WIDTH + CELL_GAP) / CELL_STEP));
 
 const titleFont = Font.defaults({ size: 14, weight: 700 });
 const labelFont = Font.defaults({ size: 13, weight: 700 });
@@ -94,8 +76,25 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
         );
     });
 
+    const panelPadX = computed(() =>
+        viewport.isPortrait.value ? PORTRAIT_PANEL_PAD_X : PANEL_PAD_X
+    );
+    const panelWidth = computed(
+        () => viewport.width.value - panelPadX.value * 2
+    );
+    const panelHeight = computed(() => viewport.height.value - PANEL_PAD_Y * 2);
+    const scrollWidth = computed(() => panelWidth.value - SCROLL_PAD * 2);
+    const scrollHeight = computed(
+        () => panelHeight.value - HEADER_HEIGHT - SCROLL_PAD * 2
+    );
+    const rowWidth = computed(() => scrollWidth.value - 14);
+    const gridCols = computed(() => {
+        const gridWidth = rowWidth.value - GRID_LEFT - 8;
+        return Math.max(1, Math.floor((gridWidth + CELL_GAP) / CELL_STEP));
+    });
+
     const slotCount = computed(() => Math.max(1, hero.equip.slots.length));
-    const subRows = computed(() => Math.ceil(slotCount.value / GRID_COLS));
+    const subRows = computed(() => Math.ceil(slotCount.value / gridCols.value));
     const rowHeight = computed(
         () =>
             ROW_PAD_Y * 2 +
@@ -133,20 +132,38 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
         const h = rowHeight.value;
         const stepY = h + ROW_GAP;
         const map = savedMap.value;
+        const fullLoc = viewport.fullLoc.value;
+        const padX = panelPadX.value;
+        const pW = panelWidth.value;
+        const pH = panelHeight.value;
+        const sW = scrollWidth.value;
+        const sH = scrollHeight.value;
+        const rW = rowWidth.value;
+        const cols = gridCols.value;
+        const panelLoc: ElementLocator = [padX, PANEL_PAD_Y, pW, pH];
+        const scrollLoc: ElementLocator = [
+            SCROLL_PAD,
+            HEADER_HEIGHT + SCROLL_PAD,
+            sW,
+            sH
+        ];
+        const titleText = viewport.isPortrait.value
+            ? '已保存套装（点击行覆盖保存）'
+            : '已保存套装（点击行将当前装备保存到该套）';
 
         return (
-            <container loc={FULL_LOC} nocache>
+            <container loc={fullLoc} nocache>
                 {/* 全屏暗幕遮罩，阻止穿透点击并在点击外部时关闭 */}
                 <g-rect
-                    loc={FULL_LOC}
+                    loc={fullLoc}
                     fill
                     fillStyle="rgba(0, 0, 0, 0.62)"
                     zIndex={0}
                     onClick={close}
                 />
-                <container loc={PANEL_LOC} nocache zIndex={10}>
+                <container loc={panelLoc} nocache zIndex={10}>
                     <g-rectr
-                        loc={[0, 0, PANEL_WIDTH, PANEL_HEIGHT]}
+                        loc={[0, 0, pW, pH]}
                         circle={[8]}
                         fill
                         stroke
@@ -156,7 +173,7 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
                         zIndex={0}
                     />
                     <text
-                        text="已保存套装（点击行将当前装备保存到该套）"
+                        text={titleText}
                         loc={[14, HEADER_HEIGHT / 2 + 1]}
                         anc={[0, 0.5]}
                         font={titleFont}
@@ -166,7 +183,7 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
                     />
                     <text
                         text="「 关闭 」"
-                        loc={[PANEL_WIDTH - 12, HEADER_HEIGHT / 2 + 1]}
+                        loc={[pW - 12, HEADER_HEIGHT / 2 + 1]}
                         anc={[1, 0.5]}
                         font={titleFont}
                         fillStyle="#ffffff"
@@ -175,30 +192,20 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
                         onClick={close}
                     />
                     <g-line
-                        line={[
-                            10,
-                            HEADER_HEIGHT,
-                            PANEL_WIDTH - 10,
-                            HEADER_HEIGHT
-                        ]}
+                        line={[10, HEADER_HEIGHT, pW - 10, HEADER_HEIGHT]}
                         strokeStyle="rgba(255, 255, 255, 0.18)"
                         lineWidth={1}
                         zIndex={5}
                         noevent
                     />
 
-                    <Scroll loc={SCROLL_LOC} zIndex={5}>
+                    <Scroll loc={scrollLoc} zIndex={5}>
                         {SLOT_KEYS.flatMap((slotKey, rowIndex) => {
                             const rowTop = rowIndex * stepY;
                             const entry = map[slotKey];
                             const hasSaved = Array.isArray(entry);
                             const isHovered = hoveredKey.value === slotKey;
-                            const rowLoc: ElementLocator = [
-                                0,
-                                rowTop,
-                                ROW_WIDTH,
-                                h
-                            ];
+                            const rowLoc: ElementLocator = [0, rowTop, rW, h];
 
                             const children = [
                                 <g-rectr
@@ -251,8 +258,8 @@ export const QuickEquipPanel = defineComponent<QuickEquipProps>(props => {
                             }
 
                             for (let s = 0; s < count; s++) {
-                                const col = s % GRID_COLS;
-                                const subRow = Math.floor(s / GRID_COLS);
+                                const col = s % cols;
+                                const subRow = Math.floor(s / cols);
                                 const cellX = GRID_LEFT + col * CELL_STEP;
                                 const cellY =
                                     rowTop + ROW_PAD_Y + subRow * CELL_STEP;

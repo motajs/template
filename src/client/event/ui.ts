@@ -1,5 +1,5 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { ElementAnchor, ElementLocator } from '@motajs/render';
+import { ElementAnchor } from '@motajs/render';
 import { IUIController, IUIInstance } from '@motajs/system';
 import { IGameUIPropsBase } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
@@ -12,12 +12,12 @@ import { consumePassiveReplay } from '@/data/replay';
 import { IShopPlugin } from '@/data/plugin/shop';
 import { IClientShopPlugin } from '../plugin/shop';
 import { isAutosaveForbidden, markAutosaveDirty } from '../hook/autosave';
+import { POP_BOX_WIDTH } from '../uiConstant';
 import {
-    FULL_LOC,
-    HALF_HEIGHT,
-    HALF_WIDTH,
-    POP_BOX_WIDTH
-} from '../uiConstant';
+    getViewportFullLoc,
+    getViewportInputLoc,
+    getViewportModalLoc
+} from '../viewport';
 import { BookUI } from '../ui/book';
 import { ChoiceItem, ChoiceKey, getChoice, getConfirm } from '../ui/choices';
 import { getInput, getInputNumber } from '../ui/inputBox';
@@ -78,12 +78,8 @@ import {
     IWinEventParam
 } from './types';
 
-/** 交互弹窗默认居中定位 */
-const MODAL_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 /** 交互弹窗默认居中锚点 */
 const MODAL_ANC: ElementAnchor = [0.5, 0.5];
-/** 输入框默认居中定位 */
-const INPUT_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, void 0, void 0];
 
 /**
  * 等待指定 UI 实例从控制器栈中关闭
@@ -376,7 +372,7 @@ export class EventChoices implements BuiltInFunction<
         const selected = await getChoice(
             this.state.mainUIController,
             formattedChoices,
-            MODAL_LOC,
+            getViewportModalLoc(POP_BOX_WIDTH, 0),
             MODAL_ANC,
             {
                 text: param.text ? formatText(param.text, this.state) : void 0,
@@ -428,7 +424,7 @@ export class EventConfirm implements BuiltInFunction<
         const confirmed = await getConfirm(
             this.state.mainUIController,
             formatText(param.text, this.state),
-            MODAL_LOC,
+            getViewportModalLoc(POP_BOX_WIDTH, 0),
             MODAL_ANC,
             {
                 defaultYes: param.defaultYes,
@@ -481,7 +477,7 @@ export class EventInput implements BuiltInFunction<
         const value = await getInputNumber(
             this.state.mainUIController,
             formatText(param.text, this.state),
-            INPUT_LOC,
+            getViewportInputLoc(),
             POP_BOX_WIDTH,
             {
                 anc: MODAL_ANC,
@@ -535,7 +531,7 @@ export class EventInput2 implements BuiltInFunction<
         const value = await getInput(
             this.state.mainUIController,
             formatText(param.text, this.state),
-            INPUT_LOC,
+            getViewportInputLoc(),
             POP_BOX_WIDTH,
             {
                 anc: MODAL_ANC,
@@ -683,7 +679,7 @@ export class EventCallSave implements BuiltInFunction<
         }
         return saveSave(
             this.state.mainUIController,
-            FULL_LOC,
+            getViewportFullLoc(),
             undefined,
             ignoreForbid
         );
@@ -700,7 +696,7 @@ export class EventCallLoad implements BuiltInFunction<
 
     async func() {
         if (isReplaying(this.state)) return false;
-        return saveLoad(this.state.mainUIController, FULL_LOC);
+        return saveLoad(this.state.mainUIController, getViewportFullLoc());
     }
 }
 
@@ -845,7 +841,7 @@ export class EventWin implements BuiltInFunction<
             const wantRecord = await getConfirm(
                 this.state.mainUIController,
                 '你想记录你的ID和成绩吗？',
-                MODAL_LOC,
+                getViewportModalLoc(POP_BOX_WIDTH, 0),
                 MODAL_ANC,
                 { defaultYes: true }
             );
@@ -857,7 +853,7 @@ export class EventWin implements BuiltInFunction<
                 const username = await getInput(
                     this.state.mainUIController,
                     hint,
-                    INPUT_LOC,
+                    getViewportInputLoc(),
                     POP_BOX_WIDTH,
                     {
                         anc: MODAL_ANC,
@@ -886,7 +882,7 @@ export class EventWin implements BuiltInFunction<
             const wantDownload = await getConfirm(
                 this.state.mainUIController,
                 '你想下载录像吗？',
-                MODAL_LOC,
+                getViewportModalLoc(POP_BOX_WIDTH, 0),
                 MODAL_ANC,
                 { defaultYes: false }
             );
@@ -897,7 +893,7 @@ export class EventWin implements BuiltInFunction<
             const wantRate = await getConfirm(
                 this.state.mainUIController,
                 '恭喜通关！你想查看榜单、评论，\n以及评分和标色投票吗？',
-                MODAL_LOC,
+                getViewportModalLoc(POP_BOX_WIDTH, 0),
                 MODAL_ANC,
                 { defaultYes: false }
             );
@@ -944,8 +940,8 @@ export async function triggerGameLose(
         const loadAuto = await getConfirm(
             state.mainUIController,
             '是否读取最近的自动存档？',
-            [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0],
-            [0.5, 0.5],
+            getViewportModalLoc(POP_BOX_WIDTH, 0),
+            MODAL_ANC,
             { defaultYes: true }
         );
         if (loadAuto) {

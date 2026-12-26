@@ -97,10 +97,16 @@ const GRID_VALUE_OFFSET = 36;
 
 /** 怪物名称字体 */
 const nameFont = Font.defaults({ size: 15, weight: 700 });
+/** 紧凑宽度怪物名称字体 */
+const compactNameFont = Font.defaults({ size: 13, weight: 700 });
 /** 特殊属性摘要字体 */
 const specialFont = Font.defaults({ size: 12 });
+/** 紧凑宽度特殊属性摘要字体 */
+const compactSpecialFont = Font.defaults({ size: 11 });
 /** 属性数值字体 */
 const statFont = Font.defaults({ size: 13 });
+/** 紧凑宽度属性数值字体 */
+const compactStatFont = Font.defaults({ size: 11 });
 /** 图标下方角标字体 */
 const badgeFont = Font.defaults({ size: 10 });
 
@@ -152,11 +158,19 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
 
     const width = computed(() => props.loc?.[2] ?? props.width ?? 300);
     const height = computed(() => props.loc?.[3] ?? props.height ?? 100);
+    const isCompact = computed(() => width.value < 500);
+    const gridLeft = computed(() => (isCompact.value ? 138 : GRID_LEFT));
+    const gridPadRight = computed(() =>
+        isCompact.value ? 12 : GRID_PAD_RIGHT
+    );
+    const gridValueOffset = computed(() =>
+        isCompact.value ? 28 : GRID_VALUE_OFFSET
+    );
 
     /** 网格布局 */
     const grid = computed(() =>
         adjustGrid2(
-            width.value - GRID_LEFT - GRID_PAD_RIGHT,
+            width.value - gridLeft.value - gridPadRight.value,
             height.value - GRID_PAD_Y * 2,
             3,
             3,
@@ -199,6 +213,13 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         new TextContentTyper({
             textAlign: TextAlign.Left,
             font: specialFont
+        })
+    );
+    /** 紧凑宽度特殊属性名称的打字机 */
+    const compactTyper = markRaw(
+        new TextContentTyper({
+            textAlign: TextAlign.Left,
+            font: compactSpecialFont
         })
     );
 
@@ -452,6 +473,17 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 color: 'cyan'
             }
         ];
+        const compact = isCompact.value;
+        const iconSize = compact ? 36 : ICON_SIZE;
+        const iconCenterX = compact ? 24 : ICON_CENTER_X;
+        const infoLeft = compact ? 48 : INFO_LEFT;
+        const specialMaxW = compact ? 86 : ENEMY_SPECIAL_MAX_WIDTH;
+        const curGridLeft = gridLeft.value;
+        const curGridPadRight = gridPadRight.value;
+        const curGridValueOffset = gridValueOffset.value;
+        const curNameFont = compact ? compactNameFont : nameFont;
+        const curStatFont = compact ? compactStatFont : statFont;
+        const curTyper = compact ? compactTyper : typer;
         return (
             <container
                 loc={props.loc}
@@ -472,7 +504,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     line={[
                         12,
                         height.value - 1,
-                        width.value - GRID_PAD_RIGHT,
+                        width.value - curGridPadRight,
                         height.value - 1
                     ]}
                     lineWidth={1}
@@ -482,12 +514,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 <Icon
                     icon={enemy.value?.code ?? 0}
                     materials={props.materials}
-                    loc={[
-                        ICON_CENTER_X,
-                        height.value / 2,
-                        ICON_SIZE,
-                        ICON_SIZE
-                    ]}
+                    loc={[iconCenterX, height.value / 2, iconSize, iconSize]}
                     anc={[0.5, 0.5]}
                     noanti
                     noevent
@@ -495,7 +522,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 <text
                     text={props.badge ?? ''}
                     hidden={!props.badge}
-                    loc={[ICON_CENTER_X, height.value - 9]}
+                    loc={[iconCenterX, height.value - 9]}
                     anc={[0.5, 0.5]}
                     font={badgeFont}
                     fillStyle="#ffd166"
@@ -503,46 +530,47 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                 />
                 <text
                     text={enemy.value?.getAttribute('name') ?? '新怪物'}
-                    loc={[INFO_LEFT, height.value / 2 + NAME_OFFSET_Y]}
+                    loc={[infoLeft, height.value / 2 + NAME_OFFSET_Y]}
                     anc={[0, 0.5]}
-                    font={nameFont}
+                    font={curNameFont}
                     fillStyle="#ffffff"
                     noevent
                 />
                 {/* 因为不同属性名颜色不同，所以要用 TextContent 来支持解析 */}
                 <TextContent
                     text={specials.value}
-                    width={ENEMY_SPECIAL_MAX_WIDTH}
+                    width={specialMaxW}
                     height={ENEMY_SPECIAL_HEIGHT}
-                    typer={typer}
-                    loc={[INFO_LEFT, height.value / 2 + SPECIAL_OFFSET_Y]}
+                    typer={curTyper}
+                    loc={[infoLeft, height.value / 2 + SPECIAL_OFFSET_Y]}
                     anc={[0, 0.5]}
                     noevent
                 />
                 <container
                     loc={[
-                        GRID_LEFT,
+                        curGridLeft,
                         GRID_PAD_Y,
-                        width.value - GRID_LEFT - GRID_PAD_RIGHT,
+                        width.value - curGridLeft - curGridPadRight,
                         height.value - GRID_PAD_Y * 2
                     ]}
                 >
                     {grid.value.locs.map((loc, index) => {
                         const item = items[index];
-                        const bottomY = loc[1]! + (loc[3]! + statFont.size) / 2;
+                        const bottomY =
+                            loc[1]! + (loc[3]! + curStatFont.size) / 2;
                         return [
                             <text
                                 text={item.label}
                                 loc={[loc[0], bottomY]}
                                 anc={[0, 1]}
-                                font={statFont}
+                                font={curStatFont}
                                 fillStyle={item.color}
                             />,
                             <text
                                 text={item.value}
-                                loc={[loc[0]! + GRID_VALUE_OFFSET, bottomY]}
+                                loc={[loc[0]! + curGridValueOffset, bottomY]}
                                 anc={[0, 1]}
-                                font={statFont}
+                                font={curStatFont}
                                 fillStyle={item.color}
                             />
                         ];

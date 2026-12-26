@@ -20,7 +20,7 @@ import {
 } from '@user/client-base';
 import { IHeroItemState, IHeroState } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { viewport } from '@/client';
 import { formatNumber } from '@/client/misc';
 import { resolveItemText } from '@/data/misc';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
@@ -45,26 +45,22 @@ const toolBoxProps = {
     props: ['controller', 'instance', 'state', 'heroState', 'attributes']
 } satisfies SetupComponentOptions<ToolBoxProps>;
 
-/** 单列宽度，画面等分为永久道具、可消耗道具、道具信息三列 */
-const COLUMN_WIDTH = MAIN_WIDTH / 3;
 /** 列表标题占用的高度 */
 const HEADER_HEIGHT = 28;
 /** 列表区域起始纵坐标 */
 const LIST_TOP = HEADER_HEIGHT + 8;
-/** 列表区域高度，底部为退出按钮留出空间 */
-const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 36;
 /** 每行道具的高度 */
 const ROW_HEIGHT = 46;
 /** 行内图标的尺寸 */
 const ROW_ICON_SIZE = 32;
-/** 道具信息列起始横坐标 */
-const INFO_LEFT = COLUMN_WIDTH * 2;
-/** 道具说明区域起始纵坐标 */
+/** 道具说明区域起始纵坐标（横屏） */
 const DESC_TOP = 88;
-/** 道具说明区域高度，底部为退出按钮留出空间 */
-const DESC_HEIGHT = MAIN_HEIGHT - DESC_TOP - 36;
 /** 详情区图标尺寸 */
 const DETAIL_ICON_SIZE = 32;
+/** 竖屏顶部标签栏高度 */
+const PORTRAIT_HEADER_HEIGHT = 36;
+/** 竖屏道具列表高度 */
+const PORTRAIT_LIST_HEIGHT = 304;
 
 /** 列表标题字体 */
 const titleFont = Font.defaults({ size: 14, weight: 700 });
@@ -220,10 +216,193 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
         .implement('@ui/toolbox', exit)
         .implement('@ui/command', toEquip);
 
-    return () => {
-        const current = selectedItem.value;
+    const renderItemRows = (
+        items: readonly IHeroItemState<IHeroAttr>[],
+        column: 'permanent' | 'consumable',
+        colWidth: number
+    ) =>
+        items.map((item, i) => {
+            const y = i * ROW_HEIGHT;
+            const isSelected = mode.value === column && i === index.value;
+            const cellLoc: ElementLocator = [
+                4,
+                y + 2,
+                colWidth - 8,
+                ROW_HEIGHT - 4
+            ];
+            return [
+                <g-rectr
+                    loc={cellLoc}
+                    circle={[4]}
+                    fill
+                    fillStyle={
+                        isSelected
+                            ? 'rgba(255, 204, 0, 0.28)'
+                            : 'rgba(255, 255, 255, 0.05)'
+                    }
+                    cursor="pointer"
+                    onClick={getItemClick(item, column)}
+                />,
+                <Icon
+                    icon={item.num}
+                    materials={props.state.materials}
+                    loc={[10, y + 7, ROW_ICON_SIZE, ROW_ICON_SIZE]}
+                    noevent
+                />,
+                <text
+                    text={item.raw.name}
+                    loc={[50, y + ROW_HEIGHT / 2]}
+                    anc={[0, 0.5]}
+                    font={itemFont}
+                    fillStyle="#eeeeee"
+                    noevent
+                />,
+                <text
+                    text={formatNumber(item.count)}
+                    loc={[colWidth - 8, y + ROW_HEIGHT / 2]}
+                    anc={[1, 0.5]}
+                    font={itemFont}
+                    fillStyle="#cccccc"
+                    noevent
+                />
+            ];
+        });
+
+    const renderPortrait = (current: IHeroItemState<IHeroAttr> | null) => {
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+        const listTop = PORTRAIT_HEADER_HEIGHT + 4;
+        const listH = Math.max(PORTRAIT_LIST_HEIGHT, h - 256);
+        const splitY = listTop + listH + 4;
+        const detailTop = splitY + 8;
+        const descTop = detailTop + 44;
+        const descH = Math.max(48, h - descTop - 36);
+        const activeItems =
+            mode.value === 'permanent' ? permItems.value : consItems.value;
         return (
-            <container loc={FULL_LOC}>
+            <container loc={viewport.fullLoc.value}>
+                <Tip
+                    ref={tipRef}
+                    loc={[8, 8, 220, 32]}
+                    corner={16}
+                    zIndex={50}
+                />
+                <text
+                    text="可消耗道具"
+                    loc={[12, PORTRAIT_HEADER_HEIGHT / 2]}
+                    anc={[0, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle={mode.value === 'consumable' ? 'gold' : '#999999'}
+                    onClick={() => switchColumn('consumable')}
+                />
+                <text
+                    text="永久道具"
+                    loc={[110, PORTRAIT_HEADER_HEIGHT / 2]}
+                    anc={[0, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle={mode.value === 'permanent' ? 'gold' : '#999999'}
+                    onClick={() => switchColumn('permanent')}
+                />
+                <text
+                    text="装备栏 ->"
+                    loc={[w - 12, PORTRAIT_HEADER_HEIGHT / 2]}
+                    anc={[1, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="gold"
+                    onClick={toEquip}
+                />
+                <g-line
+                    line={[
+                        8,
+                        PORTRAIT_HEADER_HEIGHT,
+                        w - 8,
+                        PORTRAIT_HEADER_HEIGHT
+                    ]}
+                    strokeStyle="rgba(255, 255, 255, 0.2)"
+                    lineWidth={1}
+                />
+                <Scroll noscroll loc={[0, listTop, w, listH]}>
+                    {renderItemRows(activeItems, mode.value, w)}
+                </Scroll>
+                <g-line
+                    line={[8, splitY, w - 8, splitY]}
+                    strokeStyle="rgba(255, 255, 255, 0.25)"
+                    lineWidth={1}
+                />
+                <Icon
+                    icon={current ? current.num : 0}
+                    materials={props.state.materials}
+                    loc={[12, detailTop, DETAIL_ICON_SIZE, DETAIL_ICON_SIZE]}
+                    noevent
+                    hidden={!current}
+                />
+                <text
+                    text={current ? current.raw.name : '未选择道具'}
+                    loc={[52, detailTop + 2]}
+                    anc={[0, 0]}
+                    font={titleFont}
+                    fillStyle="gold"
+                />
+                <text
+                    text={
+                        current
+                            ? current.consumable
+                                ? '消耗道具'
+                                : '永久道具'
+                            : ''
+                    }
+                    loc={[52, detailTop + 22]}
+                    anc={[0, 0]}
+                    font={descFont}
+                    fillStyle="#bbbbbb"
+                />
+                <text
+                    text="「 使用道具 」"
+                    loc={[w - 12, detailTop + 16]}
+                    anc={[1, 0.5]}
+                    font={titleFont}
+                    fillStyle="#66ff99"
+                    cursor="pointer"
+                    hidden={!current}
+                    onClick={useSelected}
+                />
+                <Scroll noscroll loc={[4, descTop, w - 8, descH]}>
+                    <TextContent
+                        text={
+                            current
+                                ? resolveItemText(current.raw, props.state)
+                                : ''
+                        }
+                        width={w - 24}
+                        loc={[8, 4, w - 24, descH - 8]}
+                        typer={typer}
+                    />
+                </Scroll>
+                <text
+                    text="退出"
+                    loc={[w - 12, h - 10]}
+                    anc={[1, 1]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={exit}
+                />
+            </container>
+        );
+    };
+
+    const renderLandscape = (current: IHeroItemState<IHeroAttr> | null) => {
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+        const colW = w / 3;
+        const infoLeft = colW * 2;
+        const listH = h - LIST_TOP - 36;
+        const descH = h - DESC_TOP - 36;
+        return (
+            <container loc={viewport.fullLoc.value}>
                 <Tip
                     ref={tipRef}
                     loc={[8, 8, 200, 32]}
@@ -233,7 +412,7 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                 {/* 右上角跳到装备栏 */}
                 <text
                     text="装备栏 →"
-                    loc={[MAIN_WIDTH - 8, HEADER_HEIGHT / 2]}
+                    loc={[w - 8, HEADER_HEIGHT / 2]}
                     anc={[1, 0.5]}
                     font={titleFont}
                     cursor="pointer"
@@ -251,126 +430,29 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                 {/* 可消耗道具列 */}
                 <text
                     text="可消耗道具"
-                    loc={[COLUMN_WIDTH + 8, HEADER_HEIGHT / 2]}
+                    loc={[colW + 8, HEADER_HEIGHT / 2]}
                     anc={[0, 0.5]}
                     font={titleFont}
                     fillStyle="gold"
                 />
-                <Scroll noscroll loc={[0, LIST_TOP, COLUMN_WIDTH, LIST_HEIGHT]}>
-                    {/* 每行行底、图标、名称与数量，直接作为 Scroll 子项 */}
-                    {permItems.value.map((item, i) => {
-                        const y = i * ROW_HEIGHT;
-                        const isSelected =
-                            mode.value === 'permanent' && i === index.value;
-                        const cellLoc: ElementLocator = [
-                            4,
-                            y + 2,
-                            COLUMN_WIDTH - 8,
-                            ROW_HEIGHT - 4
-                        ];
-                        return [
-                            <g-rectr
-                                loc={cellLoc}
-                                circle={[4]}
-                                fill
-                                fillStyle={
-                                    isSelected
-                                        ? 'rgba(255, 204, 0, 0.28)'
-                                        : 'rgba(255, 255, 255, 0.05)'
-                                }
-                                cursor="pointer"
-                                onClick={getItemClick(item, 'permanent')}
-                            />,
-                            <Icon
-                                icon={item.num}
-                                materials={props.state.materials}
-                                loc={[10, y + 7, ROW_ICON_SIZE, ROW_ICON_SIZE]}
-                                noevent
-                            />,
-                            <text
-                                text={item.raw.name}
-                                loc={[50, y + ROW_HEIGHT / 2]}
-                                anc={[0, 0.5]}
-                                font={itemFont}
-                                fillStyle="#eeeeee"
-                                noevent
-                            />,
-                            <text
-                                text={formatNumber(item.count)}
-                                loc={[COLUMN_WIDTH - 8, y + ROW_HEIGHT / 2]}
-                                anc={[1, 0.5]}
-                                font={itemFont}
-                                fillStyle="#cccccc"
-                                noevent
-                            />
-                        ];
-                    })}
+                <Scroll noscroll loc={[0, LIST_TOP, colW, listH]}>
+                    {renderItemRows(permItems.value, 'permanent', colW)}
                 </Scroll>
-                <Scroll
-                    noscroll
-                    loc={[COLUMN_WIDTH, LIST_TOP, COLUMN_WIDTH, LIST_HEIGHT]}
-                >
-                    {/* 每行行底、图标、名称与数量，直接作为 Scroll 子项 */}
-                    {consItems.value.map((item, i) => {
-                        const y = i * ROW_HEIGHT;
-                        const isSelected =
-                            mode.value === 'consumable' && i === index.value;
-                        const cellLoc: ElementLocator = [
-                            4,
-                            y + 2,
-                            COLUMN_WIDTH - 8,
-                            ROW_HEIGHT - 4
-                        ];
-                        return [
-                            <g-rectr
-                                loc={cellLoc}
-                                circle={[4]}
-                                fill
-                                fillStyle={
-                                    isSelected
-                                        ? 'rgba(255, 204, 0, 0.28)'
-                                        : 'rgba(255, 255, 255, 0.05)'
-                                }
-                                cursor="pointer"
-                                onClick={getItemClick(item, 'consumable')}
-                            />,
-                            <Icon
-                                icon={item.num}
-                                materials={props.state.materials}
-                                loc={[10, y + 7, ROW_ICON_SIZE, ROW_ICON_SIZE]}
-                                noevent
-                            />,
-                            <text
-                                text={item.raw.name}
-                                loc={[50, y + ROW_HEIGHT / 2]}
-                                anc={[0, 0.5]}
-                                font={itemFont}
-                                fillStyle="#eeeeee"
-                                noevent
-                            />,
-                            <text
-                                text={formatNumber(item.count)}
-                                loc={[COLUMN_WIDTH - 8, y + ROW_HEIGHT / 2]}
-                                anc={[1, 0.5]}
-                                font={itemFont}
-                                fillStyle="#cccccc"
-                                noevent
-                            />
-                        ];
-                    })}
+                <Scroll noscroll loc={[colW, LIST_TOP, colW, listH]}>
+                    {renderItemRows(consItems.value, 'consumable', colW)}
                 </Scroll>
                 {/* 详情图标、名称与类型 */}
                 <Icon
                     icon={current ? current.num : 0}
                     materials={props.state.materials}
-                    loc={[INFO_LEFT + 8, 8, DETAIL_ICON_SIZE, DETAIL_ICON_SIZE]}
+                    loc={[infoLeft + 8, 8, DETAIL_ICON_SIZE, DETAIL_ICON_SIZE]}
                     noevent
                     hidden={!current}
                 />
                 {/* 道具名称 */}
                 <text
                     text={current ? current.raw.name : '未选择道具'}
-                    loc={[INFO_LEFT + 48, 12]}
+                    loc={[infoLeft + 48, 12]}
                     anc={[0, 0]}
                     font={titleFont}
                     fillStyle="gold"
@@ -383,14 +465,14 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                                 : '永久道具'
                             : ''
                     }
-                    loc={[INFO_LEFT + 48, 34]}
+                    loc={[infoLeft + 48, 34]}
                     anc={[0, 0]}
                     font={descFont}
                     fillStyle="#bbbbbb"
                 />
                 <text
                     text="点击该物品以使用"
-                    loc={[INFO_LEFT + 8, 58]}
+                    loc={[infoLeft + 8, 58]}
                     anc={[0, 0]}
                     font={descFont}
                     fillStyle="#dddddd"
@@ -400,31 +482,28 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                 {/* 未选择道具时的说明占位 */}
                 <text
                     text="未选择道具"
-                    loc={[INFO_LEFT + 8, DESC_TOP + 4]}
+                    loc={[infoLeft + 8, DESC_TOP + 4]}
                     anc={[0, 0]}
                     font={descFont}
                     fillStyle="#888888"
                     hidden={!!current}
                 />
-                <Scroll
-                    noscroll
-                    loc={[INFO_LEFT, DESC_TOP, COLUMN_WIDTH, DESC_HEIGHT]}
-                >
+                <Scroll noscroll loc={[infoLeft, DESC_TOP, colW, descH]}>
                     <TextContent
                         text={
                             current
                                 ? resolveItemText(current.raw, props.state)
                                 : ''
                         }
-                        width={COLUMN_WIDTH - 16}
-                        loc={[8, 4, COLUMN_WIDTH - 16, DESC_HEIGHT - 8]}
+                        width={colW - 16}
+                        loc={[8, 4, colW - 16, descH - 8]}
                         typer={typer}
                     />
                 </Scroll>
                 {/* 右下角退出按钮 */}
                 <text
                     text="退出"
-                    loc={[MAIN_WIDTH - 12, MAIN_HEIGHT - 10]}
+                    loc={[w - 12, h - 10]}
                     anc={[1, 1]}
                     font={titleFont}
                     cursor="pointer"
@@ -433,6 +512,13 @@ export const ToolBox = defineComponent<ToolBoxProps>(props => {
                 />
             </container>
         );
+    };
+
+    return () => {
+        const current = selectedItem.value;
+        return viewport.isPortrait.value
+            ? renderPortrait(current)
+            : renderLandscape(current);
     };
 }, toolBoxProps);
 

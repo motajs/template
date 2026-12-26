@@ -2,7 +2,7 @@ import { DefaultProps } from '@motajs/render-vue';
 import { SetupComponentOptions, GameUI } from '@motajs/system';
 import { IGameUIPropsBase } from '@user/client-base';
 import { defineComponent } from 'vue';
-import { MAIN_WIDTH, MAIN_HEIGHT } from '../uiConstant';
+import { viewport } from '../viewport';
 
 export interface MainBackgroundProps extends DefaultProps, IGameUIPropsBase {}
 
@@ -13,7 +13,7 @@ const mainBackgroundProps = {
 export const MainBackground = defineComponent<MainBackgroundProps>(() => {
     return () => (
         <g-rect
-            loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
+            loc={viewport.fullLoc.value}
             fill
             fillStyle="rgba(0, 0, 0, 0.8)"
         />

@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { logger } from '@motajs/common';
 import {
     IClientConfig,
@@ -47,6 +48,7 @@ import { IDataMainPlugin, MAIN_DATA_PLUGIN_ID } from '@/data';
 import { initializeClientHooks } from './hook';
 import { MainBackgroundUI } from './ui/background';
 import { MainSceneUI } from './ui/main';
+import { syncViewportFromWindow, viewport } from './viewport';
 import { clearTextboxQueue } from './ui/textbox';
 
 export interface IMainClientPlugin extends IClientPluginDefine {
@@ -91,21 +93,33 @@ export class MainClientPlugin implements IMainClientPlugin {
             divider.setDivider(DIVIDER_DEBUG_DIVIDER);
         }
 
-        // 根据页面尺寸与渲染器尺寸自动适配缩放比例，并在窗口缩放或全屏切换时同步更新
+        // 根据页面尺寸与横竖屏布局自动更新渲染器逻辑尺寸和缩放比例
+        const applyViewportLayout = () => {
+            syncViewportFromWindow();
+            const renderW = viewport.width.value;
+            const renderH = viewport.height.value;
+            if (
+                state.renderer.width !== renderW ||
+                state.renderer.height !== renderH
+            ) {
+                state.renderer.size(renderW, renderH);
+            }
+            if (typeof window === 'undefined') return;
+            const viewW = window.innerWidth;
+            const viewH = window.innerHeight;
+            if (viewW <= 0 || viewH <= 0 || renderW <= 0 || renderH <= 0) {
+                return;
+            }
+            const scale = Math.min(viewW / renderW, viewH / renderH);
+            state.renderer.setScale(scale);
+        };
+        applyViewportLayout();
+        watch([viewport.width, viewport.height], () => {
+            applyViewportLayout();
+        });
         if (typeof window !== 'undefined') {
-            const updateScale = () => {
-                const viewW = window.innerWidth;
-                const viewH = window.innerHeight;
-                const renderW = state.renderer.width;
-                const renderH = state.renderer.height;
-                if (viewW <= 0 || viewH <= 0 || renderW <= 0 || renderH <= 0) {
-                    return;
-                }
-                const scale = Math.min(viewW / renderW, viewH / renderH);
-                state.renderer.setScale(scale);
-            };
-            updateScale();
-            window.addEventListener('resize', updateScale);
+            window.addEventListener('resize', applyViewportLayout);
+            window.addEventListener('orientationchange', applyViewportLayout);
         }
 
         // 初始化快捷键、系统设置项、画面特效与渲染端事件

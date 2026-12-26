@@ -3,7 +3,7 @@ import { ItemCategory } from '@user/data-common';
 import { IClientCore } from '@user/client-modules';
 import { resolveItemText } from '@/data/misc';
 import { GEM_ITEM_IDS, ITEM_USE_SOUNDS, POTION_ITEM_IDS } from '../config';
-import { FULL_LOC } from '../uiConstant';
+import { getViewportFullLoc } from '../viewport';
 import { BookUI } from '../ui/book';
 import { showTextbox } from '../ui/textbox';
 import { openFlyUI } from '../ui/viewmap';
@@ -55,7 +55,7 @@ export class ClientHeroItemHooks implements IHeroItemsHooks {
         if (id === 'book') {
             state.mainUIController.open(BookUI, {});
         } else if (id === 'fly') {
-            openFlyUI(state.mainUIController, state, FULL_LOC);
+            openFlyUI(state.mainUIController, state, getViewportFullLoc());
         }
     }
 

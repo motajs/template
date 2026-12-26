@@ -5,8 +5,20 @@ import {
     transitionedColor
 } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent, nextTick, onMounted, onUnmounted, ref } from 'vue';
-import { HALF_HEIGHT, HALF_WIDTH, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import {
+    defineComponent,
+    computed,
+    nextTick,
+    onMounted,
+    onUnmounted,
+    ref
+} from 'vue';
+import {
+    getViewportFullLoc,
+    HALF_WIDTH,
+    MAIN_HEIGHT,
+    viewport
+} from '@/client';
 import {
     getStateReseter,
     importLocalReplay,
@@ -101,11 +113,13 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
     const bg = materials.getImageByAlias(bgAlias);
 
     //#region 计算背景图
-    const [width, height] = adjustCover(
-        bg?.width ?? MAIN_WIDTH,
-        bg?.height ?? MAIN_HEIGHT,
-        MAIN_WIDTH,
-        MAIN_HEIGHT
+    const bgSize = computed(() =>
+        adjustCover(
+            bg?.width ?? viewport.width.value,
+            bg?.height ?? viewport.height.value,
+            viewport.width.value,
+            viewport.height.value
+        )
     );
 
     //#region 标题设置
@@ -193,6 +207,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
     `;
 
     const titleFont = Font.defaults({ size: 72 });
+    const portraitTitleFont = Font.defaults({ size: 52 });
     const buttonFont = Font.defaults({ size: 24, weight: 600 });
 
     /** 开始界面按钮的高度 */
@@ -231,7 +246,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
      * 点击读取存档按钮
      */
     const loadGame = async () => {
-        const loc: ElementLocator = [0, 0, MAIN_WIDTH, MAIN_HEIGHT];
+        const loc: ElementLocator = getViewportFullLoc();
         const success = await saveLoad(props.controller, loc);
         if (success) {
             notifyParentWindow('loadSave', {
@@ -475,138 +490,150 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         document.removeEventListener('fullscreenchange', onFullscreenChange);
     });
 
-    return () => (
-        <container
-            loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
-            alpha={mainAlpha.ref.value}
-        >
-            <image
-                image={bg}
-                loc={[HALF_WIDTH, HALF_HEIGHT, width, height]}
-                anc={[0.5, 0.5]}
-                zIndex={0}
-            />
-            <text
-                text={coreConfig?.title ?? ''}
-                loc={[TITLE_X, TITLE_Y]}
-                anc={[0.5, 0.5]}
-                fillStyle={TITLE_FILL}
-                strokeStyle={TITLE_STROKE}
-                font={titleFont}
-                strokeWidth={TITLE_STROKE_WIDTH}
-            />
-            <container
-                zIndex={15}
-                loc={[BUTTONS_X, BUTTONS_Y, BUTTONS_WIDTH, BUTTONS_HEIGHT]}
-                anc={[0.5, 0]}
-            >
-                <g-rectr
-                    loc={[2, BUTTONS_HEIGHT / 2]}
-                    width={BUTTONS_WIDTH - 4}
-                    height={rectHeight.ref.value - 4}
-                    anc={[0, 0.5]}
-                    circle={[16]}
-                    fill
-                    stroke
-                    fillStyle="rgba(50, 54, 159, 0.7)"
-                    strokeStyle="rgba(255, 204, 0, 1)"
-                    lineWidth={3}
+    return () => {
+        const isPortrait = viewport.isPortrait.value;
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+        const halfW = viewport.halfWidth.value;
+        const halfH = viewport.halfHeight.value;
+        const [bgW, bgH] = bgSize.value;
+        const titleY = isPortrait ? 140 : TITLE_Y;
+        const buttonsY = h - BUTTONS_HEIGHT - (isPortrait ? 56 : 0);
+        return (
+            <container loc={viewport.fullLoc.value} alpha={mainAlpha.ref.value}>
+                <image
+                    image={bg}
+                    loc={[halfW, halfH, bgW, bgH]}
+                    anc={[0.5, 0.5]}
                     zIndex={0}
                 />
-                <container
-                    hidden={selectHard.value}
-                    loc={[0, BUTTONS_HEIGHT / 2, BUTTONS_WIDTH, buttonHeight]}
-                    anc={[0, 0.5]}
-                    alpha={buttonsAlpha.ref.value}
-                    zIndex={5}
-                >
-                    {buttons.map((v, i) => {
-                        const x = BUTTONS_WIDTH / 2;
-                        const y = 30 + i * 40;
-                        return (
-                            <text
-                                text={v.name}
-                                font={buttonFont}
-                                loc={[x, y]}
-                                anc={[0.5, 0.5]}
-                                cursor="pointer"
-                                filter={buttonFilter}
-                                fillStyle={v.colorTrans.ref.value}
-                                onEnter={() => enterMain(i)}
-                                onClick={() => clickButton(v.code, i)}
-                            />
-                        );
-                    })}
-                </container>
-                <container
-                    hidden={!selectHard.value}
-                    loc={[0, BUTTONS_HEIGHT / 2, BUTTONS_WIDTH, hardHeight]}
-                    anc={[0, 0.5]}
-                    alpha={buttonsAlpha.ref.value}
-                >
-                    {hard.map((v, i) => {
-                        const x = BUTTONS_WIDTH / 2;
-                        const y = 30 + i * 40;
-                        return (
-                            <text
-                                text={v.name}
-                                font={buttonFont}
-                                loc={[x, y]}
-                                anc={[0.5, 0.5]}
-                                cursor="pointer"
-                                filter={buttonFilter}
-                                fillStyle={v.colorTrans.ref.value}
-                                onEnter={() => enterHard(i)}
-                                onClick={() => clickButton(v.code, i)}
-                            />
-                        );
-                    })}
-                </container>
-            </container>
-            <container
-                zIndex={15}
-                loc={[MAIN_WIDTH - 20, MAIN_HEIGHT - 20, 120, 40]}
-                anc={[1, 1]}
-            >
-                <g-rectr
-                    loc={[0, 0, 120, 40]}
-                    circle={[20]}
-                    fillStyle="rgba(0, 0, 0, 0.72)"
+                <text
+                    text={coreConfig?.title ?? ''}
+                    loc={[halfW, titleY]}
+                    anc={[0.5, 0.5]}
+                    fillStyle={TITLE_FILL}
+                    strokeStyle={TITLE_STROKE}
+                    font={isPortrait ? portraitTitleFont : titleFont}
+                    strokeWidth={TITLE_STROKE_WIDTH}
                 />
                 <container
-                    loc={[20, 0, 40, 40]}
-                    cursor="pointer"
-                    onClick={toggleSound}
+                    zIndex={15}
+                    loc={[halfW, buttonsY, BUTTONS_WIDTH, BUTTONS_HEIGHT]}
+                    anc={[0.5, 0]}
                 >
-                    <SoundVolume
-                        loc={[0, 0, 40, 40]}
-                        strokeStyle={soundColor.ref.value}
-                        noevent
-                    />
-                    <g-line
-                        line={[5, 35, 35, 5]}
-                        strokeStyle="gray"
+                    <g-rectr
+                        loc={[2, BUTTONS_HEIGHT / 2]}
+                        width={BUTTONS_WIDTH - 4}
+                        height={rectHeight.ref.value - 4}
+                        anc={[0, 0.5]}
+                        circle={[16]}
+                        fill
+                        stroke
+                        fillStyle="rgba(50, 54, 159, 0.7)"
+                        strokeStyle="rgba(255, 204, 0, 1)"
                         lineWidth={3}
-                        lineCap="round"
-                        zIndex={5}
-                        noevent
-                        hidden={soundOpened.value}
+                        zIndex={0}
                     />
+                    <container
+                        hidden={selectHard.value}
+                        loc={[
+                            0,
+                            BUTTONS_HEIGHT / 2,
+                            BUTTONS_WIDTH,
+                            buttonHeight
+                        ]}
+                        anc={[0, 0.5]}
+                        alpha={buttonsAlpha.ref.value}
+                        zIndex={5}
+                    >
+                        {buttons.map((v, i) => {
+                            const x = BUTTONS_WIDTH / 2;
+                            const y = 30 + i * 40;
+                            return (
+                                <text
+                                    text={v.name}
+                                    font={buttonFont}
+                                    loc={[x, y]}
+                                    anc={[0.5, 0.5]}
+                                    cursor="pointer"
+                                    filter={buttonFilter}
+                                    fillStyle={v.colorTrans.ref.value}
+                                    onEnter={() => enterMain(i)}
+                                    onClick={() => clickButton(v.code, i)}
+                                />
+                            );
+                        })}
+                    </container>
+                    <container
+                        hidden={!selectHard.value}
+                        loc={[0, BUTTONS_HEIGHT / 2, BUTTONS_WIDTH, hardHeight]}
+                        anc={[0, 0.5]}
+                        alpha={buttonsAlpha.ref.value}
+                    >
+                        {hard.map((v, i) => {
+                            const x = BUTTONS_WIDTH / 2;
+                            const y = 30 + i * 40;
+                            return (
+                                <text
+                                    text={v.name}
+                                    font={buttonFont}
+                                    loc={[x, y]}
+                                    anc={[0.5, 0.5]}
+                                    cursor="pointer"
+                                    filter={buttonFilter}
+                                    fillStyle={v.colorTrans.ref.value}
+                                    onEnter={() => enterHard(i)}
+                                    onClick={() => clickButton(v.code, i)}
+                                />
+                            );
+                        })}
+                    </container>
                 </container>
                 <container
-                    loc={[60, 0, 40, 40]}
-                    cursor="pointer"
-                    onClick={toggleFullscreen}
+                    zIndex={15}
+                    loc={[w - 20, h - 20, 120, 40]}
+                    anc={[1, 1]}
                 >
-                    {!fullscreen.value ? (
-                        <Fullscreen loc={[0, 0, 40, 40]} noevent />
-                    ) : (
-                        <ExitFullscreen loc={[0, 0, 40, 40]} noevent />
-                    )}
+                    <g-rectr
+                        loc={[0, 0, 120, 40]}
+                        circle={[20]}
+                        fillStyle="rgba(0, 0, 0, 0.72)"
+                    />
+                    <container
+                        loc={[20, 0, 40, 40]}
+                        cursor="pointer"
+                        onClick={toggleSound}
+                    >
+                        <SoundVolume
+                            loc={[0, 0, 40, 40]}
+                            strokeStyle={soundColor.ref.value}
+                            noevent
+                        />
+                        <g-line
+                            line={[5, 35, 35, 5]}
+                            strokeStyle="gray"
+                            lineWidth={3}
+                            lineCap="round"
+                            zIndex={5}
+                            noevent
+                            hidden={soundOpened.value}
+                        />
+                    </container>
+                    <container
+                        loc={[60, 0, 40, 40]}
+                        cursor="pointer"
+                        onClick={toggleFullscreen}
+                    >
+                        {!fullscreen.value ? (
+                            <Fullscreen loc={[0, 0, 40, 40]} noevent />
+                        ) : (
+                            <ExitFullscreen loc={[0, 0, 40, 40]} noevent />
+                        )}
+                    </container>
                 </container>
             </container>
-        </container>
-    );
+        );
+    };
 }, gameTitleProps);
 
 export const GameTitleUI = new GameUI('game-title', GameTitle);

@@ -8,7 +8,14 @@ import {
     useKey
 } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
-import { defineComponent, inject, onMounted, onUnmounted, ref } from 'vue';
+import {
+    defineComponent,
+    inject,
+    markRaw,
+    onMounted,
+    onUnmounted,
+    ref
+} from 'vue';
 import {
     FaceDirection,
     ignoreCurrentReplaySafety,
@@ -24,7 +31,6 @@ import {
 import { IHookController, logger } from '@motajs/common';
 import {
     ElementAnchor,
-    ElementLocator,
     IActionEvent,
     IWheelEvent,
     Transform
@@ -37,22 +43,24 @@ import {
 } from '@motajs/system';
 import { DefaultProps } from '@motajs/render-vue';
 import {
+    BOTTOM_TOOLBAR_HEIGHT,
     CELL_HEIGHT,
     CELL_WIDTH,
     ENABLE_RIGHT_STATUS_BAR,
-    FULL_LOC,
-    HALF_HEIGHT,
-    HALF_WIDTH,
+    getViewportFullLoc,
+    getViewportMenuLoc,
+    getViewportModalLoc,
     IMainClientPlugin,
     MAIN_CLIENT_PLUGIN_ID,
     MAIN_HEIGHT,
-    MAIN_WIDTH,
     MAP_HEIGHT,
     MAP_WIDTH,
-    POP_BOX_WIDTH,
+    PORTRAIT_MAIN_WIDTH,
     RIGHT_STATUS_POS,
     STATUS_BAR_HEIGHT,
-    STATUS_BAR_WIDTH
+    STATUS_BAR_WIDTH,
+    TOP_STATUS_BAR_HEIGHT,
+    viewport
 } from '@/client';
 import { getMapAttachedData } from '@/data/map';
 import { isActionLockActive } from '@/data/misc';
@@ -73,7 +81,8 @@ import {
     toggleReplayPlayPause
 } from '../misc';
 import { hasActiveTextbox } from './textbox';
-import { LeftStatusBar, RightStatusBar } from './statusBar';
+import { LeftStatusBar, RightStatusBar, TopStatusBar } from './statusBar';
+import { MixedToolbar } from './toolbar';
 import { BookUI } from './book';
 import { hasBookOrExempt } from '../hook/damage';
 import { DEFAULT_EQUIP_ATTRIBUTES, EquipBoxUI } from './equipbox';
@@ -98,17 +107,6 @@ import {
 import { ImageOverlayLayer } from './imageOverlay';
 import { useItemInteractive, useSmartItemInteractive } from './itemInteract';
 
-/** 菜单弹窗定位 */
-const MENU_LOC: ElementLocator = [
-    HALF_WIDTH,
-    HALF_HEIGHT,
-    POP_BOX_WIDTH,
-    MAIN_HEIGHT - 72
-];
-/** 录像菜单弹窗定位 */
-const REPLAY_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
-/** 确认弹窗定位 */
-const CONFIRM_LOC: ElementLocator = [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, 0];
 /** 确认弹窗锚点 */
 const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
 /** 方向移动指令与朝向的映射 */
@@ -193,13 +191,13 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
         }
         pauseBeforeOpen(() => {
             state.soundPlayer.play('open_ui.opus');
-            saveSave(state.mainUIController, FULL_LOC);
+            saveSave(state.mainUIController, getViewportFullLoc());
         });
     });
     replayKey.implement('@ui/view-map', () => {
         pauseBeforeOpen(() => {
             state.soundPlayer.play('open_ui.opus');
-            openViewMap(state.mainUIController, FULL_LOC);
+            openViewMap(state.mainUIController, getViewportFullLoc());
         });
     });
     replayKey.implement('@ui/toolbox', () => {
@@ -253,7 +251,13 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     const hideStatus = ref(
         props.state.flags.getFieldValueDefaults('hideStatusBar', false)
     );
+    const hideToolbox = ref(
+        props.state.flags.getFieldValueDefaults('hideToolbox', false)
+    );
     let hideStatusFieldHook: IHookController<
+        IFlagCommonFieldHooks<unknown>
+    > | null = null;
+    let hideToolboxFieldHook: IHookController<
         IFlagCommonFieldHooks<unknown>
     > | null = null;
 
@@ -274,21 +278,44 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         });
     };
 
+    const bindHideToolboxField = (field: IFlagCommonField<unknown> | null) => {
+        if (hideToolboxFieldHook) {
+            hideToolboxFieldHook.unload();
+            hideToolboxFieldHook = null;
+        }
+        if (!field) {
+            hideToolbox.value = false;
+            return;
+        }
+        hideToolbox.value = Boolean(field.get());
+        hideToolboxFieldHook = field.addHook({
+            onSetValue: value => {
+                hideToolbox.value = Boolean(value);
+            }
+        });
+    };
+
     bindHideStatusField(state.flags.getField('hideStatusBar'));
+    bindHideToolboxField(state.flags.getField('hideToolbox'));
 
     const flagHook = state.flags.addHook({
         onInsertField: (key, field) => {
             if (key === 'hideStatusBar') {
                 bindHideStatusField(field);
+            } else if (key === 'hideToolbox') {
+                bindHideToolboxField(field);
             }
         },
         onDeleteField: key => {
             if (key === 'hideStatusBar') {
                 bindHideStatusField(null);
+            } else if (key === 'hideToolbox') {
+                bindHideToolboxField(null);
             }
         },
         onClearFields: () => {
             bindHideStatusField(null);
+            bindHideToolboxField(null);
         }
     });
 
@@ -322,7 +349,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     const exitReplay = await getConfirm(
                         state.mainUIController,
                         '录像已播放完毕，是否停止回放并继续游玩？（取消则保持暂停以便回退查看）',
-                        CONFIRM_LOC,
+                        getViewportModalLoc(),
                         CONFIRM_ANC
                     ).finally(() => {
                         confirmingComplete = false;
@@ -346,7 +373,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                     const doRewind = await getConfirm(
                         state.mainUIController,
                         `录像在第 ${result.replayed + 1}/${result.total} 步${stepDesc}出现异常，是否回退至上一个检查点？（取消则确认是否中止回放）`,
-                        CONFIRM_LOC,
+                        getViewportModalLoc(),
                         CONFIRM_ANC
                     );
                     if (state.replaySystem.sandbox !== sandbox) return;
@@ -491,6 +518,10 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         if (hideStatusFieldHook) {
             hideStatusFieldHook.unload();
             hideStatusFieldHook = null;
+        }
+        if (hideToolboxFieldHook) {
+            hideToolboxFieldHook.unload();
+            hideToolboxFieldHook = null;
         }
         flagHook.unload();
         tipHook.unload();
@@ -748,22 +779,22 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             return;
         }
         state.soundPlayer.play('open_ui.opus');
-        saveSave(state.mainUIController, FULL_LOC);
+        saveSave(state.mainUIController, getViewportFullLoc());
     });
     key.implement('@ui/load', () => {
         state.soundPlayer.play('open_ui.opus');
-        saveLoad(state.mainUIController, FULL_LOC);
+        saveLoad(state.mainUIController, getViewportFullLoc());
     });
     key.implement('@ui/menu', () => {
         state.soundPlayer.play('open_ui.opus');
-        openSettings(state.mainUIController, MENU_LOC);
+        openSettings(state.mainUIController, getViewportMenuLoc());
     });
     key.implement('@ui/view-map', () => {
         state.soundPlayer.play('open_ui.opus');
-        openViewMap(state.mainUIController, FULL_LOC);
+        openViewMap(state.mainUIController, getViewportFullLoc());
     });
     key.implement('@ui/fly', () => {
-        openFlyUI(state.mainUIController, state, FULL_LOC);
+        openFlyUI(state.mainUIController, state, getViewportFullLoc());
     });
     key.implement('@ui/shop', () => {
         void openQuickShop(state.mainUIController, state);
@@ -783,7 +814,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
     });
     key.implement('@ui/replay', () => {
         state.soundPlayer.play('open_ui.opus');
-        openReplay(state.mainUIController, REPLAY_LOC);
+        openReplay(state.mainUIController, getViewportModalLoc());
     });
     key.implement('@ui/statistics', () => {
         state.soundPlayer.play('open_ui.opus');
@@ -797,7 +828,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         const confirm = await getConfirm(
             state.mainUIController,
             '确认要返回标题吗？',
-            CONFIRM_LOC,
+            getViewportModalLoc(),
             CONFIRM_ANC
         );
         if (confirm) {
@@ -807,187 +838,268 @@ const MainScene = defineComponent<MainSceneProps>(props => {
 
     //#endregion
 
-    return () => (
-        <container
-            id="main-scene"
-            width={MAIN_WIDTH}
-            height={MAIN_HEIGHT}
-            noanti
-            nocache
-        >
-            <LeftStatusBar
-                loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
-                hidden={hideStatus.value}
-                state={props.state}
-            ></LeftStatusBar>
-            <g-line
-                line={[STATUS_BAR_WIDTH, 0, STATUS_BAR_WIDTH, MAIN_HEIGHT]}
-                lineWidth={1}
-            />
+    return () => {
+        const portrait = viewport.isPortrait.value;
+        const vibX = screenEffect ? screenEffect.vibrateOffsetX.value : 0;
+        const vibY = screenEffect ? screenEffect.vibrateOffsetY.value : 0;
+        const mapBaseX = portrait ? 0 : STATUS_BAR_WIDTH;
+        const mapBaseY = portrait ? TOP_STATUS_BAR_HEIGHT : 0;
+        const bottomToolbarY = TOP_STATUS_BAR_HEIGHT + MAP_HEIGHT;
+
+        return (
             <container
-                id="map-draw"
-                loc={[
-                    STATUS_BAR_WIDTH +
-                        (screenEffect ? screenEffect.vibrateOffsetX.value : 0),
-                    screenEffect ? screenEffect.vibrateOffsetY.value : 0,
-                    MAP_WIDTH,
-                    MAP_HEIGHT
-                ]}
-                zIndex={10}
+                id="main-scene"
+                width={viewport.width.value}
+                height={viewport.height.value}
                 noanti
+                nocache
             >
-                <map-render
-                    renderer={mainMapRenderer}
-                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                    zIndex={0}
-                    onClick={clickMap}
-                    onWheel={wheelMap}
+                {portrait ? (
+                    <TopStatusBar
+                        loc={[0, 0, PORTRAIT_MAIN_WIDTH, TOP_STATUS_BAR_HEIGHT]}
+                        hidden={hideStatus.value}
+                        state={props.state}
+                    />
+                ) : (
+                    <LeftStatusBar
+                        loc={[0, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
+                        hidden={hideStatus.value}
+                        state={props.state}
+                    />
+                )}
+                {portrait ? (
+                    <g-line
+                        line={[
+                            0,
+                            TOP_STATUS_BAR_HEIGHT,
+                            PORTRAIT_MAIN_WIDTH,
+                            TOP_STATUS_BAR_HEIGHT
+                        ]}
+                        lineWidth={1}
+                        hidden={hideStatus.value}
+                    />
+                ) : (
+                    <g-line
+                        line={[
+                            STATUS_BAR_WIDTH,
+                            0,
+                            STATUS_BAR_WIDTH,
+                            MAIN_HEIGHT
+                        ]}
+                        lineWidth={1}
+                    />
+                )}
+                <container
+                    id="map-draw"
+                    loc={[
+                        mapBaseX + vibX,
+                        mapBaseY + vibY,
+                        MAP_WIDTH,
+                        MAP_HEIGHT
+                    ]}
+                    zIndex={10}
+                    noanti
                 >
-                    <MapText
-                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        manager={state.mainMapTextManager}
+                    <map-render
                         renderer={mainMapRenderer}
-                    />
-                    <PathFeedbackLayer
-                        controller={pathFeedback}
                         loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={1}
-                    />
+                        zIndex={0}
+                        onClick={clickMap}
+                        onWheel={wheelMap}
+                    >
+                        <MapText
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            manager={state.mainMapTextManager}
+                            renderer={mainMapRenderer}
+                        />
+                        <PathFeedbackLayer
+                            controller={pathFeedback}
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={1}
+                        />
+                        {imageOverlay ? (
+                            <ImageOverlayLayer
+                                controller={imageOverlay}
+                                materials={state.materials}
+                                onMap
+                                loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                                zIndex={2}
+                            />
+                        ) : null}
+                        <AnimationLayer
+                            manager={state.animationManager}
+                            onMap
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={4}
+                        />
+                    </map-render>
                     {imageOverlay ? (
                         <ImageOverlayLayer
                             controller={imageOverlay}
                             materials={state.materials}
-                            onMap
+                            onMap={false}
                             loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                            zIndex={2}
+                            zIndex={5}
                         />
                     ) : null}
                     <AnimationLayer
                         manager={state.animationManager}
-                        onMap
-                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={4}
-                    />
-                </map-render>
-                {imageOverlay ? (
-                    <ImageOverlayLayer
-                        controller={imageOverlay}
-                        materials={state.materials}
                         onMap={false}
                         loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={5}
+                        zIndex={6}
                     />
-                ) : null}
-                <AnimationLayer
-                    manager={state.animationManager}
-                    onMap={false}
-                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                    zIndex={6}
-                />
-                <container
-                    loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                    zIndex={10}
-                    noevent
-                >
-                    {state.mainTextboxManager.ui.render()}
-                </container>
-                {screenEffect ? (
-                    <g-rect
-                        id="main-curtain"
-                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={15}
-                        fill
-                        noevent
-                        fillStyle={screenEffect.curtainColor.value}
-                        hidden={!screenEffect.curtainColor.value}
-                    />
-                ) : null}
-                {screenEffect ? (
-                    <g-rect
-                        id="main-flash"
-                        loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={16}
-                        fill
-                        noevent
-                        fillStyle={screenEffect.flashColor.value}
-                        alpha={screenEffect.flashAlpha.value}
-                        hidden={screenEffect.flashAlpha.value <= 0}
-                    />
-                ) : null}
-                {screenEffect ? (
                     <container
-                        id="floor-change"
                         loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                        zIndex={50}
-                        alpha={screenEffect.floorTransitionAlpha.value}
-                        hidden={screenEffect.floorTransitionAlpha.value <= 0}
+                        zIndex={10}
                         noevent
                     >
-                        <g-rect
-                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
-                            fill
-                            fillStyle="#000000"
-                            noevent
-                        />
-                        <text
-                            text={screenEffect.floorTransitionTitle.value}
-                            loc={[MAP_WIDTH / 2, MAP_HEIGHT / 2]}
-                            anc={[0.5, 0.5]}
-                            fillStyle="#ffffff"
-                            noevent
-                        />
+                        {state.mainTextboxManager.ui.render()}
                     </container>
+                    {screenEffect ? (
+                        <g-rect
+                            id="main-curtain"
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={15}
+                            fill
+                            noevent
+                            fillStyle={screenEffect.curtainColor.value}
+                            hidden={!screenEffect.curtainColor.value}
+                        />
+                    ) : null}
+                    {screenEffect ? (
+                        <g-rect
+                            id="main-flash"
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={16}
+                            fill
+                            noevent
+                            fillStyle={screenEffect.flashColor.value}
+                            alpha={screenEffect.flashAlpha.value}
+                            hidden={screenEffect.flashAlpha.value <= 0}
+                        />
+                    ) : null}
+                    {screenEffect ? (
+                        <container
+                            id="floor-change"
+                            loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                            zIndex={50}
+                            alpha={screenEffect.floorTransitionAlpha.value}
+                            hidden={
+                                screenEffect.floorTransitionAlpha.value <= 0
+                            }
+                            noevent
+                        >
+                            <g-rect
+                                loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
+                                fill
+                                fillStyle="#000000"
+                                noevent
+                            />
+                            <text
+                                text={screenEffect.floorTransitionTitle.value}
+                                loc={[MAP_WIDTH / 2, MAP_HEIGHT / 2]}
+                                anc={[0.5, 0.5]}
+                                fillStyle="#ffffff"
+                                noevent
+                            />
+                        </container>
+                    ) : null}
+                    <Tip
+                        ref={tipRef}
+                        id="main-tip"
+                        zIndex={20}
+                        loc={[8, 8, 200, 32]}
+                        pad={[12, 6]}
+                        corner={16}
+                    />
+                </container>
+                {portrait ? (
+                    <g-line
+                        line={[
+                            0,
+                            bottomToolbarY,
+                            PORTRAIT_MAIN_WIDTH,
+                            bottomToolbarY
+                        ]}
+                        lineWidth={1}
+                        hidden={hideStatus.value || hideToolbox.value}
+                    />
+                ) : (
+                    <g-line
+                        line={[
+                            RIGHT_STATUS_POS,
+                            0,
+                            RIGHT_STATUS_POS,
+                            MAP_HEIGHT
+                        ]}
+                        lineWidth={1}
+                    />
+                )}
+                {portrait ? (
+                    <MixedToolbar
+                        loc={[
+                            0,
+                            bottomToolbarY,
+                            PORTRAIT_MAIN_WIDTH,
+                            BOTTOM_TOOLBAR_HEIGHT
+                        ]}
+                        hidden={hideStatus.value || hideToolbox.value}
+                        portrait
+                        state={props.state}
+                        sandbox={activeSandbox.value ?? undefined}
+                        replaySystem={markRaw(state.replaySystem)}
+                    />
+                ) : (
+                    <RightStatusBar
+                        loc={[
+                            RIGHT_STATUS_POS,
+                            0,
+                            STATUS_BAR_WIDTH,
+                            STATUS_BAR_HEIGHT
+                        ]}
+                        hidden={!ENABLE_RIGHT_STATUS_BAR || hideStatus.value}
+                        state={props.state}
+                    />
+                )}
+                {activeSandbox.value ? (
+                    <ReplayHotkeyScope state={state} />
                 ) : null}
-                <Tip
-                    ref={tipRef}
-                    id="main-tip"
-                    zIndex={20}
-                    loc={[8, 8, 200, 32]}
-                    pad={[12, 6]}
-                    corner={16}
+                <container
+                    loc={viewport.fullLoc.value}
+                    hidden={!props.state.mainUIController.active.value}
+                    zIndex={200}
+                >
+                    {props.state.mainUIController.render()}
+                </container>
+                <g-rect
+                    loc={viewport.fullLoc.value}
+                    hidden={hideStatus.value}
+                    zIndex={100}
+                    stroke
+                    noevent
                 />
+                {!portrait && (
+                    <g-line
+                        line={[STATUS_BAR_WIDTH, 0, RIGHT_STATUS_POS, 0]}
+                        hidden={!hideStatus.value}
+                        zIndex={100}
+                    />
+                )}
+                {!portrait && (
+                    <g-line
+                        line={[
+                            STATUS_BAR_WIDTH,
+                            MAP_HEIGHT,
+                            RIGHT_STATUS_POS,
+                            MAP_HEIGHT
+                        ]}
+                        hidden={!hideStatus.value}
+                        zIndex={100}
+                    />
+                )}
             </container>
-            <g-line
-                line={[RIGHT_STATUS_POS, 0, RIGHT_STATUS_POS, MAP_HEIGHT]}
-                lineWidth={1}
-            />
-            <RightStatusBar
-                loc={[RIGHT_STATUS_POS, 0, STATUS_BAR_WIDTH, STATUS_BAR_HEIGHT]}
-                hidden={!ENABLE_RIGHT_STATUS_BAR || hideStatus.value}
-                state={props.state}
-            ></RightStatusBar>
-            {activeSandbox.value ? <ReplayHotkeyScope state={state} /> : null}
-            <container
-                loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
-                hidden={!props.state.mainUIController.active.value}
-                zIndex={200}
-            >
-                {props.state.mainUIController.render()}
-            </container>
-            <g-rect
-                loc={[0, 0, MAIN_WIDTH, MAIN_HEIGHT]}
-                hidden={hideStatus.value}
-                zIndex={100}
-                stroke
-                noevent
-            ></g-rect>
-            <g-line
-                line={[STATUS_BAR_WIDTH, 0, RIGHT_STATUS_POS, 0]}
-                hidden={!hideStatus.value}
-                zIndex={100}
-            />
-            <g-line
-                line={[
-                    STATUS_BAR_WIDTH,
-                    MAP_HEIGHT,
-                    RIGHT_STATUS_POS,
-                    MAP_HEIGHT
-                ]}
-                hidden={!hideStatus.value}
-                zIndex={100}
-            />
-        </container>
-    );
+        );
+    };
 }, mainSceneProps);
 
 export const MainSceneUI = new GameUI('main-scene', MainScene);

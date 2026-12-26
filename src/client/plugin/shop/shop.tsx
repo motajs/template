@@ -26,7 +26,7 @@ import {
     ShopTradeResult
 } from '@/data/plugin/shop';
 import { resolveItemText } from '@/data/misc';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { viewport } from '@/client';
 import { triggerAutosaveIfAllowed } from '@/client/hook/autosave';
 import { formatNumber } from '@/client/misc';
 import { DefaultProps } from '@motajs/render-vue';
@@ -73,38 +73,36 @@ interface IShopItemEntry {
 
 /** 顶部购买 / 售出切换栏的高度 */
 const MODE_BAR_HEIGHT = 36;
-/** 左侧商店列表的宽度 */
+/** 左侧商店列表的宽度（横屏） */
 const LIST_WIDTH = 250;
 /** 左侧商店列表的顶部纵坐标 */
 const LIST_TOP = MODE_BAR_HEIGHT + 4;
-/** 左侧商店列表的高度，底部为退出按钮留出空间 */
-const LIST_HEIGHT = MAIN_HEIGHT - LIST_TOP - 16;
 /** 商店列表中每一行的高度 */
 const ROW_HEIGHT = 40;
 /** 行内图标的尺寸 */
 const ROW_ICON_SIZE = 28;
-/** 右侧信息区域的起始横坐标 */
+/** 右侧信息区域的起始横坐标（横屏） */
 const INFO_LEFT = LIST_WIDTH;
-/** 右侧信息区域的宽度 */
-const INFO_WIDTH = MAIN_WIDTH - INFO_LEFT;
-/** 道具名称的纵坐标 */
+/** 道具名称的纵坐标（横屏） */
 const NAME_TOP = MODE_BAR_HEIGHT + 8;
-/** 道具描述区域的顶部纵坐标 */
+/** 道具描述区域的顶部纵坐标（横屏） */
 const DESC_TOP = NAME_TOP + 24;
-/** 道具描述区域的高度 */
+/** 道具描述区域的高度（横屏） */
 const DESC_HEIGHT = 96;
 /** 价格信息区域每行的高度 */
 const INFO_ROW_HEIGHT = 20;
-/** 价格信息区域的顶部纵坐标 */
+/** 价格信息区域的顶部纵坐标（横屏） */
 const PRICE_TOP = DESC_TOP + DESC_HEIGHT + 6;
-/** 购买数量标题的纵坐标 */
+/** 购买数量标题的纵坐标（横屏） */
 const COUNT_LABEL_Y = PRICE_TOP + INFO_ROW_HEIGHT * 5 + 10;
-/** 数量按钮所在行的纵坐标 */
+/** 数量按钮所在行的纵坐标（横屏） */
 const COUNT_ROW_Y = COUNT_LABEL_Y + 22;
-/** 确认按钮的纵坐标 */
+/** 确认按钮的纵坐标（横屏） */
 const CONFIRM_Y = COUNT_ROW_Y + 26;
 /** 数量按钮每次大步进的数量 */
 const COUNT_STEP = 10;
+/** 竖屏商品列表高度 */
+const PORTRAIT_LIST_HEIGHT = 224;
 
 /** 标题与按钮字体 */
 const titleFont = Font.defaults({ size: 14, weight: 700 });
@@ -335,21 +333,71 @@ export const Shop = defineComponent<IShopProps>(props => {
         })
         .implement('@ui/shop', toggleMode);
 
-    return () => {
-        const entry = current.value;
-        let total = 0;
-        if (entry) {
-            const price =
-                mode.value === 'buy' ? entry.buyPrice : entry.sellPrice;
-            total = count.value * price;
-        }
+    const renderItemList = (listW: number, listH: number) => (
+        <Scroll loc={[0, LIST_TOP, listW, listH]}>
+            {entries.value.map((item, i) => {
+                const isSelected = item.num === selected.value;
+                return (
+                    <container
+                        key={item.num}
+                        loc={[0, i * ROW_HEIGHT, listW, ROW_HEIGHT]}
+                        cursor="pointer"
+                        onClick={() => selectItem(item.num)}
+                    >
+                        <g-rectr
+                            loc={[4, 2, listW - 8, ROW_HEIGHT - 4]}
+                            circle={[4]}
+                            fill
+                            fillStyle={
+                                isSelected
+                                    ? 'rgba(255, 204, 0, 0.28)'
+                                    : 'rgba(255, 255, 255, 0.05)'
+                            }
+                        />
+                        <Icon
+                            icon={item.num}
+                            materials={props.state.materials}
+                            loc={[10, 6, ROW_ICON_SIZE, ROW_ICON_SIZE]}
+                        />
+                        <text
+                            text={item.name}
+                            loc={[46, ROW_HEIGHT / 2]}
+                            anc={[0, 0.5]}
+                            font={textFont}
+                            fillStyle="#eeeeee"
+                        />
+                        <text
+                            text={formatNumber(item.stock)}
+                            loc={[listW - 10, ROW_HEIGHT / 2]}
+                            anc={[1, 0.5]}
+                            font={textFont}
+                            fillStyle="#cccccc"
+                        />
+                    </container>
+                );
+            })}
+        </Scroll>
+    );
+
+    const renderPortrait = (entry: IShopItemEntry | null, total: number) => {
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+        const halfW = w / 2;
+        const listH = Math.max(PORTRAIT_LIST_HEIGHT, h - 340);
+        const splitY = LIST_TOP + listH + 4;
+        const nameY = splitY + 14;
+        const descTop = splitY + 28;
+        const descH = 56;
+        const priceTop = descTop + descH + 4;
+        const countLabelY = priceTop + INFO_ROW_HEIGHT * 3 + 12;
+        const countRowY = countLabelY + 24;
+        const confirmY = countRowY + 24;
         return (
-            <container loc={FULL_LOC}>
-                {/* 顶部购买 / 售出切换栏 */}
-                <container loc={[0, 0, MAIN_WIDTH, MODE_BAR_HEIGHT]}>
+            <container loc={viewport.fullLoc.value}>
+                <container loc={[0, 0, w, MODE_BAR_HEIGHT]}>
                     <text
                         text="购买选项"
-                        loc={[MAIN_WIDTH / 2 - 70, MODE_BAR_HEIGHT / 2]}
+                        loc={[halfW - 70, MODE_BAR_HEIGHT / 2]}
                         anc={[0.5, 0.5]}
                         font={titleFont}
                         cursor="pointer"
@@ -358,7 +406,213 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text="售出选项"
-                        loc={[MAIN_WIDTH / 2 + 70, MODE_BAR_HEIGHT / 2]}
+                        loc={[halfW + 70, MODE_BAR_HEIGHT / 2]}
+                        anc={[0.5, 0.5]}
+                        font={titleFont}
+                        cursor="pointer"
+                        fillStyle={mode.value === 'sell' ? 'gold' : '#888888'}
+                        onClick={() => changeMode('sell')}
+                    />
+                </container>
+                {renderItemList(w, listH)}
+                <g-line
+                    line={[8, splitY, w - 8, splitY]}
+                    strokeStyle="rgba(255, 255, 255, 0.25)"
+                    lineWidth={1}
+                />
+                <text
+                    text={entry ? entry.name : '未选择道具'}
+                    loc={[14, nameY]}
+                    anc={[0, 0.5]}
+                    font={titleFont}
+                    fillStyle="gold"
+                />
+                <Scroll noscroll loc={[0, descTop, w, descH]}>
+                    <TextContent
+                        text={entry ? entry.text : ''}
+                        width={w - 28}
+                        loc={[14, 4, w - 28, descH - 8]}
+                        typer={typer}
+                    />
+                </Scroll>
+                <container loc={[0, priceTop, w, INFO_ROW_HEIGHT * 3]}>
+                    <text
+                        text={`买价(${currencyLabel.value})`}
+                        loc={[14, 10]}
+                        anc={[0, 0.5]}
+                        font={textFont}
+                        fillStyle="#dddddd"
+                    />
+                    <text
+                        text={entry ? formatNumber(entry.buyPrice) : '-'}
+                        loc={[halfW - 10, 10]}
+                        anc={[1, 0.5]}
+                        font={textFont}
+                        fillStyle="lightgreen"
+                    />
+                    <text
+                        text={`卖价(${currencyLabel.value})`}
+                        loc={[halfW + 10, 10]}
+                        anc={[0, 0.5]}
+                        font={textFont}
+                        fillStyle="#dddddd"
+                    />
+                    <text
+                        text={entry ? formatNumber(entry.sellPrice) : '-'}
+                        loc={[w - 14, 10]}
+                        anc={[1, 0.5]}
+                        font={textFont}
+                        fillStyle="lightcoral"
+                    />
+                    <text
+                        text="存货"
+                        loc={[14, 30]}
+                        anc={[0, 0.5]}
+                        font={textFont}
+                        fillStyle="#dddddd"
+                    />
+                    <text
+                        text={entry ? formatNumber(entry.stock) : '-'}
+                        loc={[halfW - 10, 30]}
+                        anc={[1, 0.5]}
+                        font={textFont}
+                        fillStyle="#cccccc"
+                    />
+                    <text
+                        text="拥有"
+                        loc={[halfW + 10, 30]}
+                        anc={[0, 0.5]}
+                        font={textFont}
+                        fillStyle="#dddddd"
+                    />
+                    <text
+                        text={entry ? formatNumber(entry.owned) : '-'}
+                        loc={[w - 14, 30]}
+                        anc={[1, 0.5]}
+                        font={textFont}
+                        fillStyle="#cccccc"
+                    />
+                    <text
+                        text={`总价(${currencyLabel.value})`}
+                        loc={[14, 50]}
+                        anc={[0, 0.5]}
+                        font={textFont}
+                        fillStyle="#dddddd"
+                    />
+                    <text
+                        text={formatNumber(total)}
+                        loc={[w - 14, 50]}
+                        anc={[1, 0.5]}
+                        font={textFont}
+                        fillStyle="gold"
+                    />
+                </container>
+                <text
+                    text={mode.value === 'buy' ? '购买数量' : '售出数量'}
+                    loc={[halfW, countLabelY]}
+                    anc={[0.5, 0.5]}
+                    font={textFont}
+                    fillStyle="#cccccc"
+                />
+                <text
+                    text="<<"
+                    loc={[halfW - 92, countRowY]}
+                    anc={[0.5, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={() => adjustCount(-COUNT_STEP)}
+                />
+                <text
+                    text="<"
+                    loc={[halfW - 48, countRowY]}
+                    anc={[0.5, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={() => adjustCount(-1)}
+                />
+                <text
+                    text={String(count.value)}
+                    loc={[halfW, countRowY]}
+                    anc={[0.5, 0.5]}
+                    font={titleFont}
+                    fillStyle="gold"
+                />
+                <text
+                    text=">"
+                    loc={[halfW + 48, countRowY]}
+                    anc={[0.5, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={() => adjustCount(1)}
+                />
+                <text
+                    text=">>"
+                    loc={[halfW + 92, countRowY]}
+                    anc={[0.5, 0.5]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={() => adjustCount(COUNT_STEP)}
+                />
+                <container
+                    loc={[24, confirmY, w - 48, 34]}
+                    cursor="pointer"
+                    onClick={confirm}
+                >
+                    <g-rectr
+                        loc={[0, 0, w - 48, 34]}
+                        circle={[17]}
+                        fill
+                        stroke
+                        fillStyle="rgba(50, 54, 159, 0.7)"
+                        strokeStyle="gold"
+                        lineWidth={2}
+                    />
+                    <text
+                        text={mode.value === 'buy' ? '确认购买' : '确认售出'}
+                        loc={[(w - 48) / 2, 17]}
+                        anc={[0.5, 0.5]}
+                        font={titleFont}
+                        fillStyle="#ffffff"
+                    />
+                </container>
+                <text
+                    text="退出"
+                    loc={[w - 14, h - 12]}
+                    anc={[1, 1]}
+                    font={titleFont}
+                    cursor="pointer"
+                    fillStyle="#ffffff"
+                    onClick={exit}
+                />
+            </container>
+        );
+    };
+
+    const renderLandscape = (entry: IShopItemEntry | null, total: number) => {
+        const w = viewport.width.value;
+        const h = viewport.height.value;
+        const listH = h - LIST_TOP - 16;
+        const infoW = w - INFO_LEFT;
+        return (
+            <container loc={viewport.fullLoc.value}>
+                {/* 顶部购买 / 售出切换栏 */}
+                <container loc={[0, 0, w, MODE_BAR_HEIGHT]}>
+                    <text
+                        text="购买选项"
+                        loc={[w / 2 - 70, MODE_BAR_HEIGHT / 2]}
+                        anc={[0.5, 0.5]}
+                        font={titleFont}
+                        cursor="pointer"
+                        fillStyle={mode.value === 'buy' ? 'gold' : '#888888'}
+                        onClick={() => changeMode('buy')}
+                    />
+                    <text
+                        text="售出选项"
+                        loc={[w / 2 + 70, MODE_BAR_HEIGHT / 2]}
                         anc={[0.5, 0.5]}
                         font={titleFont}
                         cursor="pointer"
@@ -367,54 +621,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                 </container>
                 {/* 商店列表 */}
-                <Scroll loc={[0, LIST_TOP, LIST_WIDTH, LIST_HEIGHT]}>
-                    {entries.value.map((item, i) => {
-                        const isSelected = item.num === selected.value;
-                        return (
-                            <container
-                                key={item.num}
-                                loc={[
-                                    0,
-                                    i * ROW_HEIGHT,
-                                    LIST_WIDTH,
-                                    ROW_HEIGHT
-                                ]}
-                                cursor="pointer"
-                                onClick={() => selectItem(item.num)}
-                            >
-                                <g-rectr
-                                    loc={[4, 2, LIST_WIDTH - 8, ROW_HEIGHT - 4]}
-                                    circle={[4]}
-                                    fill
-                                    fillStyle={
-                                        isSelected
-                                            ? 'rgba(255, 204, 0, 0.28)'
-                                            : 'rgba(255, 255, 255, 0.05)'
-                                    }
-                                />
-                                <Icon
-                                    icon={item.num}
-                                    materials={props.state.materials}
-                                    loc={[10, 6, ROW_ICON_SIZE, ROW_ICON_SIZE]}
-                                />
-                                <text
-                                    text={item.name}
-                                    loc={[46, ROW_HEIGHT / 2]}
-                                    anc={[0, 0.5]}
-                                    font={textFont}
-                                    fillStyle="#eeeeee"
-                                />
-                                <text
-                                    text={formatNumber(item.stock)}
-                                    loc={[LIST_WIDTH - 10, ROW_HEIGHT / 2]}
-                                    anc={[1, 0.5]}
-                                    font={textFont}
-                                    fillStyle="#cccccc"
-                                />
-                            </container>
-                        );
-                    })}
-                </Scroll>
+                {renderItemList(LIST_WIDTH, listH)}
                 {/* 选中道具名称 */}
                 <text
                     text={entry ? entry.name : '未选择道具'}
@@ -426,23 +633,18 @@ export const Shop = defineComponent<IShopProps>(props => {
                 {/* 选中道具描述 */}
                 <Scroll
                     noscroll
-                    loc={[INFO_LEFT, DESC_TOP, INFO_WIDTH, DESC_HEIGHT]}
+                    loc={[INFO_LEFT, DESC_TOP, infoW, DESC_HEIGHT]}
                 >
                     <TextContent
                         text={entry ? entry.text : ''}
-                        width={INFO_WIDTH - 28}
-                        loc={[14, 4, INFO_WIDTH - 28, DESC_HEIGHT - 8]}
+                        width={infoW - 28}
+                        loc={[14, 4, infoW - 28, DESC_HEIGHT - 8]}
                         typer={typer}
                     />
                 </Scroll>
                 {/* 价格信息 */}
                 <container
-                    loc={[
-                        INFO_LEFT,
-                        PRICE_TOP,
-                        INFO_WIDTH,
-                        INFO_ROW_HEIGHT * 5
-                    ]}
+                    loc={[INFO_LEFT, PRICE_TOP, infoW, INFO_ROW_HEIGHT * 5]}
                 >
                     <text
                         text={`买价(${currencyLabel.value})`}
@@ -453,7 +655,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={entry ? formatNumber(entry.buyPrice) : '-'}
-                        loc={[INFO_WIDTH - 14, 10]}
+                        loc={[infoW - 14, 10]}
                         anc={[1, 0.5]}
                         font={textFont}
                         fillStyle="lightgreen"
@@ -467,7 +669,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={entry ? formatNumber(entry.sellPrice) : '-'}
-                        loc={[INFO_WIDTH - 14, 30]}
+                        loc={[infoW - 14, 30]}
                         anc={[1, 0.5]}
                         font={textFont}
                         fillStyle="lightcoral"
@@ -481,7 +683,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={entry ? formatNumber(entry.stock) : '-'}
-                        loc={[INFO_WIDTH - 14, 50]}
+                        loc={[infoW - 14, 50]}
                         anc={[1, 0.5]}
                         font={textFont}
                         fillStyle="#cccccc"
@@ -495,7 +697,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={entry ? formatNumber(entry.owned) : '-'}
-                        loc={[INFO_WIDTH - 14, 70]}
+                        loc={[infoW - 14, 70]}
                         anc={[1, 0.5]}
                         font={textFont}
                         fillStyle="#cccccc"
@@ -509,7 +711,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={formatNumber(total)}
-                        loc={[INFO_WIDTH - 14, 90]}
+                        loc={[infoW - 14, 90]}
                         anc={[1, 0.5]}
                         font={textFont}
                         fillStyle="gold"
@@ -518,14 +720,14 @@ export const Shop = defineComponent<IShopProps>(props => {
                 {/* 数量选择 */}
                 <text
                     text={mode.value === 'buy' ? '购买数量' : '售出数量'}
-                    loc={[INFO_LEFT + INFO_WIDTH / 2, COUNT_LABEL_Y]}
+                    loc={[INFO_LEFT + infoW / 2, COUNT_LABEL_Y]}
                     anc={[0.5, 0.5]}
                     font={textFont}
                     fillStyle="#cccccc"
                 />
                 <text
                     text="<<"
-                    loc={[INFO_LEFT + INFO_WIDTH / 2 - 70, COUNT_ROW_Y]}
+                    loc={[INFO_LEFT + infoW / 2 - 70, COUNT_ROW_Y]}
                     anc={[0.5, 0.5]}
                     font={titleFont}
                     cursor="pointer"
@@ -534,7 +736,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                 />
                 <text
                     text="<"
-                    loc={[INFO_LEFT + INFO_WIDTH / 2 - 40, COUNT_ROW_Y]}
+                    loc={[INFO_LEFT + infoW / 2 - 40, COUNT_ROW_Y]}
                     anc={[0.5, 0.5]}
                     font={titleFont}
                     cursor="pointer"
@@ -543,14 +745,14 @@ export const Shop = defineComponent<IShopProps>(props => {
                 />
                 <text
                     text={String(count.value)}
-                    loc={[INFO_LEFT + INFO_WIDTH / 2, COUNT_ROW_Y]}
+                    loc={[INFO_LEFT + infoW / 2, COUNT_ROW_Y]}
                     anc={[0.5, 0.5]}
                     font={titleFont}
                     fillStyle="gold"
                 />
                 <text
                     text=">"
-                    loc={[INFO_LEFT + INFO_WIDTH / 2 + 40, COUNT_ROW_Y]}
+                    loc={[INFO_LEFT + infoW / 2 + 40, COUNT_ROW_Y]}
                     anc={[0.5, 0.5]}
                     font={titleFont}
                     cursor="pointer"
@@ -559,7 +761,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                 />
                 <text
                     text=">>"
-                    loc={[INFO_LEFT + INFO_WIDTH / 2 + 70, COUNT_ROW_Y]}
+                    loc={[INFO_LEFT + infoW / 2 + 70, COUNT_ROW_Y]}
                     anc={[0.5, 0.5]}
                     font={titleFont}
                     cursor="pointer"
@@ -568,12 +770,12 @@ export const Shop = defineComponent<IShopProps>(props => {
                 />
                 {/* 购买 / 售出确认按钮 */}
                 <container
-                    loc={[INFO_LEFT + 14, CONFIRM_Y, INFO_WIDTH - 28, 30]}
+                    loc={[INFO_LEFT + 14, CONFIRM_Y, infoW - 28, 30]}
                     cursor="pointer"
                     onClick={confirm}
                 >
                     <g-rectr
-                        loc={[0, 0, INFO_WIDTH - 28, 30]}
+                        loc={[0, 0, infoW - 28, 30]}
                         circle={[15]}
                         fill
                         stroke
@@ -583,7 +785,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                     />
                     <text
                         text={mode.value === 'buy' ? '确认购买' : '确认售出'}
-                        loc={[(INFO_WIDTH - 28) / 2, 15]}
+                        loc={[(infoW - 28) / 2, 15]}
                         anc={[0.5, 0.5]}
                         font={titleFont}
                         fillStyle="#ffffff"
@@ -592,7 +794,7 @@ export const Shop = defineComponent<IShopProps>(props => {
                 {/* 右下角退出按钮 */}
                 <text
                     text="退出"
-                    loc={[MAIN_WIDTH - 12, MAIN_HEIGHT - 10]}
+                    loc={[w - 12, h - 10]}
                     anc={[1, 1]}
                     font={titleFont}
                     cursor="pointer"
@@ -601,6 +803,19 @@ export const Shop = defineComponent<IShopProps>(props => {
                 />
             </container>
         );
+    };
+
+    return () => {
+        const entry = current.value;
+        let total = 0;
+        if (entry) {
+            const price =
+                mode.value === 'buy' ? entry.buyPrice : entry.sellPrice;
+            total = count.value * price;
+        }
+        return viewport.isPortrait.value
+            ? renderPortrait(entry, total)
+            : renderLandscape(entry, total);
     };
 }, shopProps);
 

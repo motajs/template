@@ -22,11 +22,11 @@ import { ICoreState } from '@user/data-state';
 import { isDoorTile } from '@/data/hero';
 import { getMapAttachedData } from '@/data/map';
 import {
-    CENTER_LOC,
-    FULL_LOC,
+    getViewportCenterLoc,
     MAIN_HEIGHT,
     MAIN_WIDTH,
-    POP_BOX_WIDTH
+    POP_BOX_WIDTH,
+    viewport
 } from '@/client';
 import { waitbox } from './waitBox';
 
@@ -36,21 +36,33 @@ const GROUP_WIDTH = 108;
 const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
 /** 左侧分组行高 */
 const GROUP_LINE_HEIGHT = 28;
-/** 右侧内容区总宽度 */
-const PANEL_WIDTH = MAIN_WIDTH - GROUP_WIDTH;
-/** 右侧内容区文本宽度 */
-const CONTENT_WIDTH = PANEL_WIDTH - 24;
-/** 右侧内容区高度 */
-const CONTENT_HEIGHT = MAIN_HEIGHT - 24;
-/** 右侧内容文本定位 */
-const CONTENT_LOC: ElementLocator = [12, 12, CONTENT_WIDTH, CONTENT_HEIGHT];
-/** 楼层页左侧楼层列表宽度 */
-const FLOOR_LIST_WIDTH = 148;
-/** 楼层页右侧单层详情横坐标与宽度 */
-const FLOOR_DETAIL_X = FLOOR_LIST_WIDTH + 14;
-const FLOOR_DETAIL_WIDTH = PANEL_WIDTH - FLOOR_LIST_WIDTH - 24;
+/** 竖屏顶部标签栏高度 */
+const TOP_BAR_HEIGHT = 48;
 /** 文本行间距 */
 const CONTENT_LINE_HEIGHT = 9;
+
+function getStatisticsPanelSize(): {
+    readonly panelW: number;
+    readonly panelH: number;
+    readonly contentW: number;
+    readonly contentH: number;
+    readonly contentLoc: ElementLocator;
+} {
+    const portrait = viewport.isPortrait.value;
+    const panelW = portrait ? viewport.width.value : MAIN_WIDTH - GROUP_WIDTH;
+    const panelH = portrait
+        ? viewport.height.value - TOP_BAR_HEIGHT
+        : MAIN_HEIGHT;
+    const contentW = panelW - 24;
+    const contentH = panelH - 24;
+    return {
+        panelW,
+        panelH,
+        contentW,
+        contentH,
+        contentLoc: [12, 12, contentW, contentH]
+    };
+}
 
 export interface StatisticsDataOneFloor {
     enemyCount: number;
@@ -130,8 +142,10 @@ export const Statistics = defineComponent<StatisticsProps>(props => {
         <ListPage
             list={list}
             selected="total"
-            loc={FULL_LOC}
+            loc={viewport.fullLoc.value}
             basis={GROUP_BASIS}
+            topBar={viewport.isPortrait.value}
+            topBarHeight={TOP_BAR_HEIGHT}
             close
             onClose={close}
             lineHeight={GROUP_LINE_HEIGHT}
@@ -173,11 +187,12 @@ const TotalStatistics = defineComponent<StatisticsPanelProps>(props => {
         const text4 = `\n共有黄钥匙${total.yellowKeyCount}把、蓝钥匙${total.blueKeyCount}把、红钥匙${total.redKeyCount}把、绿钥匙${total.greenKeyCount}把；共有门${total.doorCount}扇，装备${total.equipCount}件。`;
         const text5 = `\n当前已行走${props.data.steps}步，累计战斗${props.data.battles}次。`;
 
+        const layout = getStatisticsPanelSize();
         return (
             <TextContent
                 text={`${text1}${text2}${text3}${text4}${text5}`}
-                width={CONTENT_WIDTH}
-                loc={CONTENT_LOC}
+                width={layout.contentW}
+                loc={layout.contentLoc}
                 typer={typer}
             ></TextContent>
         );
@@ -249,55 +264,57 @@ const FloorStatistics = defineComponent<FloorStatisticsPanelProps>(props => {
         return lines.join('\n');
     });
 
-    return () => (
-        <container loc={[0, 0, PANEL_WIDTH, MAIN_HEIGHT]} nocache>
-            <container
-                loc={[0, 0, FLOOR_LIST_WIDTH, MAIN_HEIGHT]}
-                nocache
-                onWheel={onFloorWheel}
-            >
-                <ListSelector
-                    loc={[4, 12, FLOOR_LIST_WIDTH - 12, MAIN_HEIGHT - 24]}
-                    list={floorItems.value}
-                    v-model:now={selectedFloor.value}
-                    alignRight
-                    reverse
+    return () => {
+        const layout = getStatisticsPanelSize();
+        const floorListW = viewport.isPortrait.value ? 132 : 148;
+        const detailX = floorListW + 14;
+        const detailW = layout.panelW - floorListW - 24;
+        return (
+            <container loc={[0, 0, layout.panelW, layout.panelH]} nocache>
+                <container
+                    loc={[0, 0, floorListW, layout.panelH]}
+                    nocache
+                    onWheel={onFloorWheel}
+                >
+                    <ListSelector
+                        loc={[4, 12, floorListW - 12, layout.panelH - 24]}
+                        list={floorItems.value}
+                        v-model:now={selectedFloor.value}
+                        alignRight
+                        reverse
+                    />
+                </container>
+                <g-line
+                    line={[floorListW, 8, floorListW, layout.panelH - 8]}
+                    strokeStyle="rgba(255, 255, 255, 0.18)"
+                    lineWidth={1}
+                    noevent
+                />
+                <text
+                    text={floorTitle.value}
+                    loc={[detailX, 24]}
+                    anc={[0, 0.5]}
+                    font={floorTitleFont}
+                    fillStyle="gold"
+                    noevent
+                />
+                <TextContent
+                    text={floorSummaryText.value}
+                    width={detailW}
+                    loc={[detailX, 44, detailW, layout.contentH - 36]}
+                    typer={typer}
                 />
             </container>
-            <g-line
-                line={[FLOOR_LIST_WIDTH, 8, FLOOR_LIST_WIDTH, MAIN_HEIGHT - 8]}
-                strokeStyle="rgba(255, 255, 255, 0.18)"
-                lineWidth={1}
-                noevent
-            />
-            <text
-                text={floorTitle.value}
-                loc={[FLOOR_DETAIL_X, 24]}
-                anc={[0, 0.5]}
-                font={floorTitleFont}
-                fillStyle="gold"
-                noevent
-            />
-            <TextContent
-                text={floorSummaryText.value}
-                width={FLOOR_DETAIL_WIDTH}
-                loc={[
-                    FLOOR_DETAIL_X,
-                    44,
-                    FLOOR_DETAIL_WIDTH,
-                    CONTENT_HEIGHT - 36
-                ]}
-                typer={typer}
-            />
-        </container>
-    );
+        );
+    };
 }, floorStatisticsProps);
 
 const EnemyStatistics = defineComponent<StatisticsPanelProps>(props => {
     return () => {
         const rows = props.data.enemies;
+        const layout = getStatisticsPanelSize();
         return (
-            <Scroll loc={CONTENT_LOC}>
+            <Scroll loc={layout.contentLoc}>
                 {rows.map((entry, i) => {
                     const y = i * ROW_HEIGHT + ROW_HEIGHT / 2;
                     const summary = `${entry.name} x${entry.count}（总金币 ${entry.totalMoney} / 总经验 ${entry.totalExp}）`;
@@ -323,6 +340,7 @@ const PotionStatistics = defineComponent<StatisticsPanelProps>(props => {
 
     return () => {
         const gemPotion = props.data.potionGem;
+        const layout = getStatisticsPanelSize();
 
         const text1 = `全塔地图中，共有红宝石${gemPotion.atkGemCount}个，共有蓝宝石${gemPotion.defGemCount}个，共有绿宝石${gemPotion.mdefGemCount}个。`;
         const text2 = `共有血瓶${gemPotion.potionCount}个。`;
@@ -330,8 +348,8 @@ const PotionStatistics = defineComponent<StatisticsPanelProps>(props => {
         return (
             <TextContent
                 text={`${text1}${text2}`}
-                width={CONTENT_WIDTH}
-                loc={CONTENT_LOC}
+                width={layout.contentW}
+                loc={layout.contentLoc}
                 typer={typer}
             ></TextContent>
         );
@@ -601,9 +619,15 @@ export async function openStatistics(
     const cal = Promise.resolve().then<StatisticsData>(() =>
         calculateStatistics(state)
     );
-    const data = await waitbox(controller, CENTER_LOC, POP_BOX_WIDTH, cal, {
-        text: '正在统计...'
-    });
+    const data = await waitbox(
+        controller,
+        getViewportCenterLoc(),
+        POP_BOX_WIDTH,
+        cal,
+        {
+            text: '正在统计...'
+        }
+    );
     controller.open(StatisticsUI, { data });
 }
 

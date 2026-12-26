@@ -11,7 +11,8 @@ import {
     TextContentTyper,
     useKey
 } from '@user/client-base';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
+import { MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
+import { viewport } from '@/client/viewport';
 import { DefaultProps } from '@motajs/render-vue';
 
 /** 界面左侧的内边距 */
@@ -22,48 +23,24 @@ const TOP_PAD = 16;
 const GROUP_WIDTH = 128;
 /** 左侧分组列表占整个界面的宽度比例，交给 ListPage 决定列表区宽度 */
 const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
-/** ListPage 内容区的宽度，即界面总宽减去左栏所占的比例 */
-const CONTENT_WIDTH = MAIN_WIDTH * (1 - GROUP_BASIS);
 /** 左侧每一行分组的高度 */
 const GROUP_ROW_HEIGHT = 28;
-/** 右栏滚动区的宽度 */
-const SCROLL_WIDTH = CONTENT_WIDTH - LEFT_PAD * 2;
-/** 右栏滚动区的高度 */
-const SCROLL_HEIGHT = MAIN_HEIGHT - TOP_PAD * 2;
 /** 单个设置行的高度，需容纳三行描述及双排滑条控件 */
 const ROW_HEIGHT = 80;
 /** 设置行之间的纵向间隔 */
 const ROW_GAP = 8;
-/** 设置行的宽度，右侧为 Scroll 滚动条留出空间 */
-const ROW_WIDTH = SCROLL_WIDTH - 14;
 /** 设置行右侧控件区的宽度 */
 const CONTROL_WIDTH = 172;
 /** 设置行右侧控件区的高度 */
 const CONTROL_HEIGHT = 54;
 /** 设置行内文本的起始横坐标 */
 const ROW_TEXT_LEFT = 8;
-/** 设置行内文本的宽度，右侧留出控件区与间距 */
-const ROW_TEXT_WIDTH = ROW_WIDTH - ROW_TEXT_LEFT - CONTROL_WIDTH - 16;
 /** 设置行内标题的纵坐标 */
 const TITLE_TOP = 6;
 /** 设置行内描述文本的纵坐标 */
 const DESCRIPTION_TOP = 26;
 /** 设置行内控件区的纵坐标 */
 const CONTROL_TOP = 14;
-/** 右栏内容区的定位 */
-const CONTENT_SCROLL_LOC: ElementLocator = [
-    LEFT_PAD,
-    TOP_PAD,
-    SCROLL_WIDTH,
-    SCROLL_HEIGHT
-];
-/** 设置行右侧固定控件区的定位 */
-const CONTROL_AREA_LOC: ElementLocator = [
-    ROW_WIDTH - CONTROL_WIDTH - 4,
-    CONTROL_TOP,
-    CONTROL_WIDTH,
-    CONTROL_HEIGHT
-];
 /** 控件自身使用的内部定位，确保子控件宽度与控件区完全对齐 */
 const CONTROL_INNER_LOC: ElementLocator = [0, 0, CONTROL_WIDTH, CONTROL_HEIGHT];
 /** 左侧分组列表与关闭按钮使用的字体 */
@@ -120,10 +97,42 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
         return typer;
     };
 
+    // 按当前横竖屏计算内容区尺寸，竖屏时 ListPage 切换为顶部横向滚动标签栏
+    const topBarHeight = 48;
+    const getLayoutMetrics = () => {
+        const portrait = viewport.isPortrait.value;
+        const contentW = portrait
+            ? viewport.width.value
+            : MAIN_WIDTH - GROUP_WIDTH;
+        const contentH = portrait
+            ? viewport.height.value - topBarHeight
+            : MAIN_HEIGHT;
+        const scrollW = contentW - LEFT_PAD * 2;
+        const scrollH = contentH - TOP_PAD * 2;
+        const rowW = scrollW - 14;
+        const controlW = portrait ? 156 : CONTROL_WIDTH;
+        const textW = Math.max(120, rowW - ROW_TEXT_LEFT - controlW - 12);
+        return {
+            portrait,
+            scrollLoc: [LEFT_PAD, TOP_PAD, scrollW, scrollH] as ElementLocator,
+            rowW,
+            controlW,
+            textW,
+            controlAreaLoc: [
+                rowW - controlW - 4,
+                CONTROL_TOP,
+                controlW,
+                CONTROL_HEIGHT
+            ] as ElementLocator,
+            controlInnerLoc: [0, 0, controlW, CONTROL_HEIGHT] as ElementLocator
+        };
+    };
+
     // 渲染单个设置行，包含名称、描述、控件与底部分隔线
     const renderRow = (item: ISettingItem, index: number) => {
+        const metrics = getLayoutMetrics();
         const rowTop = index * (ROW_HEIGHT + ROW_GAP);
-        const rowLoc: ElementLocator = [0, rowTop, ROW_WIDTH, ROW_HEIGHT];
+        const rowLoc: ElementLocator = [0, rowTop, metrics.rowW, ROW_HEIGHT];
         const nameLoc: ElementLocator = [ROW_TEXT_LEFT, TITLE_TOP];
         const descriptionLoc: ElementLocator = [ROW_TEXT_LEFT, DESCRIPTION_TOP];
         const control = item.getSettingComponent({
@@ -143,16 +152,20 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
                 <TextContent
                     text={item.description}
                     loc={descriptionLoc}
-                    width={ROW_TEXT_WIDTH}
+                    width={metrics.textW}
                     typer={typer}
                     autoHeight
                     noevent
                 />
                 {/* 行内右侧的固定控件区，显式传入内部尺寸以防子控件溢界 */}
-                <container loc={CONTROL_AREA_LOC} nocache>
+                <container loc={metrics.controlAreaLoc} nocache>
                     <control.component
                         {...control.props}
-                        loc={CONTROL_INNER_LOC}
+                        loc={
+                            metrics.portrait
+                                ? metrics.controlInnerLoc
+                                : CONTROL_INNER_LOC
+                        }
                         setting={item}
                         controller={props.controller}
                     />
@@ -161,7 +174,7 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
                     line={[
                         ROW_TEXT_LEFT,
                         ROW_HEIGHT - 1,
-                        ROW_WIDTH - 4,
+                        metrics.rowW - 4,
                         ROW_HEIGHT - 1
                     ]}
                     strokeStyle="rgba(255, 255, 255, 0.14)"
@@ -176,8 +189,9 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
     const renderGroup = (key: string) => {
         const group = props.system.getGroup(key);
         if (!group) return [];
+        const metrics = getLayoutMetrics();
         return (
-            <Scroll key={key} loc={CONTENT_SCROLL_LOC} padEnd={16}>
+            <Scroll key={key} loc={metrics.scrollLoc} padEnd={16}>
                 {group.items.map(renderRow)}
             </Scroll>
         );
@@ -185,13 +199,16 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
 
     // 渲染整个页面，空系统时只渲染一个空滚动区占位
     const renderPage = () => {
+        const metrics = getLayoutMetrics();
         if (groupItems.length === 0) {
-            return <Scroll loc={CONTENT_SCROLL_LOC} />;
+            return <Scroll loc={metrics.scrollLoc} />;
         }
         return (
             <ListPage
-                loc={FULL_LOC}
+                loc={viewport.fullLoc.value}
                 basis={GROUP_BASIS}
+                topBar={metrics.portrait}
+                topBarHeight={topBarHeight}
                 list={groupItems}
                 selected={selectedGroup.value}
                 lineHeight={GROUP_ROW_HEIGHT}

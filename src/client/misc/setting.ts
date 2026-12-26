@@ -17,6 +17,7 @@ import {
     SETTING_BGM_VOLUME,
     SETTING_SOUND_VOLUME
 } from './audioVolume';
+import { LayoutMode, setLayoutMode } from '../viewport';
 
 /** 全局设置项持久化键名 */
 export const GLOBAL_SETTINGS_KEY = '@system/settings';
@@ -37,6 +38,8 @@ export {
 } from './audioVolume';
 /** 渲染分频设置项 id */
 export const SETTING_RENDER_DIVIDER = 'display.divider';
+/** 界面横竖屏布局模式设置项 id */
+export const SETTING_LAYOUT_MODE = 'display.layoutMode';
 /** 地图显示怪物伤害开关设置项 id */
 export const SETTING_DISPLAY_ENEMY_DAMAGE = 'display.enemyDamage';
 /** 地图显示怪物临界开关设置项 id */
@@ -232,6 +235,22 @@ export function initializeSettings(state: IClientCore): void {
     //#endregion
 
     //#region 显示与特效设置
+
+    const layoutMode = defineRangeSetting({
+        id: SETTING_LAYOUT_MODE,
+        name: '界面布局模式',
+        description: '切换横竖屏布局：0 自动按窗口比例、1 强制横屏、2 强制竖屏',
+        min: 0,
+        max: 2,
+        step: 1,
+        defaultValue: LayoutMode.Auto
+    });
+    layoutMode.addHook({
+        onUpdateValue: value => {
+            setLayoutMode(Math.round(value) as LayoutMode);
+            persistSettings(state);
+        }
+    });
 
     const renderDivider = defineRangeSetting({
         id: SETTING_RENDER_DIVIDER,
@@ -474,6 +493,7 @@ export function initializeSettings(state: IClientCore): void {
         clickTeleport
     ]);
     settings.setGroup('display', '显示与特效', [
+        layoutMode,
         renderDivider,
         floorChangeTime,
         antiAlias,

@@ -1,7 +1,7 @@
 import { DefaultProps, transitioned } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { defineComponent } from 'vue';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client';
+import { computed, defineComponent } from 'vue';
+import { MAIN_HEIGHT, MAIN_WIDTH, viewport } from '@/client';
 import { ElementLocator, Font, MotaOffscreenCanvas2D } from '@motajs/render';
 import { cosh, CurveMode, linear } from '@motajs/animate';
 import { clamp } from 'lodash-es';
@@ -44,19 +44,28 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
     const byteProgress = transitioned(0, 500, cosh(2, CurveMode.EaseOut))!;
     const alpha = transitioned(1, 400, linear())!;
 
-    // 两个进度条的位置
-    const taskLoc: ElementLocator = [
-        MAIN_WIDTH / 2,
-        LOAD_TASK_CENTER_HEIGHT,
-        LOAD_TASK_RADIUS * 2 + LOAD_TASK_LINE_WIDTH * 2,
-        LOAD_TASK_RADIUS * 2 + LOAD_TASK_LINE_WIDTH * 2
-    ];
-    const byteLoc: ElementLocator = [
-        MAIN_WIDTH / 2,
-        LOAD_BYTE_HEIGHT,
-        LOAD_BYTE_LENGTH + LOAD_BYTE_LINE_WIDTH,
+    // 两个进度条的位置（响应式随横竖屏视口自适应）
+    const taskRadius = computed(
+        () => Math.min(viewport.width.value, viewport.height.value) / 6
+    );
+    const byteLength = computed(
+        () => viewport.width.value - viewport.width.value / 12
+    );
+    const taskLoc = computed<ElementLocator>(() => {
+        const size = taskRadius.value * 2 + LOAD_TASK_LINE_WIDTH * 2;
+        return [
+            viewport.halfWidth.value,
+            viewport.halfHeight.value - viewport.height.value / 8,
+            size,
+            size
+        ];
+    });
+    const byteLoc = computed<ElementLocator>(() => [
+        viewport.halfWidth.value,
+        viewport.halfHeight.value + viewport.height.value / 4,
+        byteLength.value + LOAD_BYTE_LINE_WIDTH,
         LOAD_BYTE_LINE_WIDTH * 2 + byteFont.size
-    ];
+    ]);
 
     const loadEnd = async () => {
         alpha.set(0);
@@ -87,15 +96,17 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         // 这里使用渐变参数，因为要有动画效果
         const progress =
             total > 0 ? clamp(taskProgress.value / total, 0, 1) : 0;
-        const cx = taskLoc[2]! / 2;
-        const cy = taskLoc[3]! / 2;
+        const tLoc = taskLoc.value;
+        const radius = taskRadius.value;
+        const cx = tLoc[2]! / 2;
+        const cy = tLoc[3]! / 2;
         ctx.beginPath();
-        ctx.arc(cx, cy, LOAD_TASK_RADIUS, 0, Math.PI * 2);
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.strokeStyle = LOAD_UNLOADED_COLOR;
         ctx.stroke();
         ctx.beginPath();
         const end = progress * Math.PI * 2 - Math.PI / 2;
-        ctx.arc(cx, cy, LOAD_TASK_RADIUS, -Math.PI / 2, end);
+        ctx.arc(cx, cy, radius, -Math.PI / 2, end);
         ctx.strokeStyle = LOAD_LOADED_COLOR;
         ctx.stroke();
         ctx.fillStyle = LOAD_FONT_COLOR;
@@ -115,16 +126,18 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         // 这里使用渐变参数，因为要有动画效果
         const progress =
             total > 0 ? clamp(byteProgress.value / total, 0, 1) : 0;
+        const bLoc = byteLoc.value;
+        const bLen = byteLength.value;
         const sx = LOAD_BYTE_LINE_WIDTH;
         const sy = byteFont.size + LOAD_BYTE_LINE_WIDTH;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + LOAD_BYTE_LENGTH, sy);
+        ctx.lineTo(sx + bLen, sy);
         ctx.strokeStyle = LOAD_UNLOADED_COLOR;
         ctx.stroke();
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + progress * LOAD_BYTE_LENGTH, sy);
+        ctx.lineTo(sx + progress * bLen, sy);
         ctx.strokeStyle = LOAD_LOADED_COLOR;
         ctx.stroke();
         ctx.textAlign = 'right';
@@ -135,22 +148,22 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         const percent = loader.manager.getByteRatio() * 100;
         ctx.fillText(
             `${loadedMB}MB / ${totalMB}MB | ${percent.toFixed(2)}%`,
-            byteLoc[2]! - LOAD_BYTE_LINE_WIDTH,
-            byteLoc[3]! - LOAD_BYTE_LINE_WIDTH * 2
+            bLoc[2]! - LOAD_BYTE_LINE_WIDTH,
+            bLoc[3]! - LOAD_BYTE_LINE_WIDTH * 2
         );
     };
 
     return () => (
-        <container loc={FULL_LOC} alpha={alpha.ref.value}>
+        <container loc={viewport.fullLoc.value} alpha={alpha.ref.value}>
             <custom
-                loc={taskLoc}
+                loc={taskLoc.value}
                 anc={[0.5, 0.5]}
                 render={renderTaskList}
                 bindings={[taskProgress.ref]}
                 nocache
             />
             <custom
-                loc={byteLoc}
+                loc={byteLoc.value}
                 anc={[0.5, 0.5]}
                 render={renderByteList}
                 bindings={[byteProgress.ref]}

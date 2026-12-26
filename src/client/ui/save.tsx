@@ -8,7 +8,8 @@ import {
     onMounted,
     onUnmounted,
     shallowReactive,
-    markRaw
+    markRaw,
+    watch
 } from 'vue';
 import {
     Page,
@@ -30,14 +31,15 @@ import { IHeroAttr, ISaveRead } from '@user/data-common';
 import { IClientCore } from '@user/client-modules';
 import { ICoreStateCoreConfig, ICoreStateSaveMetadata } from '@user/data-state';
 import {
-    HALF_HEIGHT,
-    HALF_WIDTH,
+    getViewportFullLoc,
+    getViewportModalLoc,
     IMainClientPlugin,
     MAIN_CLIENT_PLUGIN_ID,
     MAP_BLOCK_HEIGHT,
     MAP_BLOCK_WIDTH,
     MAP_WIDTH,
-    POP_BOX_WIDTH
+    POP_BOX_WIDTH,
+    viewport
 } from '@/client';
 import { formatNumber } from '@/client/misc';
 import { adjustGrid, IGridLayoutData } from '@user/client-base';
@@ -65,8 +67,17 @@ export const SAVE_ITEM_DOWN = 24;
 export const SAVE_ITEM_HEIGHT = SAVE_ITEM_SIZE + SAVE_ITEM_TOP + SAVE_ITEM_DOWN;
 /** 存档间距 */
 export const SAVE_INTERVAL = 20;
+/** 竖屏紧凑存档缩略图尺寸（416 x 736 竖屏每页可排 3 列 x 4 行 = 12 格） */
+const SAVE_ITEM_SIZE_PORTRAIT = 114;
+const SAVE_ITEM_TOP_PORTRAIT = 20;
+const SAVE_ITEM_DOWN_PORTRAIT = 22;
+const SAVE_ITEM_HEIGHT_PORTRAIT =
+    SAVE_ITEM_SIZE_PORTRAIT + SAVE_ITEM_TOP_PORTRAIT + SAVE_ITEM_DOWN_PORTRAIT;
+const SAVE_INTERVAL_PORTRAIT = 14;
 /** 存档下巴高度，即下方显示页码和返回按钮的高度 */
 export const SAVE_DOWN_PAD = 30;
+/** 竖屏存档底部预留高度（页码行与操作按钮行分行放置避免重叠） */
+const SAVE_DOWN_PAD_PORTRAIT = 64;
 /** 存档页码数，调高并不会影响性能，但是如果玩家存档太多的话会导致存档体积很大 */
 export const SAVE_PAGES = 1000;
 
@@ -103,6 +114,7 @@ export interface SaveItemProps extends DefaultProps {
     inDelete: boolean;
     favorite?: boolean;
     note?: string;
+    compact?: boolean;
     data: ISavePreviewData | null;
     maps: IMapState;
     renderer: IMapRenderer;
@@ -130,6 +142,7 @@ const saveBtnProps = {
         'inDelete',
         'favorite',
         'note',
+        'compact',
         'data',
         'maps',
         'renderer'
@@ -138,14 +151,22 @@ const saveBtnProps = {
 
 export const SaveItem = defineComponent<SaveItemProps>(props => {
     const font = Font.defaults({ size: 16 });
+    const compactFont = Font.defaults({ size: 13 });
     const statusFont = Font.defaults({ size: 12 });
+    const compactStatusFont = Font.defaults({ size: 10 });
 
     const [loc, w, h] = lwh(props);
 
+    const itemTop = computed(() =>
+        props.compact ? SAVE_ITEM_TOP_PORTRAIT : SAVE_ITEM_TOP
+    );
+    const itemDown = computed(() =>
+        props.compact ? SAVE_ITEM_DOWN_PORTRAIT : SAVE_ITEM_DOWN
+    );
     const lineWidth = computed(() => (props.selected ? 4 : 2));
     const imgLoc = computed<ElementLocator>(() => {
         const size = w.value - 4;
-        return [2, SAVE_ITEM_TOP, size, size];
+        return [2, itemTop.value, size, size];
     });
 
     const name = computed(() => {
@@ -199,66 +220,72 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
         }
     );
 
-    return () => (
-        <container loc={loc.value} nocache>
-            <text
-                text={name.value}
-                font={font}
-                fillStyle={
-                    props.data?.hardColor ?? (props.favorite ? 'gold' : 'white')
-                }
-                loc={[w.value / 2, 0]}
-                anc={[0.5, 0]}
-            />
-            <g-rect
-                loc={imgLoc.value}
-                fill
-                fillStyle="gray"
-                cursor="pointer"
-                zIndex={0}
-            />
-            <Thumbnail
-                hidden={!props.data}
-                loc={imgLoc.value}
-                padStyle="gray"
-                floorId={floorId.value}
-                area={previewArea.value}
-                heroLoc={
-                    props.data
-                        ? { x: props.data.heroX, y: props.data.heroY }
-                        : void 0
-                }
-                maps={props.maps}
-                renderer={props.renderer}
-                size={(w.value - 4) / MAP_WIDTH}
-                zIndex={5}
-                noevent
-            />
-            <g-rect
-                loc={imgLoc.value}
-                stroke
-                strokeStyle={strokeStyle.value}
-                lineWidth={lineWidth.value}
-                lineJoin="miter"
-                zIndex={10}
-                noevent
-            />
-            <text
-                text={statusText.value}
-                fillStyle="yellow"
-                font={statusFont}
-                loc={[w.value / 2, h.value - SAVE_ITEM_DOWN]}
-                anc={[0.5, 0]}
-            />
-            <text
-                text={timeText.value}
-                fillStyle="yellow"
-                font={statusFont}
-                loc={[w.value / 2, h.value - SAVE_ITEM_DOWN + 12]}
-                anc={[0.5, 0]}
-            />
-        </container>
-    );
+    return () => {
+        const curFont = props.compact ? compactFont : font;
+        const curStatusFont = props.compact ? compactStatusFont : statusFont;
+        const timeStep = props.compact ? 11 : 12;
+        return (
+            <container loc={loc.value} nocache>
+                <text
+                    text={name.value}
+                    font={curFont}
+                    fillStyle={
+                        props.data?.hardColor ??
+                        (props.favorite ? 'gold' : 'white')
+                    }
+                    loc={[w.value / 2, 0]}
+                    anc={[0.5, 0]}
+                />
+                <g-rect
+                    loc={imgLoc.value}
+                    fill
+                    fillStyle="gray"
+                    cursor="pointer"
+                    zIndex={0}
+                />
+                <Thumbnail
+                    hidden={!props.data}
+                    loc={imgLoc.value}
+                    padStyle="gray"
+                    floorId={floorId.value}
+                    area={previewArea.value}
+                    heroLoc={
+                        props.data
+                            ? { x: props.data.heroX, y: props.data.heroY }
+                            : void 0
+                    }
+                    maps={props.maps}
+                    renderer={props.renderer}
+                    size={(w.value - 4) / MAP_WIDTH}
+                    zIndex={5}
+                    noevent
+                />
+                <g-rect
+                    loc={imgLoc.value}
+                    stroke
+                    strokeStyle={strokeStyle.value}
+                    lineWidth={lineWidth.value}
+                    lineJoin="miter"
+                    zIndex={10}
+                    noevent
+                />
+                <text
+                    text={statusText.value}
+                    fillStyle="yellow"
+                    font={curStatusFont}
+                    loc={[w.value / 2, h.value - itemDown.value]}
+                    anc={[0.5, 0]}
+                />
+                <text
+                    text={timeText.value}
+                    fillStyle="yellow"
+                    font={curStatusFont}
+                    loc={[w.value / 2, h.value - itemDown.value + timeStep]}
+                    anc={[0.5, 0]}
+                />
+            </container>
+        );
+    };
 }, saveBtnProps);
 
 export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
@@ -291,45 +318,54 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
         let previewVersion = 0;
 
         const [loc, width, height] = lwh(props);
+        const isPortrait = computed(() => width.value < 500);
+        const downPad = computed(() =>
+            isPortrait.value ? SAVE_DOWN_PAD_PORTRAIT : SAVE_DOWN_PAD
+        );
 
         const grid = computed<IGridLayoutData>(() =>
             adjustGrid(
                 width.value,
-                height.value - SAVE_DOWN_PAD,
-                SAVE_ITEM_SIZE,
-                SAVE_ITEM_HEIGHT,
-                SAVE_INTERVAL
+                height.value - downPad.value,
+                isPortrait.value ? SAVE_ITEM_SIZE_PORTRAIT : SAVE_ITEM_SIZE,
+                isPortrait.value ? SAVE_ITEM_HEIGHT_PORTRAIT : SAVE_ITEM_HEIGHT,
+                isPortrait.value ? SAVE_INTERVAL_PORTRAIT : SAVE_INTERVAL
             )
         );
 
         const contentLoc = computed<ElementLocator>(() => {
             const cx = width.value / 2;
-            const cy = (height.value - SAVE_DOWN_PAD) / 2;
+            const cy = (height.value - downPad.value) / 2;
             return [cx, cy, grid.value.width, grid.value.height];
         });
 
         const deleteLoc = computed<ElementLocator>(() => {
+            if (isPortrait.value) return [12, height.value - 10];
             const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             return [pad, height.value - 13];
         });
 
         const favLoc = computed<ElementLocator>(() => {
+            if (isPortrait.value) return [92, height.value - 10];
             const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             return [pad + 58, height.value - 13];
         });
 
         const favFilterLoc = computed<ElementLocator>(() => {
+            if (isPortrait.value) return [146, height.value - 10];
             const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             return [pad + 90, height.value - 13];
         });
 
         const clearAllLoc = computed<ElementLocator>(() => {
+            if (isPortrait.value) return [width.value - 84, height.value - 10];
             const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             const right = width.value - pad;
             return [right - 64, height.value - 13];
         });
 
         const exitLoc = computed<ElementLocator>(() => {
+            if (isPortrait.value) return [width.value - 12, height.value - 10];
             const pad = Math.max(12, (width.value - grid.value.width) / 2 - 28);
             const right = width.value - pad;
             return [right, height.value - 13];
@@ -497,6 +533,16 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             }
         });
 
+        watch(
+            () => grid.value.count,
+            () => {
+                if (selected.value >= grid.value.count) {
+                    selected.value = Math.max(0, grid.value.count - 1);
+                }
+                void updateDataList(now.value);
+            }
+        );
+
         //#region 逻辑操作
 
         const exist = (index: number) => {
@@ -515,7 +561,10 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             const confirm = await getConfirm(
                 props.controller,
                 `确认要删除存档 ${index + 1}？`,
-                [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
+                getViewportModalLoc(
+                    POP_BOX_WIDTH,
+                    Math.min(208, viewport.halfHeight.value)
+                ),
                 [0.5, 0.5],
                 { winskin: 'winskin.png' }
             );
@@ -560,7 +609,10 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             const confirm = await getConfirm(
                 props.controller,
                 '确认要清空全部本地存档吗？此操作不可恢复！',
-                [HALF_WIDTH, HALF_HEIGHT, POP_BOX_WIDTH, HALF_HEIGHT],
+                getViewportModalLoc(
+                    POP_BOX_WIDTH,
+                    Math.min(208, viewport.halfHeight.value)
+                ),
                 [0.5, 0.5],
                 { winskin: 'winskin.png' }
             );
@@ -713,7 +765,12 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             <container loc={loc.value}>
                 <Page
                     ref={pageRef}
-                    loc={[0, 0, width.value, height.value - 10]}
+                    loc={[
+                        0,
+                        0,
+                        width.value,
+                        height.value - (isPortrait.value ? 34 : 10)
+                    ]}
                     pages={totalPages.value}
                     font={pageFont}
                     v-model:page={now.value}
@@ -734,6 +791,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                                         inDelete={inDelete.value}
                                         favorite={favoriteSet.value.has(index)}
                                         note={noteMap.value[String(index)]}
+                                        compact={isPortrait.value}
                                         data={saveData[i]}
                                         maps={previewMaps}
                                         renderer={props.state.expandMapRenderer}
@@ -943,7 +1001,7 @@ export function isSaveForbidden(state: IClientBase): boolean {
  */
 export async function saveSave(
     controller: IUIController<IGameUIPropsBase>,
-    loc: ElementLocator,
+    loc: ElementLocator = getViewportFullLoc(),
     props?: ISaveProps,
     ignoreForbid: boolean = false
 ) {
@@ -1025,7 +1083,7 @@ export async function applySaveToState(
  */
 export async function saveLoad(
     controller: IUIController<IGameUIPropsBase>,
-    loc: ElementLocator,
+    loc: ElementLocator = getViewportFullLoc(),
     props?: ISaveProps
 ) {
     const validate = (_: number, exist: boolean): SaveValidation => {
@@ -1066,7 +1124,7 @@ export async function saveLoad(
  */
 export async function selectExistSave(
     controller: IUIController<IGameUIPropsBase>,
-    loc: ElementLocator,
+    loc: ElementLocator = getViewportFullLoc(),
     props?: ISaveProps
 ) {
     const validate = (_: number, exist: boolean): SaveValidation => {

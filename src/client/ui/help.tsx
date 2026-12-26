@@ -15,16 +15,13 @@ import {
     ScrollExpose,
     useKey
 } from '@user/client-base';
-import { FULL_LOC, MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
+import { MAIN_HEIGHT, MAIN_WIDTH } from '@/client/uiConstant';
+import { viewport } from '@/client/viewport';
 
 /** 左侧分组栏宽度 */
 const GROUP_WIDTH = 160;
 /** 左侧分组栏占整个界面的宽度比例 */
 const GROUP_BASIS = GROUP_WIDTH / MAIN_WIDTH;
-/** 右栏内容区宽度 */
-const CONTENT_WIDTH = MAIN_WIDTH - GROUP_WIDTH - 24;
-/** 右栏滚动区定位 */
-const CONTENT_LOC: ElementLocator = [12, 12, CONTENT_WIDTH, MAIN_HEIGHT - 24];
 /** 左侧分组行高 */
 const GROUP_LINE_HEIGHT = 24;
 /** 每条说明行高 */
@@ -141,50 +138,69 @@ export const Help = defineComponent<HelpProps>(props => {
     const key = useKey(props.state.hotkey.system)!;
     key.implement('@common/exit', close).implement('@ui/help', close);
 
-    const renderRows = () => (
-        <Scroll ref={scrollRef} loc={CONTENT_LOC}>
-            <text
-                text={
-                    selected.value === 'basic'
-                        ? '常用鼠标与键盘操作'
-                        : `${props.state.hotkey.getGroup(selected.value)?.name ?? ''}快捷键`
-                }
-                loc={[4, 12]}
-                anc={[0, 0.5]}
-                font={TITLE_FONT}
-                fillStyle="gold"
-                noevent
-            />
-            {rows.value.map(([label, detail], index) => {
-                const y = 38 + index * ROW_HEIGHT;
-                return [
-                    <text
-                        text={label}
-                        loc={[4, y]}
-                        anc={[0, 0.5]}
-                        font={BODY_FONT}
-                        fillStyle="#eeeeee"
-                        noevent
-                    />,
-                    <text
-                        text={detail}
-                        loc={[CONTENT_WIDTH - 8, y]}
-                        anc={[1, 0.5]}
-                        font={BODY_FONT}
-                        fillStyle="#ffdd66"
-                        noevent
-                    />
-                ];
-            })}
-        </Scroll>
-    );
+    const topBarHeight = 48;
+
+    const renderRows = () => {
+        const portrait = viewport.isPortrait.value;
+        const contentWidth = portrait
+            ? viewport.width.value - 24
+            : MAIN_WIDTH - GROUP_WIDTH - 24;
+        const contentHeight = portrait
+            ? viewport.height.value - topBarHeight - 24
+            : MAIN_HEIGHT - 24;
+        const contentLoc: ElementLocator = [
+            12,
+            12,
+            contentWidth,
+            contentHeight
+        ];
+        return (
+            <Scroll ref={scrollRef} loc={contentLoc}>
+                <text
+                    text={
+                        selected.value === 'basic'
+                            ? '常用鼠标与键盘操作'
+                            : `${props.state.hotkey.getGroup(selected.value)?.name ?? ''}快捷键`
+                    }
+                    loc={[4, 12]}
+                    anc={[0, 0.5]}
+                    font={TITLE_FONT}
+                    fillStyle="gold"
+                    noevent
+                />
+                {rows.value.map(([label, detail], index) => {
+                    const y = 38 + index * ROW_HEIGHT;
+                    return [
+                        <text
+                            text={label}
+                            loc={[4, y]}
+                            anc={[0, 0.5]}
+                            font={BODY_FONT}
+                            fillStyle="#eeeeee"
+                            noevent
+                        />,
+                        <text
+                            text={detail}
+                            loc={[contentWidth - 8, y]}
+                            anc={[1, 0.5]}
+                            font={BODY_FONT}
+                            fillStyle="#ffdd66"
+                            noevent
+                        />
+                    ];
+                })}
+            </Scroll>
+        );
+    };
 
     return () => (
         <ListPage
             list={list}
             selected={selected.value}
-            loc={FULL_LOC}
+            loc={viewport.fullLoc.value}
             basis={GROUP_BASIS}
+            topBar={viewport.isPortrait.value}
+            topBarHeight={topBarHeight}
             lineHeight={GROUP_LINE_HEIGHT}
             font={BODY_FONT}
             close

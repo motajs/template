@@ -23,7 +23,7 @@ import {
     IVerifyReplayTipEntry,
     verifyReplay
 } from '@/data/replay';
-import { HALF_HEIGHT, HALF_WIDTH } from '../uiConstant';
+import { viewport } from '../viewport';
 
 /** 验证弹窗宽度 */
 const PANEL_WIDTH = 380;
@@ -89,8 +89,8 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
         showLogs.value ? PANEL_HEIGHT_EXPANDED : PANEL_HEIGHT_COMPACT
     );
     const panelLoc = computed<ElementLocator>(() => [
-        HALF_WIDTH,
-        HALF_HEIGHT,
+        viewport.halfWidth.value,
+        viewport.halfHeight.value,
         PANEL_WIDTH,
         panelHeight.value
     ]);

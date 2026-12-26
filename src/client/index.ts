@@ -6,3 +6,4 @@ export * from './event';
 export * from './hook';
 export * from './initialize';
 export * from './uiConstant';
+export * from './viewport';

@@ -1,12 +1,15 @@
 import { IClientCore } from '@user/client-modules';
 import { defineComponent } from 'vue';
-import { MAIN_HEIGHT, MAIN_WIDTH } from '../uiConstant';
 import { UIComponent } from '@motajs/system';
+import { viewport } from '../viewport';
 
 export function createRendererScene(state: IClientCore): UIComponent {
     return defineComponent(() => {
         return () => (
-            <container width={MAIN_WIDTH} height={MAIN_HEIGHT}>
+            <container
+                width={viewport.width.value}
+                height={viewport.height.value}
+            >
                 {state.sceneController.render()}
             </container>
         );

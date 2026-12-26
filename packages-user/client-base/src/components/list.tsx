@@ -8,7 +8,7 @@ import {
     RectRCircleParams
 } from '@motajs/render';
 import { SetupComponentOptions } from '@motajs/system';
-import { Scroll } from './scroll';
+import { Scroll, ScrollExpose } from './scroll';
 
 export interface ListProps extends DefaultProps {
     /** 列表内容，第一项表示 id，第二项表示显示的内容 */
@@ -129,6 +129,24 @@ export const List = defineComponent<ListProps, ListEmits, keyof ListEmits>(
 /** ListPage 启用内置关闭按钮时在列表栏底部预留的高度 */
 const LIST_PAGE_CLOSE_HEIGHT = 36;
 
+/** ListPage 启用顶部横向滚动标签栏时的默认高度（含底部横向滚动条空间） */
+const LIST_PAGE_TOP_BAR_HEIGHT = 48;
+/** ListPage 顶部标签栏右侧关闭按钮宽度 */
+const LIST_PAGE_TOP_CLOSE_WIDTH = 56;
+/** ListPage 顶部标签栏单项横向间距 */
+const LIST_PAGE_TOP_TAB_GAP = 8;
+/** ListPage 顶部标签栏单项最小宽度 */
+const LIST_PAGE_TOP_TAB_MIN_WIDTH = 72;
+
+/** 估算标签文案显示宽度，保证中英文标签在横向滚动条内保持宽松间距不重叠 */
+function estimateTabLabelWidth(label: string, fontSize: number): number {
+    let units = 0;
+    for (const ch of label) {
+        units += ch.charCodeAt(0) > 127 ? 1 : 0.6;
+    }
+    return Math.ceil(units * fontSize);
+}
+
 export interface ListPageProps extends ListProps {
     /** 组件定位 */
     loc: ElementLocator;
@@ -136,6 +154,10 @@ export interface ListPageProps extends ListProps {
     basis?: number;
     /** 列表是否排列在右侧 */
     right?: boolean;
+    /** 是否以顶部横向标签栏渲染分组（适配移动端竖屏） */
+    topBar?: boolean;
+    /** 顶部标签栏总高度，不填时按分组数自动决定单行或双行高度 */
+    topBarHeight?: number;
     /** 是否在列表栏底部显示关闭按钮（启用时自动缩减列表高度避免重叠） */
     close?: boolean;
     /** 自定义关闭按钮文案，默认为「关闭」 */
@@ -156,6 +178,8 @@ const listPageProps = {
     props: [
         'basis',
         'right',
+        'topBar',
+        'topBarHeight',
         'list',
         'selected',
         'loc',
@@ -232,41 +256,178 @@ export const ListPage = defineComponent<
 
     const close = () => emit('close');
 
-    return () => (
-        <container loc={props.loc}>
-            <List
-                {...props}
-                loc={listLoc.value}
-                list={props.list}
-                v-model:selected={selected.value}
-                onUpdate={update}
-            ></List>
-            <container loc={contentLoc.value}>
-                {slots[selected.value]?.(selected.value) ??
-                    slots.default?.(selected.value)}
-            </container>
-            {props.close && (
-                <container
-                    loc={closeAreaLoc.value}
-                    nocache
-                    cursor="pointer"
-                    onClick={close}
-                >
+    const topScrollRef = ref<ScrollExpose>();
+    const resolvedTopBarHeight = computed(
+        () => props.topBarHeight ?? LIST_PAGE_TOP_BAR_HEIGHT
+    );
+    const topBarTabs = computed(() => {
+        const fontSize = props.font?.size ?? 14;
+        let x = 2;
+        return props.list.map(([key, label]) => {
+            const tabW = Math.max(
+                LIST_PAGE_TOP_TAB_MIN_WIDTH,
+                estimateTabLabelWidth(label, fontSize) + 24
+            );
+            const item = { key, label, x, w: tabW };
+            x += tabW + LIST_PAGE_TOP_TAB_GAP;
+            return item;
+        });
+    });
+
+    const scrollActiveTabIntoView = (key: string) => {
+        const scroller = topScrollRef.value;
+        if (!scroller) return;
+        const tab = topBarTabs.value.find(item => item.key === key);
+        if (!tab) return;
+        const closeW = props.close ? LIST_PAGE_TOP_CLOSE_WIDTH : 0;
+        const viewW = Math.max(1, width.value - closeW - 8);
+        const viewLeft = scroller.getScrollPos();
+        const viewRight = viewLeft + viewW;
+        if (tab.x < viewLeft) {
+            scroller.scrollTo(tab.x, 120);
+        } else if (tab.x + tab.w > viewRight) {
+            scroller.scrollTo(tab.x + tab.w - viewW + 4, 120);
+        }
+    };
+
+    const selectTopTab = (key: string) => {
+        update(key);
+        scrollActiveTabIntoView(key);
+    };
+
+    const renderTopBarLayout = () => {
+        const barH = resolvedTopBarHeight.value;
+        const closeW = props.close ? LIST_PAGE_TOP_CLOSE_WIDTH : 0;
+        const tabAreaW = Math.max(1, width.value - closeW);
+        const tabH = Math.max(24, barH - 18);
+        const tabY = 4;
+        const topContentLoc: ElementLocator = [
+            0,
+            barH,
+            width.value,
+            Math.max(0, height.value - barH)
+        ];
+
+        return (
+            <container loc={props.loc}>
+                <container loc={[0, 0, width.value, barH]} nocache>
+                    <Scroll
+                        ref={topScrollRef}
+                        hor
+                        loc={[4, 0, Math.max(1, tabAreaW - 8), barH - 2]}
+                        padEnd={6}
+                    >
+                        {topBarTabs.value.flatMap(tab => {
+                            const active = selected.value === tab.key;
+                            return [
+                                <g-rectr
+                                    loc={[tab.x, tabY, tab.w, tabH]}
+                                    circle={[6]}
+                                    fill
+                                    stroke
+                                    fillStyle={
+                                        active
+                                            ? 'rgba(255, 215, 0, 0.18)'
+                                            : 'rgba(255, 255, 255, 0.06)'
+                                    }
+                                    strokeStyle={
+                                        active
+                                            ? 'gold'
+                                            : 'rgba(255, 255, 255, 0.16)'
+                                    }
+                                    lineWidth={1}
+                                    cursor="pointer"
+                                    onClick={() => selectTopTab(tab.key)}
+                                />,
+                                <text
+                                    loc={[tab.x + tab.w / 2, tabY + tabH / 2]}
+                                    anc={[0.5, 0.5]}
+                                    text={tab.label}
+                                    font={props.font}
+                                    fillStyle={active ? 'gold' : '#e0e0e0'}
+                                    noevent
+                                />
+                            ];
+                        })}
+                    </Scroll>
+                    {props.close && (
+                        <container
+                            loc={[width.value - closeW, 0, closeW, barH]}
+                            nocache
+                            cursor="pointer"
+                            onClick={close}
+                        >
+                            <g-line
+                                line={[0, 6, 0, barH - 6]}
+                                strokeStyle="rgba(255, 255, 255, 0.16)"
+                                lineWidth={1}
+                                noevent
+                            />
+                            <text
+                                loc={[closeW / 2, tabY + tabH / 2]}
+                                anc={[0.5, 0.5]}
+                                text={props.closeText ?? '关闭'}
+                                font={props.font}
+                                fillStyle="#ffbbbb"
+                                noevent
+                            />
+                        </container>
+                    )}
                     <g-line
-                        line={[8, 0, listWidth.value - 8, 0]}
-                        strokeStyle="rgba(255, 255, 255, 0.16)"
+                        line={[0, barH - 1, width.value, barH - 1]}
+                        strokeStyle="rgba(255, 255, 255, 0.2)"
                         lineWidth={1}
                         noevent
                     />
-                    <text
-                        loc={[12, LIST_PAGE_CLOSE_HEIGHT / 2]}
-                        anc={[0, 0.5]}
-                        text={props.closeText ?? '关闭'}
-                        font={props.font}
-                        noevent
-                    ></text>
                 </container>
-            )}
-        </container>
-    );
+                <container loc={topContentLoc}>
+                    {slots[selected.value]?.(selected.value) ??
+                        slots.default?.(selected.value)}
+                </container>
+            </container>
+        );
+    };
+
+    return () => {
+        if (props.topBar) {
+            return renderTopBarLayout();
+        }
+        return (
+            <container loc={props.loc}>
+                <List
+                    {...props}
+                    loc={listLoc.value}
+                    list={props.list}
+                    v-model:selected={selected.value}
+                    onUpdate={update}
+                ></List>
+                <container loc={contentLoc.value}>
+                    {slots[selected.value]?.(selected.value) ??
+                        slots.default?.(selected.value)}
+                </container>
+                {props.close && (
+                    <container
+                        loc={closeAreaLoc.value}
+                        nocache
+                        cursor="pointer"
+                        onClick={close}
+                    >
+                        <g-line
+                            line={[8, 0, listWidth.value - 8, 0]}
+                            strokeStyle="rgba(255, 255, 255, 0.16)"
+                            lineWidth={1}
+                            noevent
+                        />
+                        <text
+                            loc={[12, LIST_PAGE_CLOSE_HEIGHT / 2]}
+                            anc={[0, 0.5]}
+                            text={props.closeText ?? '关闭'}
+                            font={props.font}
+                            noevent
+                        ></text>
+                    </container>
+                )}
+            </container>
+        );
+    };
 }, listPageProps);

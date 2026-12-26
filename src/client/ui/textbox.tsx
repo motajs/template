@@ -19,9 +19,9 @@ import { clamp } from 'lodash-es';
 import {
     CELL_HEIGHT,
     CELL_WIDTH,
-    FULL_LOC,
     MAP_HEIGHT,
-    MAP_WIDTH
+    MAP_WIDTH,
+    viewport
 } from '@/client';
 import { IMapViewportEventController } from '../effect';
 import {
@@ -197,7 +197,13 @@ export const TextboxMask = defineComponent<TextboxMaskProps>(props => {
         props.onDispose?.();
     });
 
-    return () => <container loc={FULL_LOC} onClick={handleConfirm} nocache />;
+    return () => (
+        <container
+            loc={viewport.fullLoc.value}
+            onClick={handleConfirm}
+            nocache
+        />
+    );
 }, textboxMaskProps);
 
 /** 模态文本框输入拦截遮罩 UI */

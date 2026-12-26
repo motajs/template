@@ -6,12 +6,8 @@ import { IClientBase, IGameUIPropsBase, useKey } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import { ICoreState } from '@user/data-state';
 import { canUseCenterFly, waitLastItemUseEvent } from '@/data/hero';
-import {
-    CELL_HEIGHT,
-    CELL_WIDTH,
-    FULL_LOC,
-    STATUS_BAR_WIDTH
-} from '../uiConstant';
+import { CELL_HEIGHT, CELL_WIDTH } from '../uiConstant';
+import { viewport } from '../viewport';
 import { SMART_ITEM_LIST } from '../config';
 import { MAIN_CLIENT_PLUGIN_ID } from '../constant';
 import { IMainClientPlugin } from '../initialize';
@@ -86,26 +82,27 @@ const CenterFlyPreview = defineComponent<ICenterFlyPreviewProps>(props => {
             false
         );
         const core = props.state as Partial<IClientCore>;
-        const viewport = core.getClientPlugin?.<IMainClientPlugin>(
+        const mapViewport = core.getClientPlugin?.<IMainClientPlugin>(
             MAIN_CLIENT_PLUGIN_ID
         )?.plugin.viewportController;
-        const offsetX = viewport ? viewport.offsetX : 0;
-        const offsetY = viewport ? viewport.offsetY : 0;
-        const baseX = hideStatus ? 0 : STATUS_BAR_WIDTH;
+        const offsetX = mapViewport ? mapViewport.offsetX : 0;
+        const offsetY = mapViewport ? mapViewport.offsetY : 0;
+        const baseX = hideStatus ? 0 : viewport.mapX.value;
+        const baseY = hideStatus ? 0 : viewport.mapY.value;
         const boxX = baseX + props.targetX * CELL_WIDTH - offsetX;
-        const boxY = props.targetY * CELL_HEIGHT - offsetY;
+        const boxY = baseY + props.targetY * CELL_HEIGHT - offsetY;
         const strokeColor = props.canFly ? '#44ff88' : '#ff5555';
         const fillColor = props.canFly
             ? 'rgba(68, 255, 136, 0.28)'
             : 'rgba(255, 85, 85, 0.28)';
-        const panelY = boxY > 140 ? 20 : 320;
+        const panelY = boxY > baseY + 140 ? baseY + 20 : baseY + 320;
         const panelX = baseX + 208;
         const hint = props.canFly
             ? `确认飞往对称点 (${props.targetX}, ${props.targetY})？`
             : `对称点 (${props.targetX}, ${props.targetY}) 不可落脚`;
 
         return (
-            <container loc={FULL_LOC} zIndex={80} nocache>
+            <container loc={viewport.fullLoc.value} zIndex={80} nocache>
                 <g-rect
                     loc={[boxX, boxY, CELL_WIDTH, CELL_HEIGHT]}
                     fill

@@ -133,7 +133,6 @@ export const InputBox = defineComponent<
     const selected = ref(false);
     const yesSize = ref<[number, number]>([0, 0]);
     const noSize = ref<[number, number]>([0, 0]);
-    const height = ref(200);
 
     const [x, y, width] = xywh(props);
 
@@ -142,6 +141,15 @@ export const InputBox = defineComponent<
     const text = computed(() => props.text ?? '请输入内容：');
     const padding = computed(() => props.pad ?? 8);
     const inputHeight = computed(() => props.inputHeight ?? 24);
+    const height = computed(() => {
+        const buttonHeight = Math.max(yesSize.value[1], noSize.value[1], 18);
+        return (
+            contentHeight.value +
+            inputHeight.value +
+            padding.value * 4 +
+            buttonHeight
+        );
+    });
     const inputLoc = computed<ElementLocator>(() => [
         padding.value,
         padding.value * 2 + contentHeight.value,
@@ -173,10 +181,6 @@ export const InputBox = defineComponent<
 
     const updateHeight = (h: number) => {
         contentHeight.value = h;
-        const [, yh] = yesSize.value;
-        const [, nh] = noSize.value;
-        const buttonHeight = Math.max(yh, nh);
-        height.value = h + inputHeight.value + padding.value * 4 + buttonHeight;
     };
 
     const change = (next: string) => {
