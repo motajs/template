@@ -1,0 +1,1130 @@
+// Type: packages-user/data-common/src/store/types Record<string, IGameEventRawData>
+// --- SYSTEM PREFIX END --- //
+{
+    "cf-MT0-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 9,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT1-0-9": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT1-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 12,
+                    "y": 8,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT2-12-8": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT2-1-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 12,
+                    "y": 3,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT3-12-3": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 1,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT3-12-7": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 4,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT3-10-8": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D1",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT3-11-6": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D1",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT4-4-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 12,
+                    "y": 7,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT4-12-4": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT4-10-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 2,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT5-12-4": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT5-2-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 10,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT5-0-5": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT6-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 0,
+                    "y": 5,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT6-12-6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 8,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT7-0-8": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 12,
+                    "y": 6,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT7-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 2,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT8-2-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT8-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT9-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT9-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT10-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT11-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT11-9-4": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D11",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT11-11-4": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D11",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT11-10-9": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D111",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT11-11-10": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D111",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT12-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT12-12-3": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 9,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT12-2-10": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D12",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT13-0-9": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 12,
+                    "y": 3,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT13-9-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 11,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT14-0-11": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 9,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT14-0-6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 3,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT15-3-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 0,
+                    "y": 6,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT15-12-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 2,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT15-3-10": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D15",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT15-2-8": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D15",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT15-3-7": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D15",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT15-1-7": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D15",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT16-0-2": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 12,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT16-12-8": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 8,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT16-2-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 0,
+                    "y": 4,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT16-5-1": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D16",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT16-3-2": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D16",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT16-3-4": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D16",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT17-0-4": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 2,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT17-8-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 12,
+                    "y": 8,
+                    "direction": 1
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT17-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT18-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT18-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 6,
+                    "y": 12,
+                    "direction": 2
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT19-6-12": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT19-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 10,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT20-10-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT20-0-8": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 6,
+                    "y": 0,
+                    "direction": 4
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT21-6-6": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":next",
+                    "x": 5,
+                    "y": 9,
+                    "direction": 2,
+                    "time": 500
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT21-6-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 0,
+                    "y": 8,
+                    "direction": 3
+                },
+                "async": true
+            }
+        ]
+    },
+    "ab-MT21-10-1": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-5-5": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D201",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-7-5": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D201",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-7-7": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D201",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-5-7": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D201",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-11-2": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-11-3": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-11-4": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-9-7": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "ab-MT21-11-8": {
+        "trigger": "OnAfterBattle",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "swordland:incFlag",
+                "builtIn": true,
+                "parameters": {
+                    "key": "D20",
+                    "delta": 1
+                }
+            }
+        ]
+    },
+    "cf-MT22-11-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 11,
+                    "y": 12,
+                    "direction": 2,
+                    "time": 500
+                },
+                "async": true
+            }
+        ]
+    },
+    "cf-MT22-1-0": {
+        "trigger": "OnEnter",
+        "statements": [
+            {
+                "type": 1,
+                "functionName": "changeFloor",
+                "builtIn": true,
+                "parameters": {
+                    "floorId": ":before",
+                    "x": 1,
+                    "y": 12,
+                    "direction": 2,
+                    "time": 500
+                },
+                "async": true
+            }
+        ]
+    }
+}

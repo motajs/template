@@ -48,126 +48,126 @@
         "num": 71,
         "category": 3,
         "name": "红宝石",
-        "text": "拾取后提升攻击力",
+        "text": "攻击+${core.values.redGem}",
         "hideInToolbox": false
     },
     {
         "num": 72,
         "category": 3,
         "name": "蓝宝石",
-        "text": "拾取后提升防御力",
+        "text": "，防御+${core.values.blueGem}",
         "hideInToolbox": false
     },
     {
         "num": 73,
         "category": 3,
         "name": "绿宝石",
-        "text": "拾取后提升护盾",
+        "text": "，护盾+${core.values.greenGem}",
         "hideInToolbox": false
     },
     {
         "num": 74,
-        "category": 3,
+        "category": 2,
         "name": "黄宝石",
-        "text": "可以进行加点",
+        "text": "可以进行两次加点",
         "hideInToolbox": false
     },
     {
         "num": 75,
         "category": 3,
         "name": "红血瓶",
-        "text": "拾取后恢复少量生命值",
+        "text": "，生命+${core.values.redPotion}",
         "hideInToolbox": false
     },
     {
         "num": 76,
         "category": 3,
         "name": "蓝血瓶",
-        "text": "拾取后恢复中量生命值",
+        "text": "，生命+${core.values.bluePotion}",
         "hideInToolbox": false
     },
     {
         "num": 77,
         "category": 3,
         "name": "绿血瓶",
-        "text": "拾取后恢复大量生命值",
+        "text": "，生命+${core.values.greenPotion}",
         "hideInToolbox": false
     },
     {
         "num": 78,
         "category": 3,
         "name": "黄血瓶",
-        "text": "拾取后恢复较多生命值",
+        "text": "，生命+${core.values.yellowPotion}",
         "hideInToolbox": false
     },
     {
         "num": 79,
         "category": 3,
         "name": "铁剑",
-        "text": "一把很普通的铁剑，攻击+10",
+        "text": "一把很普通的铁剑",
         "hideInToolbox": false
     },
     {
         "num": 80,
         "category": 3,
         "name": "铁盾",
-        "text": "一个很普通的铁盾，防御+10",
+        "text": "一个很普通的铁盾",
         "hideInToolbox": false
     },
     {
         "num": 81,
         "category": 3,
         "name": "银剑",
-        "text": "一把很普通的银剑，攻击+20",
+        "text": "一把很普通的银剑",
         "hideInToolbox": false
     },
     {
         "num": 82,
         "category": 3,
         "name": "银盾",
-        "text": "一个很普通的银盾，防御+20",
+        "text": "一个很普通的银盾",
         "hideInToolbox": false
     },
     {
         "num": 83,
         "category": 3,
-        "name": "骑士剑",
-        "text": "一把很普通的骑士剑，攻击+40",
+        "name": "飞天剑",
+        "text": "一把很普通的骑士剑",
         "hideInToolbox": false
     },
     {
         "num": 84,
         "category": 3,
-        "name": "骑士盾",
-        "text": "一个很普通的骑士盾，防御+40",
+        "name": "飞天盾",
+        "text": "一个很普通的骑士盾",
         "hideInToolbox": false
     },
     {
         "num": 85,
         "category": 3,
-        "name": "圣剑",
-        "text": "一把很普通的圣剑，攻击+80",
+        "name": "穿云剑",
+        "text": "一把很普通的圣剑",
         "hideInToolbox": false
     },
     {
         "num": 86,
         "category": 3,
-        "name": "圣盾",
-        "text": "一个很普通的圣盾，防御+80",
+        "name": "穿云盾",
+        "text": "一个很普通的圣盾",
         "hideInToolbox": false
     },
     {
         "num": 87,
         "category": 3,
         "name": "神圣剑",
-        "text": "一把很普通的神圣剑，攻击+160",
+        "text": "一把很普通的神圣剑",
         "hideInToolbox": false
     },
     {
         "num": 88,
         "category": 3,
         "name": "神圣盾",
-        "text": "一个很普通的神圣盾，防御+160",
+        "text": "一个很普通的神圣盾",
         "hideInToolbox": false
     },
     {
@@ -175,20 +175,20 @@
         "category": 1,
         "name": "怪物手册",
         "text": "可以查看当前楼层各怪物属性",
-        "hideInToolbox": false
+        "hideInToolbox": true
     },
     {
         "num": 90,
         "category": 1,
         "name": "楼层传送器",
         "text": "可以自由往来去过的楼层",
-        "hideInToolbox": false
+        "hideInToolbox": true
     },
     {
         "num": 91,
         "category": 2,
-        "name": "破墙镐",
-        "text": "可以破坏勇士面前的墙",
+        "name": "破草镐",
+        "text": "可以破坏勇士面前的花草",
         "hideInToolbox": false
     },
     {
@@ -249,7 +249,7 @@
     },
     {
         "num": 100,
-        "category": 2,
+        "category": 3,
         "name": "圣水",
         "text": "生命值翻倍",
         "hideInToolbox": false
@@ -291,16 +291,16 @@
     },
     {
         "num": 106,
-        "category": 1,
-        "name": "屠龙匕首",
-        "text": "该道具尚未被定义",
+        "category": 3,
+        "name": "小黄钥匙串",
+        "text": "",
         "hideInToolbox": false
     },
     {
         "num": 107,
-        "category": 2,
+        "category": 3,
         "name": "钱袋",
-        "text": "打开后可以获得500金币",
+        "text": "",
         "hideInToolbox": false
     },
     {
@@ -312,16 +312,16 @@
     },
     {
         "num": 109,
-        "category": 2,
-        "name": "圣锤",
-        "text": "该道具尚未被定义",
+        "category": 3,
+        "name": "大黄钥匙串",
+        "text": "",
         "hideInToolbox": false
     },
     {
         "num": 110,
         "category": 2,
         "name": "生命魔杖",
-        "text": "可以恢复100点生命值",
+        "text": "可以恢复800点生命值",
         "hideInToolbox": false
     },
     {
@@ -333,14 +333,18 @@
     },
     {
         "num": 112,
-        "category": 4,
+        "category": 3,
         "name": "破旧的剑",
-        "text": "可装备道具，增加 10 点攻击。",
+        "text": "一把已经生锈的剑",
         "hideInToolbox": false,
         "equip": {
-            "slots": ["武器"],
+            "slots": [
+                "武器"
+            ],
             "animate": "sword",
-            "value": { "atk": 10 },
+            "value": {
+                "atk": 10
+            },
             "percentage": {},
             "loadEvent": null,
             "unloadEvent": null
@@ -348,14 +352,18 @@
     },
     {
         "num": 113,
-        "category": 4,
+        "category": 3,
         "name": "破旧的盾",
-        "text": "可装备道具，增加 10 点防御。",
+        "text": "一个很破旧的铁盾",
         "hideInToolbox": false,
         "equip": {
-            "slots": ["盾牌"],
+            "slots": [
+                "盾牌"
+            ],
             "animate": "hand",
-            "value": { "def": 10 },
+            "value": {
+                "def": 10
+            },
             "percentage": {},
             "loadEvent": null,
             "unloadEvent": null
@@ -363,35 +371,35 @@
     },
     {
         "num": 114,
-        "category": 1,
+        "category": 3,
         "name": "技能：二倍斩",
         "text": "可以打开或关闭主动技能二倍斩",
         "hideInToolbox": false
     },
     {
         "num": 115,
-        "category": 2,
+        "category": 3,
         "name": "新物品",
         "text": "",
         "hideInToolbox": false
     },
     {
         "num": 116,
-        "category": 2,
+        "category": 3,
         "name": "新物品",
         "text": "",
         "hideInToolbox": false
     },
     {
         "num": 117,
-        "category": 2,
+        "category": 3,
         "name": "新物品",
         "text": "",
         "hideInToolbox": false
     },
     {
         "num": 118,
-        "category": 2,
+        "category": 3,
         "name": "新物品",
         "text": "",
         "hideInToolbox": false
@@ -449,6 +457,62 @@
         "num": 126,
         "category": 2,
         "name": "新物品",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 237,
+        "category": 3,
+        "name": "大红宝石",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 238,
+        "category": 3,
+        "name": "大蓝宝石",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 239,
+        "category": 3,
+        "name": "大绿宝石",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 242,
+        "category": 3,
+        "name": "大红血瓶",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 243,
+        "category": 3,
+        "name": "大蓝血瓶",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 244,
+        "category": 3,
+        "name": "大黄血瓶",
+        "text": "",
+        "hideInToolbox": false
+    },
+    {
+        "num": 240,
+        "category": 2,
+        "name": "橙宝石",
+        "text": "可以进行两次加点",
+        "hideInToolbox": false
+    },
+    {
+        "num": 241,
+        "category": 3,
+        "name": "大金币",
         "text": "",
         "hideInToolbox": false
     }
