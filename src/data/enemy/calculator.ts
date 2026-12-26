@@ -5,7 +5,6 @@ import {
     IReadonlyEnemyHandler
 } from '@user/data-system';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
-import { getEnemyAuraBuffPct } from './aura';
 import { ISpecial9Value } from './special';
 
 export class MainDamageCalculator implements IDamageCalculator<
@@ -31,19 +30,13 @@ export class MainDamageCalculator implements IDamageCalculator<
             ? 0
             : Math.floor(Math.max(0, hero.getFinalAttribute('mdef')));
         // 支援中魔防只会被计算一次，因此除了当前怪物，计算其他怪物伤害时魔防为 0；
-        // 模仿与坚固在此同步响应克隆勇士的属性变动，并保持先模仿/坚固后光环顺序，确保临界二分试探不会算出假临界
-        const auraPct = getEnemyAuraBuffPct(handler.context, enemy);
+        // 模仿与坚固在此同步响应克隆勇士的属性变动，确保临界二分试探不会算出假临界
         const monAtk = enemy.hasSpecial(8)
-            ? Math.floor((baseAtk * (100 + auraPct.atkPct)) / 100)
+            ? baseAtk
             : enemy.getAttribute('atk');
-        let monDef = enemy.hasSpecial(8)
-            ? Math.floor((def * (100 + auraPct.defPct)) / 100)
-            : enemy.getAttribute('def');
+        let monDef = enemy.hasSpecial(8) ? def : enemy.getAttribute('def');
         if (enemy.hasSpecial(3)) {
-            const auraSolidDef = Math.floor(
-                (Math.max(0, baseAtk - 1) * (100 + auraPct.defPct)) / 100
-            );
-            monDef = Math.max(monDef, auraSolidDef);
+            monDef = Math.max(monDef, baseAtk - 1);
         }
         let monHp = enemy.getAttribute('hp');
 

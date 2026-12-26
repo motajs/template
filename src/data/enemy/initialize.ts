@@ -80,7 +80,7 @@ export function createFloorEnemyContext(
     const damageSystem = new DamageSystem(ctx);
     const mapDamage = new MapDamage(ctx);
     damageSystem.useCalculator(new MainDamageCalculator());
-    mapDamage.useReducer(new MainMapDamageReducer(state));
+    mapDamage.useReducer(new MainMapDamageReducer());
     mapDamage.useConverter(new MainMapDamageConverter());
     ctx.attachDamageSystem(damageSystem);
     ctx.attachMapDamage(mapDamage);
@@ -154,7 +154,7 @@ export function initializeEnemy(
     const damageSystem = new DamageSystem(ctx);
     const mapDamage = new MapDamage(ctx);
     damageSystem.useCalculator(new MainDamageCalculator());
-    mapDamage.useReducer(new MainMapDamageReducer(state));
+    mapDamage.useReducer(new MainMapDamageReducer());
     mapDamage.useConverter(new MainMapDamageConverter());
     ctx.attachDamageSystem(damageSystem);
     ctx.attachMapDamage(mapDamage);
