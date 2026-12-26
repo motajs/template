@@ -167,6 +167,27 @@ describe('StaticTile model', () => {
         );
     });
 
+    // 验证图层通过 setBlock 与局部 putMapData 变更图块时同步刷新已缓存静态图块的默认事件
+    it('refreshes cached static tile default events on layer setBlock and partial putMapData', () => {
+        const layer = createFixture([0, 0, 0, 0]);
+        const tile00 = layer.getTile(0, 0)!;
+        const tile10 = layer.getTile(1, 0)!;
+
+        expect(tile00.tileEvent().get().size).toBe(0);
+        expect(tile10.tileEvent().get().size).toBe(0);
+
+        layer.setBlock(1, 0, 0);
+        expect(tile00.tileEvent().get()).toEqual(new Map([[10, 'base-event']]));
+
+        layer.setBlock(0, 0, 0);
+        expect(tile00.tileEvent().get().size).toBe(0);
+
+        layer.putMapData(new Uint32Array([2]), 1, 0, 1);
+        expect(tile10.tileEvent().get()).toEqual(
+            new Map([[20, 'alternate-event']])
+        );
+    });
+
     // 验证直接构造越图静态图块时 num 为 -1 且 raw 为空
     it('reports an out-of-map tile as num -1 with no raw data', () => {
         const layer = createFixture();

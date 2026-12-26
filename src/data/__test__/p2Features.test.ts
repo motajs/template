@@ -520,17 +520,18 @@ describe('P2 doors, terrain, allowDeadZone and eachArrive', () => {
         expect(state.hero.attribute.getBaseAttribute('hp')).toBe(400);
         expect(state.flags.getFieldValue<number>('steps')).toBe(1);
 
-        // 血网纳入 MapDamage，走上去仅扣一次血并移除血网
+        // 血网纳入 MapDamage，按旧版惯例为永久地形，走上去扣血且不自动移除
         expect(
             state.enemyContext.getMapDamage()?.getReducedDamage({ x: 2, y: 0 })
                 ?.damage
         ).toBe(100);
         await stepRight();
         expect(state.hero.attribute.getBaseAttribute('hp')).toBe(300);
-        expect(layer.getBlock(2, 0)).toBe(0);
+        expect(layer.getBlock(2, 0)).toBe(11);
         expect(
             state.enemyContext.getMapDamage()?.getReducedDamage({ x: 2, y: 0 })
-        ).toBeNull();
+                ?.damage
+        ).toBe(100);
 
         await stepRight();
         expect(state.flags.getFieldValue<number>('poison')).toBe(10);

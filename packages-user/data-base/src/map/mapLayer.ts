@@ -134,6 +134,7 @@ export class MapLayer
         const index = this.indexer.index(x, y);
         if (block === this.mapArray[index]) return;
         this.mapArray[index] = block;
+        this.staticTileCache.get(index)?.restoreDefaultEvents();
         if (block === 0) {
             this.blockAlpha.delete(index);
         }
@@ -258,7 +259,10 @@ export class MapLayer
             if (empty && sub.some(v => v !== 0)) {
                 empty = false;
             }
-            this.mapArray.set(array.subarray(start, start + nw), offset);
+            this.mapArray.set(sub, offset);
+            for (let nx = 0; nx < nw; nx++) {
+                this.staticTileCache.get(offset + nx)?.restoreDefaultEvents();
+            }
         }
         this.forEachHook(hook => {
             hook.onUpdateArea?.(x, y, width, h);
@@ -405,15 +409,21 @@ export class MapLayer
         if (num === 0) {
             logger.warn(127, x.toString(), y.toString());
         }
+        const staticTile = this.getTile(x, y);
+        const keptEvents =
+            staticTile && keepEvent
+                ? new Map(staticTile.tileEvent().get())
+                : null;
         this.setBlock(0, x, y);
         const tile = this.createDynamic(num, x, y);
-        const staticTile = this.getTile(x, y);
-        if (staticTile) {
-            if (keepEvent) {
-                tile.syncTileEvent(staticTile);
+        if (keptEvents) {
+            const ev = tile.tileEvent();
+            ev.clear();
+            for (const [priority, id] of keptEvents) {
+                ev.set(priority, id);
             }
-            staticTile.tileEvent().clear();
         }
+        staticTile?.tileEvent().clear();
         return tile;
     }
 

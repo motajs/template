@@ -29,6 +29,7 @@ import {
     equipWithEvents,
     getFlyableFloors,
     markFloorVisited,
+    pickNextItem,
     unequipWithEvents
 } from '../hero';
 import {
@@ -622,5 +623,48 @@ describe('Audit Section 1 regression fixes', () => {
         await new EventUnloadEquip().func({ slot: 0 }, env);
 
         expect(eventsFired).toEqual(['load', 'unload', 'load', 'unload']);
+    });
+
+    // 验证勇士站在单向箭头格上时，仍允许通过轻按拾取相邻道具而不被离开方向通行性拦截
+    it('allows pickNextItem to pick an adjacent item while standing on a one-way arrow tile', async () => {
+        const state = createTestState({ hp: 500, atk: 10, def: 10 });
+        // 仅允许向上离开的单向箭头（outPass = 1）
+        state.tileStore.addTile({
+            num: 201,
+            id: 'arrowUp',
+            events: {},
+            type: TileType.Terrain,
+            pass: { onlyEvents: false, outPass: 1, inPass: 14 },
+            eventPass: true,
+            translucence: false,
+            faceIds: []
+        });
+        addTestTile(state, 202, 'yellowKey', TileType.Item, true, 15);
+        state.itemStore.addItem({
+            num: 202,
+            id: 'yellowKey',
+            name: '黄钥匙',
+            category: ItemCategory.Consumable,
+            hideInToolbox: false,
+            text: ''
+        } as never);
+
+        const map = state.maps.createMap('f1', 3, 3);
+        const layer = map.addLayer('event');
+        map.setEventLayer(layer);
+        layer.setBlock(201, 1, 1);
+        layer.setBlock(202, 2, 1);
+
+        await state.hero.changeFloor({
+            target: map,
+            x: 1,
+            y: 1,
+            face: FaceDirection.Right
+        });
+
+        const picked = await pickNextItem(state);
+        expect(picked).toBe(true);
+        expect(layer.getBlock(2, 1)).toBe(0);
+        expect(state.hero.items.itemCount('yellowKey')).toBe(1);
     });
 });

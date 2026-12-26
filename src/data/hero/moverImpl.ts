@@ -33,7 +33,7 @@ function hasRemainingBox(state: IStateSystem, layer: IMapLayer): boolean {
 
 /**
  * 处理踩入负面地形（熔岩、毒网、衰网、咒网），持有护符（`amulet`）时免疫；
- * 血网（`lavaNet`）已纳入 `MapDamage` 统一显伤、死区判定与扣血移除，不在此重复扣血。
+ * 血网（`lavaNet`）已纳入 `MapDamage` 统一显伤、死区判定与扣血，不在此重复扣血。
  * 按旧版 `control.js` 结算顺序，需在 `handleMapDamage`（阻激夹域）之后执行，避免先中衰弱再算夹击上限。
  */
 export function applyNegativeTerrain(

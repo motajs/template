@@ -228,17 +228,6 @@ export class EnemyMoveHooks
             }
         }
 
-        // 未持有护符踩中血网后移除该血网图块（伤害已在上方通过 MapDamage 统一扣除）
-        if (event && (this.state.hero.items?.itemCount('amulet') ?? 0) <= 0) {
-            const tile = event.getBlock(location.x, location.y);
-            if (
-                tile > 0 &&
-                this.state.tileStore.numberToId(tile) === 'lavaNet'
-            ) {
-                event.removeBlock(location.x, location.y);
-            }
-        }
-
         if (!damage) return;
 
         // 获取朝向处理工具，用于处理位移技能

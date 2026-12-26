@@ -7,13 +7,11 @@ import {
     ReplayCode,
     TileType
 } from '@user/data-common';
-import { IPassCheckHandler } from '@user/data-base';
 import {
     BlockEventType,
     IBlockEventEnv,
     IStateSystem
 } from '@user/data-system';
-import { DefaultPassPredicateImpl } from './predicate';
 
 /** 用于生成即捡即用道具提示的勇士数值属性顺序与中文名 */
 const ATTR_TIP_FIELDS: readonly (readonly [
@@ -183,18 +181,6 @@ function canPickNextAt(
     const nx = loc.x + delta.x;
     const ny = loc.y + delta.y;
     if (!layer.inMap(nx, ny)) return null;
-
-    const predicate = new DefaultPassPredicateImpl(state);
-    const passHandler: IPassCheckHandler = {
-        currLoc: { x: loc.x, y: loc.y },
-        nextLoc: { x: nx, y: ny },
-        direction: dir,
-        map,
-        state
-    };
-    if (!predicate.canPass(passHandler) || predicate.shouldHit(passHandler)) {
-        return null;
-    }
 
     const num = layer.getBlock(nx, ny);
     if (num <= 0) return null;
