@@ -19,17 +19,12 @@ import { readFileSync } from 'node:fs';
 
 const opusFixture = new Uint8Array(
     readFileSync(
-        new URL('../../../../public/project/bgms/bgm.opus', import.meta.url)
+        new URL('../../../../public/content/audio/bgm.opus', import.meta.url)
     )
 );
 
 const vorbisFixture = new Uint8Array(
-    readFileSync(
-        new URL(
-            '../../../../public/_server/blockly/media/click.ogg',
-            import.meta.url
-        )
-    )
+    readFileSync(new URL('./fixtures/click.ogg', import.meta.url))
 );
 
 // 读取指定路径的音频样例
@@ -104,7 +99,9 @@ function summarize(chunks: IAudioDecodedChunk[]) {
 describe('流式解码', () => {
     // Ogg Opus 分块喂入应解出双声道 48 kHz 的非空 PCM
     it('Ogg Opus 分块喂入', async () => {
-        const fixture = readFixture('../../../../public/project/bgms/bgm.opus');
+        const fixture = readFixture(
+            '../../../../public/content/audio/bgm.opus'
+        );
         const decoder = new AudioStreamDecoder(new OpusCodecDecoder());
         const chunks = await feed(decoder, fixture, 16 * 1024);
         const result = summarize(chunks);

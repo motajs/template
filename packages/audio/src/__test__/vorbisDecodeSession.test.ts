@@ -8,16 +8,11 @@ import { probeAudioSource } from '../probe';
 import { readFileSync } from 'node:fs';
 
 const fixture = new Uint8Array(
-    readFileSync(
-        new URL(
-            '../../../../public/_server/blockly/media/click.ogg',
-            import.meta.url
-        )
-    )
+    readFileSync(new URL('./fixtures/click.ogg', import.meta.url))
 );
 const opusFixture = new Uint8Array(
     readFileSync(
-        new URL('../../../../public/project/bgms/bgm.opus', import.meta.url)
+        new URL('../../../../public/content/audio/bgm.opus', import.meta.url)
     )
 );
 

@@ -5,7 +5,6 @@ import ts from 'typescript';
 /** 数据端构建中禁止出现的渲染端模块说明符，第一项为匹配规则，第二项为报错时的命中标记 */
 const SPECIFIER_BANS: ReadonlyArray<readonly [RegExp, string]> = [
     [/^@user\/client-/, '@user/client-'],
-    [/^@user\/entry-client(?:\/|$)/, '@user/entry-client'],
     [/^@motajs\/render(?:[/-]|$)/, '@motajs/render'],
     [/^@motajs\/system(?:[/-]|$)/, '@motajs/system'],
     [/^@motajs\/audio(?:[/-]|$)/, '@motajs/audio'],

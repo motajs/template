@@ -71,11 +71,6 @@ function shouldCopyPath(src: string): boolean {
         if (SKIP_DIR_NAMES.has(seg)) return false;
     }
 
-    // 排除旧版 2.x 遗留的全局类型声明目录
-    if (rel === 'src/types' || rel.startsWith('src/types/')) {
-        return false;
-    }
-
     if (TEST_FILE_PATTERN.test(basename(src))) {
         return false;
     }

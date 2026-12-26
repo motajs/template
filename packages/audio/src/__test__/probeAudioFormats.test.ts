@@ -7,20 +7,10 @@ import { probeAudioSource } from '../probe';
 import { readFileSync } from 'node:fs';
 
 const mp3Fixture = new Uint8Array(
-    readFileSync(
-        new URL(
-            '../../../../public/_server/blockly/media/click.mp3',
-            import.meta.url
-        )
-    )
+    readFileSync(new URL('./fixtures/click.mp3', import.meta.url))
 );
 const wavFixture = new Uint8Array(
-    readFileSync(
-        new URL(
-            '../../../../public/_server/blockly/media/click.wav',
-            import.meta.url
-        )
-    )
+    readFileSync(new URL('./fixtures/click.wav', import.meta.url))
 );
 
 describe('原生格式探测', () => {

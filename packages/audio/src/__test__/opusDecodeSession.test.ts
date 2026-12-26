@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 
 const fixture = new Uint8Array(
     readFileSync(
-        new URL('../../../../public/project/bgms/bgm.opus', import.meta.url)
+        new URL('../../../../public/content/audio/bgm.opus', import.meta.url)
     )
 );
 
