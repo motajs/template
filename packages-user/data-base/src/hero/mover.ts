@@ -6,7 +6,8 @@ import {
     ObjectMover,
     ObjectMoveType,
     IDataCommon,
-    ReplayCode
+    ReplayCode,
+    shouldReplay
 } from '@user/data-common';
 import {
     HeroMoveCode,
@@ -132,7 +133,8 @@ export class HeroMover<T extends IHeroLocation>
     private createHandlerFromLoc(
         curr: ITileLocator,
         next: ITileLocator,
-        floorId: string | undefined
+        floorId: string | undefined,
+        controller?: Readonly<IMoverController>
     ): IHeroMoveTopHandler {
         return {
             currLoc: { x: curr.x, y: curr.y },
@@ -140,6 +142,7 @@ export class HeroMover<T extends IHeroLocation>
             direction: this.moveDirection,
             floorId,
             face: this.faceHandler,
+            controller,
             state: this.state
         };
     }
@@ -152,6 +155,7 @@ export class HeroMover<T extends IHeroLocation>
 
     protected async onMoveEnd(): Promise<void> {}
 
+    @shouldReplay('Hero moving step should be replayed.')
     protected async onStepStart(
         step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation
@@ -172,29 +176,9 @@ export class HeroMover<T extends IHeroLocation>
             type === ObjectMoveType.DirFace ||
             type === ObjectMoveType.Special
         ) {
-            // 录像记录
-            const replay = this.state.replaySystem;
-            switch (handler.direction) {
-                case FaceDirection.Up:
-                    replay.array.add(ReplayCode.Up, []);
-                    break;
-                case FaceDirection.Right:
-                    replay.array.add(ReplayCode.Right, []);
-                    break;
-                case FaceDirection.Left:
-                    replay.array.add(ReplayCode.Left, []);
-                    break;
-                case FaceDirection.Down:
-                    replay.array.add(ReplayCode.Down, []);
-                    break;
-                default:
-                    logger.warn(176);
-                    break;
-            }
-
-            // 移动判断
+            let code: number;
             if (this.ignoreTerrain) {
-                return HeroMoveCode.Step;
+                code = HeroMoveCode.Step;
             } else {
                 const passHandler: IPassCheckHandler = {
                     currLoc: handler.currLoc,
@@ -207,18 +191,49 @@ export class HeroMover<T extends IHeroLocation>
                 const canPass = predicate.canPass(passHandler);
                 if (canPass) {
                     const hit = predicate.shouldHit(passHandler);
-                    if (hit) return HeroMoveCode.Hit;
-                    else return HeroMoveCode.Step;
+                    code = hit ? HeroMoveCode.Hit : HeroMoveCode.Step;
                 } else {
-                    return HeroMoveCode.CannotMove;
+                    code = HeroMoveCode.CannotMove;
                 }
             }
+
+            // 方向非法时保持告警 176；仅在实际迈步或发生撞击交互且非地形派生步时记录录像，纯撞墙与冰面滑行不重复入录像
+            const replay = this.state.replaySystem;
+            const skipReplay =
+                step.type === ObjectMoveType.Dir && Boolean(step.skipReplay);
+            const isValidDir =
+                handler.direction === FaceDirection.Up ||
+                handler.direction === FaceDirection.Right ||
+                handler.direction === FaceDirection.Left ||
+                handler.direction === FaceDirection.Down;
+            if (!isValidDir) {
+                logger.warn(176);
+            } else if (
+                !skipReplay &&
+                (code === HeroMoveCode.Step || code === HeroMoveCode.Hit)
+            ) {
+                switch (handler.direction) {
+                    case FaceDirection.Up:
+                        replay.record(ReplayCode.Up);
+                        break;
+                    case FaceDirection.Right:
+                        replay.record(ReplayCode.Right);
+                        break;
+                    case FaceDirection.Left:
+                        replay.record(ReplayCode.Left);
+                        break;
+                    case FaceDirection.Down:
+                        replay.record(ReplayCode.Down);
+                        break;
+                }
+            }
+
+            return code;
         }
 
         // 瞬移录像记录
         if (type === ObjectMoveType.Teleport) {
-            const replay = this.state.replaySystem;
-            replay.array.add(ReplayCode.Teleport, [step.x, step.y]);
+            this.state.replaySystem.record(ReplayCode.Teleport, step.x, step.y);
         }
 
         // 跳跃和瞬移
@@ -238,6 +253,7 @@ export class HeroMover<T extends IHeroLocation>
         return HeroMoveCode.Step;
     }
 
+    @shouldReplay('Hero moving step should be replayed.')
     protected async onStepEnd(
         code: number,
         step: Readonly<ObjectMoveStep>,
@@ -279,14 +295,22 @@ export class HeroMover<T extends IHeroLocation>
         return { x: tile.x, y: tile.y };
     }
 
+    @shouldReplay('Hero moving step should be replayed.')
     protected async onStepSettled(
         before: ITileLocator,
         curr: ITileLocator,
-        tile: T
+        tile: T,
+        _step: Readonly<ObjectMoveStep>,
+        controller: Readonly<IMoverController>
     ): Promise<void> {
         if (!this.topImpl) return;
 
-        const handler = this.createHandlerFromLoc(before, curr, tile.floorId);
+        const handler = this.createHandlerFromLoc(
+            before,
+            curr,
+            tile.floorId,
+            controller
+        );
 
         const trigger = !this.ignoreTerrain;
 

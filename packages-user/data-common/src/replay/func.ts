@@ -18,7 +18,7 @@ interface IReplaySafetyDetailQueue {
 type ReplayMethod<This, Args extends unknown[], Return> = (
     this: This,
     ...args: Args
-) => Return;
+) => Return | any;
 
 type ReplayDecorator = <This, Args extends unknown[], Return>(
     method: ReplayMethod<This, Args, Return>,
@@ -91,7 +91,7 @@ export function endReplaySafetyCollection(): void {
             name: `detail#${code}`,
             messages: collection.messages.slice()
         };
-        const command = `Mota.require('@user/data-common').logReplaySafetyDetail(${code});`;
+        const command = `logReplaySafetyDetail(${code});`;
         const simplified = [...collection.messages]
             .sort((a, b) => b.messages.length - a.messages.length)
             .map(v => v.name)
@@ -159,9 +159,10 @@ export function shouldReplay(message: string): ReplayDecorator {
             const before = currentCollection;
             if (!before) return method.apply(this, args);
 
-            const exist = before.messages.find(v => v.name === message);
+            const name = `${String(context.name)}: ${message}`;
+            const exist = before.messages.find(v => v.name === name);
             const newCollection: IReplaySafetyCollection = exist ?? {
-                name: `${String(context.name)}: ${message}`,
+                name,
                 messages: []
             };
             if (!exist) {
@@ -174,6 +175,15 @@ export function shouldReplay(message: string): ReplayDecorator {
             return result;
         };
     };
+}
+
+/**
+ * 在当前活跃的录像安全检查区间内标记忽略本次检查，供显式不计入录像的界面偏好写入等非类方法入口使用
+ */
+export function ignoreCurrentReplaySafety(): void {
+    if (collecting) {
+        shouldIgnore = true;
+    }
 }
 
 /**

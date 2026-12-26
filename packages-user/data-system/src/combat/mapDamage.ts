@@ -1,10 +1,17 @@
-import { logger, ITileLocator } from '@motajs/common';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger,
+    ITileLocator
+} from '@motajs/common';
 import {
     IEnemyContext,
     IReadonlyEnemyHandler,
     IEnemyView,
     IMapDamage,
     IMapDamageConverter,
+    IMapDamageHooks,
     IMapDamageInfo,
     IMapDamageReducer,
     IMapDamageView
@@ -35,7 +42,10 @@ interface IDamageStore<TAttr> {
     readonly index: number;
 }
 
-export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
+export class MapDamage<TEnemy, THero>
+    extends Hookable<IMapDamageHooks<TEnemy, THero>>
+    implements IMapDamage<TEnemy, THero>
+{
     /** 当前使用的地图伤害转换器 */
     private converter: IMapDamageConverter<TEnemy, THero> | null = null;
     /** 当前使用的地图伤害合并器 */
@@ -45,21 +55,24 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     private readonly sourcelessDamage: Map<number, IPointInfo> = new Map();
     /** 有来源地图伤害，坐标 -> 点伤害信息 */
     private readonly sourcedDamage: Map<number, IPointInfo> = new Map();
-    /** 地图伤害视图 -> 其信息对象 */
+    /** 地图伤害视图 -> 地图伤害视图对应的信息对象 */
     private readonly viewStore: Map<IMapDamageView<any>, IViewStore<TEnemy>> =
         new Map();
-    /** 地图伤害信息 -> 其信息对象 */
+    /** 地图伤害数据 -> 地图伤害数据对应的信息对象 */
     private readonly damageStore: Map<IMapDamageInfo, IDamageStore<TEnemy>> =
         new Map();
-    /** 怪物视图 -> 其影响对象 */
+    /** 怪物视图 -> 其产生的地图伤害视图 */
     private readonly enemyStore: Map<
         IEnemyView<TEnemy>,
         Set<IMapDamageView<any>>
     > = new Map();
+
     /** 需要延迟刷新的坐标索引 */
     private readonly dirtyIndexes: Set<number> = new Set();
     /** 合并后伤害缓存，索引 -> 合并结果 */
     private readonly reducedCache: Map<number, IMapDamageInfo> = new Map();
+    /** 全量刷新版本号，用于拦截由 buildup 重入引发的重复全量刷新 */
+    private refreshVersion: number = 0;
 
     /** 坐标索引对象 */
     private readonly indexer: ILocationHelper;
@@ -67,8 +80,15 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     readonly state: IStateBase;
 
     constructor(readonly context: IEnemyContext<TEnemy, THero>) {
+        super();
         this.indexer = context.indexer;
         this.state = context.state;
+    }
+
+    protected createController(
+        hook: Partial<IMapDamageHooks<TEnemy, THero>>
+    ): IHookController<IMapDamageHooks<TEnemy, THero>> {
+        return new HookController(this, hook);
     }
 
     useConverter(converter: IMapDamageConverter<TEnemy, THero>): void {
@@ -96,23 +116,33 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         };
     }
 
+    /**
+     * 创建空地图伤害对象
+     */
+    private createEmptyDamage(): IPointInfo {
+        return {
+            affectedBy: new Set(),
+            damages: new Set()
+        };
+    }
+
     useReducer(reducer: IMapDamageReducer): void {
         this.reducer = reducer;
         this.reducedCache.clear();
     }
 
     addMapDamage(locator: ITileLocator, info: IMapDamageInfo): void {
-        const index = this.indexer.locaterToIndex(locator);
-        const store = this.sourcelessDamage.getOrInsertComputed(index, () => ({
-            affectedBy: new Set(),
-            damages: new Set()
-        }));
+        const index = this.indexer.locatorToIndex(locator);
+        const store = this.sourcelessDamage.getOrInsertComputed(index, () =>
+            this.createEmptyDamage()
+        );
         store.damages.add(info);
         this.markDirtyIndex(index);
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     deleteMapDamage(locator: ITileLocator, info: IMapDamageInfo): void {
-        const index = this.indexer.locaterToIndex(locator);
+        const index = this.indexer.locatorToIndex(locator);
         const current = this.sourcelessDamage.get(index);
         if (!current) return;
         current.damages.delete(info);
@@ -120,6 +150,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
             this.sourcelessDamage.delete(index);
         }
         this.markDirtyIndex(index);
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     /**
@@ -132,7 +163,8 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     }
 
     markDirty(locator: ITileLocator): void {
-        this.markDirtyIndex(this.indexer.locaterToIndex(locator));
+        this.markDirtyIndex(this.indexer.locatorToIndex(locator));
+        this.forEachHook(hook => hook.onUpdateIndex?.(locator, this));
     }
 
     markEnemyDirty(view: IEnemyView<TEnemy>): void {
@@ -148,38 +180,52 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         }
         if (!locator) return;
         this.refreshEnemyAndClearCache(view, locator);
+        this.forEachHook(hook => hook.onUpdateEnemy?.(view, this));
     }
 
-    deleteEnemy(view: IEnemyView<TEnemy>): void {
-        const store = this.enemyStore.get(view);
-        if (!store) return;
-        const collection = new Set<number>();
-        for (const viewItem of store) {
-            const affecting = this.viewStore.get(viewItem);
-            if (!affecting) continue;
-            affecting.damages.forEach((dam, index) => {
-                this.damageStore.delete(dam);
-                collection.add(index);
+    /**
+     * 移除指定怪物所产生的地图伤害
+     * @param view 怪物视图
+     */
+    private removeEnemyAffecting(view: IEnemyView<TEnemy>) {
+        const views = this.enemyStore.get(view);
+        if (!views) return;
+        // 收集被移除贡献的坐标索引，遍历结束后统一标脏以清掉其旧合并缓存
+        const removed = new Set<number>();
+        views.forEach(viewItem => {
+            const store = this.viewStore.get(viewItem);
+            if (!store) return;
+            store.damages.forEach((dam, index) => {
+                removed.add(index);
                 const point = this.sourcedDamage.get(index);
                 if (!point) return;
                 point.affectedBy.delete(viewItem);
                 point.damages.delete(dam);
+                this.damageStore.delete(dam);
             });
             this.viewStore.delete(viewItem);
-        }
-        this.enemyStore.delete(view);
-        collection.forEach(v => {
-            this.markDirtyIndex(v);
+        });
+        removed.forEach(index => {
+            this.markDirtyIndex(index);
         });
     }
 
+    deleteEnemy(view: IEnemyView<TEnemy>): void {
+        this.removeEnemyAffecting(view);
+        this.enemyStore.delete(view);
+        this.forEachHook(hook => hook.onUpdateEnemy?.(view, this));
+    }
+
     getReducedDamage(locator: ITileLocator): Readonly<IMapDamageInfo> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         if (!this.reducer) {
             logger.warn(103);
             return null;
         }
 
-        const index = this.indexer.locaterToIndex(locator);
+        const index = this.indexer.locatorToIndex(locator);
         if (this.dirtyIndexes.has(index)) {
             this.refreshIndex(index);
         }
@@ -221,11 +267,32 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
     getSeparatedDamage(
         locator: ITileLocator
     ): Iterable<Readonly<IMapDamageInfo>> {
-        const index = this.indexer.locaterToIndex(locator);
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
+        const index = this.indexer.locatorToIndex(locator);
         if (this.dirtyIndexes.has(index)) {
             this.refreshIndex(index);
         }
         return this.getSeparatedDamageByIndex(index);
+    }
+
+    *iterateDamagedLocations(): Iterable<Readonly<ITileLocator>> {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
+        const visited = new Set<number>();
+        for (const [index, point] of this.sourcedDamage) {
+            if (point.damages.size === 0 && point.affectedBy.size === 0) {
+                continue;
+            }
+            visited.add(index);
+            yield this.indexer.locator(index);
+        }
+        for (const [index, point] of this.sourcelessDamage) {
+            if (visited.has(index) || point.damages.size === 0) continue;
+            yield this.indexer.locator(index);
+        }
     }
 
     /**
@@ -238,34 +305,6 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         this.enemyStore.clear();
         this.dirtyIndexes.clear();
         this.reducedCache.clear();
-    }
-
-    /**
-     * 移除指定怪物所产生的地图伤害
-     * @param view 怪物视图
-     */
-    private removeEnemyAffecting(view: IEnemyView<TEnemy>) {
-        const views = this.enemyStore.get(view);
-        if (!views) return;
-        // 收集被移除贡献的坐标索引，遍历结束后统一标脏以清掉其旧合并缓存
-        const removed = new Set<number>();
-        views.forEach(viewItem => {
-            const store = this.viewStore.get(viewItem);
-            if (!store) return;
-            store.damages.forEach((dam, index) => {
-                removed.add(index);
-                const point = this.sourcedDamage.get(index);
-                if (!point) return;
-                point.affectedBy.delete(viewItem);
-                point.damages.delete(dam);
-                this.damageStore.delete(dam);
-            });
-            this.viewStore.delete(viewItem);
-        });
-        this.enemyStore.delete(view);
-        removed.forEach(index => {
-            this.markDirtyIndex(index);
-        });
     }
 
     /**
@@ -304,9 +343,13 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         view: IEnemyView<TEnemy>,
         locator: ITileLocator
     ): Set<number> | null {
-        this.removeEnemyAffecting(view);
-        if (!this.converter) return null;
+        if (!this.converter) {
+            this.removeEnemyAffecting(view);
+            return null;
+        }
+        // 先读取计算后怪物（可能触发上下文按需构建或局部刷新），再清理该怪物旧贡献，避免重入导致重复登记
         const handler = this.createReadonlyHandler(view, locator);
+        this.removeEnemyAffecting(view);
         if (!handler) return null;
         const views = this.converter.convert(handler, this.context);
         const set = new Set<IMapDamageView<any>>(views);
@@ -319,13 +362,10 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
             const param = viewItem.getRangeParam();
             range.bindHost(this.context);
             for (const index of range.iterateLoc(param)) {
-                const loc = this.indexer.indexToLocator(index);
+                const loc = this.indexer.locator(index);
                 const point = this.sourcedDamage.getOrInsertComputed(
                     index,
-                    () => ({
-                        affectedBy: new Set(),
-                        damages: new Set()
-                    })
+                    () => this.createEmptyDamage()
                 );
                 const damage = viewItem.getDamageWithoutCheck(loc);
                 if (damage) {
@@ -368,12 +408,22 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
             return;
         }
 
+        const beforeVersion = this.refreshVersion;
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+            if (this.refreshVersion !== beforeVersion) {
+                return;
+            }
+        }
+
+        this.refreshVersion++;
         this.clearSourceState();
         this.reducedCache.clear();
 
         for (const [locator, view] of this.context.iterateEnemy()) {
             this.refreshEnemy(view, locator);
         }
+        this.forEachHook(hook => hook.onRefreshAll?.(this));
     }
 
     /**
@@ -383,7 +433,7 @@ export class MapDamage<TEnemy, THero> implements IMapDamage<TEnemy, THero> {
         this.dirtyIndexes.delete(index);
         this.reducedCache.delete(index);
 
-        const locator = this.indexer.indexToLocator(index);
+        const locator = this.indexer.locator(index);
         const point = this.sourcedDamage.get(index);
         if (!point) return;
 

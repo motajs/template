@@ -10,7 +10,8 @@ import {
     IEnemyDamageInfo,
     IReadonlyEnemyHandler,
     IEnemyView,
-    IEnemyDamageInfoBase
+    IEnemyDamageInfoBase,
+    IReadonlyDamageHandler
 } from './types';
 import {
     IHeroAttribute,
@@ -55,9 +56,9 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
      */
     private createReadonlyHandler(
         enemy: IReadonlyEnemy<TEnemy>,
-        locator: ITileLocator,
+        locator: ITileLocator | null,
         hero: IReadonlyHeroAttribute<THero>
-    ): IReadonlyEnemyHandler<TEnemy, THero> {
+    ): IReadonlyDamageHandler<TEnemy, THero> {
         return {
             enemy,
             context: this.context,
@@ -104,10 +105,9 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         }
 
         const hero = this.heroStatus;
+        if (!hero) return null;
         const view = this.context.getViewByComputed(enemy);
-        if (!hero || !view) return null;
-        const locator = this.context.getEnemyLocatorByView(view);
-        if (!locator) return null;
+        const locator = view ? this.context.getEnemyLocatorByView(view) : null;
 
         const handler = this.createReadonlyHandler(enemy, locator, hero);
 
@@ -131,68 +131,6 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         };
     }
 
-    *calculateCritical(
-        view: IEnemyView<TEnemy>,
-        attribute: CriticalableHeroStatus<THero>,
-        precision: number = 12
-    ): Generator<IEnemyCritical, void, void> {
-        if (!this.heroStatus) {
-            logger.warn(107);
-            return;
-        }
-        if (!this.calculator) {
-            logger.warn(106);
-            return;
-        }
-
-        const locator = this.context.getEnemyLocatorByView(view);
-        if (!locator) return;
-
-        const enemy = view.getComputedEnemy();
-        const hero = this.heroStatus.getModifiableClone();
-        const handler = this.createReadonlyHandler(enemy, locator, hero);
-
-        const currentInfo = this.calculator.calculate(handler);
-        if (!currentInfo) return;
-
-        const currentValue = hero.getBaseAttribute(attribute) as number;
-        const upperLimit = Math.floor(
-            this.calculator.getCriticalLimit(handler, attribute)
-        );
-
-        if (currentValue >= upperLimit) return;
-
-        // 超过 64 位的精度没有意义，所以最高设置为 64
-        const maxIterations = clamp(Math.floor(precision), 4, 64);
-        let baseValue = currentValue;
-        let baseInfo = currentInfo;
-
-        while (baseValue < upperLimit) {
-            const next = this.findNextCritical(
-                handler,
-                hero,
-                attribute,
-                baseValue,
-                upperLimit,
-                baseInfo.damage,
-                maxIterations
-            );
-            if (!next) return;
-
-            yield {
-                nextValue: next.value,
-                baseValue: currentValue,
-                nextDiff: next.value - currentValue,
-                baseInfo: currentInfo,
-                info: next.info,
-                damageDiff: next.info.damage - currentInfo.damage
-            };
-
-            baseValue = next.value;
-            baseInfo = next.info;
-        }
-    }
-
     /**
      * 计算下一个临界点
      * @param handler 信息对象，其中的 `hero` 成员与 `hero` 参数同引用
@@ -204,7 +142,7 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
      * @param maxIterations 最大迭代数量
      */
     private findNextCritical(
-        handler: IReadonlyEnemyHandler<TEnemy, THero>,
+        handler: IReadonlyDamageHandler<TEnemy, THero>,
         hero: IHeroAttribute<THero>,
         attribute: CriticalableHeroStatus<THero>,
         currentValue: number,
@@ -240,6 +178,90 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
             info: targetInfo
         };
     }
+
+    *calculateViewCritical(
+        view: IEnemyView<TEnemy>,
+        attribute: CriticalableHeroStatus<THero>,
+        precision: number = 12
+    ): Generator<IEnemyCritical, void, void> {
+        if (!this.heroStatus) {
+            logger.warn(107);
+            return;
+        }
+        if (!this.calculator) {
+            logger.warn(106);
+            return;
+        }
+
+        const locator = this.context.getEnemyLocatorByView(view);
+        const enemy = view.getComputedEnemy();
+
+        yield* this.calculateEnemyCritical(
+            enemy,
+            attribute,
+            locator,
+            precision
+        );
+    }
+
+    *calculateEnemyCritical(
+        enemy: IReadonlyEnemy<TEnemy>,
+        attribute: CriticalableHeroStatus<THero>,
+        locator: ITileLocator | null,
+        precision: number = 12
+    ): Generator<IEnemyCritical, void, void> {
+        if (!this.heroStatus) {
+            logger.warn(107);
+            return;
+        }
+        if (!this.calculator) {
+            logger.warn(106);
+            return;
+        }
+
+        const hero = this.heroStatus.getModifiableClone();
+        const handler = this.createReadonlyHandler(enemy, locator, hero);
+
+        const currentInfo = this.calculator.calculate(handler);
+        if (!currentInfo) return;
+
+        const currentValue = hero.getBaseAttribute(attribute) as number;
+        const upperLimit = Math.floor(
+            this.calculator.getCriticalLimit(handler, attribute)
+        );
+
+        if (!Number.isFinite(upperLimit) || currentValue >= upperLimit) return;
+
+        // 超过 64 位的精度没有意义，所以最高设置为 64
+        const maxIterations = clamp(Math.floor(precision), 4, 64);
+        let baseValue = currentValue;
+        let baseInfo = currentInfo;
+
+        while (baseValue < upperLimit) {
+            const next = this.findNextCritical(
+                handler,
+                hero,
+                attribute,
+                baseValue,
+                upperLimit,
+                baseInfo.damage,
+                maxIterations
+            );
+            if (!next) return;
+
+            yield {
+                nextValue: next.value,
+                baseValue: currentValue,
+                nextDiff: next.value - currentValue,
+                baseInfo: currentInfo,
+                info: next.info,
+                damageDiff: next.info.damage - currentInfo.damage
+            };
+
+            baseValue = next.value;
+            baseInfo = next.info;
+        }
+    }
 }
 
 export class DamageSystem<TEnemy, THero>
@@ -273,6 +295,9 @@ export class DamageSystem<TEnemy, THero>
     getDamageInfo(
         enemy: IEnemyView<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const cached = this.cache.get(enemy);
         if (cached) {
             return cached;
@@ -288,6 +313,9 @@ export class DamageSystem<TEnemy, THero>
     getDamageInfoByComputed(
         enemy: IReadonlyEnemy<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+        }
         const view = this.context.getViewByComputed(enemy);
         if (view) {
             const cached = this.cache.get(view);

@@ -18,7 +18,45 @@ export const enum ReplayCode {
     /** 装备物品 */
     Equip,
     /** 卸下装备 */
-    Unequip
+    Unequip,
+    /** 轻按拾取面前道具 */
+    Pick,
+    /** 被动：事件选择框选项 */
+    Choice,
+    /** 被动：事件确认框选择 */
+    Confirm,
+    /** 被动：事件输入框输入 */
+    Input,
+    /** 被动：事件等待交互结果 */
+    Wait,
+    /** 被动：商店购入道具 */
+    ShopBuy,
+    /** 被动：商店售出道具 */
+    ShopSell,
+    /** 主动：楼层传送器传送到指定楼层 */
+    Fly,
+    /** 主动：从快捷商店入口触发公共事件商店 */
+    QuickShop,
+    /** 主动：原地转向（改变勇士朝向） */
+    Turn,
+    /** 被动：自动寻路经过楼梯/传送门时跳过切层 */
+    IgnoreChangeFloor
+}
+
+export const enum ReplayCommandType {
+    /** 主动录像，即录像指令本身会执行某些操作 */
+    Active,
+    /** 被动录像，即外部通过 `IReplaySandbox.getPassive` 获取本步录像的参数，由外部进行后续操作 */
+    Passive
+}
+
+export const enum ReplayCommandResult {
+    /** 录像步执行成功 */
+    Success,
+    /** 录像步执行失败 */
+    Failed,
+    /** 录像步执行失败，但可以被忽略，继续执行后续录像。会在控制台输出信息。 */
+    Ignored
 }
 
 export type ReplayParamValue = number | string | boolean | bigint;
@@ -32,19 +70,33 @@ export interface IReplayStepHandler {
     readonly index: number;
 }
 
+export interface IReplayPassiveHandler {
+    /** 录像步信息 */
+    readonly step: IReplayStepHandler;
+
+    /**
+     * 本被动录像步执行完毕，进入下一个录像步
+     * @param status 被动录像步执行情况
+     */
+    next(status: ReplayCommandResult): Promise<void>;
+}
+
 export interface IReplayCommand {
+    /** 录像类型，是主动录像还是被动录像 */
+    readonly type: ReplayCommandType;
+
     /**
      * 执行当前录像步对应的操作逻辑
      * @param step 当前录像步信息
-     * @returns 当此录像步执行完毕时兑现的 `Promise`，兑现值表示此录像步是否播放成功
+     * @returns 当此录像步执行完毕时兑现的 `Promise`，兑现值表示此录像步的执行情况
      */
-    execute(step: IReplayStepHandler): Promise<boolean>;
+    execute(step: IReplayStepHandler): Promise<ReplayCommandResult>;
 
     /**
      * 若上一步是当前录像指令，而下一步不是，触发此函数，一般用于连续步骤的后处理
      * @returns 当此后处理执行完毕时兑现的 `Promise`，兑现值表示是否执行成功
      */
-    notExecuted?(): Promise<boolean>;
+    finalize?(): Promise<ReplayCommandResult>;
 }
 
 export interface IReplaySandboxHooks extends IHookBase {
@@ -79,6 +131,42 @@ export interface IReplaySandboxHooks extends IHookBase {
      * 当继续播放时触发
      */
     onResumeReplay?(): void;
+
+    /**
+     * 当录像自然播完全部步骤结束时触发
+     * @param result 本次播放运行结果
+     */
+    onCompleteReplay?(result: IReplayRunResult): void;
+
+    /**
+     * 当录像播放遇到失败步骤并暂停时触发
+     * @param result 本次播放运行结果（含失败步信息）
+     */
+    onReplayError?(result: IReplayRunResult): void;
+}
+
+export interface IReplayArraySnapshot {
+    /** 录像步数 */
+    readonly length: number;
+    /** 指令码位宽 */
+    readonly commandWidth: number;
+    /** 指令数组缓冲区 */
+    readonly commandArray: ArrayBuffer;
+    /** 参数数组缓冲区 */
+    readonly paramArray: ArrayBuffer;
+}
+
+export interface IReplayRunResult {
+    /** 是否完整执行至目标位置或录像末尾且未发生失败 */
+    readonly ok: boolean;
+    /** 执行结束时累计已完成的录像步索引 */
+    readonly replayed: number;
+    /** 录像总步数 */
+    readonly total: number;
+    /** 执行失败时对应的失败录像步，无失败时为 `null` */
+    readonly failedStep: IReplayStepHandler | null;
+    /** 是否因外部暂停或停止而提前结束 */
+    readonly interrupted: boolean;
 }
 
 export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
@@ -90,6 +178,21 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     readonly speed: number;
     /** 当前是否正在播放，当调用 `play` 后，调用 `stop` 前，此值会是 `true` */
     readonly playing: boolean;
+    /** 播放完毕时是否自动停止并释放沙箱；为 `false` 时在末尾暂停并触发 `onCompleteReplay` */
+    readonly autoStopOnComplete: boolean;
+    /** 播放沙盒使用的录像数组 */
+    readonly route: IReplayArray;
+
+    /**
+     * 获取被动录像参数。如果下一步是被动录像，那么获取其参数，如果不是，返回 `null`。
+     * 当调用 `IReplayPassiveHandler` 后，才会进入下一个录像步，否则多次调用 `getPassive`，会得到相同的结果。
+     */
+    getPassive(): IReplayPassiveHandler | null;
+
+    /**
+     * 无副作用窥视下一步待执行的被动录像步；若下一步不存在或为主动录像步则返回 `null`（不输出错误日志）
+     */
+    peekPassive(): IReplayStepHandler | null;
 
     /**
      * 设置播放倍率
@@ -103,9 +206,30 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     getReplayed(): number;
 
     /**
+     * 获取当前尚未播放的剩余录像切片；若已全部播放完则返回 `null`
+     */
+    getRemainingSlice(): IReplayArraySnapshot | null;
+
+    /**
+     * 获取最近一次运行的结果摘要
+     */
+    getResult(): IReplayRunResult | null;
+
+    /**
      * 开始连续播放
      */
     play(): void;
+
+    /**
+     * 持续播放直至达到指定步数后暂停，返回本次运行的执行结果
+     * @param targetIndex 目标已播放步数
+     */
+    playTo(targetIndex: number): Promise<IReplayRunResult>;
+
+    /**
+     * 持续播放直至录像结束、失败或被外部中断，返回运行结果
+     */
+    runToEnd(): Promise<IReplayRunResult>;
 
     /**
      * 暂停播放
@@ -124,7 +248,7 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
 
     /**
      * 单步播放一步，返回的 Promise 在该步渲染完成后兑现
-     * @returns 当前步是否正常播放完成
+     * @returns 当前步的播放结果
      */
     step(): Promise<boolean>;
 }
@@ -153,8 +277,7 @@ export interface IReplayReadStream {
     expired: boolean;
 
     /**
-     * 读取当前指针位置的录像步并将指针推进到下一步
-     * 超出录像长度时返回 null
+     * 读取当前指针位置的录像步，并将录像指针推进到下一步，超出录像长度时返回 `null`
      */
     read(): IReplayStepHandler | null;
 
@@ -231,6 +354,23 @@ export interface IReplayArray {
     get(index: number): IReplayStepHandler;
 
     /**
+     * 读取末尾一条录像步；录像为空时返回 `null`
+     */
+    peekLast(): IReplayStepHandler | null;
+
+    /**
+     * 弹出并删除末尾一条录像步；录像为空或当前处于禁用态时返回 `null`
+     */
+    pop(): IReplayStepHandler | null;
+
+    /**
+     * 按步索引区间 `[start, end)` 直接切片导出独立的二进制快照，不修改原录像数组
+     * @param start 起始步索引（含），默认为 0
+     * @param end 结束步索引（不含），默认为当前总长度
+     */
+    slice(start?: number, end?: number): IReplayArraySnapshot;
+
+    /**
      * 创建一个流式读取器，用于顺序播放
      * @param startIndex 起始步索引，默认为 0
      */
@@ -260,7 +400,7 @@ export interface IReplayArray {
      * - 7: 非负 bigint
      * - 8: 负 bigint
      * - 9: string
-     * - 10 ~ 255: n - 9 长度的字符串
+     * - 32 ~ 255: n - 32 长度的字符串
      *
      * 参数类型码表遵循只增不改的约定：新语义必须分配新的类型码，禁止复用既有类型码。
      */
@@ -312,6 +452,11 @@ export interface IReplaySystemHooks extends IHookBase {
     onCreateSandbox?(sandbox: IReplaySandbox): void;
 
     /**
+     * 当释放当前正在使用的录像沙盒时触发
+     */
+    onReleaseSandbox?(): void;
+
+    /**
      * 当录像系统记录新指令时触发
      * @param command 指令标识
      * @param index 新记录的指令的索引
@@ -333,6 +478,8 @@ export interface IReplaySandboxConfig {
     startIndex?: number;
     /** 初始化使用的存档对象 */
     save?: Map<string, unknown>;
+    /** 播完全部录像步时是否自动停止并释放沙箱，默认 `true` */
+    autoStopOnComplete?: boolean;
 }
 
 export interface IReplaySystemSave {
@@ -360,13 +507,17 @@ export interface IReplaySystemSave {
      * - 7: bigint    --- n + 2 Byte, 其中 n 是 bigint 的字节数
      * - 8: 负 bigint --- n + 2 Byte, 其中 n 是 bigint 的字节数
      * - 9: string    --- n + 5 Byte, 其中 n 是字符串编码后的字节数
-     * - 10 ~ 255: n - 9 长度的字符串 --- n + 1 Byte, 其中 n 是字符串编码后的字节数
+     * - 32 ~ 255: n - 32 长度的字符串 --- n + 1 Byte, 其中 n 是字符串编码后的字节数
      *
      * 参数类型码表遵循只增不改的约定：新语义必须分配新的类型码，禁止复用既有类型码。
      * 历史上 5/6/7/8 与短字符串基址曾发生一次性重新分配，且项目未发布，
      * 因此本存档不承诺能被新版本读回由旧格式写出的录像。
      */
     readonly paramArray: ArrayBuffer;
+    /** 存档时若正处于录像回放中，记录当前已播放到的录像步索引（兼容旧字段） */
+    readonly replayIndex?: number;
+    /** 存档时若正处于录像回放中且尚有未播放尾段，记录剩余未播放录像切片 */
+    readonly remaining?: IReplayArraySnapshot;
 }
 
 export interface IReplaySystem
@@ -377,6 +528,8 @@ export interface IReplaySystem
     readonly sandbox: IReplaySandbox | null;
     /** 当前的录像操作器，用于直接操作或读取录像数据 */
     readonly array: IReplayArray;
+    /** 当前录像回放到的步索引，仅在录像回放中或刚读入回放中存档时有值 */
+    readonly replayIndex: number | undefined;
 
     /**
      * 注册一个录像命令

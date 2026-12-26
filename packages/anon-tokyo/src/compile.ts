@@ -1,5 +1,4 @@
 import { isFunction, mapValues } from 'lodash-es';
-import { BuiltInFunction } from './interpreter';
 import { splitArray } from './utils';
 import {
     Block,
@@ -17,7 +16,12 @@ import {
     Scope
 } from './type';
 
-const AsyncFunction = async function () {}.constructor;
+// 通过运行时构造获取原生 AsyncFunction，避免打包工具（如 @vitejs/plugin-legacy / Babel）将 async function 字面量转译为普通函数后退化成 Function
+const AsyncFunction: new (
+    ...args: string[]
+) => (...args: any[]) => Promise<any> = new Function(
+    'return async function () {}'
+)().constructor;
 
 export const flowAnalyzePass = (program: Block): BlockFlowNode => {
     const flowNodeMap: FlowNode[] = [];
@@ -237,6 +241,7 @@ export const flowAnalyzePass = (program: Block): BlockFlowNode => {
     };
     const root = toBlockFlowNode(program, implicitReturnNode);
     root.nodes.push(implicitReturnNode);
+    const emptyBlocks: BlockFlowNode[] = [];
     const labelingFlowNode = (node: FlowNode) => {
         switch (node.type) {
             case FlowNodeType.Normal:
@@ -268,61 +273,87 @@ export const flowAnalyzePass = (program: Block): BlockFlowNode => {
                 break;
             }
             case FlowNodeType.Block: {
-                node.nodes.forEach(node => {
-                    labelingFlowNode(node);
-                });
-                node.id = node.nodes[0].id;
+                if (node.nodes.length === 0) {
+                    emptyBlocks.push(node);
+                } else {
+                    node.nodes.forEach(child => {
+                        labelingFlowNode(child);
+                    });
+                    node.id = node.nodes[0].id;
+                }
                 break;
             }
         }
     };
     labelingFlowNode(root);
+    for (const block of emptyBlocks) {
+        let target: FlowNode = block.next;
+        while (
+            target.type === FlowNodeType.Block &&
+            target.nodes.length === 0
+        ) {
+            target = target.next;
+        }
+        block.id = target.id;
+    }
     return root;
 };
 
-const emitJITExpression = (expression: Expression) => {
-    const code = expression.toString();
-    // const [parameterList, rawBody] = code.split("=>");
-    // const body = rawBody.trim();
-    return `(${code})(scope)`;
-};
+export type BuiltInExecutor = (
+    name: string,
+    parameters: Record<string, any>,
+    env: Record<string, any>
+) => any;
+
+const neverAborted = () => false;
 
 export const nodeGenPass = (
     program: BlockFlowNode,
-    getBuiltInFunction: (name: string) => BuiltInFunction<any, any>
+    execBuiltIn: BuiltInExecutor
 ): ExecutionNode[] => {
     const nodeMap: ExecutionNode[] = Array(program.next.id).fill(null);
     const addNode = (id: number, node: ExecutionNode) => {
         nodeMap[id] = node;
     };
     const emitJITNode = (nodes: FlowNode[]) => {
-        console.log('emitJITNode', nodes);
         const entry = nodes[0];
-        const builtInFunctions: Record<string, CallableFunction> = {};
+        const consts: unknown[] = [];
+        const emitJITExpression = (expression: Expression) => {
+            const idx = consts.push(expression) - 1;
+            return `helper.consts[${idx}](scope)`;
+        };
         const emitJITCode = (node: FlowNode): string => {
             switch (node.type) {
                 case FlowNodeType.Normal: {
                     const { statement } = node;
                     if (statement.type === StatementType.Expression) {
-                        const prefix = statement.async ? 'await ' : '';
-                        return `${prefix}${emitJITExpression(statement.expression)};`;
+                        if (statement.async) {
+                            return `await ${emitJITExpression(statement.expression)};\nif (helper.isAborted()) return [${OPType.Exit}];`;
+                        }
+                        return `${emitJITExpression(statement.expression)};`;
                     } else {
                         const { builtIn, async, functionName } = statement;
                         if (!builtIn) {
                             throw new Error('unexcept node');
                         }
-                        const prefix = async ? 'await ' : '';
-                        builtInFunctions[functionName] =
-                            getBuiltInFunction(functionName).func;
+                        const nameIdx = consts.push(functionName) - 1;
                         const parameterListCode = Object.entries(
                             statement.parameters
                         )
                             .map(([k, v]) => {
-                                const value = `${isFunction(v) ? emitJITExpression(v) : v}`;
-                                return `"${k}": ${value}`;
+                                const keyCode = JSON.stringify(k);
+                                if (isFunction(v)) {
+                                    return `${keyCode}: ${emitJITExpression(v)}`;
+                                }
+                                const valIdx = consts.push(v) - 1;
+                                return `${keyCode}: helper.consts[${valIdx}]`;
                             })
                             .join(',');
-                        return `${prefix}helper.builtIn.${statement.functionName}({${parameterListCode}}, scope.env);`;
+                        const callCode = `helper.execBuiltIn(helper.consts[${nameIdx}], {${parameterListCode}}, scope.env)`;
+                        if (async) {
+                            return `await ${callCode};\nif (helper.isAborted()) return [${OPType.Exit}];`;
+                        }
+                        return `${callCode};`;
                     }
                 }
                 case FlowNodeType.ExternCall: {
@@ -335,7 +366,8 @@ export const nodeGenPass = (
                     if (isFunction(statement.value)) {
                         return `return [${OPType.Return}, ${emitJITExpression(statement.value)}];`;
                     } else {
-                        return `return [${OPType.Return}, ${statement.value}];`;
+                        const valIdx = consts.push(statement.value) - 1;
+                        return `return [${OPType.Return}, helper.consts[${valIdx}]];`;
                     }
                 }
                 case FlowNodeType.If: {
@@ -343,9 +375,9 @@ export const nodeGenPass = (
                         .map(branch => {
                             return `if (${emitJITExpression(branch.condition)})${emitJITCode(branch.node)}`;
                         })
-                        .join('else');
+                        .join(' else ');
                     const otherwiseCode = node.otherwise
-                        ? `else ${emitJITCode(node.otherwise)}`
+                        ? ` else ${emitJITCode(node.otherwise)}`
                         : '';
                     return `${branchListCode}${otherwiseCode}`;
                 }
@@ -407,11 +439,12 @@ export const nodeGenPass = (
             }
         };
         const code = nodes.map(node => emitJITCode(node)).join('\n');
-        // @ts-expect-error 无法推导
         const jitFunction = new AsyncFunction('scope', 'helper', code);
-        addNode(nodes[0].id, scope =>
+        addNode(nodes[0].id, (scope, isAborted) =>
             jitFunction(scope, {
-                builtIn: builtInFunctions
+                execBuiltIn,
+                consts,
+                isAborted: isAborted ?? neverAborted
             })
         );
     };
@@ -433,9 +466,7 @@ export const nodeGenPass = (
                     }
                 } else {
                     if (statement.builtIn) {
-                        const builtFunc = getBuiltInFunction(
-                            statement.functionName
-                        );
+                        const functionName = statement.functionName;
                         if (statement.async) {
                             addNode(node.id, async scope => {
                                 const statementParameters = mapValues(
@@ -446,7 +477,8 @@ export const nodeGenPass = (
                                         return value;
                                     }
                                 );
-                                await builtFunc.func(
+                                await execBuiltIn(
+                                    functionName,
                                     statementParameters,
                                     scope.env
                                 );
@@ -462,7 +494,11 @@ export const nodeGenPass = (
                                         return value;
                                     }
                                 );
-                                builtFunc.func(statementParameters, scope.env);
+                                execBuiltIn(
+                                    functionName,
+                                    statementParameters,
+                                    scope.env
+                                );
                                 return [OPType.Move, node.next.id];
                             });
                         }
@@ -632,13 +668,8 @@ export const nodeGenPass = (
     return nodeMap;
 };
 
-export const compile = (
-    script: Block,
-    getBuiltInFunction: (name: string) => BuiltInFunction<any, any>
-) => {
+export const compile = (script: Block, execBuiltIn: BuiltInExecutor) => {
     const flowRoot = flowAnalyzePass(script);
-    console.log(flowRoot);
-    const program = nodeGenPass(flowRoot, getBuiltInFunction);
-    console.log(program);
+    const program = nodeGenPass(flowRoot, execBuiltIn);
     return program;
 };

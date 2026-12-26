@@ -7,7 +7,8 @@ import {
 import {
     FaceDirection,
     IDataCommon,
-    IFacedTileLocator
+    IFacedTileLocator,
+    shouldReplay
 } from '@user/data-common';
 import { HeroMover } from './mover';
 import {
@@ -16,7 +17,7 @@ import {
     IHeroLocationSave,
     IHeroMover
 } from './types';
-import { IGameMap } from '../map';
+import { IGameMap, IMapState } from '../map';
 
 export class HeroLocation
     extends Hookable<IHeroLocationHooks>
@@ -50,12 +51,14 @@ export class HeroLocation
         return new HookController(this, hook);
     }
 
-    setFloor(map: IGameMap): void {
-        this.floorId = map.floorId;
+    @shouldReplay('Setting hero floor should be replayed.')
+    setFloor(map: IGameMap | null, silent: boolean = false): void {
+        this.floorId = map?.floorId ?? void 0;
         this.map = map;
-        this.forEachHook(hook => hook.onSetFloor?.(map));
+        this.forEachHook(hook => hook.onSetFloor?.(map, silent));
     }
 
+    @shouldReplay('Setting hero position should be replayed.')
     setPos(x: number, y: number): void {
         this.x = x;
         this.y = y;
@@ -76,9 +79,20 @@ export class HeroLocation
     }
 
     loadState(state: IHeroLocationSave): void {
-        this.x = state.x;
-        this.y = state.y;
-        this.floorId = state.floorId;
+        const replay = this.state.replaySystem;
+        replay.disable();
         this.mover.setFaceDir(state.direction);
+        this.mover.setMoveDir(state.direction);
+        this.setPos(state.x, state.y);
+        const maps = (this.state as { readonly maps?: IMapState }).maps;
+        if (maps) {
+            const target =
+                state.floorId !== undefined ? maps.getMap(state.floorId) : null;
+            this.setFloor(target, true);
+        } else {
+            this.floorId = state.floorId;
+            this.map = null;
+        }
+        replay.revert();
     }
 }

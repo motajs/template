@@ -1,0 +1,116 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+    "game-start": {
+        "trigger": "None",
+        "statements": []
+    },
+    "useLifeWand": {
+        "trigger": "None",
+        "statements": [
+            {
+                "type": 3,
+                "branches": [
+                    {
+                        "condition": { "$expr": "useLifeWand:hasMultiple" },
+                        "body": [
+                            {
+                                "type": 1,
+                                "functionName": "input",
+                                "builtIn": true,
+                                "async": true,
+                                "parameters": {
+                                    "text": "请输入要使用的生命魔杖次数（1~${item:lifeWand}）：",
+                                    "placeholder": "1~${item:lifeWand}",
+                                    "defaultValue": "1",
+                                    "flagKey": "input"
+                                }
+                            },
+                            {
+                                "type": 3,
+                                "branches": [
+                                    {
+                                        "condition": { "$expr": "useLifeWand:isValidCount" },
+                                        "body": [
+                                            {
+                                                "type": 1,
+                                                "functionName": "setValue",
+                                                "builtIn": true,
+                                                "parameters": {
+                                                    "name": "status:hp",
+                                                    "operator": "+=",
+                                                    "value": { "$expr": "useLifeWand:healAmount" }
+                                                }
+                                            },
+                                            {
+                                                "type": 1,
+                                                "functionName": "setValue",
+                                                "builtIn": true,
+                                                "parameters": {
+                                                    "name": "item:lifeWand",
+                                                    "operator": "-=",
+                                                    "value": { "$expr": "useLifeWand:count" }
+                                                }
+                                            },
+                                            {
+                                                "type": 1,
+                                                "functionName": "tip",
+                                                "builtIn": true,
+                                                "parameters": {
+                                                    "text": { "$expr": "useLifeWand:usedTip" }
+                                                }
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "condition": { "$expr": "useLifeWand:isInvalidNonZero" },
+                                        "body": [
+                                            {
+                                                "type": 1,
+                                                "functionName": "tip",
+                                                "builtIn": true,
+                                                "parameters": {
+                                                    "text": "请输入 1~${item:lifeWand} 之间的有效次数！"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "otherwise": [
+                    {
+                        "type": 1,
+                        "functionName": "setValue",
+                        "builtIn": true,
+                        "parameters": {
+                            "name": "status:hp",
+                            "operator": "+=",
+                            "value": 100
+                        }
+                    },
+                    {
+                        "type": 1,
+                        "functionName": "setValue",
+                        "builtIn": true,
+                        "parameters": {
+                            "name": "item:lifeWand",
+                            "operator": "-=",
+                            "value": 1
+                        }
+                    },
+                    {
+                        "type": 1,
+                        "functionName": "tip",
+                        "builtIn": true,
+                        "parameters": {
+                            "text": "使用了 1 个生命魔杖，恢复 100 点生命！"
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}

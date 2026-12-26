@@ -2,6 +2,7 @@ import { logger } from '@motajs/common';
 import {
     IReplayArray,
     IReplayArrayConfig,
+    IReplayArraySnapshot,
     IReplayReadStream,
     IReplayStepHandler,
     ReplayCommandWidth,
@@ -22,11 +23,8 @@ interface INormalizedParam {
      * - 7: 非负 bigint，载荷为幅值
      * - 8: 负 bigint，载荷为幅值
      * - 9: string，带 int32 长度前缀
-     * - 10 ~ 255: n - 9 长度的字符串
-     *
-     * 该类型码表属于录像参数编解码格式的一部分，遵循只增不改的约定：新语义必须分配
-     * 新的类型码，禁止复用既有类型码。历史上 5/6/7/8 与短字符串基址（长度 + 9）曾
-     * 发生一次性重新分配，项目未发布，旧录像不在兼容范围内。
+     * - 10 ~ 31: 留空，以备后续新增类型
+     * - 32 ~ 255: n - 32 长度的字符串
      */
     readonly paramType: number;
 
@@ -168,21 +166,28 @@ export class ReplayArray implements IReplayArray {
                 logger.warn(150, 'command', this.commandMax.toString());
             } else {
                 const nextSize = Math.min(
-                    Math.ceil(commandLength * this.commandExpand),
+                    Math.max(
+                        Math.ceil(commandLength * this.commandExpand),
+                        this.length + 16
+                    ),
                     this.commandMax
                 );
-                const origin = this.commandArray;
-                this.commandBuffer = new ArrayBuffer(nextSize * commandSize);
-                this.commandView = new DataView(this.commandBuffer);
-                this.commandArray = new Uint8Array(this.commandBuffer);
-                this.commandArray.set(origin);
+                if (nextSize > commandLength) {
+                    const origin = this.commandArray;
+                    this.commandBuffer = new ArrayBuffer(
+                        nextSize * commandSize
+                    );
+                    this.commandView = new DataView(this.commandBuffer);
+                    this.commandArray = new Uint8Array(this.commandBuffer);
+                    this.commandArray.set(origin);
 
-                const originIndex = this.indexArray;
-                this.indexBuffer = new ArrayBuffer(nextSize * 4);
-                this.indexArray = new Uint32Array(this.indexBuffer);
-                this.indexArray.set(originIndex);
+                    const originIndex = this.indexArray;
+                    this.indexBuffer = new ArrayBuffer(nextSize * 4);
+                    this.indexArray = new Uint32Array(this.indexBuffer);
+                    this.indexArray.set(originIndex);
 
-                expanded = true;
+                    expanded = true;
+                }
             }
         }
 
@@ -191,16 +196,23 @@ export class ReplayArray implements IReplayArray {
                 logger.warn(150, 'param', this.paramMax.toString());
             } else {
                 const nextSize = Math.min(
-                    Math.ceil(this.paramBuffer.byteLength * this.paramExpand),
+                    Math.max(
+                        Math.ceil(
+                            this.paramBuffer.byteLength * this.paramExpand
+                        ),
+                        this.paramUsed + paramLength + 64
+                    ),
                     this.paramMax
                 );
-                const origin = this.paramArray;
-                this.paramBuffer = new ArrayBuffer(nextSize);
-                this.paramView = new DataView(this.paramBuffer);
-                this.paramArray = new Uint8Array(this.paramBuffer);
-                this.paramArray.set(origin);
+                if (nextSize > this.paramBuffer.byteLength) {
+                    const origin = this.paramArray;
+                    this.paramBuffer = new ArrayBuffer(nextSize);
+                    this.paramView = new DataView(this.paramBuffer);
+                    this.paramArray = new Uint8Array(this.paramBuffer);
+                    this.paramArray.set(origin);
 
-                expanded = true;
+                    expanded = true;
+                }
             }
         }
 
@@ -291,10 +303,11 @@ export class ReplayArray implements IReplayArray {
             };
         } else if (typeof param === 'string') {
             const arr = this.textEncoder.encode(param);
-            if (arr.length > 0 && arr.length <= 246) {
-                // 10 ~ 255 - string
+            // 223 = 255 - 32
+            if (arr.length >= 0 && arr.length <= 223) {
+                // 32 ~ 255 - string
                 return {
-                    paramType: arr.length + 9,
+                    paramType: arr.length + 32,
                     paramValue: arr,
                     byteLength: arr.length + 1
                 };
@@ -400,9 +413,11 @@ export class ReplayArray implements IReplayArray {
                 // 9 - string
                 this.paramView.setInt32(index + 1, arr.length);
                 this.paramArray.set(arr, index + 5);
-            } else {
-                // 10 ~ 255 - string
+            } else if (param.paramType >= 32) {
+                // 32 ~ 255 - string
                 this.paramArray.set(arr, index + 1);
+            } else {
+                logger.error(70, 'encode', param.paramType.toString());
             }
             index += param.byteLength;
         });
@@ -717,13 +732,15 @@ export class ReplayArray implements IReplayArray {
             const arr = this.paramArray.slice(startIndex + 5, endIndex);
             byte = length + 5;
             value = this.textDecoder.decode(arr);
-        } else {
-            // 10 ~ 255 - string
-            const length = type - 9;
+        } else if (type >= 32) {
+            // 32 ~ 255 - string
+            const length = type - 32;
             const endIndex = startIndex + 1 + length;
             const arr = this.paramArray.slice(startIndex + 1, endIndex);
             byte = length + 1;
             value = this.textDecoder.decode(arr);
+        } else {
+            logger.error(70, 'decode', type.toString());
         }
 
         return {
@@ -780,6 +797,60 @@ export class ReplayArray implements IReplayArray {
         const params = this.decodeParamList(paramStart, command.paramCount);
 
         return this.createReplayStepHandler(command.command, params, index);
+    }
+
+    peekLast(): IReplayStepHandler | null {
+        if (this.length <= 0) return null;
+        return this.get(this.length - 1);
+    }
+
+    pop(): IReplayStepHandler | null {
+        if (this.disabled > 0 || this.length <= 0) return null;
+        const lastIndex = this.length - 1;
+        const step = this.get(lastIndex);
+        const commandSize = this.getCommandSize();
+        const commandStart = lastIndex * commandSize;
+        const paramStart = this.indexArray[lastIndex];
+        const paramLength = this.paramUsed - paramStart;
+
+        this.length = lastIndex;
+        this.paramUsed = paramStart;
+
+        for (let i = 0; i < commandSize; i++) {
+            this.commandArray[commandStart + i] = 0;
+        }
+        for (let i = 0; i < paramLength; i++) {
+            this.paramArray[paramStart + i] = 0;
+        }
+
+        this.expireStreams();
+        return step;
+    }
+
+    slice(start: number = 0, end: number = this.length): IReplayArraySnapshot {
+        const from = Math.max(0, Math.min(start, this.length));
+        const to = Math.max(from, Math.min(end, this.length));
+        const count = to - from;
+        if (count === 0) {
+            return {
+                length: 0,
+                commandWidth: this.commandWidth,
+                commandArray: new ArrayBuffer(0),
+                paramArray: new ArrayBuffer(0)
+            };
+        }
+        const commandSize = this.getCommandSize();
+        const commandStart = from * commandSize;
+        const commandEnd = to * commandSize;
+        const paramStart = this.indexArray[from];
+        const paramEnd =
+            to < this.length ? this.indexArray[to] : this.paramUsed;
+        return {
+            length: count,
+            commandWidth: this.commandWidth,
+            commandArray: this.commandBuffer.slice(commandStart, commandEnd),
+            paramArray: this.paramBuffer.slice(paramStart, paramEnd)
+        };
     }
 
     createReadStream(startIndex: number = 0): Readonly<IReplayReadStream> {
@@ -849,18 +920,35 @@ export class ReplayArray implements IReplayArray {
         paramBuffer: ArrayBuffer,
         length: number
     ): void {
+        const normalizeBuffer = (
+            raw: ArrayBuffer | ArrayBufferView
+        ): ArrayBuffer => {
+            if (ArrayBuffer.isView(raw)) {
+                const copy = new Uint8Array(raw.byteLength);
+                copy.set(
+                    new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+                );
+                return copy.buffer;
+            }
+            return raw;
+        };
+        const cmdBuf = normalizeBuffer(
+            commandBuffer as ArrayBuffer | ArrayBufferView
+        );
+        const paramBuf = normalizeBuffer(
+            paramBuffer as ArrayBuffer | ArrayBufferView
+        );
+
         this.commandWidth = commandWidth;
-        this.commandBuffer = commandBuffer;
-        this.commandArray = new Uint8Array(commandBuffer);
-        this.commandView = new DataView(commandBuffer);
-        this.paramBuffer = paramBuffer;
-        this.paramArray = new Uint8Array(paramBuffer);
-        this.paramView = new DataView(paramBuffer);
+        this.commandBuffer = cmdBuf;
+        this.commandArray = new Uint8Array(cmdBuf);
+        this.commandView = new DataView(cmdBuf);
+        this.paramBuffer = paramBuf;
+        this.paramArray = new Uint8Array(paramBuf);
+        this.paramView = new DataView(paramBuf);
 
         const commandSize = this.getCommandSize();
-        const commandBufferLength = Math.ceil(
-            commandBuffer.byteLength / commandSize
-        );
+        const commandBufferLength = Math.ceil(cmdBuf.byteLength / commandSize);
         this.indexBuffer = new ArrayBuffer(commandBufferLength * 4);
         this.indexArray = new Uint32Array(this.indexBuffer);
 

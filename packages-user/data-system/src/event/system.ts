@@ -1,40 +1,79 @@
 import { IMapLayer, IReadonlyTileBase, IStateBase } from '@user/data-base';
 import { EventTrigger, IGameEventStore } from '@user/data-common';
-import { AnonTokyoInterpreter, BuiltInFunction } from '@motajs/anon-tokyo';
+import {
+    AnonTokyoInterpreter,
+    BuiltInFallback,
+    BuiltInFunction
+} from '@motajs/anon-tokyo';
+import { EventAsyncManager } from './async';
 import { EventExecutor } from './executor';
 import {
     BlockEventType,
     IBlockEventEnv,
+    IEventAsyncManager,
     IGameEventExecutor,
     IGameEventInvocation,
     IGameEventSystem
 } from './types';
 
 interface IEventSource {
+    /** 事件优先级 */
     readonly priority: number;
+    /** 事件的 id */
     readonly id: string;
+    /** 事件类型 */
     readonly type: BlockEventType;
+    /** 事件所属的图块 */
     readonly tile: IReadonlyTileBase | null;
 }
 
 export class GameEventSystem implements IGameEventSystem {
     readonly executor: IGameEventExecutor;
+    readonly asyncManager: IEventAsyncManager;
     store: IGameEventStore | null;
 
     constructor(
         readonly state: IStateBase,
-        builtins: ReadonlyArray<BuiltInFunction> = []
+        builtins: ReadonlyArray<BuiltInFunction> = [],
+        fallback?: BuiltInFallback
     ) {
         this.store = state.eventStore;
         const interpreter = new AnonTokyoInterpreter({
             builtInFunctions: [...builtins],
-            globalFunctions: []
+            globalFunctions: [],
+            fallback
         });
         this.executor = new EventExecutor(interpreter, () => this.store);
+        this.asyncManager = new EventAsyncManager();
     }
 
     useStore(store: IGameEventStore | null): void {
         this.store = store;
+    }
+
+    registerBuiltIn(func: BuiltInFunction<any, any>): void {
+        this.executor.interpreter.registerBuiltInFunction(func);
+    }
+
+    registerBuiltIns(funcs: ReadonlyArray<BuiltInFunction<any, any>>): void {
+        this.executor.interpreter.registerBuiltInFunctions(funcs);
+    }
+
+    unregisterBuiltIn(name: string): boolean {
+        return this.executor.interpreter.unregisterBuiltInFunction(name);
+    }
+
+    hasBuiltIn(name: string): boolean {
+        return this.executor.interpreter.hasBuiltInFunction(name);
+    }
+
+    setFallback(fallback: BuiltInFallback | null): void {
+        this.executor.interpreter.setFallback(fallback);
+    }
+
+    async abortAll(): Promise<void> {
+        this.executor.abortAll();
+        await this.asyncManager.stopAll();
     }
 
     collectEvent(
@@ -87,7 +126,10 @@ export class GameEventSystem implements IGameEventSystem {
         tileSources.sort((a, b) => b.priority - a.priority);
 
         const invocations: IGameEventInvocation[] = [];
+        const eventStore = this.state.eventStore;
         for (const source of [...pointSources, ...tileSources]) {
+            const event = eventStore?.getEvent(source.id);
+            if (event && event.trigger !== trigger) continue;
             const env: IBlockEventEnv = {
                 state: this.state,
                 type: source.type,

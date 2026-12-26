@@ -6,11 +6,27 @@ import {
 } from '@motajs/common';
 import {
     IReplayArray,
+    IReplayArraySnapshot,
+    IReplayPassiveHandler,
     IReplayReadStream,
+    IReplayRunResult,
     IReplaySandbox,
     IReplaySandboxHooks,
-    IReplaySystem
+    IReplayStepHandler,
+    IReplaySystem,
+    ReplayCommandResult,
+    ReplayCommandType
 } from './types';
+
+interface IReplayStepResult {
+    /** 录像是否播放成功 */
+    readonly success: boolean;
+    /**
+     * 当前正在播放的录像步，注意如果是 finalize 失败，
+     * 那么这里也应是还未播放的那个本来应该播放的录像步，而不是需要 finalize 的录像步
+     */
+    readonly step: IReplayStepHandler | null;
+}
 
 export class ReplaySandbox
     extends Hookable<IReplaySandboxHooks>
@@ -25,22 +41,49 @@ export class ReplaySandbox
     private needPause: boolean = false;
     /** 当前录像是否播放完毕 */
     private ending: boolean = false;
+    /** 当前结束是否源于自然播完全部录像步（而非外部手动 stop） */
+    private completedNormally: boolean = false;
+
     /** 暂停 `Promise` 的 `resolve` 函数 */
     private pauseResolve: () => void = () => {};
 
     /** 录像的流式读取器 */
     private reader: Readonly<IReplayReadStream>;
 
-    /** 上一步播放的指令 */
+    /** 上一个主动录像步指令 */
     private last: number = -1;
+
+    /** 等待下一步播放的录像步，包括主动和被动 */
+    private appendingStep: IReplayStepHandler | null = null;
+
+    /** 精确已执行完成的录像步数（包含起始索引偏移） */
+    private replayedCount: number;
+
+    /** 目标暂停步索引（由 `playTo` 设置） */
+    private targetIndex: number | null = null;
+
+    /** 当前主动步执行期间是否发生过被动步失败 */
+    private passiveFailed: boolean = false;
+
+    /** 最近一次失败的录像步 */
+    private lastFailedStep: IReplayStepHandler | null = null;
+
+    /** 最近一次运行的完整结果 */
+    private lastResult: IReplayRunResult | null = null;
+
+    /** 等待播放循环退出（达到目标、暂停、失败或结束）的回调队列 */
+    private loopWaiters: Array<(result: IReplayRunResult) => void> = [];
 
     constructor(
         readonly route: IReplayArray,
         readonly system: IReplaySystem,
-        startIndex: number
+        startIndex: number,
+        readonly autoStopOnComplete: boolean = true
     ) {
         super();
-        this.reader = route.createReadStream(startIndex);
+        const clampedStart = Math.max(0, Math.min(startIndex, route.length));
+        this.replayedCount = clampedStart;
+        this.reader = route.createReadStream(clampedStart);
     }
 
     protected createController(
@@ -55,44 +98,399 @@ export class ReplaySandbox
     }
 
     getReplayed(): number {
-        return this.reader.index;
+        return this.replayedCount;
+    }
+
+    getRemainingSlice(): IReplayArraySnapshot | null {
+        if (this.ended || this.replayedCount >= this.route.length) {
+            return null;
+        }
+        return this.route.slice(this.replayedCount, this.route.length);
+    }
+
+    getResult(): IReplayRunResult | null {
+        return this.lastResult;
+    }
+
+    /**
+     * 构造当前运行状态摘要并通知全部等待者
+     */
+    private finishLoop(ok: boolean, interrupted: boolean): IReplayRunResult {
+        const result: IReplayRunResult = {
+            ok,
+            replayed: this.replayedCount,
+            total: this.route.length,
+            failedStep: ok ? null : this.lastFailedStep,
+            interrupted
+        };
+        this.lastResult = result;
+        const waiters = this.loopWaiters.splice(0, this.loopWaiters.length);
+        for (const resolve of waiters) {
+            resolve(result);
+        }
+        return result;
+    }
+
+    //#region 录像步
+
+    peekPassive(): IReplayStepHandler | null {
+        const curr = this.appendingStep;
+        if (!curr) return null;
+        const command = this.system.getCommand(curr.command);
+        if (!command || command.type !== ReplayCommandType.Passive) {
+            return null;
+        }
+        return curr;
+    }
+
+    getPassive(): IReplayPassiveHandler | null {
+        const curr = this.appendingStep;
+        if (!curr) {
+            logger.error(73);
+            return null;
+        }
+        const command = this.system.getCommand(curr.command);
+        if (!command) {
+            logger.warn(157, curr.command.toString());
+            return null;
+        }
+        if (command.type === ReplayCommandType.Active) {
+            logger.error(73);
+            return null;
+        }
+
+        const handler: IReplayPassiveHandler = {
+            step: curr,
+            next: async status => {
+                const result = this.checkReplayStatus(status, 'passive');
+                if (result) {
+                    this.replayedCount++;
+                    this.appendingStep = this.reader.read();
+                    await Promise.all(
+                        this.forEachHook(hook => hook.onStep?.(curr))
+                    );
+                } else {
+                    this.passiveFailed = true;
+                    this.lastFailedStep = curr;
+                }
+            }
+        };
+        return handler;
+    }
+
+    /**
+     * 触发上一步指令的连续步骤后处理
+     */
+    private async finalizeLast(): Promise<ReplayCommandResult> {
+        if (this.last === -1) return ReplayCommandResult.Success;
+        const last = this.system.getCommand(this.last);
+        if (!last) {
+            logger.warn(157, this.last.toString());
+            return ReplayCommandResult.Failed;
+        }
+        return last.finalize?.() ?? ReplayCommandResult.Success;
+    }
+
+    /**
+     * 检查录像执行状态，进行适当的控制台输出
+     * @param status 录像执行状态
+     * @param method 录像步执行方法，可填 `active` `passive` `finalize`
+     */
+    private checkReplayStatus(
+        status: ReplayCommandResult,
+        method: string
+    ): boolean {
+        if (status === ReplayCommandResult.Success) return true;
+        else if (status === ReplayCommandResult.Failed) {
+            logger.error(72, method);
+            return false;
+        } else {
+            logger.log(
+                `Ignored replay error with a Ignored status returned by ${method} command.`
+            );
+            return true;
+        }
+    }
+
+    private async replayStep(): Promise<IReplayStepResult> {
+        if (!this.playing || this.ended) {
+            return {
+                step: null,
+                success: false
+            };
+        }
+        if (this.reader.expired) {
+            logger.warn(156);
+            return {
+                step: null,
+                success: false
+            };
+        }
+        const curr = this.appendingStep;
+
+        // 当录像步已经放完时，对最后一个录像步进行 finalize 处理
+        if (!curr) {
+            const ne = await this.finalizeLast();
+            const success = this.checkReplayStatus(ne, 'finalize');
+            if (success) {
+                this.last = -1;
+                this.ending = true;
+                this.completedNormally = true;
+            }
+            return {
+                step: null,
+                success: false
+            };
+        }
+
+        const command = this.system.getCommand(curr.command);
+        if (!command) {
+            logger.warn(157, curr.command.toString());
+            this.lastFailedStep = curr;
+            return {
+                step: curr,
+                success: false
+            };
+        }
+
+        // 如果当前录像步是被动录像步，说明它没有在上一个主动录像步期间完成，则忽略并进入后续播放
+        if (command.type !== ReplayCommandType.Active) {
+            logger.warn(194, curr.command.toString(), this.last.toString());
+            this.replayedCount++;
+            this.appendingStep = this.reader.read();
+            return {
+                step: curr,
+                success: true
+            };
+        }
+
+        // 如果当前录像步指令与上一个主动录像步不同，那么进行 finalize 后处理
+        if (curr.command !== this.last) {
+            const ne = await this.finalizeLast();
+            const success = this.checkReplayStatus(ne, 'finalize');
+            if (!success) {
+                this.lastFailedStep = curr;
+                return {
+                    step: curr,
+                    success: false
+                };
+            }
+        }
+        this.last = curr.command;
+
+        // 在执行前获取下一个录像步，因为被动录像步一定会在其紧跟着的前面的主动录像步中进行读取，
+        // 所以在此时必须确定下一个录像步是什么，这样 `getPassive` 才能判断是否真的是被动录像步。
+        this.appendingStep = this.reader.read();
+        this.passiveFailed = false;
+
+        // 然后执行当前录像步，此时一定是主动录像步，可以直接调
+        const status = await command.execute(curr);
+        if (this.passiveFailed) {
+            return {
+                step: this.lastFailedStep ?? curr,
+                success: false
+            };
+        }
+
+        const success = this.checkReplayStatus(
+            status,
+            command.type === ReplayCommandType.Active ? 'execute' : 'passive'
+        );
+        if (success) {
+            this.replayedCount++;
+        } else {
+            this.lastFailedStep = curr;
+        }
+
+        return {
+            step: curr,
+            success
+        };
+    }
+
+    //#endregion
+
+    //#region 录像控制
+
+    /**
+     * 处理全部录像步播完后的收尾行为：
+     * - `autoStopOnComplete` 为 `true` 时直接结束并触发 `onStopReplay`；
+     * - 为 `false` 时在末尾保持暂停态并触发 `onPauseReplay` 与 `onCompleteReplay`，以便外部提示用户决定是否退出或回退。
+     */
+    private handleReplayEnding(): void {
+        if (this.autoStopOnComplete) {
+            this.ended = true;
+            this.forEachHook(hook => hook.onStopReplay?.());
+            const result = this.finishLoop(true, false);
+            if (this.completedNormally) {
+                this.forEachHook(hook => hook.onCompleteReplay?.(result));
+            }
+            return;
+        }
+        const normal = this.completedNormally;
+        this.ending = false;
+        this.completedNormally = false;
+        this.pausing = true;
+        this.needPause = false;
+        this.pauseResolve();
+        this.forEachHook(hook => hook.onPauseReplay?.());
+        const result = this.finishLoop(true, false);
+        if (normal) {
+            this.forEachHook(hook => hook.onCompleteReplay?.(result));
+        }
     }
 
     /**
      * 开始录像重播循环
      */
     private async startReplayLoop() {
-        if (this.ended) return;
+        if (this.ended || this.pausing) return;
         if (this.reader.expired) {
             logger.warn(156);
+            this.finishLoop(false, false);
             return;
         }
+        let interrupted = false;
+        let failed = false;
         while (true) {
-            if (this.needPause && !this.pausing) {
+            if (
+                this.targetIndex !== null &&
+                this.replayedCount >= this.targetIndex
+            ) {
+                this.targetIndex = null;
                 this.pausing = true;
                 this.needPause = false;
                 this.pauseResolve();
                 this.forEachHook(hook => hook.onPauseReplay?.());
                 break;
             }
-            if (this.reader.expired) {
-                logger.warn(156);
+            if (this.needPause && !this.pausing) {
+                this.pausing = true;
+                this.needPause = false;
+                this.pauseResolve();
+                this.forEachHook(hook => hook.onPauseReplay?.());
+                interrupted = true;
                 break;
             }
-            const success = await this.step();
-            if (!success) break;
+            if (this.reader.expired) {
+                logger.warn(156);
+                failed = true;
+                break;
+            }
+            const res = await this.replayStep();
+            if (!res.success) {
+                if (!this.ending) {
+                    failed = true;
+                }
+                break;
+            }
+            await Promise.all(
+                this.forEachHook(hook => hook.onStep?.(res.step!))
+            );
         }
         if (this.ending) {
-            this.ended = true;
+            this.handleReplayEnding();
+            return;
         }
+        if (failed) {
+            this.pausing = true;
+            const result = this.finishLoop(false, false);
+            this.forEachHook(hook => hook.onReplayError?.(result));
+            return;
+        }
+        this.finishLoop(true, interrupted);
     }
 
     play(): void {
         if (this.playing || this.ended) return;
+        this.targetIndex = null;
         this.pausing = false;
         this.playing = true;
+        if (!this.appendingStep && !this.reader.expired) {
+            this.appendingStep = this.reader.read();
+        }
         this.forEachHook(hook => hook.onStartReplay?.());
         this.startReplayLoop();
+    }
+
+    playTo(targetIndex: number): Promise<IReplayRunResult> {
+        const clamped = Math.max(
+            this.replayedCount,
+            Math.min(targetIndex, this.route.length)
+        );
+        if (this.ended) {
+            return Promise.resolve(
+                this.lastResult ?? {
+                    ok: true,
+                    replayed: this.replayedCount,
+                    total: this.route.length,
+                    failedStep: null,
+                    interrupted: false
+                }
+            );
+        }
+        if (this.replayedCount >= clamped) {
+            const result: IReplayRunResult = {
+                ok: true,
+                replayed: this.replayedCount,
+                total: this.route.length,
+                failedStep: null,
+                interrupted: false
+            };
+            this.lastResult = result;
+            return Promise.resolve(result);
+        }
+
+        const { promise, resolve } = Promise.withResolvers<IReplayRunResult>();
+        this.loopWaiters.push(resolve);
+        this.targetIndex = clamped;
+
+        if (!this.playing) {
+            this.pausing = false;
+            this.playing = true;
+            if (!this.appendingStep && !this.reader.expired) {
+                this.appendingStep = this.reader.read();
+            }
+            this.forEachHook(hook => hook.onStartReplay?.());
+            this.startReplayLoop();
+        } else if (this.pausing) {
+            this.pausing = false;
+            this.forEachHook(hook => hook.onResumeReplay?.());
+            this.startReplayLoop();
+        }
+        return promise;
+    }
+
+    runToEnd(): Promise<IReplayRunResult> {
+        if (this.ended) {
+            return Promise.resolve(
+                this.lastResult ?? {
+                    ok: true,
+                    replayed: this.replayedCount,
+                    total: this.route.length,
+                    failedStep: null,
+                    interrupted: false
+                }
+            );
+        }
+        const { promise, resolve } = Promise.withResolvers<IReplayRunResult>();
+        this.loopWaiters.push(resolve);
+        this.targetIndex = null;
+
+        if (!this.playing) {
+            this.pausing = false;
+            this.playing = true;
+            if (!this.appendingStep && !this.reader.expired) {
+                this.appendingStep = this.reader.read();
+            }
+            this.forEachHook(hook => hook.onStartReplay?.());
+            this.startReplayLoop();
+        } else if (this.pausing) {
+            this.pausing = false;
+            this.forEachHook(hook => hook.onResumeReplay?.());
+            this.startReplayLoop();
+        }
+        return promise;
     }
 
     pause(): Promise<void> {
@@ -107,80 +505,57 @@ export class ReplaySandbox
 
     resume(): void {
         if (!this.pausing || !this.playing || this.ended) return;
+        this.targetIndex = null;
         this.pausing = false;
         this.forEachHook(hook => hook.onResumeReplay?.());
         this.startReplayLoop();
     }
 
     async stop(): Promise<void> {
-        if (this.pausing || this.ended || !this.playing) return;
-        await this.pause();
+        if (this.ended || !this.playing) return;
+        if (!this.pausing) {
+            await this.pause();
+        }
+        this.ended = true;
+        this.playing = false;
         this.forEachHook(hook => hook.onStopReplay?.());
     }
 
-    /**
-     * 触发上一步指令的连续步骤后处理
-     */
-    private async finalizeLast(): Promise<boolean> {
-        if (this.last === -1) return true;
-        const last = this.system.getCommand(this.last);
-        if (!last) {
-            logger.warn(157, this.last.toString());
-            return false;
-        }
-        const success = (await last.notExecuted?.()) ?? true;
-        if (!success) {
-            logger.warn(175, this.last.toString());
-            return false;
-        }
-        return true;
-    }
-
     async step(): Promise<boolean> {
-        if (!this.playing || this.ended) return false;
-        if (this.reader.expired) {
-            logger.warn(156);
-            return false;
-        }
-        const next = this.reader.read();
-        if (!next) {
-            // notExecuted
-            const ne = await this.finalizeLast();
-            if (ne) {
-                this.last = -1;
-                this.ending = true;
-            }
-            return false;
-        }
-
-        // notExecuted
-        if (next.command !== this.last) {
-            const ne = await this.finalizeLast();
-            if (!ne) {
-                return false;
+        if (!this.playing && !this.ended) {
+            if (!this.reader.expired && !this.appendingStep) {
+                this.playing = true;
+                this.pausing = true;
+                this.appendingStep = this.reader.read();
             }
         }
-        this.last = next.command;
-
-        // execute
-        const command = this.system.getCommand(next.command);
-        if (!command) {
-            logger.warn(157, next.command.toString());
-            return false;
-        }
-        const success = await command.execute(next);
-        if (!success) {
-            logger.warn(
-                158,
-                next.command.toString(),
-                JSON.stringify(next.params)
+        const res = await this.replayStep();
+        if (res.success) {
+            await Promise.all(
+                this.forEachHook(hook => hook.onStep?.(res.step!))
             );
-            return false;
+            // 交互式末尾暂停模式下，单步执行完最后一条指令后即刻收尾并提示播完，避免额外多按一次单步
+            if (
+                !this.autoStopOnComplete &&
+                !this.appendingStep &&
+                !this.ended
+            ) {
+                const ne = await this.finalizeLast();
+                if (this.checkReplayStatus(ne, 'finalize')) {
+                    this.last = -1;
+                    this.ending = true;
+                    this.completedNormally = true;
+                    this.handleReplayEnding();
+                }
+            }
+        } else if (this.ending && !this.ended) {
+            this.handleReplayEnding();
+        } else if (!this.ended && res.step) {
+            const result = this.finishLoop(false, false);
+            this.forEachHook(hook => hook.onReplayError?.(result));
         }
-
-        // hook
-        await Promise.all(this.forEachHook(hook => hook.onStep?.(next)));
-
-        return true;
+        return res.success;
     }
+
+    //#endregion
 }

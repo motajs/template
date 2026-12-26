@@ -8,6 +8,7 @@ import {
     IFaceHandler
 } from '@motajs/common';
 import { FaceDirection } from './types';
+import { shouldReplay } from '../replay/func';
 
 //#region 对象移动
 
@@ -68,6 +69,8 @@ export interface IObjectMoveStepDir {
     type: ObjectMoveType.Dir;
     /** 本步移动方向 */
     move: FaceDirection;
+    /** 是否跳过录像记录（如冰面滑行等由地形自动派生的内部步） */
+    skipReplay?: boolean;
 }
 
 export interface IObjectMoveStepDirFace {
@@ -158,6 +161,11 @@ export interface IMoverController {
     insert(...steps: Readonly<ObjectMoveStep>[]): void;
 
     /**
+     * 清空当前移动队列中尚未执行的剩余步骤
+     */
+    clear(): void;
+
+    /**
      * 停止当前移动，在当前步骤完成后兑现
      */
     stop(): Promise<void>;
@@ -177,6 +185,19 @@ export interface IObjectMoverHooks<T extends IObjectMovable> extends IHookBase {
      * @param mover 当前移动器
      */
     onMoveEnd?(tile: T, mover: IObjectMover<T>): Promise<void>;
+
+    /**
+     * 当最后一步执行完毕且移动队列已清空、即将进入移动结束结算前触发。
+     * 可在此钩子中通过 `controller.push` 追加后续步骤，从而延续当前移动而不触发 `onMoveEnd`
+     * @param tile 移动器绑定的图块
+     * @param mover 当前移动器
+     * @param controller 当前移动控制器
+     */
+    onBeforeMoveEnd?(
+        tile: T,
+        mover: IObjectMover<T>,
+        controller: Readonly<IMoverController>
+    ): Promise<void>;
 
     /**
      * 当单步移动开始前触发，此时对象坐标仍为移动前坐标
@@ -216,7 +237,7 @@ export interface IObjectMoverHooks<T extends IObjectMovable> extends IHookBase {
     onSetPos?(x: number, y: number, tile: T, mover: IObjectMover<T>): void;
 
     /**
-     * 当设置移动对象的朝向时触发，仅 `setFaceDir` 可以触发
+     * 当设置移动对象的朝向方向时触发，仅 `setFaceDir` 可以触发
      * @param dir 面朝朝向
      * @param tile 移动器绑定的图块
      * @param mover 当前移动器
@@ -224,7 +245,7 @@ export interface IObjectMoverHooks<T extends IObjectMovable> extends IHookBase {
     onSetFaceDir?(dir: FaceDirection, tile: T, mover: IObjectMover<T>): void;
 
     /**
-     * 当设置移动对象的朝向时触发，仅 `setMoveDir` 可以触发
+     * 当设置移动对象的移动方向时触发，仅 `setMoveDir` 可以触发
      * @param dir 移动朝向
      * @param tile 移动器绑定的图块
      * @param mover 当前移动器
@@ -301,7 +322,7 @@ export interface IObjectMover<T extends IObjectMovable> extends IHookable<
     stepFace(move: FaceDirection, face: FaceDirection, count?: number): this;
 
     /**
-     * 追加若干个前进步，沿当前移动方向移动
+     * 追加若干个前进步，沿当前朝向方向移动
      * @param count 追加次数，默认 1
      */
     forward(count?: number): this;
@@ -345,9 +366,10 @@ export interface IObjectMover<T extends IObjectMovable> extends IHookable<
 
     /**
      * 开始执行当前计划队列
-     * @returns 若当前已在移动，则返回 `null`
+     * @param nested 是否允许在已有外层移动流程挂起时启动嵌套子移动（供事件指令调用），默认 false
+     * @returns 若当前已在移动且未启用 `nested`，则返回 `null`
      */
-    start(): Readonly<IMoverController> | null;
+    start(nested?: boolean): Readonly<IMoverController> | null;
 }
 
 //#endregion
@@ -374,8 +396,8 @@ export abstract class ObjectMover<T extends IObjectMovable>
     /** 当前移动速度，单位毫秒 */
     currentSpeed: number = 100;
 
-    /** 是否调用了 `IMoverController.stop` 接口 */
-    private shouldStop: boolean = false;
+    /** 当前活跃的移动流程嵌套层数（支持事件中嵌套触发子移动） */
+    private activeMoveCount: number = 0;
 
     readonly faceHandler: IFaceHandler<FaceDirection>;
 
@@ -464,20 +486,6 @@ export abstract class ObjectMover<T extends IObjectMovable>
     }
 
     /**
-     * 获取相对移动（如前进）所使用的基准方向
-     *
-     * 优先取本步之前已确定的移动方向，使多步前进保持同轴；否则回退到当前朝向。
-     * 后退不使用此基准，一律以当前朝向为准
-     */
-    private getCurrentDirection(): FaceDirection {
-        if (this.moveDirection !== FaceDirection.Unknown) {
-            return this.moveDirection;
-        } else {
-            return this.faceDirection;
-        }
-    }
-
-    /**
      * 根据步骤内容预先同步移动器内部状态
      *
      * 前进以已确定的移动方向为基准；后退固定以当前朝向为基准，
@@ -498,13 +506,11 @@ export abstract class ObjectMover<T extends IObjectMovable>
                 this.faceDirection = step.value;
                 break;
             case ObjectMoveType.Special: {
+                const dir = this.faceDirection;
                 if (step.direction === ObjectSpecialStep.Backward) {
-                    // 后退基准固定为当前朝向，避免被本步写入的反方向改写后摆动
-                    const dir = this.faceDirection;
                     this.moveDirection = this.faceHandler.opposite(dir);
                     this.faceDirection = dir;
                 } else {
-                    const dir = this.getCurrentDirection();
                     this.moveDirection = dir;
                     this.faceDirection = dir;
                 }
@@ -526,6 +532,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         });
     }
 
+    @shouldReplay('Setting object face direction should be replayed.')
     setFaceDir(dir: FaceDirection): void {
         this.faceDirection = dir;
         this.forEachHook(hook => {
@@ -533,6 +540,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         });
     }
 
+    @shouldReplay('Setting object move direction should be replayed.')
     setMoveDir(dir: FaceDirection): void {
         this.moveDirection = dir;
         this.forEachHook(hook => {
@@ -642,10 +650,13 @@ export abstract class ObjectMover<T extends IObjectMovable>
     /**
      * 开始移动流程
      * @param queue 移动队列
+     * @param controller 当前批次移动控制器
+     * @param isStopped 判断当前批次是否已请求停止
      */
     private async moveProgress(
         queue: Readonly<ObjectMoveStep>[],
-        controller: Readonly<IMoverController>
+        controller: Readonly<IMoverController>,
+        isStopped: () => boolean
     ) {
         // 移动开始
         await this.onMoveStart(this.tile, controller);
@@ -658,7 +669,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
         // 移动流程
         while (queue.length > 0) {
             const step = queue.shift();
-            if (!step || !this.moving || this.shouldStop) break;
+            if (!step || !this.moving || isStopped()) break;
             this.prepareStep(step);
             const code = await this.onStepStart(step, this.tile, controller);
             const stepStartHooks = this.forEachHook(hook =>
@@ -676,6 +687,13 @@ export abstract class ObjectMover<T extends IObjectMovable>
                 hook.onStepEnd?.(code, step, this.tile, this)
             );
             await Promise.all(stepEndHooks);
+            if (!this.moving || isStopped()) break;
+            if (queue.length === 0) {
+                const beforeEndHooks = this.forEachHook(hook =>
+                    hook.onBeforeMoveEnd?.(this.tile, this, controller)
+                );
+                await Promise.all(beforeEndHooks);
+            }
         }
 
         // 移动结束
@@ -686,12 +704,12 @@ export abstract class ObjectMover<T extends IObjectMovable>
         await Promise.all(moveEndHooks);
     }
 
-    start(): IMoverController | null {
-        if (this.moving) return null;
+    start(nested: boolean = false): IMoverController | null {
+        if (!nested && this.moving) return null;
 
         const queue = this.moveQueue.slice();
         this.clear();
-        this.shouldStop = false;
+        let stopped = false;
 
         this.moveDirection = FaceDirection.Unknown;
 
@@ -701,27 +719,32 @@ export abstract class ObjectMover<T extends IObjectMovable>
             done: false,
             onEnd: promise,
             push: (...steps: ObjectMoveStep[]) => {
-                if (!this.moving || this.shouldStop || controller.done) {
+                if (!this.moving || stopped || controller.done) {
                     return;
                 }
                 queue.push(...steps);
             },
             insert: (...steps: ObjectMoveStep[]) => {
-                if (!this.moving || this.shouldStop || controller.done) {
+                if (!this.moving || stopped || controller.done) {
                     return;
                 }
                 queue.unshift(...steps);
             },
+            clear: () => {
+                queue.length = 0;
+            },
             stop: () => {
-                this.shouldStop = true;
+                stopped = true;
                 return controller.onEnd;
             }
         };
 
+        this.activeMoveCount++;
         this.moving = true;
-        const moving = this.moveProgress(queue, controller);
-        moving.then(() => {
-            this.moving = false;
+        const moving = this.moveProgress(queue, controller, () => stopped);
+        moving.finally(() => {
+            this.activeMoveCount = Math.max(0, this.activeMoveCount - 1);
+            this.moving = this.activeMoveCount > 0;
             controller.done = true;
             resolve();
         });

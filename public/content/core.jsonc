@@ -1,0 +1,158 @@
+// Type: packages-user/data-state/src/common.ts ICoreStateCoreConfig
+// --- SYSTEM PREFIX END --- //
+{
+    "name": "template",
+    "title": "魔塔样板",
+    "version": "3.0-prerelease",
+    "levelChoose": [
+        {
+            "title": "简单",
+            "name": "easy",
+            "hard": 1,
+            "color": "rgb(0, 255, 0)"
+        },
+        {
+            "title": "普通",
+            "name": "medium",
+            "hard": 2,
+            "color": "rgb(255, 255, 0)"
+        },
+        {
+            "title": "困难",
+            "name": "hard",
+            "hard": 3,
+            "color": "rgb(255, 0, 0)"
+        }
+    ],
+    "floorAreas": [],
+    "content": {
+        "mapsDir": "maps",
+        "mapListDir": "maps/.list.jsonc",
+        "eventsDir": "events",
+        "eventListDir": "events/.list.jsonc",
+        "enemyDir": "enemy.jsonc",
+        "itemDir": "item.jsonc",
+        "itemEffectDir": "item.js",
+        "tileDir": "tile.jsonc",
+        "defaults": {
+            "enemyDefault": "defaults/enemy.jsonc",
+            "itemDefault": "defaults/item.jsonc",
+            "mapDefault": "defaults/map.jsonc",
+            "tileDefault": "defaults/tile.jsonc"
+        }
+    },
+    "init": {
+        "startEvent": "game-start",
+        "hero": {
+            "x": 6,
+            "y": 10,
+            "floorId": "sample0",
+            "equipSlots": ["武器", "盾牌"],
+            "attribute": {
+                "name": "阳光",
+                "level": 0,
+                "hp": 10000,
+                "hpmax": 0,
+                "atk": 100,
+                "def": 100,
+                "mdef": 0,
+                "mana": 0,
+                "manamax": 0,
+                "money": 0,
+                "exp": 0
+            }
+        },
+        "shop": [
+            {
+                "id": "shop1",
+                "name": "贪婪之神（钥匙店）",
+                "enabled": true,
+                "items": [
+                    [65, 99],
+                    [66, 99],
+                    [67, 99]
+                ],
+                "prices": [
+                    [65, 10, 5],
+                    [66, 50, 25],
+                    [67, 100, 50]
+                ]
+            },
+            {
+                "id": "shop2",
+                "name": "补给商店（血瓶店）",
+                "enabled": true,
+                "items": [
+                    [75, 99],
+                    [76, 99],
+                    [77, 99]
+                ],
+                "prices": [
+                    [75, 25, 10],
+                    [76, 60, 30],
+                    [77, 150, 75]
+                ]
+            },
+            {
+                "id": "expShop",
+                "name": "经验商店",
+                "enabled": true,
+                "currency": "exp",
+                "items": [
+                    [71, 20],
+                    [72, 20],
+                    [75, 20]
+                ],
+                "prices": [
+                    [71, 30, 15],
+                    [72, 30, 15],
+                    [75, 20, 10]
+                ]
+            },
+            {
+                "id": "test-shop",
+                "enabled": false,
+                "items": [
+                    [100, 2],
+                    [101, 3]
+                ]
+            }
+        ],
+        "quickShops": [
+            {
+                "id": "shop1",
+                "title": "钥匙商店",
+                "type": 0,
+                "target": "shop1",
+                "enabled": true
+            },
+            {
+                "id": "expShop",
+                "title": "经验商店",
+                "type": 0,
+                "target": "expShop",
+                "enabled": true
+            },
+            {
+                "id": "sampleTest:quickEventShop",
+                "title": "属性加点祭坛",
+                "type": 1,
+                "target": "sampleTest:quickEventShop",
+                "enabled": true
+            }
+        ]
+    },
+    "flag": {
+        "flyNearStair": false,
+        "flyRecordLocation": true,
+        "itemHint": true,
+        "enableNegativeDamage": false,
+        "betweenDamageMax": true,
+        "enablePick": true,
+        "ignoreChangeFLoor": true,
+        "allowDeadZone": false,
+        "enableTeleport": true,
+        "enableRouteFolding": true,
+        "enableTeleportMerge": true
+    }
+}

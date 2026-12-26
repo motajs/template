@@ -14,15 +14,24 @@ import { logger } from '@motajs/common';
 import { VanillaDecoder } from './decoder';
 import {
     AudioDecoderCreateFunc,
+    AudioCodec,
+    AudioContainer,
+    AudioCodecDecoderCreateFunc,
+    AudioInputSource,
     AudioType,
     IAudioBufferSource,
     IAudioChannelVolumeEffect,
+    IAudioCodecDecoder,
+    IAudioDecoderRegistry,
     IAudioDecodeData,
+    IAudioDecodeError,
     IAudioDecoder,
+    IAudioDecodeSession,
     IAudioDelayEffect,
     IAudioEchoEffect,
     IAudioEffect,
     IAudioElementSource,
+    IAudioFormatInfo,
     IAudioRoute,
     IAudioSource,
     IAudioStereoEffect,
@@ -31,6 +40,10 @@ import {
     IMotaAudioContext,
     ISoundPlayer
 } from './types';
+import { probeAudioSource } from './probe';
+import { createOpusDecodeSession, OpusCodecDecoder } from './opusSession';
+import { createVorbisDecodeSession } from './vorbisSession';
+import { AudioDecoderRegistry } from './decoderRegistry';
 import { SoundPlayer } from './sound';
 import { AudioRoute } from './route';
 
@@ -60,14 +73,80 @@ export class MotaAudioContext implements IMotaAudioContext {
     /** 所有注册的解码器 */
     private readonly decoders: Map<AudioType, AudioDecoderCreateFunc> =
         new Map();
+    /** 编码解码器注册表 */
+    private readonly codecRegistry: IAudioDecoderRegistry;
 
     /** 最小音量 */
     private readonly minDb = -60;
+    /** 等待 AudioContext 解锁后执行的补播回调 */
+    private readonly unlockCallbacks: Set<() => void> = new Set();
+    /** 是否已绑定用户首次交互解锁监听 */
+    private unlockBound: boolean = false;
 
     constructor() {
         this.ac = new AudioContext();
         this.gain = this.ac.createGain();
         this.gain.connect(this.ac.destination);
+        this.codecRegistry = new AudioDecoderRegistry(this);
+        // Opus 解码器由 opus-decoder 自行管理资源，不需要音频上下文
+        this.registerCodecDecoder(
+            AudioCodec.Opus,
+            () => new OpusCodecDecoder()
+        );
+        this.bindAutoplayUnlock();
+    }
+
+    /**
+     * 监听首次用户交互事件以应对浏览器 Autoplay Policy，自动恢复 suspended 的 AudioContext 并触发补播
+     */
+    private bindAutoplayUnlock(): void {
+        if (this.unlockBound || typeof window === 'undefined') return;
+        if (this.ac.state === 'running') return;
+        this.unlockBound = true;
+        const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+        const flush = () => {
+            const callbacks = [...this.unlockCallbacks];
+            this.unlockCallbacks.clear();
+            for (const cb of callbacks) {
+                cb();
+            }
+        };
+        const cleanup = () => {
+            for (const type of events) {
+                window.removeEventListener(type, unlock, true);
+            }
+            this.unlockBound = false;
+        };
+        const unlock = () => {
+            if (this.ac.state === 'running') {
+                cleanup();
+                flush();
+                return;
+            }
+            this.ac.resume().then(
+                () => {
+                    if (this.ac.state === 'running') {
+                        cleanup();
+                        flush();
+                    }
+                },
+                () => {
+                    // 解锁失败时保留监听，等待下一次用户交互再试
+                }
+            );
+        };
+        for (const type of events) {
+            window.addEventListener(type, unlock, true);
+        }
+    }
+
+    onUnlock(callback: () => void): void {
+        if (this.ac.state === 'running') {
+            callback();
+            return;
+        }
+        this.unlockCallbacks.add(callback);
+        this.bindAutoplayUnlock();
     }
 
     /**
@@ -95,7 +174,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     /**
      * 创建音效播放器
      */
-    createSoundPlayer<T extends string>(): ISoundPlayer<T> {
+    createSoundPlayer(): ISoundPlayer {
         return new SoundPlayer(this);
     }
 
@@ -369,6 +448,17 @@ export class MotaAudioContext implements IMotaAudioContext {
         }
     }
 
+    registerCodecDecoder(
+        codec: AudioCodec,
+        decoder: AudioCodecDecoderCreateFunc
+    ): void {
+        this.codecRegistry.registerCodecDecoder(codec, decoder);
+    }
+
+    createCodecDecoder(codec: AudioCodec): IAudioCodecDecoder | null {
+        return this.codecRegistry.createCodecDecoder(codec);
+    }
+
     getAudioTypeFromData(data: Uint8Array): AudioType {
         let audioType: AudioType = AudioType.Unknown;
         // 检查头文件获取音频类型，仅检查前256个字节
@@ -402,7 +492,94 @@ export class MotaAudioContext implements IMotaAudioContext {
             .toUpperCase();
     }
 
-    async decodeAudio(data: Uint8Array): Promise<IAudioDecodeData | null> {
+    /**
+     * 复制字节后尝试浏览器原生解码，失败返回 null
+     * 先复制是为了避免 decodeAudioData 分离原始数据
+     * @param data 待解码的原始音频数据
+     */
+    private async decodeNative(data: Uint8Array): Promise<AudioBuffer | null> {
+        const copy = data.slice();
+        try {
+            return await this.ac.decodeAudioData(copy.buffer);
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * 把 AudioBuffer 转换为统一解码结果
+     * @param buffer 原生解码得到的音频缓冲
+     */
+    private convertAudioBuffer(buffer: AudioBuffer): IAudioDecodeData {
+        const channelData: Float32Array<ArrayBuffer>[] = [];
+        for (let i = 0; i < buffer.numberOfChannels; i++) {
+            channelData.push(buffer.getChannelData(i));
+        }
+        return {
+            channelData,
+            samplesDecoded: buffer.length,
+            sampleRate: buffer.sampleRate,
+            errors: []
+        };
+    }
+
+    /**
+     * 按顺序拼接同一声道的多个 PCM 片段
+     * @param chunks 同一声道的 PCM 片段
+     */
+    private mergeChannelData(
+        chunks: Float32Array<ArrayBuffer>[]
+    ): Float32Array<ArrayBuffer> {
+        const total = chunks.reduce((prev, curr) => prev + curr.length, 0);
+        const merged = new Float32Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+            merged.set(chunk, offset);
+            offset += chunk.length;
+        }
+        return merged;
+    }
+
+    /**
+     * 消费会话的全部 PCM 片段并合并，结束后关闭会话
+     * @param session 已建立但尚未消费的解码会话
+     */
+    private async decodeSession(
+        session: IAudioDecodeSession
+    ): Promise<IAudioDecodeData | null> {
+        const channelChunks: Float32Array<ArrayBuffer>[][] = [];
+        const errors: IAudioDecodeError[] = [];
+        let samplesDecoded = 0;
+        let sampleRate = 0;
+        for await (const chunk of session.chunks) {
+            for (let i = 0; i < chunk.channelData.length; i++) {
+                if (!channelChunks[i]) channelChunks[i] = [];
+                channelChunks[i].push(chunk.channelData[i]);
+            }
+            samplesDecoded += chunk.samplesDecoded;
+            sampleRate = chunk.sampleRate;
+            errors.push(...chunk.errors);
+        }
+        session.close();
+        if (samplesDecoded === 0) return null;
+        const channelData = channelChunks.map(chunks =>
+            this.mergeChannelData(chunks)
+        );
+        return {
+            channelData,
+            samplesDecoded: channelData[0].length,
+            sampleRate,
+            errors
+        };
+    }
+
+    /**
+     * 使用旧的格式探测与解码器路径，作为新路径失败后的兜底
+     * @param data 待解码的原始音频数据
+     */
+    private async decodeAudioLegacy(
+        data: Uint8Array
+    ): Promise<IAudioDecodeData | null> {
         const type = this.getAudioTypeFromData(data);
         if (type === AudioType.Unknown) {
             logger.error(25, this.getErrorHeaderInfo(data));
@@ -419,6 +596,55 @@ export class MotaAudioContext implements IMotaAudioContext {
         return decoded;
     }
 
+    async probeAudio(
+        source: AudioInputSource
+    ): Promise<IAudioFormatInfo | null> {
+        return probeAudioSource(source);
+    }
+
+    async createDecodeSession(
+        source: AudioInputSource
+    ): Promise<IAudioDecodeSession | null> {
+        const info = await this.probeAudio(source);
+        if (!info) return null;
+        if (
+            info.container === AudioContainer.Ogg &&
+            info.codec === AudioCodec.Vorbis
+        ) {
+            return createVorbisDecodeSession(source, info);
+        } else if (info.codec === AudioCodec.Opus) {
+            const container = info.container;
+            if (
+                container !== AudioContainer.Ogg &&
+                container !== AudioContainer.WebM
+            ) {
+                return null;
+            }
+            const decoder = this.createCodecDecoder(AudioCodec.Opus);
+            if (!decoder) return null;
+            return createOpusDecodeSession(source, info, decoder);
+        }
+        return null;
+    }
+
+    async decodeAudio(data: Uint8Array): Promise<IAudioDecodeData | null> {
+        const info = await this.probeAudio(data);
+        if (info) {
+            const native = await this.decodeNative(data);
+            if (native) return this.convertAudioBuffer(native);
+            const session = await this.createDecodeSession(data);
+            if (session) {
+                const decoded = await this.decodeSession(session);
+                if (!decoded || decoded.errors.length > 0) {
+                    logger.error(25, this.getErrorHeaderInfo(data));
+                    return null;
+                }
+                return decoded;
+            }
+        }
+        return this.decodeAudioLegacy(data);
+    }
+
     toAudioBuffer(data: IAudioDecodeData): AudioBuffer {
         const buffer = this.ac.createBuffer(
             data.channelData.length,
@@ -432,18 +658,28 @@ export class MotaAudioContext implements IMotaAudioContext {
     }
 
     async decodeToAudioBuffer(data: Uint8Array): Promise<AudioBuffer | null> {
+        const info = await this.probeAudio(data);
+        if (info) {
+            const native = await this.decodeNative(data);
+            if (native) return native;
+            const session = await this.createDecodeSession(data);
+            if (session) {
+                const decoded = await this.decodeSession(session);
+                if (!decoded || decoded.errors.length > 0) {
+                    logger.error(25, this.getErrorHeaderInfo(data));
+                    return null;
+                }
+                return this.toAudioBuffer(decoded);
+            }
+        }
         const type = this.getAudioTypeFromData(data);
         if (type === AudioType.Unknown) {
             logger.error(53, this.getErrorHeaderInfo(data));
             return null;
         }
-        if (!(data.buffer instanceof ArrayBuffer)) return null;
-        if (this.isAudioVanillaSupport(type)) {
-            return this.ac.decodeAudioData(data.buffer);
-        } else {
-            const decoded = await this.decodeAudio(data);
-            if (!decoded) return null;
-            else return this.toAudioBuffer(decoded);
-        }
+        if (this.isAudioVanillaSupport(type)) return this.decodeNative(data);
+        const legacy = await this.decodeAudioLegacy(data);
+        if (!legacy) return null;
+        return this.toAudioBuffer(legacy);
     }
 }
