@@ -32,5 +32,6 @@
         "packages-user/**/*.d.ts",
         "packages-user/**/*.tsx"
     ],
+    "exclude": ["packages/create-template"],
     "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -185,7 +185,7 @@ importers:
         specifier: ^4.17.23
         version: 4.17.23
       maxrects-packer:
-        specifier: ^2.7.3
+        specifier: 2.7.3
         version: 2.7.3
       mediabunny:
         specifier: ^1.66.3
@@ -446,6 +446,8 @@ importers:
         version: link:../loader
 
   packages/common: {}
+
+  packages/create-template: {}
 
   packages/loader:
     dependencies:

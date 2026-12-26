@@ -55,6 +55,10 @@ docs/.vitepress/apiSidebar.ts
 _docs
 template
 template-*.zip
+packages/create-template/dist
+packages/create-template/template
+packages/create-template/LICENSE
+*.tgz
 graphify-out
 .gsd/
 

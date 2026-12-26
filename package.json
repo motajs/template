@@ -1,7 +1,7 @@
 {
     "name": "mota-ts",
     "private": true,
-    "version": "3.0.0-prerelease",
+    "version": "3.0.0-prerelease.1",
     "type": "module",
     "packageManager": "pnpm@12.5.1",
     "engines": {
@@ -25,6 +25,7 @@
         "docs:build": "vitepress build docs",
         "docs:preview": "vitepress preview docs",
         "pack:template": "tsx script/pack-template.ts",
+        "pack:create-template": "tsx script/pack-create-template.ts",
         "check:type": "vue-tsc --noEmit",
         "check:circular": "madge --circular src/bootstrap.ts"
     },
@@ -35,7 +36,7 @@
         "dexie": "^4.4.2",
         "gl-matrix": "^3.4.4",
         "lodash-es": "^4.17.23",
-        "maxrects-packer": "^2.7.3",
+        "maxrects-packer": "2.7.3",
         "mediabunny": "^1.66.3",
         "opus-decoder": "^0.7.11",
         "vue": "^3.5.29"

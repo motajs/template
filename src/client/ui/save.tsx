@@ -283,8 +283,9 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             return Math.max(1, Math.ceil(sortedFavorites.value.length / cap));
         });
 
-        const saveData: Record<number, ISavePreviewData | null> =
-            shallowReactive({});
+        const saveData = shallowReactive<
+            Record<number, ISavePreviewData | null>
+        >({});
         const previewMaps = markRaw(new MapState(props.state));
         const refCache = new Map<string, Map<number, Uint32Array>>();
         let previewVersion = 0;
