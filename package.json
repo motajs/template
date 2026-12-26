@@ -39,7 +39,7 @@
         "maxrects-packer": "2.7.3",
         "mediabunny": "^1.66.3",
         "opus-decoder": "^0.7.11",
-        "vue": "^3.5.29"
+        "vue": "3.5.29"
     },
     "devDependencies": {
         "@eslint/js": "^9.39.4",
