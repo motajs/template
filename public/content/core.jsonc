@@ -1,25 +1,25 @@
 // Type: packages-user/data-state/src/common.ts ICoreStateCoreConfig
 // --- SYSTEM PREFIX END --- //
 {
-    "name": "template",
-    "title": "魔塔样板",
-    "version": "Ver 2.C",
+    "name": "LHJNBLHJNBLHJNBLHJNB",
+    "title": "斯莉英雄传",
+    "version": "完整版",
     "levelChoose": [
         {
-            "title": "简单",
-            "name": "easy",
+            "title": "咸鱼（50%免伤；100%回血）",
+            "name": "Easy",
             "hard": 1,
             "color": "rgb(0, 255, 0)"
         },
         {
-            "title": "普通",
-            "name": "medium",
+            "title": "圣洁（25%免伤；50%回血）",
+            "name": "Normal",
             "hard": 2,
             "color": "rgb(255, 255, 0)"
         },
         {
-            "title": "困难",
-            "name": "hard",
+            "title": "孤狼（无）",
+            "name": "Hard",
             "hard": 3,
             "color": "rgb(255, 0, 0)"
         }
@@ -45,16 +45,17 @@
         "startEvent": "game-start",
         "hero": {
             "x": 6,
-            "y": 10,
-            "floorId": "sample0",
-            "equipSlots": ["武器", "盾牌"],
+            "y": 12,
+            "direction": 2,
+            "floorId": "MT0",
+            "equipSlots": [],
             "attribute": {
-                "name": "阳光",
+                "name": "斯莉",
                 "level": 0,
-                "hp": 10000,
+                "hp": 1,
                 "hpmax": 0,
-                "atk": 100,
-                "def": 100,
+                "atk": 1,
+                "def": 1,
                 "mdef": 0,
                 "mana": 0,
                 "manamax": 0,
@@ -62,97 +63,564 @@
                 "exp": 0
             }
         },
-        "shop": [
-            {
-                "id": "shop1",
-                "name": "贪婪之神（钥匙店）",
-                "enabled": true,
-                "items": [
-                    [65, 99],
-                    [66, 99],
-                    [67, 99]
-                ],
-                "prices": [
-                    [65, 10, 5],
-                    [66, 50, 25],
-                    [67, 100, 50]
-                ]
-            },
-            {
-                "id": "shop2",
-                "name": "补给商店（血瓶店）",
-                "enabled": true,
-                "items": [
-                    [75, 99],
-                    [76, 99],
-                    [77, 99]
-                ],
-                "prices": [
-                    [75, 25, 10],
-                    [76, 60, 30],
-                    [77, 150, 75]
-                ]
-            },
-            {
-                "id": "expShop",
-                "name": "经验商店",
-                "enabled": true,
-                "currency": "exp",
-                "items": [
-                    [71, 20],
-                    [72, 20],
-                    [75, 20]
-                ],
-                "prices": [
-                    [71, 30, 15],
-                    [72, 30, 15],
-                    [75, 20, 10]
-                ]
-            },
-            {
-                "id": "test-shop",
-                "enabled": false,
-                "items": [
-                    [100, 2],
-                    [101, 3]
-                ]
-            }
-        ],
+        "shop": [],
         "quickShops": [
             {
-                "id": "shop1",
-                "title": "钥匙商店",
-                "type": 0,
-                "target": "shop1",
-                "enabled": true
-            },
-            {
-                "id": "expShop",
-                "title": "经验商店",
-                "type": 0,
-                "target": "expShop",
-                "enabled": true
-            },
-            {
-                "id": "sampleTest:quickEventShop",
-                "title": "属性加点祭坛",
+                "id": "keyShop1",
+                "title": "回收钥匙商店",
                 "type": 1,
-                "target": "sampleTest:quickEventShop",
+                "target": "shop:keyShop1",
+                "enabled": true
+            },
+            {
+                "id": "11FShop",
+                "title": "11F魔族黑商",
+                "type": 1,
+                "target": "shop:11FShop",
+                "enabled": true
+            },
+            {
+                "id": "26FShop",
+                "title": "水语翎的魔法商店",
+                "type": 1,
+                "target": "shop:26FShop",
+                "enabled": true
+            },
+            {
+                "id": "31FShop",
+                "title": "圣护·白蝉强化！",
+                "type": 1,
+                "target": "shop:31FShop",
+                "enabled": true
+            },
+            {
+                "id": "121FShop",
+                "title": "阿追NB！",
+                "type": 1,
+                "target": "shop:121FShop",
+                "enabled": true
+            },
+            {
+                "id": "123FShop",
+                "title": "墨阳城医生",
+                "type": 1,
+                "target": "shop:123FShop",
+                "enabled": true
+            },
+            {
+                "id": "125FShop",
+                "title": "墨茗神铸台",
+                "type": 1,
+                "target": "shop:125FShop",
                 "enabled": true
             }
         ]
     },
     "flag": {
-        "flyNearStair": false,
-        "flyRecordLocation": true,
-        "itemHint": true,
-        "enableNegativeDamage": false,
+        "flyNearStair": true,
+        "flyRecordLocation": false,
+        "itemHint": false,
+        "enableNegativeDamage": true,
         "betweenDamageMax": true,
-        "enablePick": true,
+        "enablePick": false,
         "ignoreChangeFLoor": true,
+        "hatredDecrease": false,
+        "hatred": 2,
+        "weakNetValue": 0.3,
         "allowDeadZone": false,
         "enableTeleport": true,
-        "enableRouteFolding": true,
-        "enableTeleportMerge": true
-    }
+        "enableRouteFolding": false,
+        "enableTeleportMerge": false
+    },
+    "levelUp": [
+        {
+            "need": 0,
+            "title": "筑武九阶"
+        },
+        {
+            "need": 20,
+            "title": "战士初阶",
+            "add": {
+                "atk": 5,
+                "def": 5
+            }
+        },
+        {
+            "need": 80,
+            "title": "战士中阶",
+            "add": {
+                "atk": 12,
+                "def": 12
+            }
+        },
+        {
+            "need": 490,
+            "title": "战士高阶",
+            "add": {
+                "atk": 25,
+                "def": 25
+            }
+        },
+        {
+            "need": 1800,
+            "title": "精英战士",
+            "add": {
+                "atk": 35,
+                "def": 35
+            }
+        },
+        {
+            "need": 3200,
+            "title": "青铜勇者",
+            "add": {
+                "atk": 100,
+                "def": 100
+            }
+        },
+        {
+            "need": 6500,
+            "title": "白银勇者",
+            "add": {
+                "atk": 60,
+                "def": 60
+            }
+        },
+        {
+            "need": 10000,
+            "title": "黄金勇者",
+            "add": {
+                "atk": 80,
+                "def": 80
+            }
+        },
+        {
+            "need": 22500,
+            "title": "宝石勇者",
+            "add": {
+                "atk": 150,
+                "def": 150
+            }
+        },
+        {
+            "need": 50000,
+            "title": "玄气一阶",
+            "add": {
+                "atk": 400,
+                "def": 400
+            },
+            "event": "sili:lv9"
+        },
+        {
+            "need": 150000,
+            "title": "玄气二阶",
+            "add": {
+                "atk": 300,
+                "def": 300
+            },
+            "event": "sili:lv10"
+        },
+        {
+            "need": 250000,
+            "title": "玄气三阶",
+            "add": {
+                "atk": 600,
+                "def": 600
+            },
+            "event": "sili:lv11"
+        },
+        {
+            "need": 500000,
+            "title": "玄气四阶",
+            "add": {
+                "atk": 2200,
+                "def": 2200
+            },
+            "event": "sili:lv12"
+        },
+        {
+            "need": 1500000,
+            "title": "玄气五阶",
+            "add": {
+                "atk": 7500,
+                "def": 7500
+            },
+            "event": "sili:lv13"
+        },
+        {
+            "need": 4000000,
+            "title": "玄气六阶",
+            "add": {
+                "atk": 20000,
+                "def": 20000
+            }
+        },
+        {
+            "need": 10000000,
+            "title": "玄黄一气",
+            "add": {
+                "atk": 30000,
+                "def": 30000
+            }
+        },
+        {
+            "need": 50000000,
+            "title": "半步灵者",
+            "add": {
+                "atk": 100000,
+                "def": 100000
+            }
+        },
+        {
+            "need": 320000000,
+            "title": "混气灵者",
+            "add": {
+                "atk": 250000,
+                "def": 250000
+            }
+        },
+        {
+            "need": 1500000000,
+            "title": "太极灵者",
+            "add": {
+                "atk": 500000,
+                "def": 500000
+            }
+        },
+        {
+            "need": 10000000000,
+            "title": "两仪灵者",
+            "add": {
+                "atk": 1000000,
+                "def": 1000000
+            }
+        },
+        {
+            "need": 150000000000,
+            "title": "元心灵者",
+            "add": {
+                "atk": 9000000,
+                "def": 9000000,
+                "mdef": 13000000
+            }
+        },
+        {
+            "need": 500000000000,
+            "title": "成道灵者",
+            "add": {
+                "atk": 25000000,
+                "def": 25000000
+            }
+        },
+        {
+            "need": 1250000000000,
+            "title": "灵境巅峰",
+            "clear": true,
+            "add": {
+                "atk": 200000000,
+                "def": 200000000,
+                "mdef": 300000000
+            },
+            "event": "sili:lv22"
+        },
+        {
+            "need": 100000000000,
+            "title": "初入道宗",
+            "clear": true,
+            "add": {
+                "atk": 50,
+                "def": 50
+            }
+        },
+        {
+            "need": 250000000000,
+            "title": "武魂道宗",
+            "clear": true,
+            "add": {
+                "atk": 3500,
+                "def": 3500
+            }
+        },
+        {
+            "need": 500000000000,
+            "title": "精魂道宗",
+            "clear": true,
+            "add": {
+                "atk": 20000,
+                "def": 20000
+            }
+        },
+        {
+            "need": 500000000000,
+            "title": "成魂道宗",
+            "clear": true,
+            "add": {
+                "atk": 100000,
+                "def": 100000
+            }
+        },
+        {
+            "need": 900000000000,
+            "title": "聚心道宗",
+            "clear": true,
+            "add": {
+                "atk": 250000,
+                "def": 250000
+            }
+        },
+        {
+            "need": 900000000000,
+            "title": "悟命道宗",
+            "clear": true,
+            "add": {
+                "atk": 500000,
+                "def": 500000,
+                "mdef": 500000
+            }
+        },
+        {
+            "need": 1000000000000,
+            "title": "天心道宗",
+            "clear": true,
+            "add": {
+                "atk": 25000000,
+                "def": 25000000,
+                "mdef": 25000000
+            },
+            "event": "sili:lv29"
+        },
+        {
+            "need": 150000000000,
+            "title": "半步皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 250000000000,
+            "title": "初念皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "立心皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "修心皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "凝心皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "封心皇天",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "皇天无上",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "帝者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "海宇帝君",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "地磐帝君",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "天涟帝君",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "穷宇帝君",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "九念星帝",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "星穹行者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "瀚海行者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "银河行者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "天核行者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "虚灵行者",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "号令天虚",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "散神",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "人尊神",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "天道神",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "浩星神境",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "仙宗神境",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "六合神境",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        },
+        {
+            "need": 1e+26,
+            "title": "越神天一",
+            "clear": true,
+            "add": {
+                "atk": 10,
+                "def": 10
+            }
+        }
+    ]
 }

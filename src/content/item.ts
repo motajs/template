@@ -80,7 +80,7 @@ export const item069: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item070: ItemEffect = {
+const base_item070: ItemEffect = {
     useEffect(_item, state) {
         useBigKey(state);
     },
@@ -128,7 +128,7 @@ export const item074: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item075: ItemEffect = {
+const base_item075: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 100 * ratio);
     }
@@ -136,7 +136,7 @@ export const item075: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item076: ItemEffect = {
+const base_item076: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 250 * ratio);
     }
@@ -144,7 +144,7 @@ export const item076: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item077: ItemEffect = {
+const base_item077: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 800 * ratio);
     }
@@ -152,7 +152,7 @@ export const item077: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item078: ItemEffect = {
+const base_item078: ItemEffect = {
     attrEffect(attr, ratio) {
         attr.add('hp', 500 * ratio);
     }
@@ -160,7 +160,7 @@ export const item078: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item079: ItemEffect = {
+const base_item079: ItemEffect = {
     attrEffect(attr) {
         attr.add('atk', 10);
     }
@@ -168,7 +168,7 @@ export const item079: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item080: ItemEffect = {
+const base_item080: ItemEffect = {
     attrEffect(attr) {
         attr.add('def', 10);
     }
@@ -176,7 +176,7 @@ export const item080: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item081: ItemEffect = {
+const base_item081: ItemEffect = {
     attrEffect(attr) {
         attr.add('atk', 20);
     }
@@ -184,7 +184,7 @@ export const item081: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item082: ItemEffect = {
+const base_item082: ItemEffect = {
     attrEffect(attr) {
         attr.add('def', 20);
     }
@@ -192,7 +192,7 @@ export const item082: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item083: ItemEffect = {
+const base_item083: ItemEffect = {
     attrEffect(attr) {
         attr.add('atk', 40);
     }
@@ -200,7 +200,7 @@ export const item083: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item084: ItemEffect = {
+const base_item084: ItemEffect = {
     attrEffect(attr) {
         attr.add('def', 40);
     }
@@ -208,7 +208,7 @@ export const item084: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item085: ItemEffect = {
+const base_item085: ItemEffect = {
     attrEffect(attr) {
         attr.add('atk', 80);
     }
@@ -216,7 +216,7 @@ export const item085: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item086: ItemEffect = {
+const base_item086: ItemEffect = {
     attrEffect(attr) {
         attr.add('def', 80);
     }
@@ -224,7 +224,7 @@ export const item086: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item087: ItemEffect = {
+const base_item087: ItemEffect = {
     attrEffect(attr) {
         attr.add('atk', 160);
     }
@@ -232,7 +232,7 @@ export const item087: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item088: ItemEffect = {
+const base_item088: ItemEffect = {
     attrEffect(attr) {
         attr.add('def', 160);
     }
@@ -358,7 +358,7 @@ export const item099: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item100: ItemEffect = {
+const base_item100: ItemEffect = {
     useEffect(_item, state) {
         useSuperPotion(state);
     }
@@ -434,7 +434,7 @@ export const item106: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item107: ItemEffect = {
+const base_item107: ItemEffect = {
     useEffect(_item, state) {
         usePack(state);
     }
@@ -458,7 +458,7 @@ export const item109: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item110: ItemEffect = {
+const base_item110: ItemEffect = {
     manualConsume: true,
     useEvent: 'useLifeWand'
 };
@@ -477,11 +477,11 @@ export const item111: ItemEffect = {
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item112: ItemEffect = {};
+const base_item112: ItemEffect = {};
 
 // --- SYSTEM ITEM SPLIT --- //
 
-export const item113: ItemEffect = {};
+const base_item113: ItemEffect = {};
 
 // --- SYSTEM ITEM SPLIT --- //
 
@@ -496,3 +496,26 @@ export const item114: ItemEffect = {
 };
 
 // --- SYSTEM ITEM END --- //
+
+// --- SILI OVERRIDES ---
+export * from './siliItems';
+void base_item075;
+void base_item076;
+void base_item078;
+void base_item077;
+void base_item112;
+void base_item079;
+void base_item081;
+void base_item083;
+void base_item085;
+void base_item087;
+void base_item113;
+void base_item080;
+void base_item082;
+void base_item084;
+void base_item086;
+void base_item088;
+void base_item100;
+void base_item107;
+void base_item070;
+void base_item110;

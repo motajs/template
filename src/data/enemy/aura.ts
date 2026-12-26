@@ -14,6 +14,7 @@ import {
     IEnemyContext,
     IEnemySpecialModifier,
     IEnemyView,
+    IReadonlyEnemyContext,
     IReadonlyEnemyHandler
 } from '@user/data-system';
 import { IReadonlyEnemy, ISpecial } from '@user/data-base';
@@ -60,6 +61,68 @@ const hookedAuraContexts = new WeakSet<object>();
 /** 无上下文对象的独立单元测试回退缓存 */
 const fallbackAuraRecords = new WeakMap<object, IAuraAccumulationRecord>();
 
+/** 最近一次构建周期中每个计算后怪物所受到的光环攻防百分比，按上下文隔离 */
+const contextAuraBuffPct = new WeakMap<
+    object,
+    Map<object, { atkPct: number; defPct: number }>
+>();
+
+/**
+ * 在最终效果阶段同步指定怪物本轮构建的光环攻防百分比，并返回同步结果
+ */
+export function syncEnemyAuraBuffPct(
+    context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
+    enemy: object
+): Readonly<{ atkPct: number; defPct: number }> {
+    const record = context
+        ? contextAuraRecords.get(context)?.get(enemy)
+        : fallbackAuraRecords.get(enemy);
+    const pct = record
+        ? {
+              atkPct: record.stackAtkPct + record.nonStackAtkPct,
+              defPct: record.stackDefPct + record.nonStackDefPct
+          }
+        : { atkPct: 0, defPct: 0 };
+    if (context) {
+        let map = contextAuraBuffPct.get(context);
+        if (!map) {
+            map = new Map();
+            contextAuraBuffPct.set(context, map);
+        }
+        map.set(enemy, pct);
+    }
+    return pct;
+}
+
+/**
+ * 读取计算后怪物在当前构建周期中受到的光环攻防百分比增量
+ */
+export function getEnemyAuraBuffPct(
+    context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
+    enemy: object
+): Readonly<{ atkPct: number; defPct: number }> {
+    if (context) {
+        const active = contextAuraRecords.get(context)?.get(enemy);
+        if (active) {
+            return {
+                atkPct: active.stackAtkPct + active.nonStackAtkPct,
+                defPct: active.stackDefPct + active.nonStackDefPct
+            };
+        }
+        const synced = contextAuraBuffPct.get(context)?.get(enemy);
+        if (synced) return synced;
+    } else {
+        const fallback = fallbackAuraRecords.get(enemy);
+        if (fallback) {
+            return {
+                atkPct: fallback.stackAtkPct + fallback.nonStackAtkPct,
+                defPct: fallback.stackDefPct + fallback.nonStackDefPct
+            };
+        }
+    }
+    return { atkPct: 0, defPct: 0 };
+}
+
 /**
  * 获取当前构建周期内指定怪物的光环累计记录，并确保上下文构建/单怪刷新后自动清理
  */
@@ -88,6 +151,7 @@ function getAuraRecord(
             },
             onClear: () => {
                 contextAuraRecords.delete(context);
+                contextAuraBuffPct.delete(context);
             }
         });
     }
