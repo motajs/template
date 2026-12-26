@@ -4,7 +4,7 @@ import { computed, defineComponent } from 'vue';
 import { Winskin } from './winskin';
 import { ITextureManager } from '../material';
 import { isNil } from 'lodash-es';
-import { RectRCircleParams } from '@motajs/render';
+import { CanvasStyle, RectRCircleParams } from '@motajs/render';
 
 export interface BackgroundProps extends DefaultProps {
     /** 使用 winskin 作为背景，此时 `color` 和 `border` 无效 */

@@ -1,4 +1,5 @@
 import { Font } from '../style';
+import { CanvasStyle } from '../types';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { RenderItem, RenderItemDefaultHooks } from './item';
 import { IRenderText, IRenderTextHooks } from './types';

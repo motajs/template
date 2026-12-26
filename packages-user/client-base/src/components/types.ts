@@ -1,5 +1,5 @@
 import { ExcitationCurve } from '@motajs/animate';
-import { ElementAnchor, ElementLocator } from '@motajs/render';
+import { CanvasStyle, ElementAnchor, ElementLocator } from '@motajs/render';
 import {
     IUIController,
     IUIDefaultPropsBase,
@@ -15,7 +15,7 @@ export interface ITextboxDefaultStyle {
     /** 默认文本框锚点 */
     anc?: ElementAnchor;
     /** 默认窗口皮肤图片 id */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 默认背景色 */
     backColor?: CanvasStyle;
     /** 默认边框色 */

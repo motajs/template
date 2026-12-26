@@ -1,4 +1,9 @@
-import { ElementLocator, Font, MotaOffscreenCanvas2D } from '@motajs/render';
+import {
+    CanvasStyle,
+    ElementLocator,
+    Font,
+    MotaOffscreenCanvas2D
+} from '@motajs/render';
 import {
     computed,
     defineComponent,
@@ -291,7 +296,7 @@ export interface TextboxProps
     /** 描边使用的颜色 */
     strokeColor?: CanvasStyle;
     /** 背景 winskin */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 边框与文字间的距离，默认为8 */
     padding?: number;
     /** 标题 */

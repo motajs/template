@@ -1,4 +1,5 @@
 import {
+    CanvasStyle,
     CustomRenderItem,
     ElementLocator,
     MotaOffscreenCanvas2D,

@@ -7,7 +7,10 @@ import {
 } from '@user/data-common';
 import { IBlockEventEnv, IBlockEventParam } from '@user/data-system';
 import { ICoreState } from '@user/data-state';
-import { TextBubblePosition, TextBubbleTargetType } from '@/client/event/types';
+
+/** 气泡目标类型常量（与渲染端 TextBubbleTargetType 对齐，避免数据端反向依赖客户端模块） */
+const BUBBLE_TARGET_HERO = 0;
+const BUBBLE_TARGET_POSITION = 1;
 
 async function callBuiltIn(
     env: IBlockEventEnv,
@@ -493,8 +496,8 @@ async function handleEventsBubbleNpc(
         title: '勇士气泡',
         text: '这是贴靠勇士的气泡对话（TextBubbleTargetType.Hero）！\n按住 Ctrl 可测试快进。',
         bubble: {
-            target: TextBubbleTargetType.Hero,
-            position: TextBubblePosition.Auto
+            target: BUBBLE_TARGET_HERO,
+            position: 'auto'
         }
     });
     await callBuiltIn(env, 'text', {
@@ -502,10 +505,10 @@ async function handleEventsBubbleNpc(
         icon: 'fairy',
         text: '这是贴靠坐标 (2,5) 上方的气泡对话（TextBubbleTargetType.Position）！',
         bubble: {
-            target: TextBubbleTargetType.Position,
+            target: BUBBLE_TARGET_POSITION,
             x: 2,
             y: 5,
-            position: TextBubblePosition.Up
+            position: 'up'
         }
     });
     await callBuiltIn(env, 'text', {
@@ -836,10 +839,10 @@ async function handleUnderSign(
         title: '地下大地图 B1（20x15）',
         text: '本层配置了 underGround=true，且位于楼层列表末尾。\n1. 回地上层后按 G 飞回本层，应自动落至上楼梯 (2,2) 而非下楼梯 (17,12)。\n2. 走到右下角可测试大地图视口跟随、气泡边界钳位与 wait 偏移坐标。\n3. 按 PageUp/PageDown 打开浏览地图测试拖拽缩放与显伤开关。',
         bubble: {
-            target: TextBubbleTargetType.Position,
+            target: BUBBLE_TARGET_POSITION,
             x: 4,
             y: 2,
-            position: TextBubblePosition.Auto
+            position: 'auto'
         }
     });
 }

@@ -1,5 +1,6 @@
 // 测试 HeroEquipment 组合行为：槽位判定、装备/替换/卸下、属性修饰器联动、compareEquip 与码 146/147、现役装备参与比较
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import {
     IDataCommon,
     IHeroAttr,

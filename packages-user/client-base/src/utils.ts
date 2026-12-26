@@ -1,18 +1,26 @@
+interface IJsInterfaceHost {
+    readonly jsinterface?: {
+        requestPortrait(): void;
+        requestLandscape(): void;
+    };
+}
+
 /**
  * 切换全屏状态
  * @param full 是否全屏
  */
 export async function triggerFullscreen(full: boolean) {
+    const jsinterface = (window as unknown as IJsInterfaceHost).jsinterface;
     if (document.fullscreenElement && !full) {
-        if (window.jsinterface) {
-            window.jsinterface.requestPortrait();
+        if (jsinterface) {
+            jsinterface.requestPortrait();
             return;
         }
         await document.exitFullscreen();
     }
     if (full && !document.fullscreenElement) {
-        if (window.jsinterface) {
-            window.jsinterface.requestLandscape();
+        if (jsinterface) {
+            jsinterface.requestLandscape();
             return;
         }
         await document.body.requestFullscreen();

@@ -14,7 +14,7 @@ import {
     IHeroEquipsStore,
     IHeroModifier
 } from './types';
-import { logger } from '@motajs/common';
+import { logger, SelectKey } from '@motajs/common';
 
 export class HeroEquipment<THero> implements IHeroEquipment<THero> {
     /** 当前已装备的装备，键表示装备槽索引，值表示装备至这个装备槽的装备 uid */

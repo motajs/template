@@ -16,7 +16,12 @@ import {
     Scope
 } from './type';
 
-const AsyncFunction = async function () {}.constructor;
+// 通过运行时构造获取原生 AsyncFunction，避免打包工具（如 @vitejs/plugin-legacy / Babel）将 async function 字面量转译为普通函数后退化成 Function
+const AsyncFunction: new (
+    ...args: string[]
+) => (...args: any[]) => Promise<any> = new Function(
+    'return async function () {}'
+)().constructor;
 
 export const flowAnalyzePass = (program: Block): BlockFlowNode => {
     const flowNodeMap: FlowNode[] = [];
@@ -434,7 +439,6 @@ export const nodeGenPass = (
             }
         };
         const code = nodes.map(node => emitJITCode(node)).join('\n');
-        // @ts-expect-error 无法推导
         const jitFunction = new AsyncFunction('scope', 'helper', code);
         addNode(nodes[0].id, (scope, isAborted) =>
             jitFunction(scope, {

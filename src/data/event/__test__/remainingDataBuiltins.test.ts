@@ -1,5 +1,6 @@
 // 补齐剩余 13 个数据端内建事件单测：insertEvents/insertEvent、moveBlock/jumpBlock/removeBlock、moveHero/stepHero/jumpHero、battle/setEnemy、useItem/loadEquip/unloadEquip
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import { Statement, StatementType } from '@motajs/anon-tokyo';
 import { WebLoadStarter } from '@motajs/loader';
 import {

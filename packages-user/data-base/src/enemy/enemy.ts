@@ -1,4 +1,4 @@
-import { logger } from '@motajs/common';
+import { logger, SelectKey } from '@motajs/common';
 import { SaveCompression } from '@user/data-common';
 import { IEnemy, IEnemySaveState, IReadonlyEnemy, ISpecial } from './types';
 

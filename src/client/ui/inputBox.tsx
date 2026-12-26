@@ -1,4 +1,4 @@
-import { ElementLocator, Font } from '@motajs/render';
+import { CanvasStyle, ElementLocator, Font } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import {
     computed,
@@ -25,7 +25,7 @@ export interface InputBoxProps extends IGameUIPropsBase, TextContentProps {
     /** 传递给内部 Input 组件的配置参数，用于自定义输入行为 */
     input?: InputProps;
     /** 窗口皮肤图片ID，用于对话框背景绘制 */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 对话框背景颜色，当未设置 winskin 时生效 */
     color?: CanvasStyle;
     /** 对话框边框颜色，当未设置 winskin 时生效 */

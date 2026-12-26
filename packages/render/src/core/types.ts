@@ -13,7 +13,7 @@ import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Font } from '../style';
 import { DefineComponent, DefineSetupFnComponent } from 'vue';
 import { JSX } from 'vue/jsx-runtime';
-import { SizedCanvasImageSource } from '../types';
+import { CanvasStyle, SizedCanvasImageSource } from '../types';
 import { ITexture, ITextureAnimater } from '../assets';
 import { IHookable, IHookBase } from '@motajs/common';
 

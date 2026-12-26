@@ -5,7 +5,7 @@ import {
     IHookController,
     logger
 } from '@motajs/common';
-import { Font, MotaOffscreenCanvas2D } from '@motajs/render';
+import { CanvasStyle, Font, MotaOffscreenCanvas2D } from '@motajs/render';
 import { isNil } from 'lodash-es';
 import { IExcitable } from '@motajs/animate';
 import { IMaterialFramedData, ITextureManager } from '../material';

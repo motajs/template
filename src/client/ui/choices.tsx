@@ -1,4 +1,9 @@
-import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
+import {
+    CanvasStyle,
+    ElementAnchor,
+    ElementLocator,
+    Font
+} from '@motajs/render';
 import {
     computed,
     defineComponent,
@@ -38,7 +43,7 @@ export interface ConfirmBoxProps extends IGameUIPropsBase, TextContentProps {
     /** 取消按钮的显示文本，默认为"取消" */
     noText?: string;
     /** 窗口皮肤图片ID，用于对话框背景绘制 */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 是否默认选中确认按钮 */
     defaultYes?: boolean;
     /** 对话框背景颜色，当未设置 winskin 时生效 */
@@ -264,7 +269,7 @@ export interface ChoicesProps extends TextContentProps {
     /** 选择框的标题文本 */
     title?: string;
     /** 窗口皮肤图片ID，用于对话框背景绘制 */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 对话框背景颜色，当未设置 winskin 时生效 */
     color?: CanvasStyle;
     /** 对话框边框颜色，当未设置 winskin 时生效 */

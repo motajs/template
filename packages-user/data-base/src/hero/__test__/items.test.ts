@@ -1,5 +1,6 @@
 // 测试 HeroItems 构件：常量/消耗计数、装备路由、拾取效果、未知输入与 useItem 分类行为
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import {
     IDataCommon,
     IHeroAttr,

@@ -1,4 +1,4 @@
-import { IHookController } from '@motajs/common';
+import { IHookController, SelectKey } from '@motajs/common';
 import {
     IFlagCommonField,
     IFlagCommonFieldHooks,

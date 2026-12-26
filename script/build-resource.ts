@@ -99,7 +99,24 @@ function isListedFile(name: string, names: Set<string>): boolean {
 async function compressFont(source: string, target: string, chars: string) {
     const fontmin = new Fontmin();
     const glyph = Fontmin.glyph({ text: chars });
-    await fontmin.src(source).dest(dirname(target)).use(glyph).runAsync();
+    const ok = await fontmin
+        .src(source)
+        .dest(dirname(target))
+        .use(glyph)
+        .runAsync()
+        .then(
+            () => true,
+            (err: unknown) => {
+                const msg = err instanceof Error ? err.message : String(err);
+                process.stdout.write(
+                    `⚠️   字体 ${basename(source)} 子集化失败（${msg}），已原样拷贝\r\n`
+                );
+                return false;
+            }
+        );
+    if (!ok) {
+        await copy(source, target);
+    }
 }
 
 /**

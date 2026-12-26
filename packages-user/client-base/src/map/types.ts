@@ -6,6 +6,7 @@ import {
     ITileLocator
 } from '@motajs/common';
 import {
+    CanvasStyle,
     Font,
     IRenderItem,
     IRenderItemBaseHooks,
@@ -868,7 +869,7 @@ export interface IBlockSplitter<T> extends IChunkSplitterConfig {
      * 根据元素的坐标列表，获取数据所在的分块索引，并组成一个集合（元素 -> 分块）
      * @param list 数据坐标列表
      */
-    getIndicesByDataLocList(list: Iterable<Loc>): Set<number>;
+    getIndicesByDataLocList(list: Iterable<ITileLocator>): Set<number>;
 
     /**
      * 根据元素的索引列表，获取数据所在的分块索引，并组成一个集合（元素 -> 分块）
@@ -880,7 +881,7 @@ export interface IBlockSplitter<T> extends IChunkSplitterConfig {
      * 根据数据的坐标列表，获取数据所在的分块内容，并组成一个集合（元素 -> 分块）
      * @param list 数据坐标列表
      */
-    getChunksByElementLocList(list: Iterable<Loc>): Set<IChunkData<T>>;
+    getChunksByElementLocList(list: Iterable<ITileLocator>): Set<IChunkData<T>>;
 
     /**
      * 根据数据的索引列表，获取数据所在的分块内容，并组成一个集合（元素 -> 分块）

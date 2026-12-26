@@ -214,4 +214,18 @@ describe('buildContent', () => {
         expect(stats.jsonc).toBe(3);
         expect(stats.fonts).toBe(0);
     });
+
+    // 字体子集化失败时必须降级为原样拷贝，不能中断 content 构建
+    it('falls back to copying font verbatim when fontmin fails', async () => {
+        const root = await createRoot();
+        const bytes = Buffer.from('not-a-valid-ttf-font');
+        await writeSource(root, 'font/.list.jsonc', '["broken.ttf"]\n');
+        await writeSource(root, 'font/broken.ttf', bytes);
+
+        const stats = await buildFixture(root);
+        const output = await readFile(join(root, 'out', 'font', 'broken.ttf'));
+
+        expect(Buffer.compare(output, bytes)).toBe(0);
+        expect(stats.fonts).toBe(1);
+    });
 });

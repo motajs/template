@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import { IHeroAttributeHooks } from '@user/data-base';
 import { IHeroAttr } from '@user/data-common';
 import {

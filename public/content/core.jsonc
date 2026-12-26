@@ -3,7 +3,7 @@
 {
     "name": "template",
     "title": "魔塔样板",
-    "version": "Ver 2.C",
+    "version": "3.0-prerelease",
     "levelChoose": [
         {
             "title": "简单",

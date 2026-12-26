@@ -1,7 +1,12 @@
 import { DefaultProps, lwh } from '@motajs/render-vue';
 import { computed, defineComponent, ref, SlotsType, VNode, watch } from 'vue';
 import { Selection } from './misc';
-import { ElementLocator, Font, RectRCircleParams } from '@motajs/render';
+import {
+    CanvasStyle,
+    ElementLocator,
+    Font,
+    RectRCircleParams
+} from '@motajs/render';
 import { SetupComponentOptions } from '@motajs/system';
 import { Scroll } from './scroll';
 
@@ -17,7 +22,7 @@ export interface ListProps extends DefaultProps {
     /** 字体 */
     font?: Font;
     /** 使用 winskin 作为光标，会忽略 `color` `border` `circle` */
-    winskin?: ImageIds;
+    winskin?: string;
     /** 使用指定样式作为光标背景 */
     color?: CanvasStyle;
     /** 使用指定样式作为光标边框 */

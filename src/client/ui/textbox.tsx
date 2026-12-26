@@ -1,4 +1,9 @@
-import { ElementAnchor, ElementLocator, Font } from '@motajs/render';
+import {
+    CanvasStyle,
+    ElementAnchor,
+    ElementLocator,
+    Font
+} from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { GameUI, KeyCode, SetupComponentOptions } from '@motajs/system';
 import { IClientCore } from '@user/client-modules';

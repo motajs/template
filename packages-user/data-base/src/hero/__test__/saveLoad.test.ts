@@ -1,5 +1,6 @@
 // 测试勇士吁E��系统存读档�E�同实例往返、压缩档与码E58/59
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import {
     IDataCommon,
     IHeroAttr,

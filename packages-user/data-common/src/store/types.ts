@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import { FaceDirection, IFacedTileLocator } from '../common';
 import { IReadonlyGameEvent } from '../event';
 
@@ -211,7 +212,7 @@ export interface IItemEquipData<THero> {
     /** 可以装备至的装备槽，`number` 表示指定索引装备槽，`string` 表示指定装备槽名称，每个装备槽之间为或的关系 */
     readonly slots: (number | string)[];
     /** 动画 id */
-    readonly animate: AnimationIds;
+    readonly animate: string;
     /** 数值加成 */
     readonly value: Record<SelectKey<THero, number>, number>;
     /** 百分比加成 */

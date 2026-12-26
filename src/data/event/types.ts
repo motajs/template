@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import {
     EventTrigger,
     FaceDirection,

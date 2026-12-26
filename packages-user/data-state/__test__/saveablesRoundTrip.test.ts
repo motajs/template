@@ -1,6 +1,6 @@
 // 测试 CoreState 顶层存读档：经公开 saveState/loadState 对 5 个 saveable 做整体往返
 import { describe, expect, it, vi } from 'vitest';
-import { logger } from '@motajs/common';
+import { logger, SelectKey } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import {
     Dir4FaceHandler,

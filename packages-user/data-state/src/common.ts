@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import { IMapAreaInterval, MapArea } from '@user/data-base';
 import { FaceDirection, IHeroAttr } from '@user/data-common';
 

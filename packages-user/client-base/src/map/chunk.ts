@@ -6,7 +6,7 @@ import {
     IBlockSplitter,
     IChunkSplitterConfig
 } from './types';
-import { ISearchable8Dir } from '@motajs/common';
+import { ISearchable8Dir, ITileLocator } from '@motajs/common';
 
 export class BlockSplitter<T> implements IBlockSplitter<T> {
     chunkWidth: number = 0;
@@ -139,7 +139,7 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
         return y * this.width + x;
     }
 
-    getChunkLocByIndex(index: number): Loc | null {
+    getChunkLocByIndex(index: number): ITileLocator | null {
         if (index >= this.width * this.height) return null;
         return {
             x: index % this.width,
@@ -147,7 +147,7 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
         };
     }
 
-    getChunkIndicesByLocList(list: Iterable<Loc>): Iterable<number> {
+    getChunkIndicesByLocList(list: Iterable<ITileLocator>): Iterable<number> {
         const res: number[] = [];
         for (const { x, y } of list) {
             res.push(this.getChunkIndexByLoc(x, y));
@@ -155,8 +155,10 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
         return res;
     }
 
-    getChunkLocByIndices(list: Iterable<number>): Iterable<Loc | null> {
-        const res: (Loc | null)[] = [];
+    getChunkLocByIndices(
+        list: Iterable<number>
+    ): Iterable<ITileLocator | null> {
+        const res: (ITileLocator | null)[] = [];
         for (const index of list) {
             res.push(this.getChunkLocByIndex(index));
         }
@@ -177,7 +179,7 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
         return this.getChunkByElementLoc(x, y);
     }
 
-    getIndicesByDataLocList(list: Iterable<Loc>): Set<number> {
+    getIndicesByDataLocList(list: Iterable<ITileLocator>): Set<number> {
         const res = new Set<number>();
         for (const { x, y } of list) {
             const bx = Math.floor(x / this.chunkWidth);
@@ -201,7 +203,9 @@ export class BlockSplitter<T> implements IBlockSplitter<T> {
         return res;
     }
 
-    getChunksByElementLocList(list: Iterable<Loc>): Set<IChunkData<T>> {
+    getChunksByElementLocList(
+        list: Iterable<ITileLocator>
+    ): Set<IChunkData<T>> {
         const res = new Set<IChunkData<T>>();
         for (const { x, y } of list) {
             const bx = Math.floor(x / this.chunkWidth);

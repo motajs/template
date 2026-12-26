@@ -1,5 +1,6 @@
 // 性能测量：真实 13×13 魔塔地图下 CoreState 存读档耗时，只记录不断言
 import { afterAll, describe, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import {
     IEnemyAttr,

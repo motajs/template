@@ -1,4 +1,5 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
+import { SelectKey } from '@motajs/common';
 import { IHeroAttribute } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { ICoreState } from '@user/data-state';

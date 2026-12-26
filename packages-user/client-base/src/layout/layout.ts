@@ -114,7 +114,7 @@ export function adjustCover(
     itemHeight: number,
     targetWidth: number,
     targetHeight: number
-): Readonly<LocArr> {
+): readonly [width: number, height: number] {
     const aspect = itemWidth / itemHeight;
     const canvasAspect = targetWidth / targetHeight;
     if (canvasAspect > aspect) {

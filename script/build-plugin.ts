@@ -15,6 +15,7 @@ const SPECIFIER_BANS: ReadonlyArray<readonly [RegExp, string]> = [
 
 /** 数据端构建中禁止出现的渲染端模块解析路径，第一项为匹配规则，第二项为报错时的命中标记 */
 const PATH_BANS: ReadonlyArray<readonly [RegExp, string]> = [
+    [/[/\\]packages-user[/\\]client-/, 'packages-user/client-'],
     [/[/\\]packages[/\\]render(?:[/\\-]|$)/, 'packages/render'],
     [/[/\\]packages[/\\]render-vue(?:[/\\-]|$)/, 'packages/render-vue'],
     [/[/\\]packages[/\\]client(?:[/\\-]|$)/, 'packages/client'],

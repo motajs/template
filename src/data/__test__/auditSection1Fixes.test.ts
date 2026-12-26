@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import { Enemy, ISpecial, ValueModifier } from '@user/data-base';
 import {

@@ -104,7 +104,7 @@ const rightFont = new Font(Font.defaultFamily, 15);
 
 export interface ViewMapProps extends IGameUIPropsBase, BaseProps {
     loc: ElementLocator;
-    floorId?: FloorIds;
+    floorId?: string;
     /** 界面模式：`view` 浏览地图，`fly` 常规/平面楼层传送 */
     mode?: 'view' | 'fly';
 }

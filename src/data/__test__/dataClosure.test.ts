@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import { Statement, StatementType } from '@motajs/anon-tokyo';
 import { WebLoadStarter } from '@motajs/loader';
 import {

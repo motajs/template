@@ -2,7 +2,8 @@ import {
     IHookBase,
     IHookable,
     ITileLocator,
-    IFaceHandler
+    IFaceHandler,
+    SelectKey
 } from '@motajs/common';
 import {
     FaceDirection,

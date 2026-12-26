@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import { IReadonlyEnemy } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { IClientBase } from '@user/client-base';

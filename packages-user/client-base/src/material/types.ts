@@ -44,7 +44,7 @@ export interface IBlockIdentifier {
     /** 图块数字 */
     readonly num: number;
     /** 图块类型 */
-    readonly cls: Cls;
+    readonly cls: string;
 }
 
 export interface IIndexedIdentifier {

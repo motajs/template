@@ -1,7 +1,7 @@
 {
     "name": "mota-ts",
     "private": true,
-    "version": "1.0.0",
+    "version": "3.0.0-prerelease",
     "type": "module",
     "packageManager": "pnpm@12.5.1",
     "engines": {
@@ -21,7 +21,7 @@
         "lint:user": "eslint packages-user/",
         "lint:custom": "eslint",
         "build:packages": "vue-tsc --noEmit && tsx script/build-packages.ts",
-        "build:game": "tsx script/declare.ts && vue-tsc --noEmit && tsx script/build-game.ts",
+        "build:game": "vue-tsc --noEmit && tsx script/build-game.ts",
         "build:lib": "vue-tsc --noEmit && tsx script/build-lib.ts",
         "docs:dev": "tsx docs/.vitepress/init.ts && vitepress dev docs",
         "docs:build": "vitepress build docs",

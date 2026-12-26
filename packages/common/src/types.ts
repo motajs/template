@@ -104,3 +104,15 @@ export interface IHookable<
 }
 
 //#endregion
+
+//#region 通用工具类型
+
+/** 从对象类型中筛选出值类型为目标类型的属性子集 */
+export type SelectType<R, T> = {
+    [P in keyof R as R[P] extends T ? P : never]: R[P];
+};
+
+/** 从对象类型中筛选出值类型为目标类型的属性键名联合 */
+export type SelectKey<R, T> = keyof SelectType<R, T>;
+
+//#endregion

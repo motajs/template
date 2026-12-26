@@ -1,5 +1,6 @@
 // 性能测量：13 张真实地图拼接的单一大图下怪物上下文构建与地图伤害构建耗时，只记录不断言
 import { afterAll, describe, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import {
     Dir4FaceHandler,

@@ -11,7 +11,7 @@ import {
 } from 'vue';
 import { IClientBaseExtended, TextContent } from '@user/client-base';
 import { IClientConfig } from '@user/client-modules';
-import { Font, ITexture } from '@motajs/render';
+import { CanvasStyle, Font, ITexture } from '@motajs/render';
 import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
 import { openViewMap } from './viewmap';
 import { getLevelName, getNextLevelUpNeed } from '@/data/hero';

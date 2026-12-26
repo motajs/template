@@ -54,6 +54,7 @@ docs/.vitepress/dist
 docs/.vitepress/apiSidebar.ts
 _docs
 template
+template-*.zip
 graphify-out
 .gsd/
 

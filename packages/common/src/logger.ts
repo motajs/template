@@ -21,11 +21,18 @@ interface LoggerCatchReturns<T> {
     info: LoggerCatchInfo[];
 }
 
+interface ILegacyMainHost {
+    readonly replayChecking?: boolean;
+}
+
+function getLegacyMainHost(): ILegacyMainHost | undefined {
+    return (globalThis as { main?: ILegacyMainHost }).main;
+}
+
 let logTip: HTMLSpanElement | undefined;
 const hasBrowserHost =
-    typeof document !== 'undefined' && typeof main !== 'undefined';
-const isReplayChecking = () =>
-    typeof main !== 'undefined' && main.replayChecking;
+    typeof document !== 'undefined' && getLegacyMainHost() !== undefined;
+const isReplayChecking = () => Boolean(getLegacyMainHost()?.replayChecking);
 
 if (hasBrowserHost && !isReplayChecking()) {
     const tip = document.createElement('span');

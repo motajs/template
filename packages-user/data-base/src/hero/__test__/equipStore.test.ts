@@ -1,5 +1,6 @@
 // 测试 HeroEquipsStore 构件：实例增删计数、按 uid/排序器排序与 EquipmentState 修饰器生成
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { SelectKey } from '@motajs/common';
 import {
     IDataCommon,
     IHeroAttr,

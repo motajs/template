@@ -17,7 +17,7 @@ const ansi = {
 };
 
 const distDir = resolve(process.cwd(), 'dist');
-const tempDir = resolve(process.cwd(), '_temp');
+const contentSourceDir = resolve(process.cwd(), 'public/content');
 
 const enum ProgressStatus {
     Success,
@@ -79,7 +79,7 @@ async function buildClient(outDir: string) {
             legacy({
                 targets: [
                     'Chrome >= 56',
-                    'Firefox >= 51',
+                    'Firefox >= 52',
                     'Edge >= 79',
                     'Safari >= 15',
                     'Opera >= 43'
@@ -102,9 +102,7 @@ async function buildClient(outDir: string) {
                     assetFileNames: 'assets/[name].[hash][extname]',
                     manualChunks: {
                         audio: [
-                            'codec-parser',
                             'opus-decoder',
-                            'ogg-opus-decoder',
                             '@wasm-audio-decoders/ogg-vorbis'
                         ]
                     }
@@ -194,7 +192,7 @@ async function getAllChars(): Promise<string> {
         resolve(distDir, 'data'),
         resolve(distDir, 'content')
     ]);
-    await collectFiles(resolve(process.cwd(), 'src/content'), files, '.jsonc');
+    await collectFiles(contentSourceDir, files, '.jsonc');
 
     for (const file of files) {
         const text = await readFile(file, 'utf-8');
@@ -226,9 +224,7 @@ async function buildGame() {
     logProgress(0, ProgressStatus.Working);
 
     await ensureDir(distDir);
-    await ensureDir(tempDir);
     await emptyDir(distDir);
-    await emptyDir(tempDir);
 
     logProgress(1, ProgressStatus.Working);
 
@@ -236,13 +232,13 @@ async function buildGame() {
 
     logProgress(2, ProgressStatus.Working);
 
-    await buildData(distDir, resolve(process.cwd(), 'src/data.ts'));
+    await buildData(distDir, resolve(process.cwd(), 'src/dataEntry.ts'));
 
     logProgress(3, ProgressStatus.Working);
 
     const chars = await getAllChars();
     const content = await buildContent({
-        sourceDir: resolve(process.cwd(), 'src/content'),
+        sourceDir: contentSourceDir,
         outputDir: resolve(distDir, 'content'),
         chars
     });

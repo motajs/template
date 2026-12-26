@@ -88,7 +88,11 @@ class MotaSystem implements IMota {
  * @param thisArg 函数的执行上下文，即函数中`this`指向
  */
 function r<T = undefined>(fn: (this: T) => void, thisArg?: T) {
-    if (!main.replayChecking && main.mode === 'play') fn.call(thisArg as T);
+    const legacyMain = (
+        globalThis as { main?: { replayChecking?: boolean; mode?: string } }
+    ).main;
+    if (!legacyMain?.replayChecking && legacyMain?.mode === 'play')
+        fn.call(thisArg as T);
 }
 
 const empty = () => {};
@@ -108,9 +112,13 @@ function rf<F extends (...params: any) => any, T>(
     fn: F,
     thisArg?: T
 ): (this: T, ...params: Parameters<F>) => ReturnType<F> | undefined {
-    // @ts-expect-error 录像验证的时候不能执行任何操作，因此返回空函数
-    if (main.replayChecking || main.mode === 'editor') return empty;
-    else {
+    const legacyMain = (
+        globalThis as { main?: { replayChecking?: boolean; mode?: string } }
+    ).main;
+    if (legacyMain?.replayChecking || legacyMain?.mode === 'editor') {
+        // @ts-expect-error 录像验证的时候不能执行任何操作，因此返回空函数
+        return empty;
+    } else {
         return (...params) => {
             return fn.call(thisArg, ...params);
         };

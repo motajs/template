@@ -18,6 +18,8 @@ import {
 } from './types';
 import {
     Hookable,
+    SelectKey,
+    SelectType,
     HookController,
     IHookController,
     logger

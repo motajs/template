@@ -2,7 +2,8 @@ import {
     Hookable,
     HookController,
     IHookController,
-    logger
+    logger,
+    SelectKey
 } from '@motajs/common';
 import { SaveCompression, shouldReplay } from '@user/data-common';
 import {

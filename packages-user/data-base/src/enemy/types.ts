@@ -1,3 +1,4 @@
+import { SelectKey } from '@motajs/common';
 import { ISaveableContent } from '@user/data-common';
 
 //#region 怪物基础

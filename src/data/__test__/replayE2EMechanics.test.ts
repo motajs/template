@@ -1,4 +1,5 @@
 import { StatementType } from '@motajs/anon-tokyo';
+import { SelectKey } from '@motajs/common';
 import { WebLoadStarter } from '@motajs/loader';
 import { Enemy, PercentageModifier, ValueModifier } from '@user/data-base';
 import {
