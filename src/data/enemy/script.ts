@@ -137,20 +137,22 @@ export class MainCombatScript implements ICombatScript<IEnemyAttr, IHeroAttr> {
             handler.state.flags.setFieldValue('skill', 0);
         }
 
-        // 给勇士添加经验、金币与加点，诅咒不加
+        // 斯莉英雄传诅咒仅屏蔽经验，不屏蔽金币（functions.js:302）
         const cursed = handler.state.flags.getFieldValueDefaults(
             'curse',
             false
         );
-        const gainedMoney = cursed ? 0 : totalMoney;
+        const gainedMoney = totalMoney;
         const gainedExp = cursed ? 0 : totalExp;
         const gainedPoint = cursed ? 0 : totalPoint;
-        if (!cursed) {
-            hero.add('exp', gainedExp);
+        if (gainedMoney !== 0) {
             hero.add('money', gainedMoney);
-            if (gainedPoint > 0) {
-                handler.state.flags.addFieldValue('point', gainedPoint);
-            }
+        }
+        if (gainedExp !== 0) {
+            hero.add('exp', gainedExp);
+        }
+        if (gainedPoint > 0) {
+            handler.state.flags.addFieldValue('point', gainedPoint);
         }
 
         // 从地图事件层移除被击败的怪物及其支援怪

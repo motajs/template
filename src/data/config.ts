@@ -11,7 +11,15 @@ export const DAMAGE_AFFECTING_FLAGS: ReadonlySet<PropertyKey> = new Set([
     'lavaDamage',
     'alwaysShowBook',
     'zoneSquare',
-    'skill'
+    'skill',
+    'tianlian',
+    'baichan',
+    'baichan2',
+    'tianlian2',
+    'qingxu1',
+    'qingxu2',
+    'qingxu3',
+    'glx01'
 ]);
 
 /** 二倍斩每次战斗消耗的魔力值 */

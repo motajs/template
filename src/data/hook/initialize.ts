@@ -16,6 +16,7 @@ import {
 import { MainMotaDataLoaderHooks } from './loader';
 import { MainPathfindingSystemHooks, PathfindingFloorHooks } from './path';
 import { ReplayRouteFoldingHooks } from '../replay';
+import { initializeSiliHooks } from '@/content/siliRuntime';
 
 /**
  * 初始化数据端加载器钩子（需在 load 之前调用）
@@ -44,6 +45,7 @@ export function initializeHooks(state: ICoreState) {
     state.hero.location.mover.addHook(new MainHeroMoverHooks(state));
     state.hero.location.mover.addHook(new ReplayRouteFoldingHooks(state));
     state.pathfinding.addHook(new MainPathfindingSystemHooks(state));
+    initializeSiliHooks(state);
     const currentFloor = state.hero.location.map;
     if (currentFloor) {
         state.pathfinding.finder.useMapLayer(currentFloor.eventLayer);

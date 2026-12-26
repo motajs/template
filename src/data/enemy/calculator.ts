@@ -5,6 +5,7 @@ import {
     IReadonlyEnemyHandler
 } from '@user/data-system';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
+import { getEnemyAuraBuffPct } from './aura';
 import { ISpecial9Value } from './special';
 
 export class MainDamageCalculator implements IDamageCalculator<
@@ -22,23 +23,58 @@ export class MainDamageCalculator implements IDamageCalculator<
         const { enemy, locator, hero } = handler;
         const hp = Math.floor(Math.max(0, hero.getFinalAttribute('hp')));
         const baseAtk = Math.floor(Math.max(0, hero.getFinalAttribute('atk')));
-        const doubleStrike =
-            handler.state.flags.getFieldValueDefaults<number>('skill', 0) === 1;
-        const atk = doubleStrike ? baseAtk * 2 : baseAtk;
         const def = Math.floor(Math.max(0, hero.getFinalAttribute('def')));
-        const mdef = this.inGuard
+        const rawMdef = this.inGuard
             ? 0
             : Math.floor(Math.max(0, hero.getFinalAttribute('mdef')));
-        // 支援中魔防只会被计算一次，因此除了当前怪物，计算其他怪物伤害时魔防为 0；
-        // 模仿与坚固在此同步响应克隆勇士的属性变动，确保临界二分试探不会算出假临界
+
+        const flags = handler.state.flags;
+        const tianlian = flags.getFieldValueDefaults<number>('tianlian', 0);
+        const baichan = flags.getFieldValueDefaults<number>('baichan', 0);
+        const baichan2 = flags.getFieldValueDefaults<number>('baichan2', 0);
+        const tianlian2 = flags.getFieldValueDefaults<number>('tianlian2', 0);
+        const qingxu1 = flags.getFieldValueDefaults<number>('qingxu1', 0);
+        const qingxu2 = flags.getFieldValueDefaults<number>('qingxu2', 0);
+        const qingxu3 = flags.getFieldValueDefaults<number>('qingxu3', 0);
+        const glx01 = flags.getFieldValueDefaults<number>('glx01', 0);
+
+        const mdef = rawMdef + Math.round((rawMdef * tianlian) / 100);
+
+        // 模仿与坚固在此同步响应克隆勇士的属性变动，并保持先模仿/坚固后光环顺序，确保临界二分试探不算出假临界
+        const auraPct = getEnemyAuraBuffPct(handler.context, enemy);
         const monAtk = enemy.hasSpecial(8)
-            ? baseAtk
+            ? Math.floor((baseAtk * (100 + auraPct.atkPct)) / 100)
             : enemy.getAttribute('atk');
-        let monDef = enemy.hasSpecial(8) ? def : enemy.getAttribute('def');
+        let monDef = enemy.hasSpecial(8)
+            ? Math.floor((def * (100 + auraPct.defPct)) / 100)
+            : enemy.getAttribute('def');
         if (enemy.hasSpecial(3)) {
-            monDef = Math.max(monDef, baseAtk - 1);
+            const auraSolidDef = Math.floor(
+                (Math.max(0, baseAtk - 1) * (100 + auraPct.defPct)) / 100
+            );
+            monDef = Math.max(monDef, auraSolidDef);
         }
         let monHp = enemy.getAttribute('hp');
+
+        // 斯莉英雄传圣护技能战前扣减
+        monDef -= Math.round((monDef * baichan) / 100);
+        monHp -= Math.round((baseAtk * baichan2) / 100);
+        monHp -= Math.round((mdef * tianlian2) / 100);
+        monHp -= Math.round((monAtk * (tianlian2 * 2)) / 100);
+        if (baseAtk >= monDef) {
+            monHp -= Math.round((baseAtk - monDef) * qingxu1);
+        }
+        monHp -= Math.round((baseAtk * qingxu2) / 100);
+        if (glx01 === 1) {
+            monHp -= Math.round((monHp * 2) / 3);
+        }
+        if (monHp <= 0) {
+            monHp = 1;
+        }
+
+        const doubleStrike =
+            flags.getFieldValueDefaults<number>('skill', 0) === 1;
+        const atk = doubleStrike ? baseAtk * 2 : baseAtk;
 
         // 无敌
         if (
@@ -48,56 +84,81 @@ export class MainDamageCalculator implements IDamageCalculator<
             return { damage: Infinity, turn: 0 };
         }
 
-        /** 怪物会对勇士造成的总伤害 */
-        let damage = 0;
-
-        /** 勇士每轮造成的伤害 */
-        let heroPerDamage = 0;
-        /** 怪物每轮造成的伤害 */
-        let enemyPerDamage = 0;
-
-        // 勇士每轮伤害为勇士攻击减去怪物防御
-        heroPerDamage += atk - monDef;
-        if (heroPerDamage <= 0) {
-            return { damage: Infinity, turn: 0 };
-        }
+        /** 战前额外伤害 */
+        let initDamage = 0;
 
         // 吸血
         const vampire = enemy.getSpecial<ISpecial9Value>(9);
         if (vampire) {
             const value = Math.floor((vampire.value.vampire / 100) * hp);
-            damage += value;
-            // 如果吸血加到自身
             if (vampire.value.add) {
                 monHp += value;
             }
+            initDamage += value;
         }
 
-        // 魔攻
-        if (enemy.hasSpecial(2)) {
-            enemyPerDamage = monAtk;
-        } else {
-            enemyPerDamage = monAtk - def;
-        }
+        /** 怪物每轮造成的伤害 */
+        let enemyPerDamage = enemy.hasSpecial(2) ? monAtk : monAtk - def;
+        if (enemyPerDamage < 0) enemyPerDamage = 0;
 
         const multiHit = enemy.getSpecial<number>(4);
         if (multiHit) {
             enemyPerDamage *= multiHit.value;
         }
+        if (enemy.hasSpecial(28)) {
+            enemyPerDamage *= 8;
+        }
+        if (enemy.hasSpecial(38)) {
+            enemyPerDamage *= 3;
+        }
 
-        if (enemyPerDamage < 0) enemyPerDamage = 0;
+        // 反击
+        const counterAttack = enemy.getSpecial<number>(6);
+        const counterDamage = counterAttack
+            ? Math.floor((counterAttack.value / 100) * atk)
+            : 0;
+
+        // 先攻与斯莉连击先攻特技
+        if (enemy.hasSpecial(1)) initDamage += enemyPerDamage;
+        if (enemy.hasSpecial(29)) initDamage += enemyPerDamage * 5;
+        if (enemy.hasSpecial(35)) initDamage += enemyPerDamage * 3;
+        if (enemy.hasSpecial(37)) initDamage += enemyPerDamage * 6;
+
+        // 破甲
+        const breakArmor = enemy.getSpecial<number>(5);
+        if (breakArmor) {
+            initDamage += Math.floor((breakArmor.value / 100) * def);
+        }
+
+        // 净化
+        const purify = enemy.getSpecial<number>(7);
+        if (purify) {
+            initDamage += Math.floor(purify.value * mdef);
+        }
+
+        // 30 妖咒狂袭 & 36 一剑满山红
+        if (enemy.hasSpecial(30)) {
+            initDamage += Math.floor(1 * mdef);
+            monHp += Math.round((atk * 50) / 100);
+        }
+        if (enemy.hasSpecial(36)) {
+            initDamage += atk * 2;
+        }
+
+        // 勇士每轮伤害
+        const heroPerDamage = Math.max(atk - monDef, 0);
+        if (heroPerDamage <= 0) {
+            return { damage: Infinity, turn: 0 };
+        }
 
         let turn = Math.ceil(monHp / heroPerDamage) + this.guardExtraTurn;
 
-        // 支援，当怪物被支援且不包含支援标记时执行，因为支援怪不能再被支援了
+        // 支援
         const guards = enemy.getAttribute('guard');
         if (guards.size > 0 && !this.inGuard) {
             this.inGuard = true;
             this.guardExtraTurn = 0;
-            // 按顺序逐个结算支援怪：后续支援怪在前面支援怪被击杀期间也会持续攻击勇士，
-            // 最后把全部支援怪累计花费的回合数加到当前主怪上
             for (const view of guards) {
-                // 直接把 enemy 传过去，因此支援的 enemy 会吃到其原本所在位置的光环加成
                 const extraInfo = this.calculate({
                     enemy: view.getComputedEnemy(),
                     context: handler.context,
@@ -111,64 +172,52 @@ export class MainDamageCalculator implements IDamageCalculator<
                     return { damage: Infinity, turn: 0 };
                 }
                 this.guardExtraTurn = extraInfo.turn;
-                damage += extraInfo.damage;
+                initDamage += extraInfo.damage;
             }
             turn += this.guardExtraTurn;
             this.guardExtraTurn = 0;
             this.inGuard = false;
         }
 
-        // 先攻
-        if (enemy.hasSpecial(1)) {
-            damage += enemyPerDamage;
-        }
+        let damage =
+            initDamage + (turn - 1) * enemyPerDamage + turn * counterDamage;
 
-        // 破甲
-        const breakArmor = enemy.getSpecial<number>(5);
-        if (breakArmor) {
-            damage += Math.floor((breakArmor.value / 100) * def);
-        }
-
-        // 反击（沿用旧样板规则：按总回合数 turn 计算，1 回合击杀亦触发 1 次反击）
-        const counterAttack = enemy.getSpecial<number>(6);
-        if (counterAttack) {
-            damage += turn * Math.floor((counterAttack.value / 100) * atk);
-        }
-
-        // 净化
-        const purify = enemy.getSpecial<number>(7);
-        if (purify) {
-            damage += Math.floor(purify.value * mdef);
-        }
-
-        damage += (turn - 1) * enemyPerDamage;
-
-        // 魔防
+        // 护盾与白蝉吸血
         damage -= mdef;
+        damage -= Math.round((atk * baichan2) / 100);
 
-        // 未开启负伤时，如果伤害为负，则设为 0
+        // 道心·天山脉
+        const crystal = Math.round((def * qingxu3) / 100);
+        if (damage >= crystal) {
+            damage -= crystal;
+        } else if (damage >= 0) {
+            damage = 0;
+        }
+
+        // 难度减伤/回血倍率
+        const hard = flags.getFieldValue<string | number>('hard');
+        if (hard === 'Easy' || hard === 1) {
+            damage = damage >= 0 ? damage * 0.5 : damage * 2;
+        } else if (hard === 'Normal' || hard === 2) {
+            damage = damage >= 0 ? damage * 0.75 : damage * 1.5;
+        }
+
         if (
-            !handler.state.flags.getFieldValueDefaults(
-                'enableNegativeDamage',
-                false
-            ) &&
+            !flags.getFieldValueDefaults('enableNegativeDamage', false) &&
             damage < 0
         ) {
             damage = 0;
         }
 
-        // 固伤，无法被魔防减伤
+        damage = Math.floor(damage);
+
+        // 仇恨与固伤在 getDamageInfo 之外叠加（libs/enemys.js:getExtraDamage）
+        if (enemy.hasSpecial(15)) {
+            damage += flags.getFieldValueDefaults('currHatred', 0);
+        }
         const fixedDamage = enemy.getSpecial<number>(20);
         if (fixedDamage) {
             damage += fixedDamage.value;
-        }
-
-        // 仇恨，无法被魔防减伤
-        if (enemy.hasSpecial(15)) {
-            damage += handler.state.flags.getFieldValueDefaults(
-                'currHatred',
-                0
-            );
         }
 
         // 自爆
@@ -177,7 +226,7 @@ export class MainDamageCalculator implements IDamageCalculator<
         }
 
         return {
-            damage: Math.floor(damage),
+            damage,
             turn
         };
     }

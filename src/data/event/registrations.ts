@@ -65,6 +65,7 @@ import {
     HeadlessEventWin,
     HeadlessNoopEvent
 } from './headlessUi';
+import { registerSiliBuiltIns } from '@/content/siliRuntime';
 
 /**
  * 创建全部无高层依赖的数据端内建事件注册项
@@ -142,4 +143,5 @@ export function registerCoreDataEvents(state: ICoreState): void {
         new HeadlessEventOpenShop(state),
         ...HEADLESS_NOOP_EVENT_NAMES.map(name => new HeadlessNoopEvent(name))
     ]);
+    registerSiliBuiltIns(state);
 }

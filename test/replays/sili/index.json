@@ -1,0 +1,392 @@
+[
+  {
+    "id": "1014075",
+    "hard": "Easy",
+    "expected": {
+      "hp": 814079,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 2,
+      "exp": 0
+    },
+    "count": 97270
+  },
+  {
+    "id": "1012174",
+    "hard": "Easy",
+    "expected": {
+      "hp": 813007,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 1,
+      "exp": 0
+    },
+    "count": 93331
+  },
+  {
+    "id": "821056",
+    "hard": "Easy",
+    "expected": {
+      "hp": 812290,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 51,
+      "exp": 0
+    },
+    "count": 83571
+  },
+  {
+    "id": "1003651",
+    "hard": "Easy",
+    "expected": {
+      "hp": 809090,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 42,
+      "exp": 0
+    },
+    "count": 125222
+  },
+  {
+    "id": "817359",
+    "hard": "Easy",
+    "expected": {
+      "hp": 806970,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 13,
+      "exp": 0
+    },
+    "count": 53590
+  },
+  {
+    "id": "1002893",
+    "hard": "Easy",
+    "expected": {
+      "hp": 805079,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 10,
+      "exp": 0
+    },
+    "count": 120531
+  },
+  {
+    "id": "924250",
+    "hard": "Easy",
+    "expected": {
+      "hp": 804813,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 5,
+      "exp": 0
+    },
+    "count": 54559
+  },
+  {
+    "id": "775632",
+    "hard": "Easy",
+    "expected": {
+      "hp": 803583,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 0,
+      "exp": 0
+    },
+    "count": 108854
+  },
+  {
+    "id": "765367",
+    "hard": "Easy",
+    "expected": {
+      "hp": 802335,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 13,
+      "exp": 0
+    },
+    "count": 52991
+  },
+  {
+    "id": "772315",
+    "hard": "Easy",
+    "expected": {
+      "hp": 801878,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 36,
+      "exp": 0
+    },
+    "count": 87536
+  },
+  {
+    "id": "894759",
+    "hard": "Hard",
+    "expected": {
+      "hp": 722989,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 6,
+      "exp": 0
+    },
+    "count": 84520
+  },
+  {
+    "id": "782913",
+    "hard": "Hard",
+    "expected": {
+      "hp": 681269,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 27,
+      "exp": 0
+    },
+    "count": 104980
+  },
+  {
+    "id": "774752",
+    "hard": "Hard",
+    "expected": {
+      "hp": 675461,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 114,
+      "exp": 0
+    },
+    "count": 59675
+  },
+  {
+    "id": "1000090",
+    "hard": "Hard",
+    "expected": {
+      "hp": 670069,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 19,
+      "exp": 0
+    },
+    "count": 144906
+  },
+  {
+    "id": "770615",
+    "hard": "Hard",
+    "expected": {
+      "hp": 668102,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 16,
+      "exp": 0
+    },
+    "count": 55863
+  },
+  {
+    "id": "876011",
+    "hard": "Hard",
+    "expected": {
+      "hp": 660945,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 17,
+      "exp": 0
+    },
+    "count": 217922
+  },
+  {
+    "id": "987733",
+    "hard": "Hard",
+    "expected": {
+      "hp": 659123,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 2,
+      "exp": 0
+    },
+    "count": 115925
+  },
+  {
+    "id": "782871",
+    "hard": "Hard",
+    "expected": {
+      "hp": 641773,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 829,
+      "exp": 0
+    },
+    "count": 102181
+  },
+  {
+    "id": "1034463",
+    "hard": "Hard",
+    "expected": {
+      "hp": 641010,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 36,
+      "exp": 0
+    },
+    "count": 60428
+  },
+  {
+    "id": "921031",
+    "hard": "Hard",
+    "expected": {
+      "hp": 637685,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 20,
+      "exp": 0
+    },
+    "count": 107263
+  },
+  {
+    "id": "1014895",
+    "hard": "Normal",
+    "expected": {
+      "hp": 736235,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 0,
+      "exp": 0
+    },
+    "count": 148308
+  },
+  {
+    "id": "976539",
+    "hard": "Normal",
+    "expected": {
+      "hp": 733821,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 3,
+      "exp": 0
+    },
+    "count": 59797
+  },
+  {
+    "id": "1001767",
+    "hard": "Normal",
+    "expected": {
+      "hp": 730307,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 26,
+      "exp": 0
+    },
+    "count": 140665
+  },
+  {
+    "id": "822554",
+    "hard": "Normal",
+    "expected": {
+      "hp": 727914,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 9,
+      "exp": 0
+    },
+    "count": 54702
+  },
+  {
+    "id": "771962",
+    "hard": "Normal",
+    "expected": {
+      "hp": 727083,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 16,
+      "exp": 0
+    },
+    "count": 118216
+  },
+  {
+    "id": "979515",
+    "hard": "Normal",
+    "expected": {
+      "hp": 725417,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 4,
+      "exp": 0
+    },
+    "count": 103540
+  },
+  {
+    "id": "944476",
+    "hard": "Normal",
+    "expected": {
+      "hp": 725400,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 0,
+      "exp": 0
+    },
+    "count": 55075
+  },
+  {
+    "id": "765374",
+    "hard": "Normal",
+    "expected": {
+      "hp": 721654,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 13,
+      "exp": 0
+    },
+    "count": 53334
+  },
+  {
+    "id": "771954",
+    "hard": "Normal",
+    "expected": {
+      "hp": 720127,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 16,
+      "exp": 0
+    },
+    "count": 118135
+  },
+  {
+    "id": "918673",
+    "hard": "Normal",
+    "expected": {
+      "hp": 718381,
+      "atk": 9,
+      "def": 9,
+      "mdef": 7,
+      "money": 13,
+      "exp": 0
+    },
+    "count": 62077
+  }
+]

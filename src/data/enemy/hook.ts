@@ -183,14 +183,16 @@ export class EnemyMoveHooks
         // 获取勇士的可修改属性对象
         const hero = this.state.hero.getModifiableAttribute();
 
-        // 判断是否为常规移动步
+        // 判断是否为常规移动步（斯莉英雄传中毒每步扣除 floor(mdef / 100)）
         if (
             step.type === ObjectMoveType.Dir ||
             step.type === ObjectMoveType.DirFace ||
             step.type === ObjectMoveType.Special
         ) {
-            // 给勇士加上 -poison 的生命值，就相当于扣 poison 的生命值
-            hero.add('hp', -poison);
+            const stepDmg = Math.floor(hero.getFinalAttribute('mdef') / 100);
+            if (stepDmg > 0) {
+                hero.add('hp', -stepDmg);
+            }
         }
     }
 
@@ -370,8 +372,10 @@ export class EnemyPathfindingHooks implements IPathfindingSystemHooks {
         if (config.ignoreTerrain) return;
 
         const hero = this.state.hero.getModifiableAttribute();
-        // 勇士减少步数乘以单步中毒的伤害。
-        hero.add('hp', -path.path.length * poison);
+        const stepDmg = Math.floor(hero.getFinalAttribute('mdef') / 100);
+        if (stepDmg > 0) {
+            hero.add('hp', -path.path.length * stepDmg);
+        }
     }
 
     onAfterTeleportTo(
@@ -567,7 +571,7 @@ export class EnemyCombatHooks
             this.state.flags.setFieldValue('curse', true);
         }
 
-        // 处理仇恨属性：开启 hatredDecrease 时击杀仇恨怪先将当前仇恨折半，战后统一再累加本次仇恨增量
+        // 处理仇恨属性：开启 hatredDecrease 时，击杀仇恨怪先将当前仇恨折半，战后统一再累加本次仇恨增量
         const currHatred = this.state.flags.getOrInsert('currHatred', 0);
         if (
             info.handler.enemy.hasSpecial(15) &&
@@ -634,6 +638,15 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
             this.state.hero.items.addHook({
                 onItemCountChange: item => {
                     if (this.state.tileStore.numberToId(item) === 'amulet') {
+                        this.refreshLavaNetDamages();
+                    }
+                }
+            });
+        }
+        if (this.state.hero.attribute) {
+            this.state.hero.attribute.addHook({
+                onUpdateAttribute: name => {
+                    if (name === 'mdef') {
                         this.refreshLavaNetDamages();
                     }
                 }
@@ -711,7 +724,9 @@ export class EnemyChangeFloorHooks implements IHeroLocationHooks {
         if (block <= 0) return;
         if (this.state.tileStore.numberToId(block) !== 'lavaNet') return;
         if ((this.state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
-        const dmg = this.state.flags.getFieldValue<number>('lavaDamage') ?? 100;
+        const dmg = Math.floor(
+            this.state.hero.attribute.getFinalAttribute('mdef') / 2
+        );
         if (dmg <= 0) return;
         const locator: ITileLocator = { x, y };
         const info: IMapDamageInfo = {

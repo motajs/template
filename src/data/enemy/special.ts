@@ -482,6 +482,18 @@ export function createSpecials(
         })
     );
 
+    // 28..55 - 斯莉英雄传自定义特技
+    for (let code = 28; code <= 55; code++) {
+        map.set(
+            code,
+            defineNonePropertySpecial(code, {
+                name: `特技${code}`,
+                desc: `斯莉英雄传自定义特技 ${code}。`,
+                color: '#FF9'
+            })
+        );
+    }
+
     // 重要！！！下面这一行的注释不要删
     //#endregion
 

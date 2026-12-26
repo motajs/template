@@ -9,6 +9,7 @@ import { IBlockEventEnv, IBlockEventParam } from '@user/data-system';
 import { EventExpressionHandler } from '@/data/event';
 import { sampleMapEvents } from './sampleEvents';
 import { sampleTestMapEvents } from './sampleTestEvents';
+import { siliCustomEvents, siliEventExpressions } from './siliRuntime';
 
 /** 函数型自定义事件的静态注册项 */
 export interface IFunctionEventDefinition<R = unknown> {
@@ -57,7 +58,8 @@ export const eventExpressions: Record<string, EventExpressionHandler> = {
     'useLifeWand:usedTip': scope => {
         const count = readLifeWandInputCount(scope);
         return `使用了 ${count} 个生命魔杖，恢复 ${100 * count} 点生命！`;
-    }
+    },
+    ...siliEventExpressions
 };
 
 /** 默认战后加点事件：逐点弹出选择对话框，供玩家分配生命、攻击或防御 */
@@ -116,5 +118,6 @@ async function handleAddPoint(
 export const customEvents: Record<string, IFunctionEventDefinition> = {
     addPoint: { handler: handleAddPoint },
     ...sampleMapEvents,
-    ...sampleTestMapEvents
+    ...sampleTestMapEvents,
+    ...siliCustomEvents
 };
