@@ -164,7 +164,8 @@ export class PathFinder implements IPathFinder {
             if (currIndex === targetIndex) break;
             visited.add(currIndex);
             const node = graph.nodes.get(currIndex);
-            if (!node || node.terminal) continue;
+            // 起始节点即使位于楼梯等终端格上也必须允许离开，其余终端节点不可作为中间节点继续扩展
+            if (!node || (node.terminal && currIndex !== startIndex)) continue;
             for (const edge of node.edges) {
                 if (visited.has(edge.to)) continue;
                 const next = graph.nodes.get(edge.to);

@@ -656,4 +656,34 @@ describe('pathfinding system', () => {
 
         expect(result.info.map(info => info.code)).toContain(182);
     });
+
+    // 验证起点本身为终端节点（如楼梯）时仍可向外寻路，同时非起点的终端节点仍不可穿越
+    it('allows departing from a terminal start tile while keeping other terminal tiles non-traversable', () => {
+        const fixture = createSystem([5, 1, 5, 1], 4);
+        injectPredicate(fixture);
+
+        const toOpen = fixture.system.finder.find(
+            { x: 0, y: 0 },
+            { x: 1, y: 0 }
+        );
+        expect(toOpen.status).toBe(PathfindingStatus.Success);
+        expect(toOpen.path.map(step => step.to)).toEqual([{ x: 1, y: 0 }]);
+
+        const toHit = fixture.system.finder.find(
+            { x: 0, y: 0 },
+            { x: 2, y: 0 }
+        );
+        expect(toHit.status).toBe(PathfindingStatus.Success);
+        expect(toHit.path.map(step => step.to)).toEqual([
+            { x: 1, y: 0 },
+            { x: 2, y: 0 }
+        ]);
+
+        const beyondHit = fixture.system.finder.find(
+            { x: 0, y: 0 },
+            { x: 3, y: 0 }
+        );
+        expect(beyondHit.status).toBe(PathfindingStatus.NoPath);
+        expect(beyondHit.path).toEqual([]);
+    });
 });
