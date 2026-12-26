@@ -9,6 +9,7 @@ import { IBlockEventEnv, IBlockEventParam } from '@user/data-system';
 import { EventExpressionHandler } from '@/data/event';
 import { sampleMapEvents } from './sampleEvents';
 import { sampleTestMapEvents } from './sampleTestEvents';
+import { swordlandCustomEvents } from './swordlandRuntime';
 
 /** 函数型自定义事件的静态注册项 */
 export interface IFunctionEventDefinition<R = unknown> {
@@ -116,5 +117,6 @@ async function handleAddPoint(
 export const customEvents: Record<string, IFunctionEventDefinition> = {
     addPoint: { handler: handleAddPoint },
     ...sampleMapEvents,
-    ...sampleTestMapEvents
+    ...sampleTestMapEvents,
+    ...swordlandCustomEvents
 };

@@ -64,6 +64,7 @@ import {
     HeadlessEventWin,
     HeadlessNoopEvent
 } from './headlessUi';
+import { createSwordlandBuiltIns } from '@/content/swordlandRuntime';
 
 /**
  * 创建全部无高层依赖的数据端内建事件注册项
@@ -118,7 +119,8 @@ export function createEventRegistrations(): BuiltInFunction[] {
         new EventTriggerPoint(),
         new EventSleep(),
         new EventWaitAsync(),
-        new EventStopAsync()
+        new EventStopAsync(),
+        ...createSwordlandBuiltIns()
     ];
 }
 

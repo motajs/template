@@ -2,208 +2,174 @@
 // --- SYSTEM PREFIX END --- //
 [
     {
-        "num": 127,
-        "attribute": {
-            "name": "绿头怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
         "num": 128,
         "attribute": {
-            "name": "红头怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
+            "name": "假亲民怪",
+            "hp": 70,
+            "atk": 31,
+            "def": 6,
+            "money": 1,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "14": null,
-            "16": 10
+            "1": null,
+            "7": 4
         }
     },
     {
         "num": 129,
         "attribute": {
-            "name": "青头怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 130,
-        "attribute": {
-            "name": "怪王",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 10,
+            "name": "火蝙蝠",
+            "hp": 50,
+            "atk": 33,
+            "def": 7,
+            "money": 1,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "1": null,
-            "7": 3
+            "9": {
+                "vampire": 33.333333333300004,
+                "add": false
+            }
         }
     },
     {
-        "num": 131,
+        "num": 130,
         "attribute": {
-            "name": "小蝙蝠",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
+            "name": "冥中王",
+            "hp": 72,
+            "atk": 54,
+            "def": 5,
             "money": 2,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "1": null,
-            "21": null
+            "6": 30
+        }
+    },
+    {
+        "num": 131,
+        "attribute": {
+            "name": "水拳枪",
+            "hp": 146,
+            "atk": 90,
+            "def": 10,
+            "money": 3,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "13": {
+                "zone": 50,
+                "square": false,
+                "range": 1
+            }
         }
     },
     {
         "num": 132,
         "attribute": {
-            "name": "大蝙蝠",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
+            "name": "晨之美",
+            "hp": 254,
+            "atk": 30,
+            "def": 3,
+            "money": 3,
             "exp": 0,
             "point": 0
         },
-        "special": {}
+        "special": {
+            "9": {
+                "vampire": 33.333333333333,
+                "add": false
+            },
+            "14": null,
+            "17": null,
+            "20": 1
+        }
     },
     {
         "num": 133,
         "attribute": {
-            "name": "红蝙蝠",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
+            "name": "浒泧",
+            "hp": 102,
+            "atk": 56,
+            "def": 6,
+            "money": 4,
             "exp": 0,
             "point": 0
         },
-        "special": {}
+        "special": {
+            "10": 5,
+            "14": null
+        }
     },
     {
         "num": 134,
         "attribute": {
-            "name": "冥灵魔王",
-            "hp": 888,
-            "atk": 888,
-            "def": 888,
-            "money": 888,
-            "exp": 888,
+            "name": "血骑士",
+            "hp": 244,
+            "atk": 65,
+            "def": 3,
+            "money": 4,
+            "exp": 0,
             "point": 0
         },
         "special": {
-            "4": 8
+            "1": null,
+            "14": null
         }
     },
     {
         "num": 135,
         "attribute": {
-            "name": "骷髅人",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 136,
-        "attribute": {
-            "name": "骷髅士兵",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 137,
-        "attribute": {
-            "name": "骷髅队长",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 138,
-        "attribute": {
-            "name": "冥队长",
-            "hp": 200,
-            "atk": 100,
-            "def": 50,
-            "money": 0,
+            "name": "钢蝙蝠",
+            "hp": 130,
+            "atk": 50,
+            "def": 10,
+            "money": 4,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "6": 10
+            "9": {
+                "vampire": 33.333333333333,
+                "add": false
+            },
+            "10": 5
+        }
+    },
+    {
+        "num": 137,
+        "attribute": {
+            "name": "百夜黄",
+            "hp": 204,
+            "atk": 110,
+            "def": 0,
+            "money": 5,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "13": {
+                "zone": 50,
+                "square": true,
+                "range": 1
+            }
         }
     },
     {
         "num": 139,
         "attribute": {
-            "name": "兽人",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 140,
-        "attribute": {
-            "name": "兽人武士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 141,
-        "attribute": {
-            "name": "石头人",
-            "hp": 50,
-            "atk": 50,
-            "def": 0,
-            "money": 3,
+            "name": "红糖",
+            "hp": 201,
+            "atk": 30,
+            "def": 34,
+            "money": 6,
             "exp": 0,
             "point": 0
         },
@@ -212,558 +178,418 @@
         }
     },
     {
-        "num": 142,
+        "num": 140,
         "attribute": {
-            "name": "影子战士",
-            "hp": 100,
-            "atk": 0,
+            "name": "蓝蔷薇",
+            "hp": 230,
+            "atk": 120,
             "def": 0,
-            "money": 11,
+            "money": 8,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "7": 3
+            "4": 8,
+            "13": {
+                "zone": 50,
+                "square": false,
+                "range": 1
+            },
+            "14": null
+        }
+    },
+    {
+        "num": 141,
+        "attribute": {
+            "name": "次氟酸",
+            "hp": 460,
+            "atk": 110,
+            "def": 28,
+            "money": 9,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "1": null,
+            "4": 2,
+            "10": 5
         }
     },
     {
         "num": 143,
         "attribute": {
-            "name": "初级法师",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 3,
+            "name": "沙坪少校",
+            "hp": 155,
+            "atk": 66,
+            "def": 10,
+            "money": 10,
             "exp": 0,
-            "point": 1
+            "point": 0
         },
         "special": {
-            "7": 3
+            "9": {
+                "vampire": 33.333333333300004,
+                "add": false
+            },
+            "11": 2,
+            "14": null
         }
     },
     {
         "num": 144,
         "attribute": {
-            "name": "高级法师",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
+            "name": "煮塔魔神",
+            "hp": 382,
+            "atk": 84,
+            "def": 20,
+            "money": 10,
             "exp": 0,
             "point": 0
         },
-        "special": {}
+        "special": {
+            "11": 2,
+            "13": {
+                "zone": 100,
+                "square": false,
+                "range": 1
+            },
+            "15": null
+        }
     },
     {
         "num": 145,
         "attribute": {
-            "name": "初级巫师",
-            "hp": 100,
-            "atk": 120,
+            "name": "见习医生",
+            "hp": 1333,
+            "atk": 44,
             "def": 0,
-            "money": 16,
+            "money": 13,
             "exp": 0,
             "point": 0
         },
         "special": {
+            "2": null,
             "13": {
                 "zone": 100,
-                "square": false,
-                "range": 2
-            }
-        }
-    },
-    {
-        "num": 146,
-        "attribute": {
-            "name": "高级巫师",
-            "hp": 1000,
-            "atk": 1200,
-            "def": 0,
-            "money": 160,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {
-            "13": {
-                "zone": 200,
                 "square": true,
                 "range": 1
             }
         }
     },
     {
-        "num": 147,
+        "num": 146,
         "attribute": {
-            "name": "初级卫兵",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 10,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 148,
-        "attribute": {
-            "name": "中级卫兵",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 149,
-        "attribute": {
-            "name": "高级卫兵",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 150,
-        "attribute": {
-            "name": "双手剑士",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 6,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {
-            "4": 2
-        }
-    },
-    {
-        "num": 151,
-        "attribute": {
-            "name": "冥战士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 152,
-        "attribute": {
-            "name": "金骑士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 153,
-        "attribute": {
-            "name": "红骑士",
-            "hp": 500,
-            "atk": 200,
+            "name": "双十电竞师",
+            "hp": 242,
+            "atk": 88,
             "def": 50,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {
-            "5": 90
-        }
-    },
-    {
-        "num": 154,
-        "attribute": {
-            "name": "黑骑士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 155,
-        "attribute": {
-            "name": "黑衣魔王",
-            "hp": 1000,
-            "atk": 500,
-            "def": 0,
-            "money": 1000,
-            "exp": 1000,
-            "point": 0
-        },
-        "special": {
-            "27": null
-        }
-    },
-    {
-        "num": 156,
-        "attribute": {
-            "name": "黄衣魔王",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 157,
-        "attribute": {
-            "name": "青衣武士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 158,
-        "attribute": {
-            "name": "蓝骑士",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 9,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {
-            "6": 10
-        }
-    },
-    {
-        "num": 159,
-        "attribute": {
-            "name": "黄头怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 160,
-        "attribute": {
-            "name": "紫骷髅",
-            "hp": 50,
-            "atk": 60,
-            "def": 70,
-            "money": 80,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {
-            "11": 0.2
-        }
-    },
-    {
-        "num": 161,
-        "attribute": {
-            "name": "紫蝙蝠",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
             "money": 14,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "11": 0.2
+            "2": null,
+            "16": 100
         }
     },
     {
-        "num": 162,
+        "num": 150,
         "attribute": {
-            "name": "铁面人",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 163,
-        "attribute": {
-            "name": "骷髅法师",
-            "hp": 100,
-            "atk": 100,
-            "def": 0,
-            "money": 0,
+            "name": "九神太一",
+            "hp": 666,
+            "atk": 148,
+            "def": 50,
+            "money": 30,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "16": 20
+            "7": 4,
+            "13": {
+                "zone": 100,
+                "square": true,
+                "range": 1
+            },
+            "14": null
+        }
+    },
+    {
+        "num": 151,
+        "attribute": {
+            "name": "伯橙怪",
+            "hp": 888,
+            "atk": 306,
+            "def": 60,
+            "money": 50,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "13": {
+                "zone": 100,
+                "square": true,
+                "range": 3
+            }
+        }
+    },
+    {
+        "num": 152,
+        "attribute": {
+            "name": "驱动铠",
+            "hp": 75,
+            "atk": 260,
+            "def": 30,
+            "money": 20,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "4": 9,
+            "20": 200
+        }
+    },
+    {
+        "num": 153,
+        "attribute": {
+            "name": "莽里投仙",
+            "hp": 1200,
+            "atk": 150,
+            "def": 48,
+            "money": 20,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "1": null
+        }
+    },
+    {
+        "num": 154,
+        "attribute": {
+            "name": "魔化金",
+            "hp": 800,
+            "atk": 100,
+            "def": 0,
+            "money": 22,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null
+        }
+    },
+    {
+        "num": 158,
+        "attribute": {
+            "name": "驯蛇师",
+            "hp": 481,
+            "atk": 150,
+            "def": 80,
+            "money": 31,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "1": null,
+            "9": {
+                "vampire": 33.333333333333336,
+                "add": false
+            }
+        }
+    },
+    {
+        "num": 159,
+        "attribute": {
+            "name": "小蝙蝠",
+            "hp": 550,
+            "atk": 300,
+            "def": 30,
+            "money": 33,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "7": 4,
+            "13": {
+                "zone": 200,
+                "square": false,
+                "range": 1
+            },
+            "14": null
+        }
+    },
+    {
+        "num": 160,
+        "attribute": {
+            "name": "疯狂链",
+            "hp": 790,
+            "atk": 170,
+            "def": 38,
+            "money": 38,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "6": 30
+        }
+    },
+    {
+        "num": 161,
+        "attribute": {
+            "name": "赌神进",
+            "hp": 357,
+            "atk": 200,
+            "def": 84,
+            "money": 38,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "11": 2,
+            "14": null
+        }
+    },
+    {
+        "num": 163,
+        "attribute": {
+            "name": "雷霆",
+            "hp": 180,
+            "atk": 350,
+            "def": 155,
+            "money": 68,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "17": null,
+            "20": 201
         }
     },
     {
         "num": 164,
         "attribute": {
-            "name": "骷髅王",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 165,
-        "attribute": {
-            "name": "骷髅巫师",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 166,
-        "attribute": {
-            "name": "骷髅武士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 167,
-        "attribute": {
-            "name": "迷失勇者",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 168,
-        "attribute": {
-            "name": "魔神武士",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 169,
-        "attribute": {
-            "name": "魔神法师",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 170,
-        "attribute": {
-            "name": "金角怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 171,
-        "attribute": {
-            "name": "红衣魔王",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 172,
-        "attribute": {
-            "name": "白衣武士",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 17,
+            "name": "立里子",
+            "hp": 388,
+            "atk": 200,
+            "def": 2,
+            "money": 70,
             "exp": 0,
             "point": 0
         },
         "special": {
+            "4": 10,
+            "10": 5,
+            "13": {
+                "zone": 100,
+                "square": false,
+                "range": 1
+            }
+        }
+    },
+    {
+        "num": 167,
+        "attribute": {
+            "name": "聚邻捕侠",
+            "hp": 888,
+            "atk": 260,
+            "def": 170,
+            "money": 88,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "1": null,
+            "9": {
+                "vampire": 33.333333333333336,
+                "add": false
+            },
+            "10": 5,
             "14": null
         }
     },
     {
-        "num": 173,
+        "num": 169,
         "attribute": {
-            "name": "黑暗大法师",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 12,
+            "name": "神学鸡",
+            "hp": 222,
+            "atk": 50000,
+            "def": 1,
+            "money": 100,
             "exp": 0,
             "point": 0
         },
         "special": {
             "9": {
-                "vampire": 33.333333333333329,
-                "add": true
+                "vampire": 33.333333333333336,
+                "add": false
             },
-            "27": null
+            "15": null
+        }
+    },
+    {
+        "num": 170,
+        "attribute": {
+            "name": "烈焰之魂",
+            "hp": 500,
+            "atk": 440,
+            "def": 90,
+            "money": 100,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "11": 2,
+            "13": {
+                "zone": 125,
+                "square": false,
+                "range": 1
+            }
         }
     },
     {
         "num": 174,
         "attribute": {
-            "name": "银头怪",
-            "hp": 100,
-            "atk": 120,
-            "def": 0,
-            "money": 15,
+            "name": "呵儿法",
+            "hp": 90,
+            "atk": 1340,
+            "def": 210,
+            "money": 160,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "12": null
+            "5": 300,
+            "11": 2,
+            "14": null,
+            "16": 125
         }
-    },
-    {
-        "num": 175,
-        "attribute": {
-            "name": "剑圣",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
     },
     {
         "num": 176,
         "attribute": {
-            "name": "尖角怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 177,
-        "attribute": {
-            "name": "痛苦魔女",
-            "hp": 1000,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
+            "name": "挑战者亡魂",
+            "hp": 500,
+            "atk": 420,
+            "def": 215,
+            "money": 500,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "8": null
+            "9": {
+                "vampire": 33.333333333333,
+                "add": false
+            },
+            "14": null,
+            "20": 300,
+            "27": null
         }
-    },
-    {
-        "num": 178,
-        "attribute": {
-            "name": "黑暗仙子",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 179,
-        "attribute": {
-            "name": "中级法师",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
     },
     {
         "num": 180,
         "attribute": {
             "name": "剑王",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 181,
-        "attribute": {
-            "name": "水银战士",
             "hp": 0,
             "atk": 0,
             "def": 0,
@@ -785,39 +611,13 @@
             "point": 0
         },
         "special": {
-            "10": 10
+            "10": 5
         }
-    },
-    {
-        "num": 183,
-        "attribute": {
-            "name": "魔龙",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
     },
     {
         "num": 184,
         "attribute": {
             "name": "血影",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 185,
-        "attribute": {
-            "name": "仙子",
             "hp": 0,
             "atk": 0,
             "def": 0,
@@ -869,30 +669,42 @@
     {
         "num": 189,
         "attribute": {
-            "name": "铁守卫",
-            "hp": 50,
-            "atk": 50,
-            "def": 50,
-            "money": 0,
+            "name": "无敌阳光巨道",
+            "hp": 3000,
+            "atk": 260,
+            "def": 86,
+            "money": 100,
             "exp": 0,
             "point": 0
         },
         "special": {
-            "16": 20
+            "9": {
+                "vampire": 37,
+                "add": false
+            },
+            "20": 30300,
+            "27": null
         }
     },
     {
         "num": 190,
         "attribute": {
-            "name": "邪恶蝙蝠",
-            "hp": 0,
+            "name": "大红帽",
+            "hp": 2111,
             "atk": 0,
             "def": 0,
-            "money": 0,
+            "money": 50,
             "exp": 0,
             "point": 0
         },
-        "special": {}
+        "special": {
+            "8": null,
+            "13": {
+                "zone": 100,
+                "square": true,
+                "range": 1
+            }
+        }
     },
     {
         "num": 191,
@@ -921,6 +733,224 @@
         "special": {}
     },
     {
+        "num": 136,
+        "attribute": {
+            "name": "虹桥拓海",
+            "hp": 313,
+            "atk": 44,
+            "def": 12,
+            "money": 5,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "11": 2,
+            "15": null
+        }
+    },
+    {
+        "num": 181,
+        "attribute": {
+            "name": "水银战士",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 142,
+        "attribute": {
+            "name": "五叶草在飘",
+            "hp": 200,
+            "atk": 40,
+            "def": 1,
+            "money": 9,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "4": 3,
+            "7": 4,
+            "9": {
+                "vampire": 33.33333333333,
+                "add": false
+            }
+        }
+    },
+    {
+        "num": 147,
+        "attribute": {
+            "name": "森林守卫",
+            "hp": 272,
+            "atk": 120,
+            "def": 10,
+            "money": 14,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "14": null,
+            "20": 150
+        }
+    },
+    {
+        "num": 148,
+        "attribute": {
+            "name": "丛林英魂",
+            "hp": 124,
+            "atk": 230,
+            "def": 50,
+            "money": 15,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "5": 300,
+            "9": {
+                "vampire": 33.33333333333,
+                "add": false
+            },
+            "11": 2
+        }
+    },
+    {
+        "num": 149,
+        "attribute": {
+            "name": "血糖",
+            "hp": 301,
+            "atk": 93,
+            "def": 64,
+            "money": 18,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "3": null
+        }
+    },
+    {
+        "num": 173,
+        "attribute": {
+            "name": "修罗神",
+            "hp": 1000,
+            "atk": 300,
+            "def": 100,
+            "money": 150,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "7": 4,
+            "13": {
+                "zone": 200,
+                "square": false,
+                "range": 1
+            }
+        }
+    },
+    {
+        "num": 168,
+        "attribute": {
+            "name": "如浴西风",
+            "hp": 788,
+            "atk": 301,
+            "def": 144,
+            "money": 90,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "5": 300,
+            "10": 5,
+            "16": 100
+        }
+    },
+    {
+        "num": 185,
+        "attribute": {
+            "name": "仙子",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 183,
+        "attribute": {
+            "name": "魔龙",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 166,
+        "attribute": {
+            "name": "一代鬼彻",
+            "hp": 666,
+            "atk": 400,
+            "def": 77,
+            "money": 84,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "10": 5,
+            "13": {
+                "zone": 150,
+                "square": true,
+                "range": 1
+            }
+        }
+    },
+    {
+        "num": 165,
+        "attribute": {
+            "name": "司令法师",
+            "hp": 140,
+            "atk": 250,
+            "def": 150,
+            "money": 77,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "9": {
+                "vampire": 33.333333333333336,
+                "add": false
+            }
+        }
+    },
+    {
+        "num": 162,
+        "attribute": {
+            "name": "伯石",
+            "hp": 55,
+            "atk": 255,
+            "def": 185,
+            "money": 60,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "3": null,
+            "11": 2
+        }
+    },
+    {
         "num": 193,
         "attribute": {
             "name": "灰色石头人",
@@ -932,6 +962,49 @@
             "point": 0
         },
         "special": {}
+    },
+    {
+        "num": 179,
+        "attribute": {
+            "name": "中级法师",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 175,
+        "attribute": {
+            "name": "凤姬",
+            "hp": 200,
+            "atk": 1000,
+            "def": 75,
+            "money": 200,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "7": 4
+        }
+    },
+    {
+        "num": 178,
+        "attribute": {
+            "name": "正气师",
+            "hp": 222,
+            "atk": 180,
+            "def": 82,
+            "money": 100,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "7": 4
+        }
     },
     {
         "num": 194,
@@ -960,35 +1033,9 @@
         "special": {}
     },
     {
-        "num": 196,
-        "attribute": {
-            "name": "高级弓兵",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
         "num": 197,
         "attribute": {
             "name": "邪眼怪",
-            "hp": 0,
-            "atk": 0,
-            "def": 0,
-            "money": 0,
-            "exp": 0,
-            "point": 0
-        },
-        "special": {}
-    },
-    {
-        "num": 198,
-        "attribute": {
-            "name": "寒蝙蝠",
             "hp": 0,
             "atk": 0,
             "def": 0,
@@ -1012,8 +1059,8 @@
         "special": {
             "1": null,
             "4": 3,
-            "5": 90,
-            "6": 10
+            "5": 300,
+            "6": 30
         }
     },
     {
@@ -1043,6 +1090,119 @@
         "special": {}
     },
     {
+        "num": 138,
+        "attribute": {
+            "name": "云中虹",
+            "hp": 201,
+            "atk": 40,
+            "def": 20,
+            "money": 6,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "5": 300,
+            "6": 30,
+            "7": 4
+        }
+    },
+    {
+        "num": 198,
+        "attribute": {
+            "name": "寒蝙蝠",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 155,
+        "attribute": {
+            "name": "伯之银弹",
+            "hp": 150,
+            "atk": 260,
+            "def": 30,
+            "money": 25,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "4": 6
+        }
+    },
+    {
+        "num": 156,
+        "attribute": {
+            "name": "魔攻主",
+            "hp": 300,
+            "atk": 200,
+            "def": 61,
+            "money": 26,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "13": {
+                "zone": 75,
+                "square": false,
+                "range": 2
+            }
+        }
+    },
+    {
+        "num": 157,
+        "attribute": {
+            "name": "疾火神射手",
+            "hp": 300,
+            "atk": 240,
+            "def": 40,
+            "money": 30,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "4": 4,
+            "11": 2,
+            "14": null
+        }
+    },
+    {
+        "num": 171,
+        "attribute": {
+            "name": "幻想御手",
+            "hp": 350,
+            "atk": 300,
+            "def": 170,
+            "money": 111,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "2": null,
+            "4": 2
+        }
+    },
+    {
+        "num": 172,
+        "attribute": {
+            "name": "哲学蛋",
+            "hp": 588,
+            "atk": 388,
+            "def": 88,
+            "money": 120,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "15": null
+        }
+    },
+    {
         "num": 202,
         "attribute": {
             "name": "铃兰花妖",
@@ -1059,6 +1219,19 @@
         "num": 203,
         "attribute": {
             "name": "郁金香花妖",
+            "hp": 0,
+            "atk": 0,
+            "def": 0,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 196,
+        "attribute": {
+            "name": "高级弓兵",
             "hp": 0,
             "atk": 0,
             "def": 0,
@@ -1119,5 +1292,40 @@
             "point": 0
         },
         "special": {}
+    },
+    {
+        "num": 236,
+        "attribute": {
+            "name": "亲民怪",
+            "hp": 60,
+            "atk": 27,
+            "def": 7,
+            "money": 1,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {}
+    },
+    {
+        "num": 127,
+        "attribute": {
+            "name": "绿色史莱姆",
+            "hp": 1500,
+            "atk": 800,
+            "def": 255,
+            "money": 0,
+            "exp": 0,
+            "point": 0
+        },
+        "special": {
+            "4": 18,
+            "9": {
+                "vampire": 40,
+                "add": false
+            },
+            "18": null,
+            "20": 123092,
+            "27": null
+        }
     }
 ]

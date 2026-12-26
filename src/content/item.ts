@@ -94,7 +94,7 @@ export const item070: ItemEffect = {
 
 export const item071: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('atk', 3 * ratio);
+        attr.add('atk', 1 * ratio);
     }
 };
 
@@ -102,7 +102,7 @@ export const item071: ItemEffect = {
 
 export const item072: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('def', 3 * ratio);
+        attr.add('def', 1 * ratio);
     }
 };
 
@@ -117,20 +117,14 @@ export const item073: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item074: ItemEffect = {
-    // 对应旧样板拾取效果；背包使用时的加点选择不在此处实现
-    attrEffect(attr, ratio) {
-        attr.add('hp', 1000 * ratio);
-        attr.add('atk', 6 * ratio);
-        attr.add('def', 6 * ratio);
-        attr.add('mdef', 10 * ratio);
-    }
+    useEvent: 'swordland:use-yellowGem'
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item075: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 100 * ratio);
+        attr.add('hp', 50 * ratio);
     }
 };
 
@@ -138,7 +132,7 @@ export const item075: ItemEffect = {
 
 export const item076: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 250 * ratio);
+        attr.add('hp', 100 * ratio);
     }
 };
 
@@ -146,7 +140,7 @@ export const item076: ItemEffect = {
 
 export const item077: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 800 * ratio);
+        attr.add('hp', 500 * ratio);
     }
 };
 
@@ -154,7 +148,7 @@ export const item077: ItemEffect = {
 
 export const item078: ItemEffect = {
     attrEffect(attr, ratio) {
-        attr.add('hp', 500 * ratio);
+        attr.add('hp', 250 * ratio);
     }
 };
 
@@ -162,7 +156,7 @@ export const item078: ItemEffect = {
 
 export const item079: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 10);
+        attr.add('atk', 5);
     }
 };
 
@@ -170,7 +164,7 @@ export const item079: ItemEffect = {
 
 export const item080: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 10);
+        attr.add('def', 5);
     }
 };
 
@@ -178,7 +172,7 @@ export const item080: ItemEffect = {
 
 export const item081: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 20);
+        attr.add('atk', 10);
     }
 };
 
@@ -186,7 +180,7 @@ export const item081: ItemEffect = {
 
 export const item082: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 20);
+        attr.add('def', 15);
     }
 };
 
@@ -194,7 +188,7 @@ export const item082: ItemEffect = {
 
 export const item083: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 40);
+        attr.add('atk', 20);
     }
 };
 
@@ -202,7 +196,7 @@ export const item083: ItemEffect = {
 
 export const item084: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 40);
+        attr.add('def', 25);
     }
 };
 
@@ -210,7 +204,7 @@ export const item084: ItemEffect = {
 
 export const item085: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 80);
+        attr.add('atk', 40);
     }
 };
 
@@ -218,7 +212,7 @@ export const item085: ItemEffect = {
 
 export const item086: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 80);
+        attr.add('def', 40);
     }
 };
 
@@ -226,7 +220,7 @@ export const item086: ItemEffect = {
 
 export const item087: ItemEffect = {
     attrEffect(attr) {
-        attr.add('atk', 160);
+        attr.add('atk', 100);
     }
 };
 
@@ -234,7 +228,8 @@ export const item087: ItemEffect = {
 
 export const item088: ItemEffect = {
     attrEffect(attr) {
-        attr.add('def', 160);
+        attr.add('def', 100);
+        attr.add('mdef', 100);
     }
 };
 
@@ -259,12 +254,29 @@ export const item090: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item091: ItemEffect = {
+    manualConsume: true,
     useEffect(_item, state) {
-        usePickaxe(state);
+        const layer = state.hero.location.map?.eventLayer;
+        if (!layer) return;
+        const loc = state.hero.location;
+        const dir = loc.mover.faceDirection;
+        let tx = loc.x;
+        let ty = loc.y;
+        if (dir === 2) ty -= 1;
+        else if (dir === 3) tx += 1;
+        else if (dir === 4) ty += 1;
+        else if (dir === 1) tx -= 1;
+        else return;
+        if (!layer.inMap(tx, ty)) return;
+        const tile = layer.getBlock(tx, ty);
+        const raw = tile > 0 ? state.tileStore.getData(tile) : null;
+        if (!raw?.canBreak) return;
+        layer.removeBlock(tx, ty);
+        state.hero.items.addItem('pickaxe', -1);
     },
 
-    canUse(_item, state) {
-        return canUsePickaxe(state);
+    canUse() {
+        return true;
     }
 };
 
@@ -283,12 +295,32 @@ export const item092: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item093: ItemEffect = {
+    manualConsume: true,
     useEffect(_item, state) {
-        useBomb(state);
+        const layer = state.hero.location.map?.eventLayer;
+        if (!layer) return;
+        const loc = state.hero.location;
+        const dir = loc.mover.faceDirection;
+        let tx = loc.x;
+        let ty = loc.y;
+        if (dir === 2) ty -= 1;
+        else if (dir === 3) tx += 1;
+        else if (dir === 4) ty += 1;
+        else if (dir === 1) tx -= 1;
+        else return;
+        if (!layer.inMap(tx, ty)) return;
+        const tile = layer.getBlock(tx, ty);
+        if (state.tileStore.getType(tile) !== 5) return;
+        const view = state.enemyContext.getEnemyByLoc(tx, ty);
+        if (view && view.getComputedEnemy().hasSpecial(27)) return;
+        const prefab = state.enemyManager.getPrefab(tile);
+        if (prefab && prefab.hasSpecial(27)) return;
+        layer.removeBlock(tx, ty);
+        state.hero.items.addItem('bomb', -1);
     },
 
-    canUse(_item, state) {
-        return canUseBomb(state);
+    canUse() {
+        return true;
     }
 };
 
@@ -359,9 +391,7 @@ export const item099: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item100: ItemEffect = {
-    useEffect(_item, state) {
-        useSuperPotion(state);
-    }
+    useEvent: 'swordland:pick-superPotion'
 };
 
 // --- SYSTEM ITEM SPLIT --- //
@@ -427,9 +457,7 @@ export const item105: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item106: ItemEffect = {
-    canUse() {
-        return false;
-    }
+    useEvent: 'swordland:pick-dagger'
 };
 
 // --- SYSTEM ITEM SPLIT --- //
@@ -451,16 +479,14 @@ export const item108: ItemEffect = {
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item109: ItemEffect = {
-    canUse() {
-        return false;
-    }
+    useEvent: 'swordland:pick-hammer'
 };
 
 // --- SYSTEM ITEM SPLIT --- //
 
 export const item110: ItemEffect = {
     manualConsume: true,
-    useEvent: 'useLifeWand'
+    useEvent: 'swordland:use-lifeWand'
 };
 
 // --- SYSTEM ITEM SPLIT --- //
@@ -492,6 +518,68 @@ export const item114: ItemEffect = {
 
     canUse(_item, state) {
         return canUseSkillDoubleStrike(state);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item237: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('atk', 2);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item238: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('def', 2);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item239: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('mdef', 10);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item240: ItemEffect = {
+    useEvent: 'swordland:use-orangeGem'
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item241: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('money', 300);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item242: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('hp', 800);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item243: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('hp', 1000);
+    }
+};
+
+// --- SYSTEM ITEM SPLIT --- //
+
+export const item244: ItemEffect = {
+    attrEffect(attr) {
+        attr.add('hp', 2000);
     }
 };
 

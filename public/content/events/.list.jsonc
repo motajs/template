@@ -1,3 +1,5 @@
 // Type: string[], without .jsonc suffix
 // --- SYSTEM PREFIX END --- //
-["common", "sample0", "sample1", "sample2", "sampleTest"]
+[
+    "swordland-events"
+]

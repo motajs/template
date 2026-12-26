@@ -1,27 +1,23 @@
 // Type: packages-user/data-state/src/common.ts ICoreStateCoreConfig
 // --- SYSTEM PREFIX END --- //
 {
-    "name": "template",
-    "title": "魔塔样板",
-    "version": "Ver 2.C",
+    "name": "Swordland",
+    "title": "刀剑萌域",
+    "version": "Ver 2.9",
     "levelChoose": [
         {
-            "title": "简单",
-            "name": "easy",
+            "title": "我是大佬",
+            "name": "我是大佬",
             "hard": 1,
-            "color": "rgb(0, 255, 0)"
+            "color": "rgb(255, 0, 0)",
+            "event": "swordland:hard-1"
         },
         {
-            "title": "普通",
-            "name": "medium",
+            "title": "我是萌新",
+            "name": "我是萌新",
             "hard": 2,
-            "color": "rgb(255, 255, 0)"
-        },
-        {
-            "title": "困难",
-            "name": "hard",
-            "hard": 3,
-            "color": "rgb(255, 0, 0)"
+            "color": "rgb(255, 0, 0)",
+            "event": "swordland:hard-2"
         }
     ],
     "floorAreas": [],
@@ -42,19 +38,22 @@
         }
     },
     "init": {
-        "startEvent": "game-start",
+        "startEvent": "",
         "hero": {
             "x": 6,
-            "y": 10,
-            "floorId": "sample0",
-            "equipSlots": ["武器", "盾牌"],
+            "y": 1,
+            "floorId": "MT0",
+            "equipSlots": [
+                "武器",
+                "盾牌"
+            ],
             "attribute": {
-                "name": "阳光",
-                "level": 0,
-                "hp": 10000,
+                "name": "大佬萌新对立统一体",
+                "level": 1,
+                "hp": 1500,
                 "hpmax": 0,
-                "atk": 100,
-                "def": 100,
+                "atk": 10,
+                "def": 10,
                 "mdef": 0,
                 "mana": 0,
                 "manamax": 0,
@@ -62,97 +61,47 @@
                 "exp": 0
             }
         },
-        "shop": [
-            {
-                "id": "shop1",
-                "name": "贪婪之神（钥匙店）",
-                "enabled": true,
-                "items": [
-                    [65, 99],
-                    [66, 99],
-                    [67, 99]
-                ],
-                "prices": [
-                    [65, 10, 5],
-                    [66, 50, 25],
-                    [67, 100, 50]
-                ]
-            },
-            {
-                "id": "shop2",
-                "name": "补给商店（血瓶店）",
-                "enabled": true,
-                "items": [
-                    [75, 99],
-                    [76, 99],
-                    [77, 99]
-                ],
-                "prices": [
-                    [75, 25, 10],
-                    [76, 60, 30],
-                    [77, 150, 75]
-                ]
-            },
-            {
-                "id": "expShop",
-                "name": "经验商店",
-                "enabled": true,
-                "currency": "exp",
-                "items": [
-                    [71, 20],
-                    [72, 20],
-                    [75, 20]
-                ],
-                "prices": [
-                    [71, 30, 15],
-                    [72, 30, 15],
-                    [75, 20, 10]
-                ]
-            },
-            {
-                "id": "test-shop",
-                "enabled": false,
-                "items": [
-                    [100, 2],
-                    [101, 3]
-                ]
-            }
-        ],
+        "shop": [],
         "quickShops": [
             {
                 "id": "shop1",
-                "title": "钥匙商店",
-                "type": 0,
-                "target": "shop1",
-                "enabled": true
-            },
-            {
-                "id": "expShop",
-                "title": "经验商店",
-                "type": 0,
-                "target": "expShop",
-                "enabled": true
-            },
-            {
-                "id": "sampleTest:quickEventShop",
-                "title": "属性加点祭坛",
+                "title": "11F金币商店",
                 "type": 1,
-                "target": "sampleTest:quickEventShop",
+                "target": "swordland:shop1",
+                "enabled": true
+            },
+            {
+                "id": "shop2",
+                "title": "16F金币商店",
+                "type": 1,
+                "target": "swordland:shop2",
+                "enabled": true
+            },
+            {
+                "id": "shop3",
+                "title": "12F钥匙商店",
+                "type": 1,
+                "target": "swordland:shop3",
                 "enabled": true
             }
         ]
     },
     "flag": {
         "flyNearStair": false,
-        "flyRecordLocation": true,
-        "itemHint": true,
+        "flyRecordLocation": false,
+        "itemHint": false,
         "enableNegativeDamage": false,
-        "betweenDamageMax": true,
+        "betweenDamageMax": false,
         "enablePick": true,
-        "ignoreChangeFLoor": true,
+        "ignoreChangeFLoor": false,
         "allowDeadZone": false,
         "enableTeleport": true,
         "enableRouteFolding": true,
-        "enableTeleportMerge": true
+        "enableTeleportMerge": false,
+        "hatredDecrease": true,
+        "hatred": 25,
+        "lavaDamage": 100,
+        "poisonNetDamage": 5,
+        "weakNetValue": 2
     }
 }
