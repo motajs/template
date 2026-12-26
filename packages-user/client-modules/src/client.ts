@@ -154,14 +154,14 @@ export class ClientCore extends CoreState implements IClientCore {
         );
         this.hotkey = markRaw(new ClientHotkey());
 
-        this.rafExcitation = markRaw(new RafExcitation());
+        this.rafExcitation = markRaw(config.excitation ?? new RafExcitation());
         this.gameExcitation = markRaw(new ExcitationVariator());
         this.gameExcitation.bindExcitation(this.rafExcitation);
         this.excitationDivider = markRaw(new ExcitationDivider<number>());
 
         this.renderer = markRaw(
             new MotaRenderer({
-                canvas: '#render-main',
+                canvas: config.rendererCanvas,
                 width: config.renderWidth,
                 height: config.renderHeight,
                 // 使用分频器，用户可以在设置中调整，如果设备性能较差调高分频有助于提高性能表现

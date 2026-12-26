@@ -1,3 +1,4 @@
+import { IExcitation } from '@motajs/animate';
 import { IClientBase } from '@user/client-base';
 import {
     ICoreStateConfig,
@@ -69,8 +70,10 @@ export interface IClientCoreConfig extends ICoreStateConfig {
     readonly tilesetReserve: number;
     /** Tileset 单元数量，用于控制一个 Tileset 会占用多少个图块 */
     readonly tilesetUnit: number;
-    /** 渲染器挂载至的画布元素 */
-    readonly rendererCanvas: string;
+    /** 渲染器挂载至的画布元素，支持 CSS 选择器或直接传入 HTMLCanvasElement */
+    readonly rendererCanvas: string | HTMLCanvasElement;
+    /** 可选的外部主激励源，缺省时默认创建 RafExcitation */
+    readonly excitation?: IExcitation<number>;
     /** 渲染器的渲染宽度 */
     readonly renderWidth: number;
     /** 渲染器的渲染高度 */
