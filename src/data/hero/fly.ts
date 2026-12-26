@@ -26,6 +26,8 @@ export interface IFlyToFloorOptions {
     readonly checkVisited?: boolean;
     /** 是否要求持有楼层传送器道具，默认 true */
     readonly requireItem?: boolean;
+    /** 是否校验楼梯邻近限制（`flyNearStair`），默认 true */
+    readonly checkNearStair?: boolean;
 }
 
 /** 构造已访问楼层标志键 */
@@ -149,7 +151,8 @@ export function isNearStair(state: IStateSystem): boolean {
  */
 export function checkCanFlyFrom(
     state: IStateSystem,
-    requireItem: boolean = true
+    requireItem: boolean = true,
+    checkNearStair: boolean = true
 ): IFlyCheckResult {
     if (requireItem && state.hero.items.itemCount('fly') <= 0) {
         return { ok: false, reason: '你没有楼层传送器！' };
@@ -162,7 +165,9 @@ export function checkCanFlyFrom(
     if (attached && !attached.canFlyFrom) {
         return { ok: false, reason: '当前楼层禁止使用楼层传送器！' };
     }
-    const nearStair = state.flags.getFieldValueDefaults('flyNearStair', false);
+    const nearStair =
+        checkNearStair &&
+        state.flags.getFieldValueDefaults('flyNearStair', false);
     if (nearStair && !isNearStair(state)) {
         return { ok: false, reason: '只能在楼梯旁使用楼层传送器！' };
     }
@@ -313,7 +318,11 @@ export async function flyToFloor(
     targetFloorId: string,
     options?: IFlyToFloorOptions
 ): Promise<IFlyCheckResult> {
-    const fromCheck = checkCanFlyFrom(state, options?.requireItem ?? true);
+    const fromCheck = checkCanFlyFrom(
+        state,
+        options?.requireItem ?? true,
+        options?.checkNearStair ?? true
+    );
     if (!fromCheck.ok) return fromCheck;
 
     const toCheck = checkCanFlyTo(

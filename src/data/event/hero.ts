@@ -126,7 +126,9 @@ export class EventChangePos implements BuiltInFunction<
 
     func(param: IChangePosEventParam, env: IBlockEventEnv) {
         const location = env.state.hero.location;
-        location.setPos(param.x, param.y);
+        if (!isNil(param.x) && !isNil(param.y)) {
+            location.setPos(param.x, param.y);
+        }
         if (
             !isNil(param.direction) &&
             param.direction !== FaceDirection.Unknown

@@ -14,6 +14,7 @@ import {
     IEnemyContext,
     IEnemySpecialModifier,
     IEnemyView,
+    IReadonlyEnemyContext,
     IReadonlyEnemyHandler
 } from '@user/data-system';
 import { IReadonlyEnemy, ISpecial } from '@user/data-base';
@@ -24,63 +25,144 @@ const FULL_RANGE = new FullRange();
 const RECT_RANGE = new RectRange();
 const MANHATTAN_RANGE = new ManhattanRange();
 
-interface INonStackingAuraRecord {
-    hp: number;
-    atk: number;
-    def: number;
+interface IAuraAccumulationRecord {
+    stackHpPct: number;
+    stackAtkPct: number;
+    stackDefPct: number;
+    nonStackHpPct: number;
+    nonStackAtkPct: number;
+    nonStackDefPct: number;
+    appliedHp: number;
+    appliedAtk: number;
+    appliedDef: number;
 }
 
-/** 按怪物上下文记录单次构建/刷新周期内各怪物的不叠加光环最高加成，周期结束后自动清空 */
-const contextNonStackingRecords = new WeakMap<
+function createEmptyAuraRecord(): IAuraAccumulationRecord {
+    return {
+        stackHpPct: 0,
+        stackAtkPct: 0,
+        stackDefPct: 0,
+        nonStackHpPct: 0,
+        nonStackAtkPct: 0,
+        nonStackDefPct: 0,
+        appliedHp: 0,
+        appliedAtk: 0,
+        appliedDef: 0
+    };
+}
+
+/** 按怪物上下文记录单次构建/刷新周期内各怪物的光环百分比累计与已应用增量，周期结束后自动清空 */
+const contextAuraRecords = new WeakMap<
     object,
-    Map<object, INonStackingAuraRecord>
+    Map<object, IAuraAccumulationRecord>
 >();
 /** 已挂载清理钩子的怪物上下文集合 */
 const hookedAuraContexts = new WeakSet<object>();
 /** 无上下文对象的独立单元测试回退缓存 */
-const fallbackNonStackingRecords = new WeakMap<
+const fallbackAuraRecords = new WeakMap<object, IAuraAccumulationRecord>();
+
+/** 最近一次构建周期中每个计算后怪物所受到的光环攻防百分比，按上下文隔离 */
+const contextAuraBuffPct = new WeakMap<
     object,
-    INonStackingAuraRecord
+    Map<object, { atkPct: number; defPct: number }>
 >();
 
 /**
- * 获取当前构建周期内指定怪物的不叠加光环记录，并确保上下文构建/单怪刷新后自动清理
+ * 在最终效果阶段同步指定怪物本轮构建的光环攻防百分比，并返回同步结果
  */
-function getNonStackingRecord(
+export function syncEnemyAuraBuffPct(
+    context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
+    enemy: object
+): Readonly<{ atkPct: number; defPct: number }> {
+    const record = context
+        ? contextAuraRecords.get(context)?.get(enemy)
+        : fallbackAuraRecords.get(enemy);
+    const pct = record
+        ? {
+              atkPct: record.stackAtkPct + record.nonStackAtkPct,
+              defPct: record.stackDefPct + record.nonStackDefPct
+          }
+        : { atkPct: 0, defPct: 0 };
+    if (context) {
+        let map = contextAuraBuffPct.get(context);
+        if (!map) {
+            map = new Map();
+            contextAuraBuffPct.set(context, map);
+        }
+        map.set(enemy, pct);
+    }
+    return pct;
+}
+
+/**
+ * 读取计算后怪物在当前构建周期中受到的光环攻防百分比增量
+ */
+export function getEnemyAuraBuffPct(
+    context: IReadonlyEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
+    enemy: object
+): Readonly<{ atkPct: number; defPct: number }> {
+    if (context) {
+        const active = contextAuraRecords.get(context)?.get(enemy);
+        if (active) {
+            return {
+                atkPct: active.stackAtkPct + active.nonStackAtkPct,
+                defPct: active.stackDefPct + active.nonStackDefPct
+            };
+        }
+        const synced = contextAuraBuffPct.get(context)?.get(enemy);
+        if (synced) return synced;
+    } else {
+        const fallback = fallbackAuraRecords.get(enemy);
+        if (fallback) {
+            return {
+                atkPct: fallback.stackAtkPct + fallback.nonStackAtkPct,
+                defPct: fallback.stackDefPct + fallback.nonStackDefPct
+            };
+        }
+    }
+    return { atkPct: 0, defPct: 0 };
+}
+
+/**
+ * 获取当前构建周期内指定怪物的光环累计记录，并确保上下文构建/单怪刷新后自动清理
+ */
+function getAuraRecord(
     context: IEnemyContext<IEnemyAttr, IHeroAttr> | undefined,
     enemy: object
-): INonStackingAuraRecord {
+): IAuraAccumulationRecord {
     if (!context) {
-        return fallbackNonStackingRecords.getOrInsert(enemy, {
-            hp: 0,
-            atk: 0,
-            def: 0
-        });
+        let fallback = fallbackAuraRecords.get(enemy);
+        if (!fallback) {
+            fallback = createEmptyAuraRecord();
+            fallbackAuraRecords.set(enemy, fallback);
+        }
+        return fallback;
     }
     if (!hookedAuraContexts.has(context)) {
         hookedAuraContexts.add(context);
         context.addHook({
             onBuildup: () => {
-                contextNonStackingRecords.delete(context);
+                contextAuraRecords.delete(context);
             },
             onRefreshEnemy: view => {
-                contextNonStackingRecords
+                contextAuraRecords
                     .get(context)
                     ?.delete(view.getComputedEnemy());
             },
             onClear: () => {
-                contextNonStackingRecords.delete(context);
+                contextAuraRecords.delete(context);
+                contextAuraBuffPct.delete(context);
             }
         });
     }
-    let map = contextNonStackingRecords.get(context);
+    let map = contextAuraRecords.get(context);
     if (!map) {
         map = new Map();
-        contextNonStackingRecords.set(context, map);
+        contextAuraRecords.set(context, map);
     }
     let record = map.get(enemy);
     if (!record) {
-        record = { hp: 0, atk: 0, def: 0 };
+        record = createEmptyAuraRecord();
         map.set(enemy, record);
     }
     return record;
@@ -158,47 +240,54 @@ export class CommonAura implements IEnemyAuraView<
     ): void {
         const { enemy } = handler;
         const { hpBuff, atkBuff, defBuff, add } = this.special.value;
+        const record = getAuraRecord(handler.context, enemy);
 
-        const hpAdd =
-            hpBuff !== 0
-                ? Math.floor((baseEnemy.getAttribute('hp') * hpBuff) / 100)
-                : 0;
-        const atkAdd =
-            atkBuff !== 0
-                ? Math.floor((baseEnemy.getAttribute('atk') * atkBuff) / 100)
-                : 0;
-        const defAdd =
-            defBuff !== 0
-                ? Math.floor((baseEnemy.getAttribute('def') * defBuff) / 100)
-                : 0;
-
-        if (!add) {
-            const record = getNonStackingRecord(handler.context, enemy);
-            if (hpAdd > record.hp) {
-                enemy.addAttribute('hp', hpAdd - record.hp);
-                record.hp = hpAdd;
+        if (add) {
+            record.stackHpPct += hpBuff;
+            record.stackAtkPct += atkBuff;
+            record.stackDefPct += defBuff;
+        } else {
+            if (hpBuff > record.nonStackHpPct) record.nonStackHpPct = hpBuff;
+            if (atkBuff > record.nonStackAtkPct) {
+                record.nonStackAtkPct = atkBuff;
             }
-            if (atkAdd > record.atk) {
-                enemy.addAttribute('atk', atkAdd - record.atk);
-                record.atk = atkAdd;
+            if (defBuff > record.nonStackDefPct) {
+                record.nonStackDefPct = defBuff;
             }
-            if (defAdd > record.def) {
-                enemy.addAttribute('def', defAdd - record.def);
-                record.def = defAdd;
-            }
-            return;
         }
 
-        if (hpAdd !== 0) {
-            enemy.addAttribute('hp', hpAdd);
-        }
+        const totalHpPct = record.stackHpPct + record.nonStackHpPct;
+        const totalAtkPct = record.stackAtkPct + record.nonStackAtkPct;
+        const totalDefPct = record.stackDefPct + record.nonStackDefPct;
 
-        if (atkAdd !== 0) {
-            enemy.addAttribute('atk', atkAdd);
-        }
+        const nextHp =
+            totalHpPct !== 0
+                ? Math.floor((baseEnemy.getAttribute('hp') * totalHpPct) / 100)
+                : 0;
+        const nextAtk =
+            totalAtkPct !== 0
+                ? Math.floor(
+                      (baseEnemy.getAttribute('atk') * totalAtkPct) / 100
+                  )
+                : 0;
+        const nextDef =
+            totalDefPct !== 0
+                ? Math.floor(
+                      (baseEnemy.getAttribute('def') * totalDefPct) / 100
+                  )
+                : 0;
 
-        if (defAdd !== 0) {
-            enemy.addAttribute('def', defAdd);
+        if (nextHp !== record.appliedHp) {
+            enemy.addAttribute('hp', nextHp - record.appliedHp);
+            record.appliedHp = nextHp;
+        }
+        if (nextAtk !== record.appliedAtk) {
+            enemy.addAttribute('atk', nextAtk - record.appliedAtk);
+            record.appliedAtk = nextAtk;
+        }
+        if (nextDef !== record.appliedDef) {
+            enemy.addAttribute('def', nextDef - record.appliedDef);
+            record.appliedDef = nextDef;
         }
     }
 

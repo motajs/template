@@ -13,6 +13,7 @@ import {
 } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IStateSystem, PathCostFunction } from '@user/data-system';
+import { Statement, StatementType } from '@motajs/anon-tokyo';
 import {
     EVENT_DETOUR_COST,
     POTION_DETOUR_COST,
@@ -104,11 +105,17 @@ export class DefaultPassPredicateImpl implements DefaultPassPredicate {
             if (!canLeave || !canEnter) return false;
         }
 
-        // 未开启 allowDeadZone 时，禁止踏入会因地图伤害致死的格子
+        // 未开启 allowDeadZone 时，禁止踏入会因地图伤害致死的可通行格：
+        // - 撞击门/怪物/NPC 不踏入目标格，不受死区阻挡；
+        // - 道具格（如血瓶/护符）在结算地图伤害前先触发拾取，可能回血或获得免疫，不应按拾取前血量拦截
+        const willStepInto = !nextRaw || nextRaw.eventPass;
+        const isItemTile = nextRaw?.type === TileType.Item;
         const allowDeadZone = Boolean(
             this.state.flags?.getFieldValue<boolean>('allowDeadZone')
         );
         if (
+            willStepInto &&
+            !isItemTile &&
             !allowDeadZone &&
             map.floorId === this.state.hero?.location.floorId
         ) {
@@ -144,6 +151,17 @@ const PATH_INTERACT_TRIGGERS: readonly EventTrigger[] = [
     EventTrigger.OnTouch,
     EventTrigger.OnLeave
 ];
+
+/** 寻路需要绕开的负面/滑行地形图块 id */
+const HAZARD_TERRAIN_TILE_IDS = new Set([
+    'lava',
+    'blueLava',
+    'lavaNet',
+    'poisonNet',
+    'weakNet',
+    'curseNet',
+    'ski'
+]);
 
 /**
  * 寻路专用通行性谓词：未开启 `ignoreChangeFLoor` 时，将上下楼梯与传送门标记为终端格，
@@ -186,6 +204,26 @@ export function isHpRestoreTile(
 }
 
 /**
+ * 判断事件列表是否全部为单条纯 `changeFloor` 切层事件
+ */
+export function areOnlyPureChangeFloorEvents(
+    state: ICoreState,
+    invocations: readonly { readonly id: string }[]
+): boolean {
+    return invocations.every(inv => {
+        const ev = state.eventStore.getEvent(inv.id);
+        if (!ev || !('rawEvent' in ev)) return false;
+        const stmts = (ev as { readonly rawEvent?: readonly Statement[] })
+            .rawEvent;
+        if (!Array.isArray(stmts) || stmts.length !== 1) return false;
+        return (
+            stmts[0].type === StatementType.Call &&
+            stmts[0].functionName === 'changeFloor'
+        );
+    });
+}
+
+/**
  * 判断指定格子是否存在会中断瞬移的事件、地图伤害或冰面
  */
 function hasInteractiveHazard(
@@ -196,11 +234,29 @@ function hasInteractiveHazard(
     const layer = map?.eventLayer;
     if (!map || !layer) return false;
     const { x, y } = block.locator;
+    const ignoreChangeFloor = Boolean(
+        state.flags.getFieldValue<boolean>('ignoreChangeFLoor')
+    );
+    const tileRaw = block.static?.raw();
     const events = state.eventSystem;
     for (const trigger of PATH_INTERACT_TRIGGERS) {
-        if (events.collectEvent(layer, trigger, x, y).length > 0) {
-            return true;
+        // 仅不可通行图块会触发撞击（OnTouch），空地或可通行格上残留的 OnTouch 不会生效
+        if (
+            trigger === EventTrigger.OnTouch &&
+            (!tileRaw || tileRaw.eventPass)
+        ) {
+            continue;
         }
+        const invocations = events.collectEvent(layer, trigger, x, y);
+        if (invocations.length === 0) continue;
+        if (
+            trigger === EventTrigger.OnEnter &&
+            ignoreChangeFloor &&
+            areOnlyPureChangeFloorEvents(state, invocations)
+        ) {
+            continue;
+        }
+        return true;
     }
     const mapDamage = state.enemyContext.getMapDamage();
     const reduced = mapDamage?.getReducedDamage({ x, y });
@@ -234,6 +290,9 @@ export function createPathCostFunction(
 ): PathCostFunction {
     return block => {
         const num = block.tile;
+        const ignoreChangeFloor = Boolean(
+            state.flags.getFieldValue<boolean>('ignoreChangeFLoor')
+        );
         let cost = 1;
         if (num > 0) {
             if (state.tileStore.getType(num) === TileType.Item) {
@@ -243,7 +302,22 @@ export function createPathCostFunction(
                     cost = Math.max(cost, RESOURCE_DETOUR_COST);
                 }
             } else {
-                cost = Math.max(cost, EVENT_DETOUR_COST);
+                const tileRaw = block.static?.raw();
+                const tileId = tileRaw?.id ?? state.tileStore.numberToId(num);
+                const isNonIgnorableStair =
+                    !ignoreChangeFloor &&
+                    tileId !== undefined &&
+                    TERMINAL_FLOOR_TILE_IDS.has(tileId);
+                const isHazardTerrain =
+                    tileId !== undefined && HAZARD_TERRAIN_TILE_IDS.has(tileId);
+                if (
+                    !tileRaw ||
+                    !tileRaw.eventPass ||
+                    isNonIgnorableStair ||
+                    isHazardTerrain
+                ) {
+                    cost = Math.max(cost, EVENT_DETOUR_COST);
+                }
             }
         }
         if (hasInteractiveHazard(state, block)) {

@@ -171,6 +171,10 @@ export class ReplayTeleport
     ): Promise<ReplayCommandResult> {
         // Parameter: [number x, number y]
         const [x, y] = step.params as [number, number];
+        const loc = this.state.hero.location;
+        if (loc.x === x && loc.y === y) {
+            return ReplayCommandResult.Success;
+        }
         const result = this.state.pathfinding.teleportTo({ x, y });
         if (!result) {
             logger.error(2005, x.toString(), y.toString());

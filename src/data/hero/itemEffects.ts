@@ -140,21 +140,72 @@ export function useBigKey(state: ICoreState): Promise<void> {
     );
 }
 
-/** 判断勇士面前是否存在可被破墙镐破坏的墙 */
-export function canUsePickaxe(state: ICoreState): boolean {
-    const layer = state.hero.location.map?.eventLayer;
+/** 四方向邻格偏移表（用于破墙镐、炸弹、冰冻徽章的单邻格自动回退判定） */
+const CARDINAL_OFFSETS: readonly (readonly [number, number])[] = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0]
+];
+
+/**
+ * 解析方向性道具的目标坐标：优先检查勇士正前方 1 格；若正前方不满足条件，
+ * 则扫描其余 3 个相邻格，当且仅当唯一相邻格满足条件时回退选中该格（与旧版样板一致）
+ */
+function resolveDirectionalTarget(
+    state: ICoreState,
+    predicate: (x: number, y: number) => boolean
+): readonly [number, number] | null {
+    const loc = state.hero.location;
+    const map = loc.map;
+    if (!map) return null;
+
     const front = getFrontCoord(state, 1);
-    if (!layer || !front) return false;
-    const tile = layer.getBlock(front[0], front[1]);
-    return isTileBreakable(state, tile);
+    if (front && predicate(front[0], front[1])) {
+        return front;
+    }
+
+    let fallback: readonly [number, number] | null = null;
+    for (const [dx, dy] of CARDINAL_OFFSETS) {
+        const tx = loc.x + dx;
+        const ty = loc.y + dy;
+        if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+            continue;
+        }
+        if (front && tx === front[0] && ty === front[1]) {
+            continue;
+        }
+        if (!predicate(tx, ty)) {
+            continue;
+        }
+        if (fallback !== null) {
+            return null;
+        }
+        fallback = [tx, ty];
+    }
+    return fallback;
 }
 
-/** 使用破墙镐：破坏勇士面前的墙 */
+/** 判断勇士面前（或唯一相邻格）是否存在可被破墙镐破坏的墙 */
+export function canUsePickaxe(state: ICoreState): boolean {
+    const layer = state.hero.location.map?.eventLayer;
+    if (!layer) return false;
+    return (
+        resolveDirectionalTarget(state, (x, y) =>
+            isTileBreakable(state, layer.getBlock(x, y))
+        ) !== null
+    );
+}
+
+/** 使用破墙镐：破坏勇士面前（或唯一相邻格）的墙 */
 export function usePickaxe(state: ICoreState): void {
     const layer = state.hero.location.map?.eventLayer;
-    const front = getFrontCoord(state, 1);
-    if (!layer || !front) return;
-    layer.removeBlock(front[0], front[1]);
+    if (!layer) return;
+    const target = resolveDirectionalTarget(state, (x, y) =>
+        isTileBreakable(state, layer.getBlock(x, y))
+    );
+    if (!target) return;
+    layer.removeBlock(target[0], target[1]);
     state.emitTip('已使用破墙镐破坏面前的墙！', state.tileStore.num('pickaxe'));
 }
 
@@ -192,14 +243,16 @@ export function useIcePickaxe(state: ICoreState): Promise<void> {
     );
 }
 
-/** 判断勇士面前是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
-export function canUseBomb(state: ICoreState): boolean {
-    const layer = state.hero.location.map?.eventLayer;
-    const front = getFrontCoord(state, 1);
-    if (!layer || !front) return false;
-    const tile = layer.getBlock(front[0], front[1]);
+/** 判断指定坐标是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
+function isBombableEnemyAt(
+    state: ICoreState,
+    layer: IMapLayer,
+    x: number,
+    y: number
+): boolean {
+    const tile = layer.getBlock(x, y);
     if (state.tileStore.getType(tile) !== TileType.Enemy) return false;
-    const view = state.enemyContext.getEnemyByLoc(front[0], front[1]);
+    const view = state.enemyContext.getEnemyByLoc(x, y);
     if (view && view.getComputedEnemy().hasSpecial(27)) {
         return false;
     }
@@ -210,12 +263,26 @@ export function canUseBomb(state: ICoreState): boolean {
     return true;
 }
 
-/** 使用炸弹：炸毁勇士面前的怪物并触发其战后事件（不获得金币与经验） */
+/** 判断勇士面前（或唯一相邻格）是否存在可被炸弹轰炸的怪物（过滤特殊属性 27 不可轰炸） */
+export function canUseBomb(state: ICoreState): boolean {
+    const layer = state.hero.location.map?.eventLayer;
+    if (!layer) return false;
+    return (
+        resolveDirectionalTarget(state, (x, y) =>
+            isBombableEnemyAt(state, layer, x, y)
+        ) !== null
+    );
+}
+
+/** 使用炸弹：炸毁勇士面前（或唯一相邻格）的怪物并触发其战后事件（不获得金币与经验） */
 export function useBomb(state: ICoreState): void {
     const layer = state.hero.location.map?.eventLayer;
-    const front = getFrontCoord(state, 1);
-    if (!layer || !front) return;
-    const [tx, ty] = front;
+    if (!layer) return;
+    const target = resolveDirectionalTarget(state, (x, y) =>
+        isBombableEnemyAt(state, layer, x, y)
+    );
+    if (!target) return;
+    const [tx, ty] = target;
     const afterEvents = state.eventSystem.collectEvent(
         layer,
         EventTrigger.OnAfterBattle,
@@ -234,21 +301,26 @@ export function useBomb(state: ICoreState): void {
     }
 }
 
-/** 判断勇士面前是否存在可被冰冻徽章消除的熔岩 */
+/** 判断勇士面前（或唯一相邻格）是否存在可被冰冻徽章消除的熔岩 */
 export function canUseFreezeBadge(state: ICoreState): boolean {
     const layer = state.hero.location.map?.eventLayer;
-    const front = getFrontCoord(state, 1);
-    if (!layer || !front) return false;
-    const tile = layer.getBlock(front[0], front[1]);
-    return isTileFreezable(state, tile);
+    if (!layer) return false;
+    return (
+        resolveDirectionalTarget(state, (x, y) =>
+            isTileFreezable(state, layer.getBlock(x, y))
+        ) !== null
+    );
 }
 
-/** 使用冰冻徽章：将勇士面前的熔岩变为平地 */
+/** 使用冰冻徽章：将勇士面前（或唯一相邻格）的熔岩变为平地 */
 export function useFreezeBadge(state: ICoreState): void {
     const layer = state.hero.location.map?.eventLayer;
-    const front = getFrontCoord(state, 1);
-    if (!layer || !front) return;
-    layer.removeBlock(front[0], front[1]);
+    if (!layer) return;
+    const target = resolveDirectionalTarget(state, (x, y) =>
+        isTileFreezable(state, layer.getBlock(x, y))
+    );
+    if (!target) return;
+    layer.removeBlock(target[0], target[1]);
     state.emitTip(
         '已使用冰冻徽章消除面前的熔岩！',
         state.tileStore.num('freezeBadge')

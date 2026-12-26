@@ -126,7 +126,10 @@ export class GameEventSystem implements IGameEventSystem {
         tileSources.sort((a, b) => b.priority - a.priority);
 
         const invocations: IGameEventInvocation[] = [];
+        const eventStore = this.state.eventStore;
         for (const source of [...pointSources, ...tileSources]) {
+            const event = eventStore?.getEvent(source.id);
+            if (event && event.trigger !== trigger) continue;
             const env: IBlockEventEnv = {
                 state: this.state,
                 type: source.type,

@@ -71,6 +71,8 @@ export class MapDamage<TEnemy, THero>
     private readonly dirtyIndexes: Set<number> = new Set();
     /** 合并后伤害缓存，索引 -> 合并结果 */
     private readonly reducedCache: Map<number, IMapDamageInfo> = new Map();
+    /** 全量刷新版本号，用于拦截由 buildup 重入引发的重复全量刷新 */
+    private refreshVersion: number = 0;
 
     /** 坐标索引对象 */
     private readonly indexer: ILocationHelper;
@@ -341,9 +343,13 @@ export class MapDamage<TEnemy, THero>
         view: IEnemyView<TEnemy>,
         locator: ITileLocator
     ): Set<number> | null {
-        this.removeEnemyAffecting(view);
-        if (!this.converter) return null;
+        if (!this.converter) {
+            this.removeEnemyAffecting(view);
+            return null;
+        }
+        // 先读取计算后怪物（可能触发上下文按需构建或局部刷新），再清理该怪物旧贡献，避免重入导致重复登记
         const handler = this.createReadonlyHandler(view, locator);
+        this.removeEnemyAffecting(view);
         if (!handler) return null;
         const views = this.converter.convert(handler, this.context);
         const set = new Set<IMapDamageView<any>>(views);
@@ -402,6 +408,15 @@ export class MapDamage<TEnemy, THero>
             return;
         }
 
+        const beforeVersion = this.refreshVersion;
+        if (this.context.getBindedHero()) {
+            this.context.buildup();
+            if (this.refreshVersion !== beforeVersion) {
+                return;
+            }
+        }
+
+        this.refreshVersion++;
         this.clearSourceState();
         this.reducedCache.clear();
 

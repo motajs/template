@@ -534,11 +534,12 @@ describe('P2 doors, terrain, allowDeadZone and eachArrive', () => {
 
         await stepRight();
         expect(state.flags.getFieldValue<number>('poison')).toBe(10);
-        expect(layer.getBlock(3, 0)).toBe(0);
+        // 毒网与咒网按旧版惯例为永久地形，踩过后不自动移除
+        expect(layer.getBlock(3, 0)).toBe(12);
 
         await stepRight();
         expect(state.flags.getFieldValue<boolean>('curse')).toBe(true);
-        expect(layer.getBlock(4, 0)).toBe(0);
+        expect(layer.getBlock(4, 0)).toBe(13);
 
         // 清除前述毒网附加的中毒状态后，再验证持有护符踩岩浆不掉血
         state.flags.setFieldValue('poison', 0);

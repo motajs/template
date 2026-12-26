@@ -45,6 +45,8 @@ import {
     MapDamageType
 } from './types';
 import { isNil } from 'lodash-es';
+import { onBeforeFloorTransition } from '../hero/floor';
+import { applyNegativeTerrain } from '../hero/moverImpl';
 import { getMapAttachedData } from '../map';
 import { ISpecial19Value } from './special';
 
@@ -133,8 +135,28 @@ export class EnemyMoveHooks
     extends Hookable<IMapDamageTriggerHooks>
     implements IObjectMoverHooks<IHeroLocation>
 {
+    /** 当前是否正处于单步实际迈步结算中 */
+    private inStep: boolean = false;
+    /** 当前单步移动是否已提前结算过地图伤害（如切层前已在原楼层结算） */
+    private stepMapDamageSettled: boolean = false;
+
     constructor(readonly state: ICoreState) {
         super();
+        onBeforeFloorTransition(state, async () => {
+            if (!this.inStep || this.stepMapDamageSettled) return;
+            this.stepMapDamageSettled = true;
+            await this.handleMapDamage(
+                this.state.hero.location,
+                this.state.hero.location.mover
+            );
+        });
+        state.hero.location.addHook({
+            onSetFloor: () => {
+                if (this.inStep) {
+                    this.stepMapDamageSettled = true;
+                }
+            }
+        });
     }
 
     protected createController(
@@ -292,9 +314,25 @@ export class EnemyMoveHooks
         }
     }
 
-    async onStepEnd(
+    async onStepStart(
         code: number,
         step: Readonly<ObjectMoveStep>,
+        tile: IHeroLocation,
+        mover: IObjectMover<IHeroLocation>
+    ): Promise<void> {
+        if (tile.state !== this.state) return;
+        if (mover !== this.state.hero.location.mover) return;
+        this.inStep = code === HeroMoveCode.Step;
+        this.stepMapDamageSettled = false;
+        // 中毒扣血在迈步进入目标格前按当前属性结算（早于拾取道具、踏入毒网与切层）
+        if (this.inStep) {
+            this.handlePoison(step, mover as IHeroMover<IHeroLocation>);
+        }
+    }
+
+    async onStepEnd(
+        code: number,
+        _step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation,
         mover: IObjectMover<IHeroLocation>
     ): Promise<void> {
@@ -302,14 +340,27 @@ export class EnemyMoveHooks
         if (tile.state !== this.state) return;
         // 检查移动器是否为勇士移动器
         if (mover !== this.state.hero.location.mover) return;
-        // 仅在实际迈步成功时结算中毒与地图伤害，撞墙或撞怪停在原地时不重复触发
+        const alreadySettled = this.stepMapDamageSettled;
+        this.inStep = false;
+        this.stepMapDamageSettled = false;
+        // 仅在实际迈步成功时结算地图伤害，撞墙或撞怪停在原地时不重复触发
         if (code !== HeroMoveCode.Step) return;
 
-        const heroMover = mover as IHeroMover<IHeroLocation>;
-        // 处理中毒
-        this.handlePoison(step, heroMover);
+        // 本步已在切层前结算过原楼层地图伤害（或发生静默切层）时，目标楼层落点不再重复结算
+        if (alreadySettled) return;
 
+        const heroMover = mover as IHeroMover<IHeroLocation>;
         await this.handleMapDamage(tile, heroMover);
+
+        // 负面地形（熔岩、毒网、衰网、咒网）在阻激夹域结算后触发，避免先中衰弱再算夹击上限
+        if (!heroMover.getConfig().ignoreTerrain && !isNil(tile.floorId)) {
+            const map = this.state.maps.getMap(tile.floorId);
+            const block = map?.eventLayer?.getBlock(tile.x, tile.y) ?? 0;
+            if (block > 0) {
+                const tileId = this.state.tileStore.numberToId(block) ?? '';
+                applyNegativeTerrain(this.state, tileId);
+            }
+        }
     }
 }
 
@@ -527,9 +578,12 @@ export class EnemyCombatHooks
             this.state.flags.setFieldValue('curse', true);
         }
 
-        // 处理仇恨属性：击杀仇恨怪先将当前仇恨折半，战后统一再累加本次仇恨增量
+        // 处理仇恨属性：开启 hatredDecrease 时击杀仇恨怪先将当前仇恨折半，战后统一再累加本次仇恨增量
         const currHatred = this.state.flags.getOrInsert('currHatred', 0);
-        if (info.handler.enemy.hasSpecial(15)) {
+        if (
+            info.handler.enemy.hasSpecial(15) &&
+            this.state.flags.getFieldValueDefaults('hatredDecrease', true)
+        ) {
             currHatred.set(Math.floor(currHatred.get() / 2));
         }
         const hatred = this.state.flags.getFieldValueDefaults('hatred', 1);

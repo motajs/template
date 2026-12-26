@@ -17,7 +17,8 @@ import {
     IMapDamageInfoExtra,
     IMapDamageReducer,
     IReadonlyEnemyHandler,
-    IMapDamageView
+    IMapDamageView,
+    IStateSystem
 } from '@user/data-system';
 import {
     ISpecial,
@@ -113,8 +114,13 @@ export class ZoneDamageView extends BaseMapDamageView<
         };
     }
 
-    getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+    getDamageWithoutCheck(
+        locator: ITileLocator
+    ): Readonly<IMapDamageInfo> | null {
         if (this.context.state.flags.getFieldValueDefaults('no_zone', false)) {
+            return null;
+        }
+        if (locator.x === this.locator.x && locator.y === this.locator.y) {
             return null;
         }
         return this.createInfo(this.special.value.zone, MapDamageType.Zone);
@@ -203,8 +209,13 @@ export class LaserDamageView extends BaseMapDamageView<IRayRangeParam> {
         };
     }
 
-    getDamageWithoutCheck(): Readonly<IMapDamageInfo> | null {
+    getDamageWithoutCheck(
+        locator: ITileLocator
+    ): Readonly<IMapDamageInfo> | null {
         if (this.context.state.flags.getFieldValueDefaults('no_laser', false)) {
+            return null;
+        }
+        if (locator.x === this.locator.x && locator.y === this.locator.y) {
             return null;
         }
         return this.createInfo(this.special.value, MapDamageType.Layer);
@@ -267,7 +278,13 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
             return null;
         }
 
-        const half = Math.floor(this.hero.getFinalAttribute('hp') / 2);
+        const heroHp = this.hero.getFinalAttribute('hp');
+        const betweenCeil = this.context.state.flags.getFieldValueDefaults(
+            'betweenAttackCeil',
+            false
+        );
+        const half =
+            heroHp > 1 ? Math.floor((heroHp + (betweenCeil ? 1 : 0)) / 2) : 0;
         const betweenDamageMax = this.context.state.flags.getFieldValueDefaults(
             'betweenDamageMax',
             false
@@ -282,7 +299,10 @@ export class BetweenDamageView extends BaseMapDamageView<IManhattanRangeParam> {
                 const otherInfo = sys.getDamageInfoByComputed(otherEnemy);
                 const currDamage = currInfo?.damage ?? Infinity;
                 const otherDamage = otherInfo?.damage ?? Infinity;
-                const min = Math.min(half, currDamage, otherDamage);
+                const min = Math.max(
+                    0,
+                    Math.min(half, currDamage, otherDamage)
+                );
                 return this.createInfo(min, MapDamageType.Between);
             }
         } else {
@@ -393,23 +413,61 @@ export class MainMapDamageConverter implements IMapDamageConverter<
 //#region 合并器
 
 export class MainMapDamageReducer implements IMapDamageReducer {
+    constructor(private readonly state?: IStateSystem) {}
+
     reduce(info: Iterable<Readonly<IMapDamageInfo>>): Readonly<IMapDamageInfo> {
-        let damage = 0;
+        let baseDamage = 0;
         let type = MapDamageType.Unknown;
         let maxDamage = -Infinity;
+        let hasBetween = false;
+        let betweenCap = Infinity;
         const extra = {
             catch: new Set<ITileLocator>(),
             repulse: new Set<ITileLocator>()
         };
 
         for (const item of info) {
-            damage += item.damage;
+            item.extra.catch.forEach(v => extra.catch.add(v));
+            item.extra.repulse.forEach(v => extra.repulse.add(v));
+            if (item.type === MapDamageType.Between) {
+                hasBetween = true;
+                if (item.damage < betweenCap) {
+                    betweenCap = item.damage;
+                }
+                continue;
+            }
+            baseDamage += item.damage;
             if (item.damage > maxDamage) {
                 maxDamage = item.damage;
                 type = item.type;
             }
-            item.extra.catch.forEach(v => extra.catch.add(v));
-            item.extra.repulse.forEach(v => extra.repulse.add(v));
+        }
+
+        let damage = baseDamage;
+        if (hasBetween) {
+            let betweenDamage = betweenCap;
+            if (this.state) {
+                const heroHp =
+                    this.state.hero.attribute.getFinalAttribute('hp');
+                const leftHp = heroHp - baseDamage;
+                if (leftHp > 1) {
+                    const betweenCeil = this.state.flags.getFieldValueDefaults(
+                        'betweenAttackCeil',
+                        false
+                    );
+                    const realHalf = Math.floor(
+                        (leftHp + (betweenCeil ? 1 : 0)) / 2
+                    );
+                    betweenDamage = Math.max(0, Math.min(realHalf, betweenCap));
+                } else {
+                    betweenDamage = 0;
+                }
+            }
+            damage += betweenDamage;
+            if (betweenDamage > maxDamage) {
+                maxDamage = betweenDamage;
+                type = MapDamageType.Between;
+            }
         }
 
         return {

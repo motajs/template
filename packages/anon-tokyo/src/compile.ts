@@ -236,6 +236,7 @@ export const flowAnalyzePass = (program: Block): BlockFlowNode => {
     };
     const root = toBlockFlowNode(program, implicitReturnNode);
     root.nodes.push(implicitReturnNode);
+    const emptyBlocks: BlockFlowNode[] = [];
     const labelingFlowNode = (node: FlowNode) => {
         switch (node.type) {
             case FlowNodeType.Normal:
@@ -267,15 +268,29 @@ export const flowAnalyzePass = (program: Block): BlockFlowNode => {
                 break;
             }
             case FlowNodeType.Block: {
-                node.nodes.forEach(node => {
-                    labelingFlowNode(node);
-                });
-                node.id = node.nodes[0].id;
+                if (node.nodes.length === 0) {
+                    emptyBlocks.push(node);
+                } else {
+                    node.nodes.forEach(child => {
+                        labelingFlowNode(child);
+                    });
+                    node.id = node.nodes[0].id;
+                }
                 break;
             }
         }
     };
     labelingFlowNode(root);
+    for (const block of emptyBlocks) {
+        let target: FlowNode = block.next;
+        while (
+            target.type === FlowNodeType.Block &&
+            target.nodes.length === 0
+        ) {
+            target = target.next;
+        }
+        block.id = target.id;
+    }
     return root;
 };
 

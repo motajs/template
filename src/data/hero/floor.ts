@@ -21,6 +21,11 @@ const nextFloorTransitionTimeMap = new WeakMap<IStateBase, number>();
 const floorTransitionDepthMap = new WeakMap<IStateBase, number>();
 /** 切层及其到达事件全部结算后的订阅回调集合 */
 const floorSettledListenersMap = new WeakMap<IStateBase, Set<() => void>>();
+/** 切层执行 `hero.changeFloor` 前的异步回调集合（供单步踩楼梯先结算原楼层地图伤害） */
+const beforeFloorListenersMap = new WeakMap<
+    IStateBase,
+    Set<() => Promise<void> | void>
+>();
 
 /**
  * 判断指定状态是否正处于带事件的切层流程中（含 `firstArrive` / `eachArrive` 执行期间）
@@ -40,6 +45,24 @@ export function onFloorTransitionSettled(
     if (!set) {
         set = new Set();
         floorSettledListenersMap.set(state, set);
+    }
+    set.add(listener);
+    return () => {
+        set.delete(listener);
+    };
+}
+
+/**
+ * 订阅带事件切层流程中 `hero.changeFloor` 执行前的钩子，返回取消订阅函数
+ */
+export function onBeforeFloorTransition(
+    state: IStateBase,
+    listener: () => Promise<void> | void
+): () => void {
+    let set = beforeFloorListenersMap.get(state);
+    if (!set) {
+        set = new Set();
+        beforeFloorListenersMap.set(state, set);
     }
     set.add(listener);
     return () => {
@@ -190,6 +213,13 @@ export async function changeFloorWithEvents(
     const prevFloorId = state.hero.location.floorId;
     const prevDepth = floorTransitionDepthMap.get(state) ?? 0;
     floorTransitionDepthMap.set(state, prevDepth + 1);
+
+    const beforeListeners = beforeFloorListenersMap.get(state);
+    if (beforeListeners) {
+        for (const listener of [...beforeListeners]) {
+            await listener();
+        }
+    }
 
     await state.hero.changeFloor(info);
 

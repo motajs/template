@@ -31,6 +31,66 @@ function hasRemainingBox(state: IStateSystem, layer: IMapLayer): boolean {
     return false;
 }
 
+/**
+ * 处理踩入负面地形（熔岩、毒网、衰网、咒网），持有护符（`amulet`）时免疫；
+ * 血网（`lavaNet`）已纳入 `MapDamage` 统一显伤、死区判定与扣血移除，不在此重复扣血。
+ * 按旧版 `control.js` 结算顺序，需在 `handleMapDamage`（阻激夹域）之后执行，避免先中衰弱再算夹击上限。
+ */
+export function applyNegativeTerrain(
+    state: IStateSystem,
+    tileId: string
+): void {
+    if (
+        tileId !== 'lava' &&
+        tileId !== 'blueLava' &&
+        tileId !== 'poisonNet' &&
+        tileId !== 'weakNet' &&
+        tileId !== 'curseNet'
+    ) {
+        return;
+    }
+    if ((state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
+
+    const flags = state.flags;
+    const heroAttr = state.hero.getModifiableAttribute();
+
+    if (tileId === 'lava' || tileId === 'blueLava') {
+        const dmg = flags.getFieldValueDefaults<number>('lavaDamage', 100);
+        if (dmg > 0) {
+            heroAttr.add('hp', -dmg);
+            state.emitTip(`经过危险地形，生命-${dmg}`);
+        }
+        return;
+    }
+
+    if (tileId === 'poisonNet') {
+        const val = flags.getFieldValueDefaults<number>('poisonNetDamage', 10);
+        const field = flags.getOrInsert('poison', 0);
+        if (flags.getFieldValueDefaults('poisonAdd', false)) {
+            field.add(val);
+        } else {
+            field.set(Math.max(field.get(), val));
+        }
+        state.emitTip('踏入毒网，陷入中毒状态！');
+        return;
+    }
+
+    if (tileId === 'weakNet') {
+        const val = flags.getFieldValueDefaults<number>('weakNetValue', 0.2);
+        const cur = flags.getFieldValueDefaults<number>('weakValue', 0);
+        const next = Math.max(cur, val);
+        flags.setFieldValue('weakValue', next);
+        flags.setFieldValue('weak', next > 0);
+        state.emitTip('踏入衰网，陷入衰弱状态！');
+        return;
+    }
+
+    if (tileId === 'curseNet') {
+        flags.setFieldValue('curse', true);
+        state.emitTip('踏入咒网，陷入诅咒状态！');
+    }
+}
+
 export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     /** 地图存储对象 */
     private readonly maps: IMapState;
@@ -62,76 +122,6 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
     //#endregion
 
     //#region 特殊地形与推箱子
-
-    /**
-     * 处理踩入负面地形（熔岩、毒网、衰网、咒网），持有护符（`amulet`）时免疫；
-     * 血网（`lavaNet`）已纳入 `MapDamage` 统一显伤、死区判定与扣血移除，不在此重复扣血
-     */
-    private handleNegativeTerrain(
-        layer: IMapLayer,
-        x: number,
-        y: number,
-        tileId: string
-    ): void {
-        if (
-            tileId !== 'lava' &&
-            tileId !== 'blueLava' &&
-            tileId !== 'poisonNet' &&
-            tileId !== 'weakNet' &&
-            tileId !== 'curseNet'
-        ) {
-            return;
-        }
-        if ((this.state.hero.items?.itemCount('amulet') ?? 0) > 0) return;
-
-        const flags = this.state.flags;
-        const heroAttr = this.state.hero.getModifiableAttribute();
-
-        if (tileId === 'lava' || tileId === 'blueLava') {
-            const dmg = flags.getFieldValueDefaults<number>('lavaDamage', 100);
-            if (dmg > 0) {
-                heroAttr.add('hp', -dmg);
-                this.state.emitTip(`经过危险地形，生命-${dmg}`);
-            }
-            return;
-        }
-
-        if (tileId === 'poisonNet') {
-            const val = flags.getFieldValueDefaults<number>(
-                'poisonNetDamage',
-                10
-            );
-            const field = flags.getOrInsert('poison', 0);
-            if (flags.getFieldValueDefaults('poisonAdd', false)) {
-                field.add(val);
-            } else {
-                field.set(Math.max(field.get(), val));
-            }
-            layer.removeBlock(x, y);
-            this.state.emitTip('踏入毒网，陷入中毒状态！');
-            return;
-        }
-
-        if (tileId === 'weakNet') {
-            const val = flags.getFieldValueDefaults<number>(
-                'weakNetValue',
-                0.2
-            );
-            const cur = flags.getFieldValueDefaults<number>('weakValue', 0);
-            const next = Math.max(cur, val);
-            flags.setFieldValue('weakValue', next);
-            flags.setFieldValue('weak', next > 0);
-            layer.removeBlock(x, y);
-            this.state.emitTip('踏入衰网，陷入衰弱状态！');
-            return;
-        }
-
-        if (tileId === 'curseNet') {
-            flags.setFieldValue('curse', true);
-            layer.removeBlock(x, y);
-            this.state.emitTip('踏入咒网，陷入诅咒状态！');
-        }
-    }
 
     /**
      * 处理冰面滑行（`ski`）：若前方一格仍可通行且不触发撞击，则清空剩余寻路队列并向当前活跃队列插入一步滑行
@@ -241,18 +231,27 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         handler: IHeroMoveTopHandler,
         x: number,
         y: number
-    ): Promise<void> {
-        if (isNil(handler.floorId)) return Promise.resolve();
+    ): Promise<{ readonly count: number; readonly results: unknown[] }> {
+        if (isNil(handler.floorId)) return { count: 0, results: [] };
 
         const map = this.maps.getMap(handler.floorId);
-        if (!map) return Promise.resolve();
+        if (!map) return { count: 0, results: [] };
         const event = map.eventLayer;
-        if (!event) return Promise.resolve();
+        if (!event) return { count: 0, results: [] };
 
         const system = this.state.eventSystem;
         const invocations = system.collectEvent(event, trigger, x, y);
+        if (invocations.length === 0) {
+            return { count: 0, results: [] };
+        }
 
-        await this.executor.execute<void>(invocations, { custom: {} });
+        const results = await this.executor.execute<unknown[]>(invocations, {
+            custom: {}
+        });
+        return {
+            count: invocations.length,
+            results: Array.isArray(results) ? results : []
+        };
     }
 
     async enter(handler: IHeroMoveTopHandler): Promise<void> {
@@ -265,7 +264,12 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
         this.state.flags?.addFieldValue('steps', 1);
 
         const { x, y } = handler.nextLoc;
-        await this.commonTrigger(EventTrigger.OnEnter, handler, x, y);
+        const enterTriggered = await this.commonTrigger(
+            EventTrigger.OnEnter,
+            handler,
+            x,
+            y
+        );
 
         if (isNil(handler.floorId)) return;
         const heroLoc = this.state.hero.location;
@@ -287,7 +291,6 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
                 return;
             }
             const tileId = this.state.tileStore.numberToId(block) ?? '';
-            this.handleNegativeTerrain(map.eventLayer, x, y, tileId);
             if (tileId === 'ski') {
                 this.handleIceSlide(
                     handler.floorId,
@@ -298,7 +301,11 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
                 );
                 return;
             }
-            await tryUseStair(this.state, x, y, handler.floorId);
+            // 若该格已挂载自定义 OnEnter 事件（如显式 changeFloor），不再回退触发默认楼梯切层，
+            // 避免回放跳过切层（IgnoreChangeFloor）后二次触发 tryUseStair
+            if (enterTriggered.count === 0) {
+                await tryUseStair(this.state, x, y, handler.floorId);
+            }
             return;
         }
 
@@ -336,12 +343,20 @@ export class DefaultHeroMoveTopImpl implements IHeroMoveTopImpl {
             return;
         }
         const { x, y } = handler.currLoc;
-        return this.commonTrigger(EventTrigger.OnLeave, handler, x, y);
+        await this.commonTrigger(EventTrigger.OnLeave, handler, x, y);
     }
 
     async hit(handler: IHeroMoveTopHandler): Promise<void> {
         const { x, y } = handler.nextLoc;
-        await this.commonTrigger(EventTrigger.OnTouch, handler, x, y);
+        const touchTriggered = await this.commonTrigger(
+            EventTrigger.OnTouch,
+            handler,
+            x,
+            y
+        );
+        if (touchTriggered.results.some(v => v === false)) {
+            return;
+        }
 
         if (isNil(handler.floorId)) return;
         if (this.state.hero.location.floorId !== handler.floorId) return;

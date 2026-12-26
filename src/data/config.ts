@@ -26,14 +26,18 @@ export const TERMINAL_FLOOR_TILE_IDS: ReadonlySet<string> = new Set([
     'upFloor',
     'downFloor',
     'portal',
-    'starPortal'
+    'starPortal',
+    'upPortal',
+    'downPortal',
+    'leftPortal',
+    'rightPortal'
 ]);
 
 /** 寻路途经道具/资源格的默认附加代价，使寻路优先绕开可拾取资源并触发瞬移 */
-export const RESOURCE_DETOUR_COST = 10;
+export const RESOURCE_DETOUR_COST = 200;
 
 /** 寻路途经事件、地图伤害、冰面等交互格的默认附加代价，避免误触并优先走空地瞬移 */
-export const EVENT_DETOUR_COST = 50;
+export const EVENT_DETOUR_COST = 500;
 
 /** 启用血瓶绕路时，给加血拾取道具格赋予的强绕路代价 */
 export const POTION_DETOUR_COST = 1000;

@@ -312,8 +312,10 @@ export interface ISetEnemyEventParam {
     readonly attr?: Partial<IEnemyAttr>;
     /** 增量修改的数值属性键值 */
     readonly add?: Partial<Record<SelectKey<IEnemyAttr, number>, number>>;
-    /** 修改怪物特殊属性（添加/覆盖或移除） */
+    /** 修改怪物特殊属性（清空、添加/覆盖或移除） */
     readonly special?: {
+        /** 是否先清空怪物已有全部特殊属性，默认 false */
+        readonly clear?: boolean;
         /** 要添加或覆写的特殊属性 `[code, value?]` */
         readonly add?: readonly (readonly [number, unknown?])[];
         /** 要移除的特殊属性编号列表 */

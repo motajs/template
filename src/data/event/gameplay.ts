@@ -80,6 +80,12 @@ export class EventSetEnemy implements BuiltInFunction<
                 }
             }
             if (param.special) {
+                if (param.special.clear) {
+                    const existing = [...prefab.iterateSpecials()];
+                    for (const sp of existing) {
+                        prefab.deleteSpecial(sp.code);
+                    }
+                }
                 if (param.special.remove) {
                     for (const code of param.special.remove) {
                         prefab.deleteSpecial(code);

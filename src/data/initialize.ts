@@ -13,8 +13,10 @@ import {
     IItemEffect,
     IItemRawData,
     ITileRawData,
+    TileType,
     parseEventTrigger
 } from '@user/data-common';
+import { TERMINAL_FLOOR_TILE_IDS } from './config';
 import {
     IHeroAttribute,
     PercentageModifier,
@@ -32,6 +34,7 @@ import { initializeReplay } from './replay';
 import { hydrateEventStatements, registerCoreDataEvents } from './event';
 import { IHookable, logger } from '@motajs/common';
 import {
+    areOnlyPureChangeFloorEvents,
     createPathCostFunction,
     DefaultHeroMoveTopImpl,
     PathPassPredicateImpl
@@ -110,24 +113,61 @@ export class MainDataPlugin implements IDataMainPlugin {
                 if (steps.length * poison >= hp) return true;
             }
 
-            const triggers: EventTrigger[] = [
-                EventTrigger.OnEnter,
-                EventTrigger.OnTouch,
-                EventTrigger.OnLeave
-            ];
+            const ignoreChangeFloor = Boolean(
+                state.flags.getFieldValue<boolean>('ignoreChangeFLoor')
+            );
+            const specialTerrainIds = new Set([
+                'lava',
+                'blueLava',
+                'lavaNet',
+                'poisonNet',
+                'weakNet',
+                'curseNet',
+                'ski'
+            ]);
             const events = state.eventSystem;
-
             const mapDamage = state.enemyContext.getMapDamage();
-            // 校验路径上的每个中间格与终点格：存在图块、事件、冰面或地图伤害时回退逐步行走，避免瞬移跳过交互
+            // 校验路径上的每个中间格与终点格：存在交互图块、事件、冰面或地图伤害时回退逐步行走，避免瞬移跳过交互
             for (let i = 0; i < steps.length; i++) {
                 const { x, y } = steps[i].to;
-                if (layer.getBlock(x, y) !== 0) return true;
+                const isLast = i === steps.length - 1;
+                const block = layer.getBlock(x, y);
+                if (block !== 0) {
+                    const tileRaw = state.tileStore.getData(block);
+                    if (
+                        !tileRaw ||
+                        !tileRaw.eventPass ||
+                        tileRaw.type === TileType.Item ||
+                        specialTerrainIds.has(tileRaw.id)
+                    ) {
+                        return true;
+                    }
+                    if (TERMINAL_FLOOR_TILE_IDS.has(tileRaw.id)) {
+                        if (isLast || !ignoreChangeFloor) return true;
+                    }
+                }
 
-                const ev = triggers.some(
-                    v => events.collectEvent(layer, v, x, y).length > 0
-                );
-                if (ev) {
+                // 不可通行图块已在上文提前回退，此处仅需检查踏入/离开事件
+                if (
+                    events.collectEvent(layer, EventTrigger.OnLeave, x, y)
+                        .length > 0
+                ) {
                     return true;
+                }
+                const enterInvocations = events.collectEvent(
+                    layer,
+                    EventTrigger.OnEnter,
+                    x,
+                    y
+                );
+                if (enterInvocations.length > 0) {
+                    if (isLast || !ignoreChangeFloor) return true;
+                    // 中间格仅挂载纯 changeFloor 事件时，允许在 ignoreChangeFLoor 下直接瞬移跨过
+                    if (
+                        !areOnlyPureChangeFloorEvents(state, enterInvocations)
+                    ) {
+                        return true;
+                    }
                 }
                 const reduced = mapDamage?.getReducedDamage({ x, y });
                 if (
