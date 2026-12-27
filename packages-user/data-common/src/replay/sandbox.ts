@@ -43,9 +43,15 @@ export class ReplaySandbox
     private ending: boolean = false;
     /** 当前结束是否源于自然播完全部录像步（而非外部手动 stop） */
     private completedNormally: boolean = false;
+    /** 当前播放循环是否正在运行，防止并发重入 */
+    private loopRunning: boolean = false;
+    /** 当前是否正在执行单步播放，防止单步与续播或连按单步并发 */
+    private stepping: boolean = false;
+    /** 当前是否正在执行开局初始化流程，避免初始化期间并发起播 */
+    private initializing: boolean = false;
 
-    /** 暂停 `Promise` 的 `resolve` 函数 */
-    private pauseResolve: () => void = () => {};
+    /** 暂停 `Promise` 的等待回调队列，避免多次暂停互相覆盖导致悬挂 */
+    private readonly pauseWaiters: Array<() => void> = [];
 
     /** 录像的流式读取器 */
     private reader: Readonly<IReplayReadStream>;
@@ -90,6 +96,19 @@ export class ReplaySandbox
         hook: Partial<IReplaySandboxHooks>
     ): IHookController<IReplaySandboxHooks> {
         return new HookController(this, hook);
+    }
+
+    get pausePending(): boolean {
+        return this.needPause;
+    }
+
+    /** 兑现全部等待暂停完成的回调 */
+    private resolvePauseWaiters(): void {
+        if (this.pauseWaiters.length === 0) return;
+        const waiters = this.pauseWaiters.splice(0, this.pauseWaiters.length);
+        for (const resolve of waiters) {
+            resolve();
+        }
     }
 
     setSpeed(speed: number): void {
@@ -320,8 +339,10 @@ export class ReplaySandbox
     private handleReplayEnding(): void {
         if (this.autoStopOnComplete) {
             this.ended = true;
-            this.forEachHook(hook => hook.onStopReplay?.());
+            this.needPause = false;
             const result = this.finishLoop(true, false);
+            this.resolvePauseWaiters();
+            this.forEachHook(hook => hook.onStopReplay?.());
             if (this.completedNormally) {
                 this.forEachHook(hook => hook.onCompleteReplay?.(result));
             }
@@ -332,9 +353,9 @@ export class ReplaySandbox
         this.completedNormally = false;
         this.pausing = true;
         this.needPause = false;
-        this.pauseResolve();
-        this.forEachHook(hook => hook.onPauseReplay?.());
         const result = this.finishLoop(true, false);
+        this.resolvePauseWaiters();
+        this.forEachHook(hook => hook.onPauseReplay?.());
         if (normal) {
             this.forEachHook(hook => hook.onCompleteReplay?.(result));
         }
@@ -344,12 +365,22 @@ export class ReplaySandbox
      * 开始录像重播循环
      */
     private async startReplayLoop() {
-        if (this.ended || this.pausing) return;
+        if (
+            this.ended ||
+            this.pausing ||
+            this.loopRunning ||
+            this.stepping ||
+            this.initializing
+        ) {
+            return;
+        }
         if (this.reader.expired) {
             logger.warn(156);
             this.finishLoop(false, false);
             return;
         }
+        this.loopRunning = true;
+        let reachedTarget = false;
         let interrupted = false;
         let failed = false;
         while (true) {
@@ -357,18 +388,10 @@ export class ReplaySandbox
                 this.targetIndex !== null &&
                 this.replayedCount >= this.targetIndex
             ) {
-                this.targetIndex = null;
-                this.pausing = true;
-                this.needPause = false;
-                this.pauseResolve();
-                this.forEachHook(hook => hook.onPauseReplay?.());
+                reachedTarget = true;
                 break;
             }
             if (this.needPause && !this.pausing) {
-                this.pausing = true;
-                this.needPause = false;
-                this.pauseResolve();
-                this.forEachHook(hook => hook.onPauseReplay?.());
                 interrupted = true;
                 break;
             }
@@ -388,29 +411,45 @@ export class ReplaySandbox
                 this.forEachHook(hook => hook.onStep?.(res.step!))
             );
         }
+        this.loopRunning = false;
         if (this.ending) {
             this.handleReplayEnding();
             return;
         }
         if (failed) {
             this.pausing = true;
+            this.needPause = false;
             const result = this.finishLoop(false, false);
+            this.resolvePauseWaiters();
             this.forEachHook(hook => hook.onReplayError?.(result));
             return;
         }
-        this.finishLoop(true, interrupted);
+        if (reachedTarget || interrupted) {
+            if (reachedTarget) {
+                this.targetIndex = null;
+            }
+            this.pausing = true;
+            this.needPause = false;
+            this.finishLoop(true, interrupted);
+            this.resolvePauseWaiters();
+            this.forEachHook(hook => hook.onPauseReplay?.());
+            return;
+        }
+        this.finishLoop(true, false);
     }
 
     async runInit(task: () => Promise<void>): Promise<boolean> {
-        if (this.ended) return false;
+        if (this.ended || this.initializing) return false;
         const wasPlaying = this.playing;
         if (!this.appendingStep && !this.reader.expired) {
             this.appendingStep = this.reader.read();
         }
         this.passiveFailed = false;
+        this.initializing = true;
         this.playing = true;
         await task();
         this.playing = wasPlaying;
+        this.initializing = false;
         if (this.passiveFailed) {
             this.finishLoop(false, false);
             return false;
@@ -419,7 +458,9 @@ export class ReplaySandbox
     }
 
     play(): void {
-        if (this.playing || this.ended) return;
+        if (this.playing || this.ended || this.initializing || this.stepping) {
+            return;
+        }
         this.targetIndex = null;
         this.pausing = false;
         this.playing = true;
@@ -511,17 +552,33 @@ export class ReplaySandbox
     }
 
     pause(): Promise<void> {
-        if (this.pausing || this.ended || !this.playing) {
+        if (this.ended) {
+            return Promise.resolve();
+        }
+        const activeLoop = this.playing && !this.pausing;
+        if (!activeLoop && !this.stepping) {
             return Promise.resolve();
         }
         const { promise, resolve } = Promise.withResolvers<void>();
-        this.pauseResolve = resolve;
-        this.needPause = true;
+        this.pauseWaiters.push(resolve);
+        if (!this.needPause) {
+            this.needPause = true;
+            this.forEachHook(hook => hook.onPauseRequest?.());
+        }
         return promise;
     }
 
     resume(): void {
-        if (!this.pausing || !this.playing || this.ended) return;
+        if (
+            !this.pausing ||
+            !this.playing ||
+            this.ended ||
+            this.initializing ||
+            this.stepping ||
+            this.loopRunning
+        ) {
+            return;
+        }
         this.targetIndex = null;
         this.pausing = false;
         this.forEachHook(hook => hook.onResumeReplay?.());
@@ -529,23 +586,38 @@ export class ReplaySandbox
     }
 
     async stop(): Promise<void> {
-        if (this.ended || !this.playing) return;
-        if (!this.pausing) {
+        if (this.ended) return;
+        if (!this.playing && !this.stepping) return;
+        if (!this.pausing || this.stepping) {
             await this.pause();
         }
         this.ended = true;
         this.playing = false;
+        this.needPause = false;
+        this.resolvePauseWaiters();
         this.forEachHook(hook => hook.onStopReplay?.());
     }
 
     async step(): Promise<boolean> {
-        if (!this.playing && !this.ended) {
+        if (
+            this.ended ||
+            this.initializing ||
+            this.stepping ||
+            this.loopRunning
+        ) {
+            return false;
+        }
+        if (this.playing && !this.pausing) {
+            return false;
+        }
+        if (!this.playing) {
             if (!this.reader.expired && !this.appendingStep) {
                 this.playing = true;
                 this.pausing = true;
                 this.appendingStep = this.reader.read();
             }
         }
+        this.stepping = true;
         const res = await this.replayStep();
         if (res.success) {
             await Promise.all(
@@ -562,14 +634,28 @@ export class ReplaySandbox
                     this.last = -1;
                     this.ending = true;
                     this.completedNormally = true;
+                    this.stepping = false;
                     this.handleReplayEnding();
+                    return true;
                 }
             }
         } else if (this.ending && !this.ended) {
+            this.stepping = false;
             this.handleReplayEnding();
+            return res.success;
         } else if (!this.ended && res.step) {
+            this.stepping = false;
+            this.needPause = false;
             const result = this.finishLoop(false, false);
+            this.resolvePauseWaiters();
             this.forEachHook(hook => hook.onReplayError?.(result));
+            return res.success;
+        }
+        this.stepping = false;
+        if (this.needPause) {
+            this.needPause = false;
+            this.pausing = true;
+            this.resolvePauseWaiters();
         }
         return res.success;
     }

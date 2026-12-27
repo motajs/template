@@ -123,6 +123,11 @@ export interface IReplaySandboxHooks extends IHookBase {
     onStopReplay?(): void;
 
     /**
+     * 当请求暂停播放时立即触发（可用于即刻打断步间视觉等待）
+     */
+    onPauseRequest?(): void;
+
+    /**
      * 当暂停播放时触发
      */
     onPauseReplay?(): void;
@@ -172,6 +177,8 @@ export interface IReplayRunResult {
 export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     /** 是否处于暂停状态 */
     readonly pausing: boolean;
+    /** 是否已发出暂停请求且正等待当前步收尾 */
+    readonly pausePending: boolean;
     /** 当前录像是否已经播放完毕 */
     readonly ended: boolean;
     /** 播放倍率，1 为正常速度 */

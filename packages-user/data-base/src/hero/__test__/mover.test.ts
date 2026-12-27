@@ -319,6 +319,37 @@ describe('HeroMover step codes', () => {
         await mover.start()!.onEnd;
         expect(replaySystem.array.length).toBe(1);
     });
+
+    // 验证撞击步执行期间若先追加了被动录像步，getPendingHitReplay 仍返回该撞击步定位信息
+    it('keeps getPendingHitReplay valid after hit appends trailing passive replay commands', async () => {
+        const replaySystem = new ReplaySystem();
+        const state = {
+            tileStore: new TileStore(),
+            itemStore: new ItemStore(new TileStore()),
+            replaySystem
+        } as unknown as IDataCommon;
+        const location = new HeroLocation(
+            state,
+            { x: 0, y: 0, direction: FaceDirection.Right },
+            new Dir8FaceHandler()
+        );
+        const mover = location.mover;
+        const top = new FakeTopImpl();
+        top.shouldHit = true;
+        let seenAfterPassive: ReturnType<typeof mover.getPendingHitReplay> =
+            null;
+        top.hit = async () => {
+            replaySystem.record(ReplayCode.Confirm, true);
+            seenAfterPassive = mover.getPendingHitReplay();
+        };
+        mover.useTopImplementation(top);
+
+        mover.step(FaceDirection.Right);
+        await mover.start()!.onEnd;
+
+        expect(seenAfterPassive).toEqual({ index: 0, code: ReplayCode.Right });
+        expect(mover.getPendingHitReplay()).toBeNull();
+    });
 });
 
 describe('HeroMover top implementation guard', () => {

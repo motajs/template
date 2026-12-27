@@ -44,7 +44,14 @@ function waitReplayPacing(
     sandbox: IReplaySandbox,
     durationMs: number
 ): Promise<void> {
-    if (durationMs <= 0) return Promise.resolve();
+    if (
+        durationMs <= 0 ||
+        sandbox.pausing ||
+        sandbox.pausePending ||
+        sandbox.ended
+    ) {
+        return Promise.resolve();
+    }
     const excitation = (state as Partial<IClientBase>).gameExcitation as
         | IExcitation<number>
         | undefined;
@@ -65,6 +72,7 @@ function waitReplayPacing(
             excited: timestamp => {
                 if (
                     sandbox.pausing ||
+                    sandbox.pausePending ||
                     sandbox.ended ||
                     timestamp - start >= durationMs
                 ) {
@@ -73,6 +81,7 @@ function waitReplayPacing(
             }
         };
         sandboxCtrl = sandbox.addHook({
+            onPauseRequest: finish,
             onPauseReplay: finish,
             onStopReplay: finish
         });

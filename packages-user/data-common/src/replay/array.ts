@@ -930,7 +930,7 @@ export class ReplayArray implements IReplayArray {
                 );
                 return copy.buffer;
             }
-            return raw;
+            return raw.slice(0);
         };
         const cmdBuf = normalizeBuffer(
             commandBuffer as ArrayBuffer | ArrayBufferView

@@ -605,4 +605,33 @@ describe('Replay deep capabilities (headless data)', () => {
         expect(state.flags.getFieldValue('f0Pick')).toBe('beta');
         expect(state.flags.getFieldValue('f1Pick')).toBe('right');
     });
+
+    // 验证开启路线折叠时回放折返路线不会弹出 replaySystem.array 中的已重录步骤
+    it('does not fold replayed back-and-forth moves while a replay sandbox is active', async () => {
+        const state = createReadyHeadlessState(false);
+        state.flags.setFieldValue('enableRouteFolding', true);
+
+        const route = new ReplayArray({
+            initCommandLength: 16,
+            initParamLength: 64,
+            commandExpandMultiplier: 1.5,
+            paramExpandMultiplier: 1.5,
+            commandWidth: ReplayCommandWidth.Uint8,
+            commandMaxLength: 1000,
+            paramMaxLength: 10000
+        });
+        route.add(ReplayCode.Right, []);
+        route.add(ReplayCode.Left, []);
+
+        const sandbox = state.replaySystem.createReplaySandbox({
+            route,
+            reseter: { reset: () => {} },
+            startIndex: 0
+        });
+
+        const res = await sandbox.runToEnd();
+        expect(res.ok).toBe(true);
+        expect(res.replayed).toBe(2);
+        expect(state.replaySystem.array.length).toBe(2);
+    });
 });

@@ -139,11 +139,19 @@ const ReplayHotkeyScope = defineComponent<ReplayHotkeyScopeProps>(props => {
     const state = props.state;
     const replayKey = useKey(state.hotkey.system, true)!;
 
-    /** 打开只读/辅助界面前自动暂停正在播放的录像 */
-    const pauseBeforeOpen = (action: () => void) => {
+    let openingPanel = false;
+    /** 打开只读/辅助界面前自动暂停正在播放的录像，待当前步完全落稳后再打开 */
+    const pauseBeforeOpen = async (action: () => void) => {
+        if (openingPanel) return;
         const sandbox = state.replaySystem.sandbox;
-        if (sandbox && sandbox.playing && !sandbox.pausing) {
-            void sandbox.pause();
+        if (!sandbox) return;
+        openingPanel = true;
+        if ((sandbox.playing && !sandbox.pausing) || sandbox.pausePending) {
+            await sandbox.pause();
+        }
+        openingPanel = false;
+        if (state.replaySystem.sandbox !== sandbox || sandbox.ended) {
+            return;
         }
         action();
     };

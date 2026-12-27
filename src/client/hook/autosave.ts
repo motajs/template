@@ -1,4 +1,5 @@
 import { IGameMap, IMapLayer, IMapLayerHookController } from '@user/data-base';
+import { IReplayStepHandler } from '@user/data-common';
 import { IClientBase } from '@user/client-base';
 import { IClientCore } from '@user/client-modules';
 import {
@@ -57,19 +58,27 @@ export function triggerAutosaveIfAllowed(
         ? (state.hero?.location?.mover?.getPendingHitReplay?.() ?? null)
         : null;
     const array = state.replaySystem?.array;
-    const lastStep = pendingHit && array ? array.peekLast() : null;
-    const shouldStripHit = Boolean(
+    const canStripHit = Boolean(
         pendingHit &&
         array &&
-        lastStep &&
-        lastStep.index === pendingHit.index &&
-        lastStep.command === pendingHit.code
+        pendingHit.index >= 0 &&
+        pendingHit.index < array.length &&
+        array.get(pendingHit.index).command === pendingHit.code
     );
 
-    if (shouldStripHit && pendingHit && array) {
-        array.pop();
+    if (canStripHit && pendingHit && array) {
+        // 剥离从在途撞击步起的全部尾部录像（含 OnTouch / OnBeforeOpenDoor 产生的被动步），存档后再按原序还原
+        const stripped: IReplayStepHandler[] = [];
+        while (array.length > pendingHit.index) {
+            const popped = array.pop();
+            if (!popped) break;
+            stripped.push(popped);
+        }
         state.save.autosave(state);
-        array.add(pendingHit.code, []);
+        for (let i = stripped.length - 1; i >= 0; i--) {
+            const step = stripped[i];
+            array.add(step.command, [...step.params]);
+        }
     } else {
         state.save.autosave(state);
     }

@@ -409,10 +409,10 @@ export async function resolveReplaySnapshotFromUrl(
 /**
  * 使用指定录像快照创建从头开始的暂停态回放沙箱
  */
-export function startReplayFromSnapshot(
+export async function startReplayFromSnapshot(
     state: IClientBase,
     snapshot: IReplaySystemSave
-): boolean {
+): Promise<boolean> {
     const reseter = getStateReseter(state);
     if (!reseter) return false;
     const route = cloneReplayArray(snapshot);
@@ -422,7 +422,7 @@ export function startReplayFromSnapshot(
         startIndex: 0,
         autoStopOnComplete: false
     });
-    void runReplayStartEvents(state);
+    await runReplayStartEvents(state);
     state.emitTip('已从链接加载录像（暂停中）');
     return true;
 }

@@ -300,20 +300,26 @@ export const PlayingToolbar = defineComponent<
         if (isActionLocked()) return;
         const data = props.state.save.undoAutosave(props.state);
         if (!data) {
+            props.state.soundPlayer.play('error.opus');
             props.state.emitTip('没有可撤回的自动存档！');
             return;
         }
         await applySaveToState(props.state, data);
+        void props.state.save.saveAutosaveToDB();
+        props.state.soundPlayer.play('load.opus');
         props.state.emitTip('撤回成功！');
     };
     const redo = async () => {
         if (isActionLocked()) return;
         const data = props.state.save.redoAutosave(props.state);
         if (!data) {
+            props.state.soundPlayer.play('error.opus');
             props.state.emitTip('没有可重做的自动存档！');
             return;
         }
         await applySaveToState(props.state, data);
+        void props.state.save.saveAutosaveToDB();
+        props.state.soundPlayer.play('load.opus');
         props.state.emitTip('重做成功！');
     };
     const numpad = () => emit('numpad');
@@ -635,18 +641,42 @@ export const ReplayingToolbar = defineComponent<ReplayingProps>(props => {
     const speedUp = () => {
         stepReplaySpeedUp(props.state);
     };
+    let openingPanel = false;
+    const pauseBeforeOpen = async (action: () => void) => {
+        if (openingPanel) return;
+        const sandbox = props.sandbox ?? props.state.replaySystem.sandbox;
+        if (!sandbox) {
+            action();
+            return;
+        }
+        openingPanel = true;
+        if ((sandbox.playing && !sandbox.pausing) || sandbox.pausePending) {
+            await sandbox.pause();
+        }
+        openingPanel = false;
+        if (props.state.replaySystem.sandbox !== sandbox || sandbox.ended) {
+            return;
+        }
+        action();
+    };
     const book = () => {
-        props.state.mainUIController.open(BookUI, {});
+        void pauseBeforeOpen(() => {
+            props.state.mainUIController.open(BookUI, {});
+        });
     };
     const save = () => {
         if (isSaveForbidden(props.state)) {
             props.state.emitTip('当前禁止存档！');
             return;
         }
-        saveSave(props.state.mainUIController, getViewportFullLoc());
+        void pauseBeforeOpen(() => {
+            saveSave(props.state.mainUIController, getViewportFullLoc());
+        });
     };
     const view = () => {
-        openViewMap(props.state.mainUIController, getViewportFullLoc());
+        void pauseBeforeOpen(() => {
+            openViewMap(props.state.mainUIController, getViewportFullLoc());
+        });
     };
     const rewind = () => {
         rewindReplay(props.state, 1);

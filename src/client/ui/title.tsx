@@ -463,7 +463,7 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
             if (urlReq) {
                 urlReplayConsumed = true;
                 void resolveReplaySnapshotFromUrl(props.state, urlReq).then(
-                    snapshot => {
+                    async snapshot => {
                         if (!snapshot) {
                             props.state.emitTip('链接中的录像解析失败！');
                             return;
@@ -476,7 +476,9 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                             );
                             return;
                         }
-                        if (startReplayFromSnapshot(props.state, snapshot)) {
+                        if (
+                            await startReplayFromSnapshot(props.state, snapshot)
+                        ) {
                             props.controller.close(props.instance);
                             props.controller.open(MainSceneUI, {});
                         }

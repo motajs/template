@@ -278,7 +278,7 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
             case ReplayChoice.Start: {
                 props.controller.closeAll();
                 await nextTick();
-                startReplayFromBeginning(props.state);
+                await startReplayFromBeginning(props.state);
                 break;
             }
             case ReplayChoice.StartFromSave: {

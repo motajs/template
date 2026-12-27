@@ -276,6 +276,14 @@ export class ReplayRouteFoldingHooks implements IObjectMoverHooks<IHeroLocation>
         this.stepDirty = false;
 
         if (
+            this.state.replaySystem.replaying ||
+            (this.state.replaySystem.sandbox !== null &&
+                !this.state.replaySystem.sandbox.ended)
+        ) {
+            this.cleanStack.length = 0;
+            return;
+        }
+        if (
             !this.state.flags.getFieldValueDefaults('enableRouteFolding', false)
         ) {
             this.cleanStack.length = 0;
@@ -320,6 +328,14 @@ export class ReplayRouteFoldingHooks implements IObjectMoverHooks<IHeroLocation>
         const snap = this.pending;
         this.pending = null;
 
+        if (
+            this.state.replaySystem.replaying ||
+            (this.state.replaySystem.sandbox !== null &&
+                !this.state.replaySystem.sandbox.ended)
+        ) {
+            this.cleanStack.length = 0;
+            return;
+        }
         if (!snap || this.stepDirty || code !== HeroMoveCode.Step) {
             this.cleanStack.length = 0;
             return;

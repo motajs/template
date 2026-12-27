@@ -465,4 +465,103 @@ describe('ReplaySandbox playback control', () => {
         expect(res.replayed).toBe(2);
         expect(executed).toEqual(['passive:opt-a', 'active-1']);
     });
+
+    // 验证同一步执行期间连续多次调用 pause 时全部等待者均能兑现，并立即发出 onPauseRequest
+    it('resolves all concurrent pause waiters and fires onPauseRequest once', async () => {
+        const first = createDeferred();
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(step =>
+                step.index === 1
+                    ? first.promise
+                    : Promise.resolve(ReplayCommandResult.Success)
+            )
+        );
+        system.record(1);
+        system.record(1);
+        const sandbox = createSandbox(system);
+        const requestHook = vi.fn();
+        sandbox.addHook({ onPauseRequest: requestHook });
+
+        sandbox.play();
+        const p1 = sandbox.pause();
+        const p2 = sandbox.pause();
+        expect(sandbox.pausePending).toBe(true);
+        expect(requestHook).toHaveBeenCalledTimes(1);
+
+        first.resolve(ReplayCommandResult.Success);
+        await Promise.all([p1, p2]);
+
+        expect(sandbox.pausing).toBe(true);
+        expect(sandbox.pausePending).toBe(false);
+        expect(sandbox.getReplayed()).toBe(1);
+    });
+
+    // 验证单步 step 执行期间阻止并发二次 step 与提前 resume，避免两个指令并发冲突
+    it('prevents concurrent step and resume while a single step is in flight', async () => {
+        const first = createDeferred();
+        let activeCount = 0;
+        let maxActive = 0;
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(async step => {
+                activeCount++;
+                maxActive = Math.max(maxActive, activeCount);
+                const result =
+                    step.index === 1
+                        ? await first.promise
+                        : ReplayCommandResult.Success;
+                activeCount--;
+                return result;
+            })
+        );
+        system.record(1);
+        system.record(1);
+        const sandbox = createSandbox(system);
+
+        const s1 = sandbox.step();
+        const s2 = sandbox.step();
+        sandbox.resume();
+
+        await expect(s2).resolves.toBe(false);
+        expect(maxActive).toBe(1);
+
+        first.resolve(ReplayCommandResult.Success);
+        await expect(s1).resolves.toBe(true);
+        expect(sandbox.pausing).toBe(true);
+        expect(sandbox.getReplayed()).toBe(1);
+    });
+
+    // 验证 runInit 执行期间忽略并发 play 与 step，避免初始化与播放循环竞争
+    it('ignores play and step while runInit is running', async () => {
+        const gate = Promise.withResolvers<void>();
+        const executed: number[] = [];
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(async step => {
+                executed.push(step.index);
+                return ReplayCommandResult.Success;
+            })
+        );
+        system.record(1);
+        const sandbox = createSandbox(system);
+
+        const initTask = sandbox.runInit(async () => {
+            await gate.promise;
+        });
+
+        sandbox.play();
+        await expect(sandbox.step()).resolves.toBe(false);
+        expect(executed).toEqual([]);
+
+        gate.resolve();
+        await expect(initTask).resolves.toBe(true);
+
+        const res = await sandbox.runToEnd();
+        expect(res.ok).toBe(true);
+        expect(executed).toEqual([1]);
+    });
 });

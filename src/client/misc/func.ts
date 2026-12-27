@@ -402,7 +402,9 @@ export async function runReplayStartEvents(
  * 重置游戏状态并从头回放当前录像
  * @param state 渲染端主状态对象
  */
-export function startReplayFromBeginning(state: IClientBase): boolean {
+export async function startReplayFromBeginning(
+    state: IClientBase
+): Promise<boolean> {
     const reseter = getStateReseter(state);
     if (!reseter) return false;
     const hardName = state.flags.getFieldValue<string>('hard') ?? '';
@@ -415,7 +417,7 @@ export function startReplayFromBeginning(state: IClientBase): boolean {
         startIndex: 0,
         autoStopOnComplete: false
     });
-    void runReplayStartEvents(state, hardName);
+    await runReplayStartEvents(state, hardName);
     state.emitTip('已进入录像回放（暂停中），按空格或点击播放开始');
     return true;
 }

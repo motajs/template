@@ -63,8 +63,14 @@ describe('ReplaySystem save and load round trips', () => {
         system.record(5, 9);
         system.loadState(snapshot);
 
-        expect(system.array.getCommandArray()).toBe(snapshot.commandArray);
-        expect(system.array.getParamArray()).toBe(snapshot.paramArray);
+        expect(system.array.getCommandArray()).not.toBe(snapshot.commandArray);
+        expect(system.array.getParamArray()).not.toBe(snapshot.paramArray);
+        expect(new Uint8Array(system.array.getCommandArray())).toEqual(
+            new Uint8Array(snapshot.commandArray)
+        );
+        expect(new Uint8Array(system.array.getParamArray())).toEqual(
+            new Uint8Array(snapshot.paramArray)
+        );
         expect(system.array.get(0).command).toBe(2);
     });
 

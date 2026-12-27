@@ -74,8 +74,11 @@ export class HeroMover<T extends IHeroLocation>
 
     getPendingHitReplay(): IPendingHitReplay | null {
         if (!this.pendingHitReplay) return null;
-        const lastIndex = this.state.replaySystem.array.length - 1;
-        if (lastIndex !== this.pendingHitReplay.index) return null;
+        const array = this.state.replaySystem.array;
+        const idx = this.pendingHitReplay.index;
+        if (idx < 0 || idx >= array.length) return null;
+        const step = array.get(idx);
+        if (step.command !== this.pendingHitReplay.code) return null;
         return this.pendingHitReplay;
     }
 

@@ -131,25 +131,34 @@ describe('ClientCombatHooks', () => {
 
     // 验证战前自动存档在撞击步在途时会临时剥离该步录像，避免撤回后在录像中残留幽灵步
     it('strips pending hit replay command during pre-combat autosave and restores it afterwards', async () => {
-        const commands: number[] = [4, 1];
+        const commands: Array<{ command: number; params: unknown[] }> = [
+            { command: 4, params: [] },
+            { command: 1, params: [] }
+        ];
         let snapshotCommands: number[] = [];
         const autosave = vi.fn(() => {
-            snapshotCommands = commands.slice();
+            snapshotCommands = commands.map(v => v.command);
         });
         const array = {
-            peekLast: () =>
-                commands.length > 0
-                    ? {
-                          index: commands.length - 1,
-                          command: commands[commands.length - 1],
-                          params: []
-                      }
-                    : null,
-            pop: () => {
-                commands.pop();
+            get length() {
+                return commands.length;
             },
-            add: (code: number) => {
-                commands.push(code);
+            get: (index: number) => ({
+                index,
+                command: commands[index].command,
+                params: commands[index].params
+            }),
+            pop: () => {
+                const last = commands.pop();
+                if (!last) return null;
+                return {
+                    index: commands.length,
+                    command: last.command,
+                    params: last.params
+                };
+            },
+            add: (code: number, params: unknown[]) => {
+                commands.push({ command: code, params });
             }
         };
         const state = {
@@ -188,7 +197,87 @@ describe('ClientCombatHooks', () => {
         } as never);
 
         expect(snapshotCommands).toEqual([4]);
-        expect(commands).toEqual([4, 1]);
+        expect(commands.map(v => v.command)).toEqual([4, 1]);
+    });
+
+    // 验证撞击触发战前被动指令后，战前自动存档仍会整段剥离撞击步及后续被动步并在存完后按原序带参恢复
+    it('strips pending hit and trailing passive replay steps during pre-combat autosave and restores all params', async () => {
+        const commands: Array<{ command: number; params: unknown[] }> = [
+            { command: 4, params: [2, 3] },
+            { command: 1, params: [] },
+            { command: 10, params: [true] }
+        ];
+        let snapshotCommands: Array<{ command: number; params: unknown[] }> =
+            [];
+        const autosave = vi.fn(() => {
+            snapshotCommands = commands.map(v => ({
+                command: v.command,
+                params: [...v.params]
+            }));
+        });
+        const array = {
+            get length() {
+                return commands.length;
+            },
+            get: (index: number) => ({
+                index,
+                command: commands[index].command,
+                params: commands[index].params
+            }),
+            pop: () => {
+                const last = commands.pop();
+                if (!last) return null;
+                return {
+                    index: commands.length,
+                    command: last.command,
+                    params: last.params
+                };
+            },
+            add: (code: number, params: unknown[]) => {
+                commands.push({ command: code, params });
+            }
+        };
+        const state = {
+            replaySystem: { replaying: false, array },
+            verifyMode: false,
+            hero: {
+                location: {
+                    mover: {
+                        getPendingHitReplay: () => ({ index: 1, code: 1 })
+                    }
+                }
+            },
+            eventSystem: { executor: { executing: false } },
+            save: {
+                autosave,
+                saveAutosaveToDB: vi.fn().mockResolvedValue(undefined)
+            },
+            flags: { getFieldValueDefaults: () => false },
+            mainSettings: { getSetting: () => null },
+            soundPlayer: { play: vi.fn() },
+            animationManager: {
+                getAnimation: () => null,
+                play: vi.fn()
+            }
+        };
+        const hook = new ClientCombatHooks(state as never);
+
+        await hook.onBeforeCombat({
+            damage: 10,
+            turn: 1,
+            handler: {
+                locator: { x: 1, y: 1 },
+                enemy: { getAttribute: () => new Set() },
+                context: { floor: null }
+            }
+        } as never);
+
+        expect(snapshotCommands).toEqual([{ command: 4, params: [2, 3] }]);
+        expect(commands).toEqual([
+            { command: 4, params: [2, 3] },
+            { command: 1, params: [] },
+            { command: 10, params: [true] }
+        ]);
     });
 });
 

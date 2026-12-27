@@ -1001,6 +1001,33 @@ describe('ReplayArray stream and buffer combination', () => {
         expect(loaded.get(1)).toEqual({ command: 2, params: [20], index: 1 });
     });
 
+    // 验证 setReplayArray 对传入的 ArrayBuffer 做独立拷贝，后续写入或弹出不会污染外部快照缓冲区
+    it('clones incoming ArrayBuffers in setReplayArray so mutations do not corrupt snapshots', () => {
+        const source = createArray();
+        source.add(1, [10]);
+        source.add(2, [20]);
+
+        const cmdSnap = source.getCommandArray().slice(0);
+        const paramSnap = source.getParamArray().slice(0);
+        const cmdBefore = new Uint8Array(cmdSnap).slice();
+        const paramBefore = new Uint8Array(paramSnap).slice();
+
+        const loaded = createArray();
+        loaded.setReplayArray(
+            ReplayCommandWidth.Uint8,
+            cmdSnap,
+            paramSnap,
+            source.length
+        );
+
+        loaded.pop();
+        loaded.add(9, [99]);
+
+        expect(new Uint8Array(cmdSnap)).toEqual(cmdBefore);
+        expect(new Uint8Array(paramSnap)).toEqual(paramBefore);
+        expect(loaded.get(1)).toEqual({ command: 9, params: [99], index: 1 });
+    });
+
     // 验证 rebuildIndexArray 幂等，重复重建后读回结果不变
     it('rebuilds the index array idempotently', () => {
         const array = createArray();
