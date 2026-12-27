@@ -58,6 +58,12 @@ export type InputEmits = {
     input: (value: string) => void;
 
     'update:value': (value: string) => void;
+
+    /** 单行输入框中按下回车提交时触发 */
+    submit: (value: string) => void;
+
+    /** 单行输入框中按下 Escape 取消时触发 */
+    escape: (value: string) => void;
 };
 
 const inputProps = {
@@ -77,7 +83,7 @@ const inputProps = {
         'font',
         'fillStyle'
     ],
-    emits: ['change', 'input', 'update:value']
+    emits: ['change', 'input', 'update:value', 'submit', 'escape']
 } satisfies SetupComponentOptions<InputProps, InputEmits, keyof InputEmits>;
 
 /**
@@ -194,17 +200,25 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             });
             ele.addEventListener('keydown', ev => {
                 ev.stopPropagation();
-                const key = (ev as KeyboardEvent).key;
-                if (!props.multiline && (key === 'Enter' || key === 'Escape')) {
-                    ev.preventDefault();
+                const keyEvent = ev as KeyboardEvent;
+                if (props.multiline || keyEvent.isComposing) return;
+                if (keyEvent.key === 'Enter') {
+                    keyEvent.preventDefault();
+                    const current = ele ? ele.value : value.value;
+                    updateInput(current);
+                    ele?.blur();
+                    emit('submit', current);
+                    return;
+                }
+                if (keyEvent.key === 'Escape') {
+                    keyEvent.preventDefault();
+                    const current = ele ? ele.value : value.value;
+                    ele?.blur();
+                    emit('escape', current);
                 }
             });
             ele.addEventListener('keyup', ev => {
                 ev.stopPropagation();
-                const key = (ev as KeyboardEvent).key;
-                if (!props.multiline && (key === 'Enter' || key === 'Escape')) {
-                    ele?.blur();
-                }
             });
             ele.addEventListener(
                 'wheel',

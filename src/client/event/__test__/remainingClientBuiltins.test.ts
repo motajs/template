@@ -83,6 +83,11 @@ const uiMocks = vi.hoisted(() => ({
     getConfirm: vi.fn().mockResolvedValue(true),
     getInputNumber: vi.fn().mockResolvedValue(42),
     getInput: vi.fn().mockResolvedValue('hello'),
+    getInputOptional: vi.fn().mockResolvedValue('hello'),
+    waitbox: vi.fn(
+        async (_ctrl: unknown, _loc: unknown, _w: unknown, p: Promise<unknown>) =>
+            await p
+    ),
     isSaveForbidden: vi.fn().mockReturnValue(false),
     saveSave: vi.fn().mockResolvedValue(true),
     saveLoad: vi.fn().mockResolvedValue(true),
@@ -114,7 +119,11 @@ vi.mock('../../ui/choices', () => ({
 }));
 vi.mock('../../ui/inputBox', () => ({
     getInput: uiMocks.getInput,
+    getInputOptional: uiMocks.getInputOptional,
     getInputNumber: uiMocks.getInputNumber
+}));
+vi.mock('../../ui/waitBox', () => ({
+    waitbox: uiMocks.waitbox
 }));
 vi.mock('../../ui/save', () => ({
     isSaveForbidden: uiMocks.isSaveForbidden,

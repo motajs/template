@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IClientBase } from '@user/client-base';
+import { ReplayArray, ReplayCode, ReplayCommandWidth } from '@user/data-common';
 import {
     encodeUtf8Base64,
     notifyParentWindow,
@@ -163,6 +164,77 @@ describe('legacy site integration protocol (site.ts)', () => {
         expect(form2.get('hp')).toBe('1');
         expect(form2.get('username')).toBe('');
         expect(form2.get('norank')).toBe('1');
+    });
+
+    // 验证未显式设置统计标志时自动回退到录像步数、随机流种子与开局计时
+    it('falls back to replay steps, seeded random seed, and elapsed play time when flags are absent', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            text: async () => 'ok'
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        vi.stubGlobal('window', {
+            location: { protocol: 'https:', hostname: 'h5mota.com' }
+        });
+
+        const replayArr = new ReplayArray({
+            commandWidth: ReplayCommandWidth.Uint8,
+            initCommandLength: 32,
+            initParamLength: 64,
+            commandExpandMultiplier: 2,
+            paramExpandMultiplier: 2,
+            commandMaxLength: 1024,
+            paramMaxLength: 2048
+        });
+        replayArr.add(ReplayCode.Up, []);
+        replayArr.add(ReplayCode.Right, []);
+        replayArr.add(ReplayCode.Down, []);
+        replayArr.add(ReplayCode.Left, []);
+        replayArr.add(ReplayCode.Teleport, [3, 4]);
+        replayArr.add(ReplayCode.UseItem, [100]);
+        replayArr.add(ReplayCode.Fly, ['MT1']);
+        const savedReplay = {
+            length: replayArr.length,
+            commandWidth: replayArr.commandWidth,
+            commandArray: replayArr.getCommandArray(),
+            paramArray: replayArr.getParamArray()
+        };
+        const state = {
+            isPC: true,
+            loader: {
+                getConfig: () => ({
+                    name: 'tower',
+                    version: '1.0',
+                    levelChoose: []
+                })
+            },
+            flags: {
+                getFieldValueDefaults: (_key: string, def: unknown) => def
+            },
+            hero: {
+                attribute: { getFinalAttribute: () => 10 }
+            },
+            replaySystem: {
+                replaying: false,
+                saveState: () => savedReplay
+            },
+            cbor: {
+                toCBOR: () => new Uint8Array([1, 2])
+            }
+        } as unknown as IClientBase;
+
+        await reportStartGame(state, '', true);
+        await uploadWinScore(state, {
+            username: 'tester',
+            ending: '通关',
+            allowLocal: true
+        });
+
+        const [, init] = fetchMock.mock.calls[1];
+        const form = init.body as FormData;
+        expect(form.get('steps')).toBe('5');
+        expect(Number(form.get('seed'))).toBeGreaterThan(0);
+        expect(Number(form.get('totalTime'))).toBeGreaterThanOrEqual(0);
     });
 
     // 验证父窗口 postMessage 仅在 iframe 内发送且携带标准消息结构

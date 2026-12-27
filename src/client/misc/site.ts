@@ -1,5 +1,10 @@
+import { getSeededRandom } from '@/data/misc';
 import { IClientBase } from '@user/client-base';
-import { IReplaySystemSave, SaveCompression } from '@user/data-common';
+import {
+    IReplaySystemSave,
+    ReplayCode,
+    SaveCompression
+} from '@user/data-common';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import {
     cloneReplayArray,
@@ -54,6 +59,42 @@ export interface IUrlReplayRequest {
 }
 
 const utf8Encoder = new TextEncoder();
+
+/** 记录每局开局时刻（毫秒），用于在未显式写入 `__totalTime__` 时估算游玩时长 */
+const gameStartTimestampMap = new WeakMap<object, number>();
+
+/**
+ * 统计当前录像系统中的移动步数（`Up` / `Right` / `Down` / `Left` / `Teleport`）
+ */
+function countReplayMoveSteps(state: IClientBase): number {
+    const replaySystem = state.replaySystem;
+    if (!replaySystem || typeof replaySystem.saveState !== 'function') {
+        return 0;
+    }
+    const saved = replaySystem.saveState(SaveCompression.NoCompression);
+    if (!saved || !saved.commandArray || !saved.paramArray) {
+        return 0;
+    }
+    const route = cloneReplayArray(saved);
+    const stream = route.createReadStream(0);
+    let steps = 0;
+    let step = stream.read();
+    while (step !== null) {
+        const cmd = step.command;
+        if (
+            cmd === ReplayCode.Up ||
+            cmd === ReplayCode.Right ||
+            cmd === ReplayCode.Down ||
+            cmd === ReplayCode.Left ||
+            cmd === ReplayCode.Teleport
+        ) {
+            steps += 1;
+        }
+        step = stream.read();
+    }
+    stream.destroy();
+    return steps;
+}
 
 /**
  * 将 UTF-8 字符串编码为 Base64（与旧站 `core.encodeBase64` 口径一致）
@@ -172,6 +213,8 @@ export async function reportStartGame(
     const version = core?.version ?? '';
     const hardInfo = resolveHardInfo(state, hardName);
 
+    gameStartTimestampMap.set(state, Date.now());
+
     notifyParentWindow('startGame', {
         name,
         version,
@@ -241,15 +284,24 @@ export async function uploadWinScore(
     const mdef = attr ? attr.getFinalAttribute('mdef') : 0;
     const money = attr ? attr.getFinalAttribute('money') : 0;
     const exp = attr ? attr.getFinalAttribute('exp') : 0;
-    const steps = Number(
+    const flagSteps = Number(
         state.flags?.getFieldValueDefaults?.('__steps__', 0) ?? 0
     );
-    const seed = Number(
+    const steps = flagSteps > 0 ? flagSteps : countReplayMoveSteps(state);
+    const flagSeed = Number(
         state.flags?.getFieldValueDefaults?.('__seed__', 0) ?? 0
     );
-    const totalTimeMs = Number(
+    const seed = flagSeed !== 0 ? flagSeed : getSeededRandom(state).getSeed();
+    const flagTotalTimeMs = Number(
         state.flags?.getFieldValueDefaults?.('__totalTime__', 0) ?? 0
     );
+    const startTs = gameStartTimestampMap.get(state);
+    const totalTimeMs =
+        flagTotalTimeMs > 0
+            ? flagTotalTimeMs
+            : startTs !== undefined
+              ? Math.max(0, Date.now() - startTs)
+              : 0;
 
     const formData = new FormData();
     formData.append('type', 'score');

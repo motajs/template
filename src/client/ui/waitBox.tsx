@@ -1,5 +1,5 @@
 import { logger } from '@motajs/common';
-import { ElementLocator } from '@motajs/render';
+import { ElementAnchor, ElementLocator } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { computed, defineComponent, ref, SetupContext } from 'vue';
 import {
@@ -21,10 +21,13 @@ export interface WaitBoxProps<T>
     text?: string;
     /** 内边距 */
     pad?: number;
+    /** 锚点，默认居中 `[0.5, 0.5]` */
+    anc?: ElementAnchor;
 }
 
 export type WaitBoxEmits<T> = {
     resolve: (data: T) => void;
+    reject: (reason: unknown) => void;
 };
 
 export interface WaitBoxExpose<T> {
@@ -37,8 +40,21 @@ export interface WaitBoxExpose<T> {
 }
 
 const waitBoxProps = {
-    props: ['promise', 'text', 'pad', 'winskin', 'color', 'border', 'width'],
-    emits: ['resolve']
+    props: [
+        'promise',
+        'text',
+        'pad',
+        'winskin',
+        'color',
+        'border',
+        'loc',
+        'anc',
+        'x',
+        'y',
+        'width',
+        'height'
+    ],
+    emits: ['resolve', 'reject']
 } satisfies SetupComponentOptions<
     WaitBoxProps<unknown>,
     WaitBoxEmits<unknown>,
@@ -75,28 +91,30 @@ export const WaitBox = defineComponent<
         props: WaitBoxProps<T>,
         { emit, expose, attrs }: SetupContext<WaitBoxEmits<T>>
     ) => {
-        const contentHeight = ref(200);
+        const contentHeight = ref(64);
 
         const [x, y, width] = xywh(props);
 
         const text = computed(() => props.text ?? '请等待 ...');
         const pad = computed(() => props.pad ?? 24);
+        const boxWidth = computed(() => (width.value > 0 ? width.value : 240));
+        const anchor = computed<ElementAnchor>(() => props.anc ?? [0.5, 0.5]);
         const containerLoc = computed<ElementLocator>(() => {
-            return [x.value, y.value, width.value, contentHeight.value];
+            return [x.value, y.value, boxWidth.value, contentHeight.value];
         });
         const backLoc = computed<ElementLocator>(() => {
-            return [0, 0, width.value, contentHeight.value];
+            return [0, 0, boxWidth.value, contentHeight.value];
         });
         const contentLoc = computed<ElementLocator>(() => {
             return [
+                boxWidth.value / 2,
                 pad.value,
-                pad.value,
-                width.value - pad.value * 2,
-                contentHeight.value - pad.value * 2
+                Math.max(0, boxWidth.value - pad.value * 2),
+                0
             ];
         });
 
-        let resolved: boolean = false;
+        let settled: boolean = false;
 
         props.promise?.then(
             value => {
@@ -104,12 +122,15 @@ export const WaitBox = defineComponent<
             },
             reason => {
                 logger.warn(63, reason);
+                if (settled) return;
+                settled = true;
+                emit('reject', reason);
             }
         );
 
         const resolve = (data: T) => {
-            if (resolved) return;
-            resolved = true;
+            if (settled) return;
+            settled = true;
             emit('resolve', data);
         };
 
@@ -120,19 +141,20 @@ export const WaitBox = defineComponent<
         expose<WaitBoxExpose<T>>({ resolve });
 
         return () => (
-            <container loc={containerLoc.value}>
+            <container loc={containerLoc.value} anc={anchor.value}>
                 <Background
                     loc={backLoc.value}
                     zIndex={0}
                     winskin={props.winskin}
-                    color={props.color}
-                    border={props.border}
+                    color={props.color ?? '#333'}
+                    border={props.border ?? '#aaa'}
                 />
                 <TextContent
                     {...attrs}
                     autoHeight
                     text={text.value}
                     loc={contentLoc.value}
+                    anc={[0.5, 0]}
                     zIndex={5}
                     onUpdateHeight={onContentHeight}
                 />
@@ -175,7 +197,7 @@ export function waitbox<T>(
     promise: Promise<T>,
     props?: Partial<WaitBoxProps<T>>
 ): Promise<T> {
-    return new Promise<T>(res => {
+    return new Promise<T>((res, rej) => {
         const instance = controller.open(WaitBoxUI, {
             ...(props ?? {}),
             loc,
@@ -184,6 +206,10 @@ export function waitbox<T>(
             onResolve: (data: unknown) => {
                 controller.close(instance);
                 res(data as T);
+            },
+            onReject: (reason: unknown) => {
+                controller.close(instance);
+                rej(reason);
             }
         });
     });

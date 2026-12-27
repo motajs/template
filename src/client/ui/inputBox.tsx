@@ -130,7 +130,7 @@ export const InputBox = defineComponent<
             }
         }
     );
-    const selected = ref(false);
+    const selected = ref(true);
     const yesSize = ref<[number, number]>([0, 0]);
     const noSize = ref<[number, number]>([0, 0]);
 
@@ -212,7 +212,10 @@ export const InputBox = defineComponent<
         }
     };
 
-    const confirm = () => {
+    const confirm = (overrideValue?: string) => {
+        if (typeof overrideValue === 'string') {
+            value.value = overrideValue;
+        }
         blurInput();
         emit('confirm', value.value);
     };
@@ -226,14 +229,6 @@ export const InputBox = defineComponent<
         if (ev.key === 'Escape') {
             ev.preventDefault();
             cancel();
-            return;
-        }
-        if (ev.key === 'Enter' && !ev.isComposing) {
-            const active = document.activeElement;
-            if (active instanceof HTMLInputElement) {
-                ev.preventDefault();
-                confirm();
-            }
         }
     };
 
@@ -289,6 +284,8 @@ export const InputBox = defineComponent<
                 circle={[4]}
                 onChange={change}
                 onInput={input}
+                onSubmit={confirm}
+                onEscape={cancel}
             />
             <Selection
                 loc={selectionLoc.value}
@@ -306,7 +303,7 @@ export const InputBox = defineComponent<
                 font={props.selFont}
                 cursor="pointer"
                 zIndex={15}
-                onClick={confirm}
+                onClick={() => confirm()}
                 onEnter={() => (selected.value = true)}
                 onUpdateSize={updateYesSize}
             />
@@ -350,14 +347,14 @@ export const InputBox = defineComponent<
  * @param width 确认框的宽度
  * @param props 额外的 props，参考 {@link ConfirmBoxProps}
  */
-export function getInput(
+export function getInputOptional(
     controller: IUIController<IGameUIPropsBase>,
     text: string,
     loc: ElementLocator,
     width: number,
     props?: Partial<InputBoxProps>
-) {
-    return new Promise<string>(res => {
+): Promise<string | null> {
+    return new Promise<string | null>(res => {
         const instance = controller.open(
             InputBoxUI,
             {
@@ -371,12 +368,24 @@ export function getInput(
                 },
                 onCancel: () => {
                     controller.close(instance);
-                    res('');
+                    res(null);
                 }
             },
             true
         );
     });
+}
+
+export function getInput(
+    controller: IUIController<IGameUIPropsBase>,
+    text: string,
+    loc: ElementLocator,
+    width: number,
+    props?: Partial<InputBoxProps>
+) {
+    return getInputOptional(controller, text, loc, width, props).then(
+        value => value ?? ''
+    );
 }
 
 /**

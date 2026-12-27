@@ -20,7 +20,8 @@ import {
 } from '../viewport';
 import { BookUI } from '../ui/book';
 import { ChoiceItem, ChoiceKey, getChoice, getConfirm } from '../ui/choices';
-import { getInput, getInputNumber } from '../ui/inputBox';
+import { getInput, getInputNumber, getInputOptional } from '../ui/inputBox';
+import { waitbox } from '../ui/waitBox';
 import {
     applySaveToState,
     isSaveForbidden,
@@ -850,7 +851,7 @@ export class EventWin implements BuiltInFunction<
                 const hint = cookieId
                     ? `请输入你的ID：\n（输入数字用户编号 ${cookieId} 可成为蓝名成绩并计入用户通关数）`
                     : '请输入你的ID：\n（登录状态下输入数字用户编号可成为蓝名成绩并计入用户通关数）';
-                const username = await getInput(
+                const username = await getInputOptional(
                     this.state.mainUIController,
                     hint,
                     getViewportInputLoc(),
@@ -860,19 +861,56 @@ export class EventWin implements BuiltInFunction<
                         input: { value: cookieId }
                     }
                 );
-                const result = await uploadWinScore(this.state, {
-                    username,
-                    ending,
-                    norank
-                });
-                if (
-                    result.status === SiteUploadStatus.NetworkError ||
-                    result.status === SiteUploadStatus.ServerError
-                ) {
-                    this.state.emitTip?.('成绩上传失败，建议下载录像保存！');
+                if (username === null) {
+                    void uploadWinScore(this.state, {
+                        username: null,
+                        ending,
+                        norank
+                    });
+                } else {
+                    let keepTrying = true;
+                    while (keepTrying) {
+                        const result = await waitbox(
+                            this.state.mainUIController,
+                            getViewportModalLoc(POP_BOX_WIDTH, 0),
+                            POP_BOX_WIDTH,
+                            uploadWinScore(this.state, {
+                                username,
+                                ending,
+                                norank
+                            }),
+                            {
+                                anc: MODAL_ANC,
+                                text: '正在提交成绩，请稍候...'
+                            }
+                        );
+                        if (
+                            result.status === SiteUploadStatus.NetworkError ||
+                            result.status === SiteUploadStatus.ServerError
+                        ) {
+                            const retry = await getConfirm(
+                                this.state.mainUIController,
+                                '成绩提交失败，是否重试？',
+                                getViewportModalLoc(POP_BOX_WIDTH, 0),
+                                MODAL_ANC,
+                                { defaultYes: true }
+                            );
+                            if (!retry) {
+                                keepTrying = false;
+                                this.state.emitTip?.(
+                                    '成绩上传失败，建议下载录像保存！'
+                                );
+                            }
+                        } else {
+                            keepTrying = false;
+                            if (result.status === SiteUploadStatus.Success) {
+                                this.state.emitTip?.('成绩提交成功！');
+                            }
+                        }
+                    }
                 }
             } else {
-                await uploadWinScore(this.state, {
+                void uploadWinScore(this.state, {
                     username: null,
                     ending,
                     norank
