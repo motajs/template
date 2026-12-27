@@ -28,11 +28,13 @@ import {
     IFlagCommonField,
     IFlagCommonFieldHooks
 } from '@user/data-base';
-import { IHookController, logger } from '@motajs/common';
+import { appendDragWaypoint, buildDragPostfixSteps } from '@user/data-system';
+import { IHookController, ITileLocator, logger } from '@motajs/common';
 import {
     ElementAnchor,
     IActionEvent,
     IWheelEvent,
+    MouseType,
     Transform
 } from '@motajs/render';
 import {
@@ -429,11 +431,45 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             pathFeedback.clearWalkGuide();
         }
     });
+    /** 当前拖拽寻路是否激活 */
+    let dragActive = false;
+    /** 触发当前拖拽的指针标识 */
+    let dragIdentifier: number | null = null;
+    /** 当前拖拽已采集的四连通格子顶点序列 */
+    let dragPoints: ITileLocator[] = [];
+    /** 开始拖拽时所在楼层 id，切层时自动取消 */
+    let dragFloorId: string | undefined = undefined;
+    /** 回放模式下按下主地图的指针标识 */
+    let replayClickId: number | null = null;
+
+    const cancelDrag = () => {
+        dragActive = false;
+        dragIdentifier = null;
+        dragPoints = [];
+        dragFloorId = undefined;
+        replayClickId = null;
+        pathFeedback.clearDragPreview();
+    };
+
     const pathFloorHook = state.hero.location.addHook({
         onSetFloor: () => {
+            cancelDrag();
             pathFeedback.clearAll();
         }
     });
+
+    const onWindowPointerEnd = () => {
+        replayClickId = null;
+        if (!dragActive) return;
+        if (dragPoints.length >= 2) {
+            void commitDrag();
+        } else {
+            cancelDrag();
+        }
+    };
+    const onWindowBlur = () => {
+        cancelDrag();
+    };
 
     onMounted(() => {
         const floor = state.hero.location.map;
@@ -443,6 +479,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             if (attached && attached.bgm) {
                 state.bgmPlayer.play(attached.bgm);
             }
+        }
+        if (typeof window !== 'undefined') {
+            window.addEventListener('mouseup', onWindowPointerEnd);
+            window.addEventListener('touchend', onWindowPointerEnd);
+            window.addEventListener('touchcancel', onWindowBlur);
+            window.addEventListener('blur', onWindowBlur);
         }
     });
 
@@ -539,7 +581,14 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         pathMoveHook.unload();
         pathFloorHook.unload();
         pathFeedbackHook.unload();
+        cancelDrag();
         pathFeedback.destroy();
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('mouseup', onWindowPointerEnd);
+            window.removeEventListener('touchend', onWindowPointerEnd);
+            window.removeEventListener('touchcancel', onWindowBlur);
+            window.removeEventListener('blur', onWindowBlur);
+        }
     });
 
     //#endregion
@@ -601,13 +650,12 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         state.emitTip('重做成功！');
     };
 
-    const clickMap = async (ev: IActionEvent) => {
-        // 回放模式下点击主地图切换播放 / 暂停，不触发寻路移动
-        if (state.replaySystem.sandbox) {
-            toggleReplayPlayPause(state);
-            return;
-        }
-        if (isActionLocked()) return;
+    const resolveMapTile = (
+        ev: IActionEvent,
+        clampToBound: boolean
+    ): ITileLocator | null => {
+        const map = state.hero.location.map;
+        if (!map) return null;
         const { renderWidth, renderHeight } = mainMapRenderer;
         const [a, b, , c, d, , e, f] = mainMapRenderer.transform.mat;
         const ratioX = renderHeight > 0 ? renderWidth / renderHeight : 1;
@@ -620,11 +668,25 @@ const MainScene = defineComponent<MainSceneProps>(props => {
             ev.offsetX,
             ev.offsetY
         );
-        const x = Math.floor(mapPx / CELL_WIDTH);
-        const y = Math.floor(mapPy / CELL_HEIGHT);
+        const rawX = Math.floor(mapPx / CELL_WIDTH);
+        const rawY = Math.floor(mapPy / CELL_HEIGHT);
+        if (clampToBound) {
+            return {
+                x: Math.max(0, Math.min(rawX, map.width - 1)),
+                y: Math.max(0, Math.min(rawY, map.height - 1))
+            };
+        }
+        if (rawX < 0 || rawY < 0 || rawX >= map.width || rawY >= map.height) {
+            return null;
+        }
+        return { x: rawX, y: rawY };
+    };
+
+    const executeMapClick = async (tile: ITileLocator) => {
+        if (isActionLocked()) return;
         const map = state.hero.location.map;
         if (!map) return;
-        if (x < 0 || y < 0 || x >= map.width || y >= map.height) return;
+        const { x, y } = tile;
         // 点击勇士当前所处格子原地转向
         if (x === state.hero.location.x && y === state.hero.location.y) {
             turnHero();
@@ -665,6 +727,103 @@ const MainScene = defineComponent<MainSceneProps>(props => {
         } else {
             pathFeedback.setWalkGuide(result.path.path);
         }
+    };
+
+    const executeMapDrag = async (points: readonly ITileLocator[]) => {
+        if (isActionLocked() || points.length < 2) return;
+        const map = state.hero.location.map;
+        if (!map) return;
+        const start = points[0];
+        const end = points[points.length - 1];
+        const postfix = buildDragPostfixSteps(points);
+        if (postfix.length === 0) {
+            await executeMapClick(start);
+            return;
+        }
+        if (keyMoveController && !keyMoveController.done) {
+            await keyMoveController.stop();
+        }
+        await state.pathfinding.interrupt();
+        if (isActionLocked()) return;
+        const result = state.pathfinding.moveToWithPostfix(start, postfix);
+        if (!result) {
+            pathFeedback.triggerRipple(
+                start.x,
+                start.y,
+                MapClickRippleKind.Blocked
+            );
+            return;
+        }
+        pathFeedback.triggerRipple(end.x, end.y, MapClickRippleKind.Valid);
+        pathFeedback.setWalkGuide(result.path.path);
+    };
+
+    const commitDrag = async () => {
+        const points = dragPoints;
+        const floorId = dragFloorId;
+        cancelDrag();
+        if (
+            state.replaySystem.sandbox ||
+            points.length === 0 ||
+            state.hero.location.floorId !== floorId
+        ) {
+            return;
+        }
+        if (points.length === 1) {
+            await executeMapClick(points[0]);
+            return;
+        }
+        await executeMapDrag(points);
+    };
+
+    const downMap = (ev: IActionEvent) => {
+        if (!ev.touch && ev.type !== MouseType.Left) return;
+        if (state.replaySystem.sandbox) {
+            replayClickId = ev.identifier;
+            return;
+        }
+        if (isActionLocked()) return;
+        const tile = resolveMapTile(ev, false);
+        if (!tile) return;
+        dragActive = true;
+        dragIdentifier = ev.identifier;
+        dragPoints = [tile];
+        dragFloorId = state.hero.location.floorId;
+        pathFeedback.setDragPreview(dragPoints);
+    };
+
+    const moveMap = (ev: IActionEvent) => {
+        if (!dragActive || ev.identifier !== dragIdentifier) return;
+        if (!ev.touch && (ev.buttons & MouseType.Left) === 0) {
+            cancelDrag();
+            return;
+        }
+        if (
+            state.replaySystem.sandbox ||
+            isActionLocked() ||
+            state.hero.location.floorId !== dragFloorId
+        ) {
+            cancelDrag();
+            return;
+        }
+        const tile = resolveMapTile(ev, true);
+        if (!tile) return;
+        if (appendDragWaypoint(dragPoints, tile)) {
+            pathFeedback.setDragPreview(dragPoints);
+        }
+    };
+
+    const upMap = async (ev: IActionEvent) => {
+        if (!ev.touch && ev.type !== MouseType.Left) return;
+        if (replayClickId !== null && ev.identifier === replayClickId) {
+            replayClickId = null;
+            if (state.replaySystem.sandbox) {
+                toggleReplayPlayPause(state);
+            }
+            return;
+        }
+        if (!dragActive || ev.identifier !== dragIdentifier) return;
+        await commitDrag();
     };
 
     const wheelMap = (ev: IWheelEvent) => {
@@ -912,7 +1071,9 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                         renderer={mainMapRenderer}
                         loc={[0, 0, MAP_WIDTH, MAP_HEIGHT]}
                         zIndex={0}
-                        onClick={clickMap}
+                        onDown={downMap}
+                        onMove={moveMap}
+                        onUp={upMap}
                         onWheel={wheelMap}
                     >
                         <MapText

@@ -86,6 +86,8 @@ export class MapPathFeedbackController implements IExcitable<number> {
     private teleportTrail: ITeleportTrail | null = null;
     /** 当前逐步寻路中的引导路径 */
     private walkGuide: IWalkGuide | null = null;
+    /** 当前正在拖拽绘制的寻路预览顶点序列 */
+    private dragPreview: readonly ITileLocator[] | null = null;
     /** 最新动画帧时间戳（毫秒） */
     private nowTime: number = 0;
     /** 是否已注册到激励源 */
@@ -180,16 +182,39 @@ export class MapPathFeedbackController implements IExcitable<number> {
     }
 
     /**
+     * 设置拖拽寻路期间的实时路径预览
+     */
+    setDragPreview(points: readonly ITileLocator[]): void {
+        if (points.length === 0) {
+            this.clearDragPreview();
+            return;
+        }
+        this.dragPreview = points.map(p => ({ x: p.x, y: p.y }));
+        this.onUpdate?.();
+    }
+
+    /**
+     * 清除拖拽寻路实时路径预览
+     */
+    clearDragPreview(): void {
+        if (!this.dragPreview) return;
+        this.dragPreview = null;
+        this.onUpdate?.();
+    }
+
+    /**
      * 清空全部点击反馈与路径轨迹（用于切层或场景销毁）
      */
     clearAll(): void {
         const hadAny =
             this.ripple !== null ||
             this.teleportTrail !== null ||
-            this.walkGuide !== null;
+            this.walkGuide !== null ||
+            this.dragPreview !== null;
         this.ripple = null;
         this.teleportTrail = null;
         this.walkGuide = null;
+        this.dragPreview = null;
         this.stopAnimating();
         if (hadAny) {
             this.onUpdate?.();
@@ -258,7 +283,14 @@ export class MapPathFeedbackController implements IExcitable<number> {
      */
     render(canvas: MotaOffscreenCanvas2D): void {
         const ctx = canvas.ctx;
-        if (!this.ripple && !this.teleportTrail && !this.walkGuide) return;
+        if (
+            !this.ripple &&
+            !this.teleportTrail &&
+            !this.walkGuide &&
+            !this.dragPreview
+        ) {
+            return;
+        }
 
         ctx.save();
         if (this.walkGuide) {
@@ -268,6 +300,9 @@ export class MapPathFeedbackController implements IExcitable<number> {
                 this.walkGuide.progress,
                 0.45
             );
+        }
+        if (this.dragPreview) {
+            this.drawDragPreview(ctx, this.dragPreview);
         }
         if (this.teleportTrail) {
             const trail = this.teleportTrail;
@@ -341,6 +376,52 @@ export class MapPathFeedbackController implements IExcitable<number> {
             const cy = (points[i].y + 0.5) * CELL_HEIGHT;
             ctx.beginPath();
             ctx.arc(cx, cy, isStart ? 2.5 : 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    private drawDragPreview(
+        ctx: CanvasRenderingContext2D,
+        points: readonly ITileLocator[]
+    ): void {
+        if (points.length === 0) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (points.length >= 2) {
+            const first = points[0];
+            ctx.beginPath();
+            ctx.moveTo(
+                (first.x + 0.5) * CELL_WIDTH,
+                (first.y + 0.5) * CELL_HEIGHT
+            );
+            for (let i = 1; i < points.length; i++) {
+                const p = points[i];
+                ctx.lineTo((p.x + 0.5) * CELL_WIDTH, (p.y + 0.5) * CELL_HEIGHT);
+            }
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(20, 20, 20, 0.45)';
+            ctx.stroke();
+
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(138, 224, 255, 0.88)';
+            ctx.stroke();
+        }
+
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const cx = (p.x + 0.5) * CELL_WIDTH;
+            const cy = (p.y + 0.5) * CELL_HEIGHT;
+            const isEnd = i === points.length - 1;
+            const isStart = i === 0;
+            const radius = isEnd ? 3.5 : isStart ? 3 : 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fillStyle = isEnd
+                ? 'rgba(255, 236, 168, 0.95)'
+                : 'rgba(168, 234, 255, 0.9)';
             ctx.fill();
         }
         ctx.restore();

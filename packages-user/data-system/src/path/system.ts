@@ -6,6 +6,7 @@ import {
     logger
 } from '@motajs/common';
 import {
+    FaceDirection,
     ignoreReplay,
     IMoverController,
     IObjectMovable,
@@ -190,6 +191,32 @@ export class PathfindingSystem
     }
 
     @ignoreReplay(
+        'Pathfinding move delegates async step recording to HeroMover.'
+    )
+    moveToWithPostfix(
+        target: ITileLocator,
+        postfix: readonly IPathfindingStep[]
+    ): IPathfindingController | null {
+        if (postfix.length === 0) {
+            return this.moveTo(target);
+        }
+        const prefix = this.getPath(target);
+        let prefixSteps: readonly IPathfindingStep[];
+        if (prefix.status === PathfindingStatus.TargetUnder) {
+            prefixSteps = [];
+        } else if (prefix.status === PathfindingStatus.Success) {
+            prefixSteps = prefix.path;
+        } else {
+            return null;
+        }
+        const combined: IPathfindingResult = {
+            status: PathfindingStatus.Success,
+            path: [...prefixSteps, ...postfix]
+        };
+        return this.startMove(combined, false);
+    }
+
+    @ignoreReplay(
         'Pathfinding teleport delegates async step recording to HeroMover.'
     )
     teleportTo(target: ITileLocator): IPathfindingController | null {
@@ -229,4 +256,80 @@ export class PathfindingSystem
             await current.controller.stop();
         }
     }
+}
+
+/** 拖拽路径最大点数上限，防止长时间来回拖拽无限增长 */
+const MAX_DRAG_PATH_POINTS = 256;
+
+/**
+ * 将拖拽指针所在格按四向逐格插值追加到拖拽路径顶点序列，保证相邻顶点严格四连通
+ * @param points 当前拖拽路径顶点列表（至少包含按下起点）
+ * @param target 指针当前所在格坐标
+ * @returns 是否有新增顶点
+ */
+export function appendDragWaypoint(
+    points: ITileLocator[],
+    target: Readonly<ITileLocator>
+): boolean {
+    if (points.length === 0) {
+        points.push({ x: target.x, y: target.y });
+        return true;
+    }
+    let last = points[points.length - 1];
+    if (last.x === target.x && last.y === target.y) {
+        return false;
+    }
+    let added = false;
+    while (
+        (last.x !== target.x || last.y !== target.y) &&
+        points.length < MAX_DRAG_PATH_POINTS
+    ) {
+        const dx = target.x - last.x;
+        const dy = target.y - last.y;
+        let nextX = last.x;
+        let nextY = last.y;
+        if (Math.abs(dy) >= Math.abs(dx)) {
+            nextY += dy > 0 ? 1 : -1;
+        } else {
+            nextX += dx > 0 ? 1 : -1;
+        }
+        const next: ITileLocator = { x: nextX, y: nextY };
+        points.push(next);
+        last = next;
+        added = true;
+    }
+    return added;
+}
+
+/**
+ * 将严格四连通的拖拽顶点序列转换为寻路后缀步骤列表
+ * @param points 拖拽路径顶点列表（含起点与所有途经点）
+ */
+export function buildDragPostfixSteps(
+    points: readonly ITileLocator[]
+): IPathfindingStep[] {
+    const steps: IPathfindingStep[] = [];
+    for (let i = 1; i < points.length; i++) {
+        const from = points[i - 1];
+        const to = points[i];
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        let dir: FaceDirection | null = null;
+        if (dx === 1 && dy === 0) {
+            dir = FaceDirection.Right;
+        } else if (dx === -1 && dy === 0) {
+            dir = FaceDirection.Left;
+        } else if (dx === 0 && dy === 1) {
+            dir = FaceDirection.Down;
+        } else if (dx === 0 && dy === -1) {
+            dir = FaceDirection.Up;
+        }
+        if (dir === null) continue;
+        steps.push({
+            dir,
+            from: { x: from.x, y: from.y },
+            to: { x: to.x, y: to.y }
+        });
+    }
+    return steps;
 }

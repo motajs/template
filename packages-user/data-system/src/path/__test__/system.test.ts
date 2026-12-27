@@ -41,6 +41,8 @@ vi.hoisted(() => {
 
 interface TestModules {
     PathfindingSystem: typeof import('../system').PathfindingSystem;
+    appendDragWaypoint: typeof import('../system').appendDragWaypoint;
+    buildDragPostfixSteps: typeof import('../system').buildDragPostfixSteps;
     MapState: typeof import('@user/data-base').MapState;
     TileStore: typeof import('@user/data-common').TileStore;
     ObjectMover: typeof import('@user/data-common').ObjectMover;
@@ -62,6 +64,8 @@ beforeAll(async () => {
     const motaModule = await import('@motajs/common');
     modules = {
         PathfindingSystem: systemModule.PathfindingSystem,
+        appendDragWaypoint: systemModule.appendDragWaypoint,
+        buildDragPostfixSteps: systemModule.buildDragPostfixSteps,
         MapState: baseModule.MapState,
         TileStore: commonModule.TileStore,
         ObjectMover: commonModule.ObjectMover,
@@ -685,5 +689,111 @@ describe('pathfinding system', () => {
         );
         expect(beyondHit.status).toBe(PathfindingStatus.NoPath);
         expect(beyondHit.path).toEqual([]);
+    });
+
+    // 验证 moveToWithPostfix 先寻路到拖拽起点，再严格按指定后缀路径逐步行走
+    it('walks prefix path to drag start and then follows custom postfix steps', async () => {
+        const fixture = createSystem([1, 1, 1, 1, 1, 1, 1, 1, 1], 3);
+        injectPredicate(fixture);
+
+        const postfix: IPathfindingStep[] = [
+            {
+                dir: FaceDirection.Down,
+                from: { x: 1, y: 0 },
+                to: { x: 1, y: 1 }
+            },
+            {
+                dir: FaceDirection.Right,
+                from: { x: 1, y: 1 },
+                to: { x: 2, y: 1 }
+            },
+            {
+                dir: FaceDirection.Up,
+                from: { x: 2, y: 1 },
+                to: { x: 2, y: 0 }
+            }
+        ];
+
+        const result = fixture.system.moveToWithPostfix(
+            { x: 1, y: 0 },
+            postfix
+        );
+
+        expect(result).not.toBeNull();
+        expect(result!.path.path).toHaveLength(4);
+        expect(fixture.system.getCurrentTarget()).toEqual({ x: 2, y: 0 });
+
+        await result!.controller.onEnd;
+        expect(fixture.tile.setPosCalls).toEqual([
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 2, y: 1 },
+            { x: 2, y: 0 }
+        ]);
+        expect(fixture.tile.x).toBe(2);
+        expect(fixture.tile.y).toBe(0);
+    });
+
+    // 验证拖拽起点就在勇士脚下时直接执行后缀步骤，且起点不可达时返回 null
+    it('runs postfix directly when starting under hero and returns null when start is unreachable', async () => {
+        const fixture = createSystem([1, 6, 1, 1, 6, 1, 1, 6, 1], 3);
+        injectPredicate(fixture);
+
+        const blocked = fixture.system.moveToWithPostfix({ x: 2, y: 0 }, [
+            {
+                dir: FaceDirection.Down,
+                from: { x: 2, y: 0 },
+                to: { x: 2, y: 1 }
+            }
+        ]);
+        expect(blocked).toBeNull();
+        expect(fixture.tile.setPosCalls).toEqual([]);
+
+        const fromHere = fixture.system.moveToWithPostfix({ x: 0, y: 0 }, [
+            {
+                dir: FaceDirection.Down,
+                from: { x: 0, y: 0 },
+                to: { x: 0, y: 1 }
+            },
+            {
+                dir: FaceDirection.Down,
+                from: { x: 0, y: 1 },
+                to: { x: 0, y: 2 }
+            }
+        ]);
+        expect(fromHere).not.toBeNull();
+        await fromHere!.controller.onEnd;
+        expect(fixture.tile.setPosCalls).toEqual([
+            { x: 0, y: 1 },
+            { x: 0, y: 2 }
+        ]);
+    });
+
+    // 验证四向连续拖拽与快速跨格/斜向拖拽均可生成严格四连通顶点及后缀移动步（含折返）
+    it('interpolates drag waypoints into 4-connected postfix steps including back-and-forth', () => {
+        const points: ITileLocator[] = [{ x: 2, y: 2 }];
+        expect(modules.appendDragWaypoint(points, { x: 2, y: 2 })).toBe(false);
+        expect(modules.appendDragWaypoint(points, { x: 3, y: 2 })).toBe(true);
+        expect(modules.appendDragWaypoint(points, { x: 3, y: 3 })).toBe(true);
+        expect(modules.appendDragWaypoint(points, { x: 3, y: 2 })).toBe(true);
+        expect(points).toEqual([
+            { x: 2, y: 2 },
+            { x: 3, y: 2 },
+            { x: 3, y: 3 },
+            { x: 3, y: 2 }
+        ]);
+
+        const jumped: ITileLocator[] = [{ x: 1, y: 1 }];
+        expect(modules.appendDragWaypoint(jumped, { x: 3, y: 2 })).toBe(true);
+        const steps = modules.buildDragPostfixSteps(jumped);
+        expect(steps).toHaveLength(3);
+        expect(steps[0].from).toEqual({ x: 1, y: 1 });
+        expect(steps.at(-1)!.to).toEqual({ x: 3, y: 2 });
+        for (const step of steps) {
+            const dist =
+                Math.abs(step.to.x - step.from.x) +
+                Math.abs(step.to.y - step.from.y);
+            expect(dist).toBe(1);
+        }
     });
 });
