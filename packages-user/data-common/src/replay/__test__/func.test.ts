@@ -7,6 +7,7 @@ import {
     ignoreCurrentReplaySafety,
     ignoreReplay,
     logReplaySafetyDetail,
+    REPLAY_SAFETY_IGNORED,
     shouldReplay
 } from '../func';
 import { ReplaySystem } from '../system';
@@ -187,5 +188,36 @@ describe('replay safety collection', () => {
             endReplaySafetyCollection();
         });
         expect(info.map(v => v.code)).not.toContain(161);
+    });
+
+    // 验证带有 REPLAY_SAFETY_IGNORED 标记的隔离实例豁免 @shouldReplay 警告，而普通实例保持检查
+    it('exempts instances marked with REPLAY_SAFETY_IGNORED while keeping normal checks active', () => {
+        interface Fixture {
+            readonly [REPLAY_SAFETY_IGNORED]?: boolean;
+            mutate(): void;
+        }
+        const mutate = shouldReplay('mutate')(function (
+            this: Fixture
+        ): void {}, methodContext<Fixture, void>('mutate'));
+        const isolated: Fixture = {
+            [REPLAY_SAFETY_IGNORED]: true,
+            mutate
+        };
+        const live: Fixture = { mutate };
+        const system = new ReplaySystem();
+
+        const isolatedLog = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            isolated.mutate();
+            endReplaySafetyCollection();
+        });
+        expect(isolatedLog.info.map(v => v.code)).not.toContain(161);
+
+        const liveLog = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            live.mutate();
+            endReplaySafetyCollection();
+        });
+        expect(liveLog.info.map(v => v.code)).toContain(161);
     });
 });

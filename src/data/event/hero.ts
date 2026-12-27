@@ -1,5 +1,11 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { EventTrigger, FaceDirection } from '@user/data-common';
+import {
+    EventTrigger,
+    FaceDirection,
+    ObjectMoveStep,
+    ObjectMoveType,
+    ObjectSpecialStep
+} from '@user/data-common';
 import { IBlockEventEnv, IStateSystem } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { equipWithEvents, unequipWithEvents } from '../hero/equip';
@@ -21,6 +27,23 @@ import {
 } from '../hero/floor';
 import { runEventTask } from './utils';
 
+/** 为事件脚本驱动的移动步附加 skipReplay，避免抑制事件链内触发的 choices/confirm/input 录制 */
+function markStepsSkipReplay(
+    steps: readonly ObjectMoveStep[]
+): ObjectMoveStep[] {
+    return steps.map(step => {
+        if (
+            step.type === ObjectMoveType.Dir ||
+            step.type === ObjectMoveType.DirFace ||
+            step.type === ObjectMoveType.Special ||
+            step.type === ObjectMoveType.Teleport
+        ) {
+            return { ...step, skipReplay: true };
+        }
+        return step;
+    });
+}
+
 export class EventMoveHero implements BuiltInFunction<
     IMoveHeroEventParam,
     IBlockEventEnv
@@ -33,11 +56,10 @@ export class EventMoveHero implements BuiltInFunction<
         const prevSpeed = mover.currentSpeed;
         const ignoreTerrain = param.ignoreTerrain ?? true;
         mover.config({ ignoreTerrain });
-        env.state.replaySystem.disable();
         if (!isNil(param.time)) {
             mover.speed(param.time);
         }
-        mover.push([...param.steps]);
+        mover.push(markStepsSkipReplay(param.steps));
         if (!isNil(param.time)) {
             mover.speed(prevSpeed);
         }
@@ -45,13 +67,11 @@ export class EventMoveHero implements BuiltInFunction<
         const controller = mover.start(true);
         if (!controller) {
             mover.config({ ignoreTerrain: prevIgnore });
-            env.state.replaySystem.revert();
             return;
         }
 
         const task = controller.onEnd.then(() => {
             mover.config({ ignoreTerrain: prevIgnore });
-            env.state.replaySystem.revert();
         });
 
         return runEventTask(env, task, param.async, () => controller.stop());
@@ -66,19 +86,21 @@ export class EventStepHero implements BuiltInFunction<
 
     func(param: IStepHeroEventParam, env: IBlockEventEnv) {
         const mover = env.state.hero.location.mover;
-        env.state.replaySystem.disable();
-        mover.forward(1);
+        mover.push([
+            {
+                type: ObjectMoveType.Special,
+                direction: ObjectSpecialStep.Forward,
+                skipReplay: true
+            }
+        ]);
         const controller = mover.start(true);
         if (!controller) {
-            env.state.replaySystem.revert();
             return;
         }
 
-        const task = controller.onEnd.then(() => {
-            env.state.replaySystem.revert();
-        });
-
-        return runEventTask(env, task, param.async, () => controller.stop());
+        return runEventTask(env, controller.onEnd, param.async, () =>
+            controller.stop()
+        );
     }
 }
 
@@ -94,7 +116,6 @@ export class EventJumpHero implements BuiltInFunction<
         const prevSpeed = mover.currentSpeed;
         const ignoreTerrain = param.ignoreTerrain ?? true;
         mover.config({ ignoreTerrain });
-        env.state.replaySystem.disable();
         if (!isNil(param.time)) {
             mover.speed(param.time);
         }
@@ -105,13 +126,11 @@ export class EventJumpHero implements BuiltInFunction<
         const controller = mover.start(true);
         if (!controller) {
             mover.config({ ignoreTerrain: prevIgnore });
-            env.state.replaySystem.revert();
             return;
         }
 
         const task = controller.onEnd.then(() => {
             mover.config({ ignoreTerrain: prevIgnore });
-            env.state.replaySystem.revert();
         });
 
         return runEventTask(env, task, param.async, () => controller.stop());

@@ -359,8 +359,6 @@ describe('remaining data-side built-in events', () => {
         const { state } = createFullDataState();
         const interpreter = state.eventSystem.executor.interpreter;
         const env = createEnv(state);
-        const disableSpy = vi.spyOn(state.replaySystem, 'disable');
-        const revertSpy = vi.spyOn(state.replaySystem, 'revert');
 
         await interpreter.exec(
             [
@@ -397,11 +395,10 @@ describe('remaining data-side built-in events', () => {
             env
         );
 
-        // 起点 (1,1) 右移 1 -> (2,1)，前进 1 -> (3,1)，相对跳 (0,+2) -> (3,3)
+        // 起点 (1,1) 右移 1 -> (2,1)，前进 1 -> (3,1)，相对跳 (0,+2) -> (3,3)，且脚本移动不写入录像步
         expect(state.hero.location.x).toBe(3);
         expect(state.hero.location.y).toBe(3);
-        expect(disableSpy).toHaveBeenCalledTimes(3);
-        expect(revertSpy).toHaveBeenCalledTimes(3);
+        expect(state.replaySystem.array.length).toBe(0);
     });
 
     // 验证 setEnemy 修改怪物原型属性与增量，battle 支持坐标强战与按 id 直接战斗结算

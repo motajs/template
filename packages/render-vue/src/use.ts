@@ -493,6 +493,7 @@ class RenderTransition implements ITransitionedController<number> {
                 .to(value, time);
         } else {
             this.pendingValue = value;
+            this.pendingTime = time;
         }
     }
 

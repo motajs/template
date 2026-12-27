@@ -131,10 +131,14 @@ export class SaveSystem implements ISaveSystem {
     }
 
     async saveAutosaveToDB(): Promise<void> {
-        if (!this.db || this.undoStack.length === 0) return;
+        if (!this.db) return;
+        const table = this.db.table<ISaveRecord, number>('saves');
+        if (this.undoStack.length === 0) {
+            await table.delete(-1);
+            return;
+        }
         const t0 = performance.now();
         const top = this.undoStack[this.undoStack.length - 1];
-        const table = this.db.table<ISaveRecord, number>('saves');
         await table.put({
             id: -1,
             compression: top.compression,

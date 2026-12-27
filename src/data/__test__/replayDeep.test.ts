@@ -509,4 +509,100 @@ describe('Replay deep capabilities (headless data)', () => {
         expect(resBad.replayed).toBe(1);
         expect(resBad.failedStep?.command).toBe(ReplayCode.Up);
     });
+
+    // 验证首层 firstArrive 与切层后新楼层 firstArrive 弹出 choices 时 verifyReplay 均能正确消费并校验通过
+    it('consumes choices inside both initial floor firstArrive and stair target floor firstArrive during verifyReplay', async () => {
+        const state = createReadyHeadlessState(true);
+        const interp = state.eventSystem.executor.interpreter;
+
+        // 注册楼梯图块与目标楼层 MT1（挂载带 choices 的 firstArrive）
+        state.tileStore.addTile({
+            num: 87,
+            id: 'upFloor',
+            type: TileType.Terrain,
+            eventPass: true,
+            pass: { inPass: 0x0f, outPass: 0x0f, onlyEvents: false },
+            translucence: false,
+            events: {},
+            faceIds: []
+        });
+        state.eventStore.addEvent(
+            'mt0:firstArrive',
+            new GameEvent(interp, [
+                {
+                    type: StatementType.Call,
+                    functionName: 'choices',
+                    builtIn: true,
+                    async: true,
+                    parameters: {
+                        flagKey: 'f0Pick',
+                        choices: [
+                            ['alpha', '甲'],
+                            ['beta', '乙']
+                        ] as never
+                    }
+                }
+            ])
+        );
+        state.eventStore.addEvent(
+            'mt1:firstArrive',
+            new GameEvent(interp, [
+                {
+                    type: StatementType.Call,
+                    functionName: 'choices',
+                    builtIn: true,
+                    async: true,
+                    parameters: {
+                        flagKey: 'f1Pick',
+                        choices: [
+                            ['left', '左路'],
+                            ['right', '右路']
+                        ] as never
+                    }
+                }
+            ])
+        );
+
+        const mt0Raw = state.mapStore.getMap('MT0')!;
+        state.mapStore.addMap({ ...mt0Raw, firstArrive: 'mt0:firstArrive' });
+        const mt1Raw = {
+            ...mt0Raw,
+            floorId: 'MT1',
+            title: '1层',
+            firstArrive: 'mt1:firstArrive',
+            events: {},
+            map: { 0: Array(25).fill(0) }
+        };
+        state.mapStore.addMap(mt1Raw);
+        state.maps.setMapList(['MT0', 'MT1']);
+        const mt1Map = state.maps.fromRaw(mt1Raw)!;
+        mt1Map.setActiveStatus(true);
+
+        // 在 MT0 的 (2,1) 放置上楼梯，(1,1) 右移一步即切入 MT1
+        state.maps.getMap('MT0')!.eventLayer!.setBlock(87, 2, 1);
+
+        const route = new ReplayArray({
+            initCommandLength: 16,
+            initParamLength: 64,
+            commandExpandMultiplier: 1.5,
+            paramExpandMultiplier: 1.5,
+            commandWidth: ReplayCommandWidth.Uint8,
+            commandMaxLength: 1000,
+            paramMaxLength: 10000
+        });
+        route.add(ReplayCode.Choice, ['beta']);
+        route.add(ReplayCode.Right, []);
+        route.add(ReplayCode.Choice, ['right']);
+
+        const res = await verifyReplay(route.slice(), {
+            coreState: state,
+            yieldIntervalMs: 0
+        });
+
+        expect(res.ok).toBe(true);
+        expect(res.replayed).toBe(3);
+        expect(res.summary.floorId).toBe('MT1');
+        expect(state.flags.getFieldValue('f0Pick')).toBe('beta');
+        expect(state.flags.getFieldValue('f1Pick')).toBe('right');
+    });
 });

@@ -40,15 +40,40 @@ export function flushAutosaveToDB(state: IClientBase): void {
 }
 
 /**
- * 在非回放、非验证、且未禁止存档时记录一条内存自动存档，可选立即落盘
+ * 在非回放、非验证、且未禁止存档时记录一条内存自动存档，可选立即落盘。
+ * 当 `excludePendingHit` 为 `true`（战前/开门前自动存档）时，若勇士正处于撞击步（`HeroMoveCode.Hit`）
+ * 且录像末尾恰好是本步刚刚写入的方向指令，则在快照期间暂时弹出该指令并在落内存后写回，
+ * 避免撤回至战前/开门前时在录像中残留未实际发生的幽灵移动步。
  */
 export function triggerAutosaveIfAllowed(
     state: IClientBase,
-    persistNow: boolean = false
+    persistNow: boolean = false,
+    excludePendingHit: boolean = false
 ): boolean {
     if (state.replaySystem.replaying || state.verifyMode) return false;
     if (isAutosaveForbidden(state)) return false;
-    state.save.autosave(state);
+
+    const pendingHit = excludePendingHit
+        ? (state.hero?.location?.mover?.getPendingHitReplay?.() ?? null)
+        : null;
+    const array = state.replaySystem?.array;
+    const lastStep = pendingHit && array ? array.peekLast() : null;
+    const shouldStripHit = Boolean(
+        pendingHit &&
+        array &&
+        lastStep &&
+        lastStep.index === pendingHit.index &&
+        lastStep.command === pendingHit.code
+    );
+
+    if (shouldStripHit && pendingHit && array) {
+        array.pop();
+        state.save.autosave(state);
+        array.add(pendingHit.code, []);
+    } else {
+        state.save.autosave(state);
+    }
+
     dirtyMap.set(state, true);
     if (persistNow) {
         flushAutosaveToDB(state);
@@ -95,7 +120,7 @@ export class ClientAutosaveHooks {
      */
     private isInTransientFlow(): boolean {
         return (
-            this.state.eventSystem.executor.executing ||
+            Boolean(this.state.eventSystem?.executor?.executing) ||
             isFloorTransitioning(this.state)
         );
     }
@@ -103,12 +128,12 @@ export class ClientAutosaveHooks {
     /**
      * 请求记录一条自动存档：若当前处于事件或切层流程中则延后至流程全部结束后统一保存
      */
-    private requestAutosave(): void {
+    private requestAutosave(excludePendingHit: boolean = false): void {
         if (this.isInTransientFlow()) {
             this.deferredSave = true;
             return;
         }
-        triggerAutosaveIfAllowed(this.state, false);
+        triggerAutosaveIfAllowed(this.state, false, excludePendingHit);
     }
 
     /**
@@ -137,7 +162,7 @@ export class ClientAutosaveHooks {
                         true
                     )
                 ) {
-                    this.requestAutosave();
+                    this.requestAutosave(true);
                 }
             }
         });
@@ -198,7 +223,7 @@ export class ClientAutosaveHooks {
                 }
             }
         });
-        const execCtrl = this.state.eventSystem.executor.addHook({
+        const execCtrl = this.state.eventSystem?.executor?.addHook({
             onAfterExecuteEvent: () => {
                 queueMicrotask(() => this.tryFlushDeferredAutosave());
             }
@@ -209,7 +234,7 @@ export class ClientAutosaveHooks {
         this.cleanups.push(
             () => floorCtrl.unload(),
             () => itemCtrl.unload(),
-            () => execCtrl.unload(),
+            () => execCtrl?.unload(),
             unsubFloorSettled
         );
 

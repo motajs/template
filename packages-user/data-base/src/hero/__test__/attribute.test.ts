@@ -3,7 +3,12 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { HeroAttribute } from '../attribute';
 import { BaseHeroModifier } from '../modifier';
 import { logger } from '@motajs/common';
-import { SaveCompression } from '@user/data-common';
+import {
+    beginReplaySafetyCollection,
+    endReplaySafetyCollection,
+    ReplaySystem,
+    SaveCompression
+} from '@user/data-common';
 import { type IHeroModifier } from '../types';
 
 /** 存读档测试覆盖的三档压缩级别 */
@@ -478,5 +483,27 @@ describe('HeroAttribute same-reference save and load', () => {
         clone.loadState(saved, SaveCompression.NoCompression);
 
         expect(clone.getFinalAttribute('atk')).toBe(15);
+    });
+
+    // 验证克隆出的隔离属性实例在安全收集区间内变更不误报码 161，而真实属性实例保持告警
+    it('does not trigger replay safety code 161 on cloned attributes while live attributes still warn', () => {
+        const live = createNumericAttribute();
+        const isolated = live.getModifiableClone();
+        const system = new ReplaySystem();
+
+        const isolatedLog = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            isolated.add('atk', 10);
+            isolated.set('hp', 200);
+            endReplaySafetyCollection();
+        });
+        expect(isolatedLog.info.map(v => v.code)).not.toContain(161);
+
+        const liveLog = logger.catch(() => {
+            beginReplaySafetyCollection(system);
+            live.add('atk', 10);
+            endReplaySafetyCollection();
+        });
+        expect(liveLog.info.map(v => v.code)).toContain(161);
     });
 });

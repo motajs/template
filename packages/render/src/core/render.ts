@@ -76,6 +76,8 @@ export class MotaRenderer
 
     /** 最后一次按下的鼠标按键，用于处理鼠标移动 */
     private lastMouse: MouseType = MouseType.None;
+    /** 当前鼠标按下是否起始于画布本身（用于避免从原生输入框拖出后在画布松开时误触发 Click） */
+    private mouseDownOnCanvas: boolean = false;
     /** 每个触点的信息 */
     private touchInfo: Map<number, TouchInfo> = new Map();
     /** 触点列表 */
@@ -313,7 +315,24 @@ export class MotaRenderer
         // 画布监听
         const canvas = this.target.canvas;
 
+        const isNativeInputFocused = (): boolean => {
+            const active = document.activeElement;
+            return (
+                active instanceof HTMLInputElement ||
+                active instanceof HTMLTextAreaElement
+            );
+        };
+
         canvas.addEventListener('mousedown', ev => {
+            this.mouseDownOnCanvas = true;
+            // 画布主动拦截了 mousedown 默认行为，真正点击画布时需显式令原生输入框失焦
+            const active = document.activeElement;
+            if (
+                active instanceof HTMLInputElement ||
+                active instanceof HTMLTextAreaElement
+            ) {
+                active.blur();
+            }
             const mouse = this.getMouseType(ev);
             this.lastMouse = mouse;
             this.captureEvent(
@@ -324,6 +343,16 @@ export class MotaRenderer
             ev.preventDefault();
         });
         canvas.addEventListener('mouseup', ev => {
+            const fromCanvas = this.mouseDownOnCanvas;
+            this.mouseDownOnCanvas = false;
+            // 若按下起始于画布外部（例如在原生输入框内左键拖选文字并拖出到画布上方松开），
+            // 不拦截默认行为且不合成伪造的画布 Click，避免输入框失焦或误触下方按钮
+            if (!fromCanvas) {
+                if (isNativeInputFocused()) return;
+                const event = this.createMouseAction(ev, ActionType.Up);
+                this.captureEvent(ActionType.Up, event);
+                return;
+            }
             const event = this.createMouseAction(ev, ActionType.Up);
             this.captureEvent(ActionType.Up, event);
             this.captureEvent(ActionType.Click, event);
@@ -331,6 +360,14 @@ export class MotaRenderer
             ev.preventDefault();
         });
         canvas.addEventListener('mousemove', ev => {
+            // 原生输入框拖选文字越过输入框边界进入画布时，不拦截默认行为，保证拖拽选区连贯且不失焦
+            if (
+                !this.mouseDownOnCanvas &&
+                (ev.buttons & 1) !== 0 &&
+                isNativeInputFocused()
+            ) {
+                return;
+            }
             const event = this.createMouseAction(
                 ev,
                 ActionType.Move,
@@ -391,6 +428,13 @@ export class MotaRenderer
         document.addEventListener('click', clear, { signal });
         document.addEventListener('mouseenter', clear, { signal });
         document.addEventListener('mouseleave', clear, { signal });
+        window.addEventListener(
+            'mouseup',
+            () => {
+                this.mouseDownOnCanvas = false;
+            },
+            { signal }
+        );
         window.addEventListener(
             'resize',
             () => {

@@ -5,6 +5,9 @@ import {
     Dir8FaceHandler,
     FaceDirection,
     ItemStore,
+    ObjectMoveType,
+    ReplayCode,
+    ReplaySystem,
     TileStore
 } from '@user/data-common';
 import { logger } from '@motajs/common';
@@ -242,6 +245,79 @@ describe('HeroMover step codes', () => {
         expect(mover.tile.x).toBe(3);
         expect(mover.tile.y).toBe(4);
         expect(top.calls).toEqual(['leave', 'enter']);
+    });
+
+    // 验证移动器仅在写回常规步落点时置位 applyingStepPos，外部在 hit 中调用 setPos 时该标记为 false
+    it('sets applyingStepPos only during internal step position commit and not during hit setPos', async () => {
+        const mover = createMover();
+        const top = new FakeTopImpl();
+        const flags: boolean[] = [];
+        mover.tile.addHook({
+            onSetPos: () => {
+                flags.push(mover.applyingStepPos);
+            }
+        });
+        top.shouldHit = true;
+        top.hit = async () => {
+            mover.tile.setPos(5, 6);
+        };
+        mover.useTopImplementation(top);
+
+        mover.step(FaceDirection.Right);
+        await mover.start()!.onEnd;
+        expect(flags).toEqual([false]);
+
+        flags.length = 0;
+        top.shouldHit = false;
+        mover.step(FaceDirection.Right);
+        await mover.start()!.onEnd;
+        expect(flags).toEqual([true]);
+    });
+
+    // 验证撞击步在 hit 执行期间通过 getPendingHitReplay 暴露在途录像步，且结束后清空，同时 skipReplay 跳过录像写入
+    it('exposes pending hit replay during hit execution and respects skipReplay on Dir/Teleport', async () => {
+        const replaySystem = new ReplaySystem();
+        const state = {
+            tileStore: new TileStore(),
+            itemStore: new ItemStore(new TileStore()),
+            replaySystem
+        } as unknown as IDataCommon;
+        const location = new HeroLocation(
+            state,
+            { x: 0, y: 0, direction: FaceDirection.Right },
+            new Dir8FaceHandler()
+        );
+        const mover = location.mover;
+        const top = new FakeTopImpl();
+        top.shouldHit = true;
+        let seenDuringHit: ReturnType<typeof mover.getPendingHitReplay> = null;
+        top.hit = async () => {
+            seenDuringHit = mover.getPendingHitReplay();
+        };
+        mover.useTopImplementation(top);
+
+        mover.step(FaceDirection.Right);
+        await mover.start()!.onEnd;
+        expect(seenDuringHit).toEqual({ index: 0, code: ReplayCode.Right });
+        expect(mover.getPendingHitReplay()).toBeNull();
+
+        top.shouldHit = false;
+        mover.push([
+            {
+                type: ObjectMoveType.Dir,
+                move: FaceDirection.Right,
+                skipReplay: true
+            },
+            {
+                type: ObjectMoveType.Teleport,
+                x: 4,
+                y: 4,
+                rel: false,
+                skipReplay: true
+            }
+        ]);
+        await mover.start()!.onEnd;
+        expect(replaySystem.array.length).toBe(1);
     });
 });
 

@@ -14,6 +14,7 @@ import {
     IObjectMovable,
     IObjectMover,
     ISaveableContent,
+    ReplayCode,
     SaveCompression
 } from '@user/data-common';
 import { IGameMap, IPassPredicate } from '../map';
@@ -424,6 +425,13 @@ export interface IHeroMoverConfig {
     allowOutBound: boolean;
 }
 
+export interface IPendingHitReplay {
+    /** 当前在途撞击步在录像数组中的索引 */
+    readonly index: number;
+    /** 当前在途撞击步对应的方向录像指令码 */
+    readonly code: ReplayCode;
+}
+
 export interface IHeroMover<T extends IHeroLocation>
     extends IObjectMover<T>, IDataCommonExtended {
     /**
@@ -436,6 +444,12 @@ export interface IHeroMover<T extends IHeroLocation>
      * 获取当前移动配置的只读快照
      */
     getConfig(): Readonly<IHeroMoverConfig>;
+
+    /**
+     * 获取当前正在执行的撞击步（`HeroMoveCode.Hit`）刚刚写入录像末尾的指令信息；
+     * 若不在撞击步中或该指令后已追加了其他录像指令，则返回 `null`。
+     */
+    getPendingHitReplay(): IPendingHitReplay | null;
 
     /**
      * 设置勇士移动的顶层实现对象，主要用于进行各种判定与勇士行为

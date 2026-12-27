@@ -20,6 +20,7 @@ import {
 } from '@user/data-common';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { isNil } from 'lodash-es';
+import { getReplayRewindStack } from './replayRewind';
 import {
     DEFAULT_DAMAGE_COLOR_CONFIG,
     DEFAULT_FORMAT_PAIR,
@@ -369,16 +370,26 @@ export function isSaveHeroLocationMatch(
 }
 
 /**
- * 在从头回放录像初始化时静默执行开局事件与首层 `firstArrive`（跳过对话框与录像记录）
+ * 在从头回放录像初始化时静默执行开局事件与首层 `firstArrive`（跳过纯文本对话框，但允许被动交互指令从录像头部消费）
  */
 export async function runReplayStartEvents(
     state: IClientBase,
     hardName: string = ''
 ): Promise<void> {
     state.flags.setFieldValue('__replayInit__', true);
-    state.replaySystem.disable();
-    await runStartGameEvents(state, hardName);
-    state.replaySystem.revert();
+    const sandbox = state.replaySystem.sandbox;
+    if (sandbox) {
+        await sandbox.runInit(() => runStartGameEvents(state, hardName));
+        const stack = getReplayRewindStack(state);
+        if (stack) {
+            const baseline = state.saveState(SaveCompression.NoCompression);
+            stack.reset(sandbox.getReplayed(), baseline);
+        }
+    } else {
+        state.replaySystem.disable();
+        await runStartGameEvents(state, hardName);
+        state.replaySystem.revert();
+    }
     state.flags.setFieldValue('__replayInit__', false);
 }
 

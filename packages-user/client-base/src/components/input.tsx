@@ -145,7 +145,14 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
         )!;
 
         let removing = false;
+        let pointerSelecting = false;
+        const onWindowMouseUp = () => {
+            pointerSelecting = false;
+            window.removeEventListener('mouseup', onWindowMouseUp, true);
+        };
         const detachInput = () => {
+            pointerSelecting = false;
+            window.removeEventListener('mouseup', onWindowMouseUp, true);
             if (!ele || removing || !ele.isConnected) return;
             removing = true;
             ele.remove();
@@ -154,6 +161,11 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
 
         const listenInput = () => {
             if (!ele) return;
+            ele.addEventListener('mousedown', ev => {
+                if ((ev as MouseEvent).button !== 0) return;
+                pointerSelecting = true;
+                window.addEventListener('mouseup', onWindowMouseUp, true);
+            });
             ele.addEventListener('input', () => {
                 if (ele) {
                     updateInput(ele.value);
@@ -166,6 +178,15 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             });
             ele.addEventListener('blur', () => {
                 if (removing) return;
+                // 在输入框内按住左键拖拽选区越过边界时，部分环境会触发伪失焦，保持聚焦避免选区中断
+                if (
+                    pointerSelecting &&
+                    document.hasFocus() &&
+                    ele?.isConnected
+                ) {
+                    ele.focus();
+                    return;
+                }
                 if (ele) {
                     updateInput(ele.value);
                 }
@@ -286,7 +307,9 @@ export const Input = defineComponent<InputProps, InputEmits, keyof InputEmits>(
             ele.style.backgroundColor = '#111';
             ele.style.zIndex = '1000';
             ele.value = value.value;
-            document.body.appendChild(ele);
+            if (!ele.isConnected) {
+                document.body.appendChild(ele);
+            }
             ele.focus();
         };
 

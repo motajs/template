@@ -49,6 +49,10 @@ vi.mock('../../misc', async () => {
     const func = await import('../../misc/func');
     return {
         ...func,
+        SETTING_AUTOSAVE_ON_COMBAT: 'autosave.combat',
+        SETTING_AUTOSAVE_ON_DOOR: 'autosave.door',
+        SETTING_AUTOSAVE_ON_FLOOR: 'autosave.floor',
+        SETTING_AUTOSAVE_ON_ITEM: 'autosave.item',
         SETTING_DISPLAY_CRITICAL: 'display.critical',
         SETTING_DISPLAY_ENEMY_DAMAGE: 'display.enemyDamage',
         SETTING_DISPLAY_EXTRA_DAMAGE: 'display.extraDamage',
@@ -323,6 +327,9 @@ describe('Section 2 audit fixes (client hooks, damage suffix, bgm keep, loader)'
             flags: state.flags,
             replaySystem: state.replaySystem,
             verifyMode: false,
+            mainSettings: {
+                getSetting: () => ({ getValue: () => true })
+            },
             save: {
                 autosave,
                 saveAutosaveToDB: vi.fn(),

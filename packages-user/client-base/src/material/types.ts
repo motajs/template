@@ -242,6 +242,8 @@ export interface ITextureManager
     readonly assetDataStore: Iterable<[number, ITextureComposedData]>;
     /** 带有脏标记追踪的图集信息 */
     readonly trackedAsset: ITrackedAssetData;
+    /** 每个图块的帧偏移量映射 */
+    readonly tileOffsets: ReadonlyMap<number, number>;
 
     /** Tileset 额外素材预留多少数字，即从多少数字开始，素材变为额外素材 */
     readonly tilesetReserve: number;

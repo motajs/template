@@ -5,7 +5,11 @@ import {
     logger,
     SelectKey
 } from '@motajs/common';
-import { SaveCompression, shouldReplay } from '@user/data-common';
+import {
+    REPLAY_SAFETY_IGNORED,
+    SaveCompression,
+    shouldReplay
+} from '@user/data-common';
 import {
     HeroModifierCreator,
     IHeroAttribute,
@@ -36,8 +40,12 @@ export class HeroAttribute<THero>
     private readonly registry: Map<string, HeroModifierCreator<THero>> =
         new Map();
 
-    constructor(attribute: THero) {
+    /** 标记隔离克隆实例豁免 `@shouldReplay` 安全性检查 */
+    readonly [REPLAY_SAFETY_IGNORED]: boolean;
+
+    constructor(attribute: THero, replaySafetyIgnored: boolean = false) {
         super();
+        this[REPLAY_SAFETY_IGNORED] = replaySafetyIgnored;
         this.attribute = structuredClone(attribute);
         this.finalAttribute = structuredClone(attribute);
     }
@@ -283,7 +291,8 @@ export class HeroAttribute<THero>
     ): IHeroAttribute<THero> {
         const { cloneModifier = true } = option;
         const cloned = new HeroAttribute<THero>(
-            structuredClone(this.attribute)
+            structuredClone(this.attribute),
+            true
         );
         // 注册表条目随克隆体复制，使克隆属性可独立重建修饰器
         for (const [type, cons] of this.registry) {

@@ -61,6 +61,7 @@ import {
 import { createFloorEnemyContext } from '@/data/enemy';
 import {
     checkCanFlyFrom,
+    checkCanFlyTo,
     flyToFloor,
     getFlyableFloors,
     getViewableFloors
@@ -229,16 +230,24 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
     const fly = async () => {
         const id = now.value;
         if (!id) return;
-        const result = await flyToFloor(props.state, id);
-        if (result.ok) {
-            props.state.soundPlayer.play('centerFly.opus');
-            props.controller.close(props.instance);
-        } else {
+        const fromCheck = checkCanFlyFrom(props.state);
+        if (!fromCheck.ok) {
+            props.state.soundPlayer.play('error.opus');
+            tip.value?.drawTip(fromCheck.reason ?? '当前无法传送！');
+            return;
+        }
+        const toCheck = checkCanFlyTo(props.state, id);
+        if (!toCheck.ok) {
             props.state.soundPlayer.play('error.opus');
             const map = props.state.maps.getMap(id);
             const fallback = `无法飞往${map ? map.title : id}`;
-            tip.value?.drawTip(result.reason ?? fallback);
+            tip.value?.drawTip(toCheck.reason ?? fallback);
+            return;
         }
+        // 先关闭楼传界面再执行切层，确保目标楼层的 firstArrive/eachArrive 弹窗或选项直接展示在游戏画面上
+        props.state.soundPlayer.play('centerFly.opus');
+        props.controller.close(props.instance);
+        await flyToFloor(props.state, id);
     };
 
     const resetCamera = () => {

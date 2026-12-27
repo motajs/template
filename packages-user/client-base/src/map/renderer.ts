@@ -963,6 +963,12 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
 
     private getOffsetPool(): number[] {
         const pool = new Set([0, 32]);
+        // 收集全部已注册图块的帧偏移量，兼容任意非 32px 宽度的多帧图块与大怪物
+        for (const offset of this.manager.tileOffsets.values()) {
+            if (offset > 0) {
+                pool.add(offset);
+            }
+        }
         // 还有勇士图片
         for (const tex of this.manager.imageStore.values()) {
             if (!this.manager.assetContainsTexture(tex)) continue;

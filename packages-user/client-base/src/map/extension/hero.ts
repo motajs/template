@@ -943,8 +943,9 @@ class MapHeroLocationHook implements Partial<IHeroLocationHooks> {
     ) {}
 
     onSetPos(x: number, y: number): void {
-        // 移动器驱动的步骤由 MapHeroMoverHook.onStepEnd 执行平滑动画或瞬移，此处仅响应非移动期的直接坐标变更
-        if (this.location.mover.moving) return;
+        // 仅忽略移动器写回常规步落点的同步（该位移已由 MapHeroMoverHook.onStepStart 动画接管），
+        // 移动期间由推箱子、战斗、切层或事件直接调用的 setPos 必须即时同步视觉位置
+        if (this.location.mover.applyingStepPos) return;
         this.hero.setPosition(x, y);
     }
 

@@ -216,6 +216,14 @@ export interface IReplaySandbox extends IHookable<IReplaySandboxHooks> {
     getResult(): IReplayRunResult | null;
 
     /**
+     * 在正式启动回放循环前运行初始化流程（如开局事件、难度事件与初始楼层 `firstArrive`），
+     * 期间允许被动交互指令（`Choice` / `Confirm` / `Input` / `Wait`）按顺序从录像头部消费。
+     * @param task 需要执行的异步初始化回调
+     * @returns 初始化期间未发生被动录像失败则返回 `true`
+     */
+    runInit(task: () => Promise<void>): Promise<boolean>;
+
+    /**
      * 开始连续播放
      */
     play(): void;

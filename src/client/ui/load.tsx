@@ -1,6 +1,6 @@
 import { DefaultProps, transitioned } from '@motajs/render-vue';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent } from 'vue';
+import { computed, defineComponent, onMounted, ref } from 'vue';
 import { MAIN_HEIGHT, MAIN_WIDTH, viewport } from '@/client';
 import { ElementLocator, Font, MotaOffscreenCanvas2D } from '@motajs/render';
 import { cosh, CurveMode, linear } from '@motajs/animate';
@@ -39,9 +39,13 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
     const taskFont = new Font('Verdana', 24);
     const byteFont = new Font('Verdana', 12);
 
-    /** 当前加载进度 */
-    const taskProgress = transitioned(0, 500, cosh(2, CurveMode.EaseOut))!;
-    const byteProgress = transitioned(0, 500, cosh(2, CurveMode.EaseOut))!;
+    /** 当前加载进度（归一化比例 [0, 1] 与实时计数） */
+    const taskProgress = transitioned(0, 200, cosh(2, CurveMode.EaseOut))!;
+    const byteProgress = transitioned(0, 200, cosh(2, CurveMode.EaseOut))!;
+    const loadedTasks = ref(0);
+    const addedTasks = ref(0);
+    const loadedBytes = ref(0);
+    const totalBytes = ref(0);
     const alpha = transitioned(1, 400, linear())!;
 
     // 两个进度条的位置（响应式随横竖屏视口自适应）
@@ -67,7 +71,19 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         LOAD_BYTE_LINE_WIDTH * 2 + byteFont.size
     ]);
 
+    const syncProgress = () => {
+        loadedTasks.value = loader.manager.getLoadedTasks();
+        addedTasks.value = loader.manager.getAddedTasks();
+        loadedBytes.value = loader.manager.getLoadedByte();
+        totalBytes.value = loader.manager.getTotalByte();
+        taskProgress.set(loader.manager.getTaskRatio());
+        byteProgress.set(loader.manager.getByteRatio());
+    };
+
     const loadEnd = async () => {
+        syncProgress();
+        taskProgress.set(1, 150);
+        byteProgress.set(1, 150);
         alpha.set(0);
         await sleep(400);
         props.controller.closeAll();
@@ -76,14 +92,14 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
 
     const startLoad = async () => {
         for await (const _ of props.state.load()) {
-            taskProgress.set(loader.manager.getLoadedTasks());
-            byteProgress.set(loader.manager.getLoadedByte());
+            syncProgress();
         }
-        loadEnd();
+        await loadEnd();
     };
 
-    // 开始加载
-    startLoad();
+    onMounted(() => {
+        void startLoad();
+    });
 
     /** 渲染加载任务进度 */
     const renderTaskList = (canvas: MotaOffscreenCanvas2D) => {
@@ -91,11 +107,10 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         ctx.lineCap = 'round';
         ctx.lineWidth = LOAD_TASK_LINE_WIDTH;
         ctx.font = taskFont.string();
-        const loaded = loader.manager.getLoadedTasks();
-        const total = loader.manager.getAddedTasks();
+        const loaded = loadedTasks.value;
+        const total = addedTasks.value;
         // 这里使用渐变参数，因为要有动画效果
-        const progress =
-            total > 0 ? clamp(taskProgress.value / total, 0, 1) : 0;
+        const progress = clamp(taskProgress.value, 0, 1);
         const tLoc = taskLoc.value;
         const radius = taskRadius.value;
         const cx = tLoc[2]! / 2;
@@ -121,11 +136,10 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         ctx.lineCap = 'round';
         ctx.lineWidth = LOAD_BYTE_LINE_WIDTH;
         ctx.font = byteFont.string();
-        const total = loader.manager.getTotalByte();
-        const loaded = loader.manager.getLoadedByte();
+        const total = totalBytes.value;
+        const loaded = loadedBytes.value;
         // 这里使用渐变参数，因为要有动画效果
-        const progress =
-            total > 0 ? clamp(byteProgress.value / total, 0, 1) : 0;
+        const progress = clamp(byteProgress.value, 0, 1);
         const bLoc = byteLoc.value;
         const bLen = byteLength.value;
         const sx = LOAD_BYTE_LINE_WIDTH;
@@ -145,7 +159,7 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
         ctx.fillStyle = LOAD_FONT_COLOR;
         const loadedMB = (loaded / 2 ** 20).toFixed(2);
         const totalMB = (total / 2 ** 20).toFixed(2);
-        const percent = loader.manager.getByteRatio() * 100;
+        const percent = clamp(progress * 100, 0, 100);
         ctx.fillText(
             `${loadedMB}MB / ${totalMB}MB | ${percent.toFixed(2)}%`,
             bLoc[2]! - LOAD_BYTE_LINE_WIDTH,
@@ -159,14 +173,22 @@ export const LoadScene = defineComponent<ILoadProps>(props => {
                 loc={taskLoc.value}
                 anc={[0.5, 0.5]}
                 render={renderTaskList}
-                bindings={[taskProgress.ref]}
+                bindings={[
+                    taskProgress.ref.value,
+                    loadedTasks.value,
+                    addedTasks.value
+                ]}
                 nocache
             />
             <custom
                 loc={byteLoc.value}
                 anc={[0.5, 0.5]}
                 render={renderByteList}
-                bindings={[byteProgress.ref]}
+                bindings={[
+                    byteProgress.ref.value,
+                    loadedBytes.value,
+                    totalBytes.value
+                ]}
                 nocache
             />
         </container>

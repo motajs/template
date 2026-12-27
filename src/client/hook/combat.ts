@@ -41,12 +41,13 @@ export class ClientCombatHooks implements ICombatFlowHooks<
     ): Promise<void> {
         const state = this.state;
 
-        // 战前自动存档并异步落盘（强制战斗如捕捉拉怪至脚下时不存档，并遵循「战斗前自动存档」设置开关）
+        // 战前自动存档并异步落盘（强制战斗或事件脚本中触发的战斗不存档，并排除撞击步已提前写入的在途移动指令）
         if (
             !handler?.force &&
+            !state.eventSystem?.executor?.executing &&
             isAutosaveTriggerEnabled(state, SETTING_AUTOSAVE_ON_COMBAT, true)
         ) {
-            triggerAutosaveIfAllowed(state, true);
+            triggerAutosaveIfAllowed(state, true, true);
         }
 
         const locator = info.handler.locator;

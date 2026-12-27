@@ -577,12 +577,12 @@ export class MapVertexGenerator
                 }
                 case MapTileAlign.Center: {
                     // 左右居中对齐
-                    left = cl - cwu + twu;
+                    left = cl + cwu - twu;
                     break;
                 }
                 case MapTileAlign.End: {
                     // 右对齐
-                    left = cl - cw + tw;
+                    left = cl + cw - tw;
                     break;
                 }
             }

@@ -80,6 +80,8 @@ export interface IObjectMoveStepDirFace {
     move: FaceDirection;
     /** 本步显式朝向 */
     face: FaceDirection;
+    /** 是否跳过录像记录（如事件脚本驱动的移动） */
+    skipReplay?: boolean;
 }
 
 export interface IObjectMoveStepSpeed {
@@ -101,6 +103,8 @@ export interface IObjectMoveStepSpecial {
     type: ObjectMoveType.Special;
     /** 特殊步方向 */
     direction: ObjectSpecialStep;
+    /** 是否跳过录像记录（如事件脚本驱动的移动） */
+    skipReplay?: boolean;
 }
 
 export interface IObjectMoveAnimDir {
@@ -119,6 +123,8 @@ export interface IObjectMoveTP {
     y: number;
     /** 是否相对模式 */
     rel: boolean;
+    /** 是否跳过录像记录（如事件脚本驱动的瞬移） */
+    skipReplay?: boolean;
 }
 
 export interface IObjectMoveJump {
@@ -258,6 +264,8 @@ export interface IObjectMover<T extends IObjectMovable> extends IHookable<
 > {
     /** 当前是否正在移动 */
     readonly moving: boolean;
+    /** 当前是否正由移动器内部写回单步落点坐标（用于区分步骤动画落点与外部显式 setPos） */
+    readonly applyingStepPos: boolean;
     /** 当前绑定的对象 */
     readonly tile: T;
     /** 当前朝向 */
@@ -387,6 +395,8 @@ export abstract class ObjectMover<T extends IObjectMovable>
 
     /** 当前是否正在移动 */
     moving: boolean = false;
+    /** 当前是否正由移动器内部写回单步落点坐标 */
+    applyingStepPos: boolean = false;
     /** 当前朝向 */
     faceDirection: FaceDirection = FaceDirection.Unknown;
     /** 当前移动方向 */
@@ -680,7 +690,9 @@ export abstract class ObjectMover<T extends IObjectMovable>
             const before: ITileLocator = { x: this.tile.x, y: this.tile.y };
             const curr: ITileLocator = { x: loc.x, y: loc.y };
             if (this.tile.x !== loc.x || this.tile.y !== loc.y) {
+                this.applyingStepPos = true;
                 this.tile.setPos(loc.x, loc.y);
+                this.applyingStepPos = false;
             }
             await this.onStepSettled(before, curr, this.tile, step, controller);
             const stepEndHooks = this.forEachHook(hook =>

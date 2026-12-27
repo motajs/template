@@ -1,6 +1,17 @@
 import { logger } from '@motajs/common';
 import { IReplaySystem } from './types';
 
+/** 标记隔离/临时克隆对象豁免 `@shouldReplay` 录像安全性检查的实例符号 */
+export const REPLAY_SAFETY_IGNORED = Symbol('motajs.replaySafetyIgnored');
+
+/**
+ * 判断方法调用宿主实例是否标记为豁免录像安全性检查
+ */
+function isReplaySafetyIgnored(target: unknown): boolean {
+    if (typeof target !== 'object' || target === null) return false;
+    return Boolean((target as Record<symbol, unknown>)[REPLAY_SAFETY_IGNORED]);
+}
+
 interface IReplaySafetyCollection {
     /** 这个安全对象（由 `@shouldReplay()` 触发）的名称，即传入给 `@shouldReplay` 的参数 */
     readonly name: string;
@@ -157,7 +168,9 @@ export function shouldReplay(message: string): ReplayDecorator {
     ): ReplayMethod<This, Args, Return> {
         return function (this: This, ...args: Args): Return {
             const before = currentCollection;
-            if (!before) return method.apply(this, args);
+            if (!before || isReplaySafetyIgnored(this)) {
+                return method.apply(this, args);
+            }
 
             const name = `${String(context.name)}: ${message}`;
             const exist = before.messages.find(v => v.name === name);

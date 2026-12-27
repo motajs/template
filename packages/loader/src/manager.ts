@@ -7,12 +7,19 @@ import {
     logger
 } from '@motajs/common';
 
+interface ITaskProgressRecord {
+    /** 已累计计入总进度的字节数 */
+    readonly loaded: number;
+    /** 已累计计入总进度的预期总字节数 */
+    readonly total: number;
+}
+
 export class LoadManager
     extends Hookable<ILoadManagerHooks>
     implements ILoadManager
 {
     /** 当前已经附着的加载任务 */
-    private readonly attached: Map<ILoadTask, number> = new Map();
+    private readonly attached: Map<ILoadTask, ITaskProgressRecord> = new Map();
     /** 当前已经加载完毕的任务 */
     readonly loadedTasks: Set<ILoadTask> = new Set();
     /** 当前已经添加的任务 */
@@ -68,17 +75,22 @@ export class LoadManager
             logger.warn(95);
             return;
         }
-        if (!this.attached.has(task)) {
-            this.total += total;
-        }
+        const safeLoaded = Math.max(0, loaded);
+        const safeTotal = Math.max(0, total);
+        const prev = this.attached.get(task) ?? { loaded: 0, total: 0 };
+        const nextTotal = Math.max(prev.total, safeTotal, safeLoaded);
+        const nextLoaded = task.contentLoaded
+            ? Math.max(prev.loaded, safeLoaded, nextTotal)
+            : Math.max(prev.loaded, safeLoaded);
+
+        this.total += nextTotal - prev.total;
+        this.loaded += nextLoaded - prev.loaded;
+        this.attached.set(task, { loaded: nextLoaded, total: nextTotal });
+
         if (task.contentLoaded) {
             this.loadedTasks.add(task);
         }
-        const before = this.attached.getOrInsert(task, 0);
-        if (total !== 0) {
-            this.loaded += loaded - before;
-        }
-        this.attached.set(task, loaded);
+
         this.nextResolve();
         const { promise, resolve } = Promise.withResolvers<void>();
         this.nextPromise = promise;
@@ -102,7 +114,8 @@ export class LoadManager
     }
 
     getTaskRatio(): number {
-        return this.loadedTasks.size / this.addedTasks.size;
+        if (this.addedTasks.size === 0) return 0;
+        return clamp(this.loadedTasks.size / this.addedTasks.size, 0, 1);
     }
 
     getByteRatio(): number {

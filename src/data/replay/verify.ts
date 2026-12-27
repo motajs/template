@@ -219,12 +219,6 @@ export async function verifyReplay(
     });
 
     const route = buildRouteFromSnapshot(snapshot);
-    const shouldRunStart = options.runStartEvents ?? true;
-    if (shouldRunStart) {
-        state.replaySystem.disable();
-        await runStartGameEvents(state, options.hard ?? '');
-        state.replaySystem.revert();
-    }
     const sandbox = state.replaySystem.createReplaySandbox({
         route,
         reseter: { reset: () => {} },
@@ -269,7 +263,23 @@ export async function verifyReplay(
         }
     });
 
-    const runResult = await sandbox.runToEnd();
+    const shouldRunStart = options.runStartEvents ?? true;
+    let initOk = true;
+    if (shouldRunStart) {
+        initOk = await sandbox.runInit(() =>
+            runStartGameEvents(state, options.hard ?? '')
+        );
+    }
+
+    const runResult = initOk
+        ? await sandbox.runToEnd()
+        : {
+              ok: false,
+              replayed: sandbox.getReplayed(),
+              total,
+              failedStep: sandbox.getResult()?.failedStep ?? null,
+              interrupted: false
+          };
     stepHook.unload();
     tipHook.unload();
     deathHook.unload();

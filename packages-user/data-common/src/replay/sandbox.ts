@@ -401,6 +401,23 @@ export class ReplaySandbox
         this.finishLoop(true, interrupted);
     }
 
+    async runInit(task: () => Promise<void>): Promise<boolean> {
+        if (this.ended) return false;
+        const wasPlaying = this.playing;
+        if (!this.appendingStep && !this.reader.expired) {
+            this.appendingStep = this.reader.read();
+        }
+        this.passiveFailed = false;
+        this.playing = true;
+        await task();
+        this.playing = wasPlaying;
+        if (this.passiveFailed) {
+            this.finishLoop(false, false);
+            return false;
+        }
+        return true;
+    }
+
     play(): void {
         if (this.playing || this.ended) return;
         this.targetIndex = null;

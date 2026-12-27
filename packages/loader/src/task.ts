@@ -180,8 +180,9 @@ export class LoadTask<T extends LoadDataType, R>
             this.forEachHook(hook => hook.onProgress?.(received, total));
             yield received;
             if (done) {
-                this.loadedByte = total;
-                yield total;
+                const finalByte = Math.max(received, total);
+                this.loadedByte = finalByte;
+                yield finalByte;
                 break;
             }
         }
@@ -214,7 +215,8 @@ export class LoadTask<T extends LoadDataType, R>
         response: IResponseLike
     ): AsyncIterable<number> {
         const contentLength = response.headers.get('Content-Length') ?? '0';
-        const total = parseInt(contentLength, 10);
+        const parsed = parseInt(contentLength, 10);
+        const total = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
         this.loadedByte = 0;
         this.totalByte = total;
         this.forEachHook(hook => hook.onLoadStart?.(total));

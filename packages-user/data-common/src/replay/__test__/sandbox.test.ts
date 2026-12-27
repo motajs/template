@@ -427,4 +427,42 @@ describe('ReplaySandbox playback control', () => {
         expect(sandbox.speed).toBe(2);
         expect(speedHook).toHaveBeenCalledWith(2);
     });
+
+    // 验证 runInit 可在正式循环前消费开局或首层事件产生的头部被动录像指令，随后无缝衔接主动步
+    it('consumes leading passive commands via runInit before active playback', async () => {
+        const system = new ReplaySystem();
+        const executed: string[] = [];
+        system.registerCommand(10, {
+            type: ReplayCommandType.Passive,
+            execute: async () => ReplayCommandResult.Ignored
+        });
+        system.registerCommand(
+            1,
+            createCommand(async () => {
+                executed.push('active-1');
+                return ReplayCommandResult.Success;
+            })
+        );
+        system.record(10, 'opt-a');
+        system.record(1);
+
+        const sandbox = createSandbox(system);
+        const initOk = await sandbox.runInit(async () => {
+            const passive = sandbox.getPassive();
+            expect(passive).not.toBeNull();
+            expect(passive!.step.command).toBe(10);
+            expect(passive!.step.params).toEqual(['opt-a']);
+            executed.push(`passive:${String(passive!.step.params[0])}`);
+            await passive!.next(ReplayCommandResult.Success);
+        });
+
+        expect(initOk).toBe(true);
+        expect(sandbox.playing).toBe(false);
+        expect(sandbox.getReplayed()).toBe(1);
+
+        const res = await sandbox.runToEnd();
+        expect(res.ok).toBe(true);
+        expect(res.replayed).toBe(2);
+        expect(executed).toEqual(['passive:opt-a', 'active-1']);
+    });
 });

@@ -10,6 +10,9 @@ function createMockDb(initialRecords: Map<number, unknown> = new Map()) {
     const put = vi.fn(async (record: { id: number }) => {
         store.set(record.id, record);
     });
+    const del = vi.fn(async (id: number) => {
+        store.delete(id);
+    });
     const globalGet = vi.fn(async (key: string) => globalStore.get(key));
     const globalPut = vi.fn(async (record: { key: string; value: unknown }) => {
         globalStore.set(record.key, record);
@@ -19,11 +22,12 @@ function createMockDb(initialRecords: Map<number, unknown> = new Map()) {
         globalStore,
         get,
         put,
+        del,
         db: {
             table: (name: string) =>
                 name === 'global'
                     ? { get: globalGet, put: globalPut }
-                    : { get, put }
+                    : { get, put, delete: del }
         }
     };
 }
@@ -86,5 +90,26 @@ describe('SaveSystem autosave slot (-1)', () => {
 
         await system.setLastSlot(-1);
         expect(await system.getLastSlot()).toBe(-1);
+    });
+
+    // 验证撤回栈耗尽后落盘自动存档会删除 DB 中的旧 -1 记录，避免读档界面展示过期预览
+    it('deletes persisted -1 record when saveAutosaveToDB runs with an empty undo stack', async () => {
+        const mock = createMockDb();
+        const system = new SaveSystem();
+        system.db = mock.db as never;
+
+        const saveable = {
+            saveState: () => new Map<string, unknown>([['step', 1]]),
+            loadState: () => {}
+        };
+        system.autosave(saveable);
+        await system.saveAutosaveToDB();
+        expect(mock.store.has(-1)).toBe(true);
+
+        system.undoAutosave(saveable);
+        expect(system.getUndoStack()).toHaveLength(0);
+        await system.saveAutosaveToDB();
+        expect(mock.del).toHaveBeenCalledWith(-1);
+        expect(mock.store.has(-1)).toBe(false);
     });
 });

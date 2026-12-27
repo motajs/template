@@ -1,11 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@motajs/render', () => {
+    class MockFont {
+        static defaults() {
+            return new MockFont();
+        }
+    }
+    return {
+        Font: MockFont
+    };
+});
 vi.mock('@user/client-base', () => ({
     AnimationTarget: {
         Hero: 'hero',
         Map: 'map',
         Screen: 'screen'
     }
+}));
+vi.mock('../../misc', () => ({
+    SETTING_AUTOSAVE_ON_COMBAT: 'autosave.combat',
+    SETTING_AUTOSAVE_ON_DOOR: 'autosave.door',
+    SETTING_AUTOSAVE_ON_FLOOR: 'autosave.floor',
+    SETTING_AUTOSAVE_ON_ITEM: 'autosave.item'
 }));
 
 import { ClientCombatHooks, ClientMapDamageHooks } from '../combat';
@@ -49,6 +65,7 @@ function createMockClientState(options: {
         replaySystem: { replaying: options.replaying ?? false },
         save: { autosave, saveAutosaveToDB },
         flags: { getFieldValueDefaults: () => false },
+        mainSettings: { getSetting: () => null },
         soundPlayer: { play: playSound },
         animationManager: {
             getAnimation: (name: string) => animMap.get(name) ?? null,
@@ -110,6 +127,68 @@ describe('ClientCombatHooks', () => {
         expect(autosave).not.toHaveBeenCalled();
         expect(playSound).not.toHaveBeenCalled();
         expect(playAnim).not.toHaveBeenCalled();
+    });
+
+    // 验证战前自动存档在撞击步在途时会临时剥离该步录像，避免撤回后在录像中残留幽灵步
+    it('strips pending hit replay command during pre-combat autosave and restores it afterwards', async () => {
+        const commands: number[] = [4, 1];
+        let snapshotCommands: number[] = [];
+        const autosave = vi.fn(() => {
+            snapshotCommands = commands.slice();
+        });
+        const array = {
+            peekLast: () =>
+                commands.length > 0
+                    ? {
+                          index: commands.length - 1,
+                          command: commands[commands.length - 1],
+                          params: []
+                      }
+                    : null,
+            pop: () => {
+                commands.pop();
+            },
+            add: (code: number) => {
+                commands.push(code);
+            }
+        };
+        const state = {
+            replaySystem: { replaying: false, array },
+            verifyMode: false,
+            hero: {
+                location: {
+                    mover: {
+                        getPendingHitReplay: () => ({ index: 1, code: 1 })
+                    }
+                }
+            },
+            eventSystem: { executor: { executing: false } },
+            save: {
+                autosave,
+                saveAutosaveToDB: vi.fn().mockResolvedValue(undefined)
+            },
+            flags: { getFieldValueDefaults: () => false },
+            mainSettings: { getSetting: () => null },
+            soundPlayer: { play: vi.fn() },
+            animationManager: {
+                getAnimation: () => null,
+                play: vi.fn()
+            }
+        };
+        const hook = new ClientCombatHooks(state as never);
+
+        await hook.onBeforeCombat({
+            damage: 10,
+            turn: 1,
+            handler: {
+                locator: { x: 1, y: 1 },
+                enemy: { getAttribute: () => new Set() },
+                context: { floor: null }
+            }
+        } as never);
+
+        expect(snapshotCommands).toEqual([4]);
+        expect(commands).toEqual([4, 1]);
     });
 });
 

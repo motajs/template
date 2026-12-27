@@ -106,6 +106,8 @@ export interface ISavePreviewData {
 
 export interface ISaveProps extends IGameUIPropsBase, DefaultProps {
     mode: SaveMode;
+    /** 是否将自动存档（-1）严格按局内撤回栈语义展示与读取；缺省时在局内读档自动启用 */
+    autosaveAsUndo?: boolean;
 }
 
 export interface SaveItemProps extends DefaultProps {
@@ -130,7 +132,7 @@ export type SaveEmits = {
 };
 
 const saveProps = {
-    props: ['loc', 'controller', 'instance', 'mode', 'state'],
+    props: ['loc', 'controller', 'instance', 'mode', 'state', 'autosaveAsUndo'],
     emits: ['delete', 'emit', 'exit']
 } satisfies SetupComponentOptions<ISaveProps, SaveEmits, keyof SaveEmits>;
 
@@ -487,6 +489,13 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
             };
         };
 
+        const useUndoAutosave = computed(
+            () =>
+                props.autosaveAsUndo ??
+                (props.mode === SaveMode.Load &&
+                    props.controller === props.state.mainUIController)
+        );
+
         const updateDataList = async (page: number) => {
             const promises: Promise<ISaveRead<
                 ReadonlyMap<string, unknown>
@@ -495,6 +504,11 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                 const index = getIndex(i, page);
                 if (index === -2) {
                     promises.push(Promise.resolve(null));
+                } else if (index === -1 && useUndoAutosave.value) {
+                    const stack = props.state.save.getUndoStack();
+                    const top =
+                        stack.length > 0 ? stack[stack.length - 1] : null;
+                    promises.push(Promise.resolve(top));
                 } else {
                     promises.push(props.state.save.load(index));
                 }
@@ -1099,6 +1113,21 @@ export async function saveLoad(
     if (index === -2) {
         state.soundPlayer.play('cancel.opus');
         return false;
+    }
+    const useUndo =
+        props?.autosaveAsUndo ?? controller === state.mainUIController;
+    if (index === -1 && useUndo) {
+        const data = state.save.undoAutosave(state);
+        if (!data) {
+            state.soundPlayer.play('error.opus');
+            state.emitTip('没有可撤回的自动存档！');
+            return false;
+        }
+        await applySaveToState(state, data);
+        void state.save.saveAutosaveToDB();
+        state.soundPlayer.play('load.opus');
+        state.emitTip('撤回成功！');
+        return true;
     }
     const data = await state.save.load(index);
     if (!data) {

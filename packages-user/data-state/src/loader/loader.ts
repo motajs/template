@@ -90,7 +90,8 @@ export class MotaDataLoader
      * @param url 加载路径
      */
     private resolveURL(url: string) {
-        return `${import.meta.env.BASE_URL}${url}`;
+        const base = import.meta.env?.BASE_URL ?? '';
+        return `${base}${url}`;
     }
 
     async *start(): AsyncIterable<number> {
