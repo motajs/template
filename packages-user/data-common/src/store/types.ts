@@ -310,8 +310,6 @@ export interface IChangeFloorData {
 export interface IMapImageData {
     /** 图片名称 */
     readonly name: string;
-    /** 绘制图层名称 */
-    readonly canvas: string;
     /** 横坐标 */
     readonly x: number;
     /** 纵坐标 */

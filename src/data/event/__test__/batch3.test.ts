@@ -57,8 +57,8 @@ function createRawMap(floorId: string): IMapRawData {
         ratio: 1,
         bgm: 'bgm1.mp3',
         images: [
-            { name: 'banner.png', x: 1, y: 2, canvas: 'bg' },
-            { name: 'sign.png', x: 3, y: 1, canvas: 'fg', disabled: true }
+            { name: 'banner.png', x: 1, y: 2 },
+            { name: 'sign.png', x: 3, y: 1, disabled: true }
         ],
         map: {
             0: new Array(16).fill(0),
@@ -286,8 +286,8 @@ describe('batch 3 data-side event built-ins', () => {
         const saved = f1.saveState(SaveCompression.NoCompression);
         fgLayer.setVisible(true);
         f1.setImages([
-            { name: 'banner.png', x: 1, y: 2, canvas: 'bg', disabled: false },
-            { name: 'sign.png', x: 3, y: 1, canvas: 'fg', disabled: true }
+            { name: 'banner.png', x: 1, y: 2, disabled: false },
+            { name: 'sign.png', x: 3, y: 1, disabled: true }
         ]);
         f1.loadState(saved, SaveCompression.NoCompression);
 

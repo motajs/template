@@ -170,10 +170,10 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     /** 图块缩小行为，即当图块比格子大时，应该如何渲染 */
     tileMinifyBehavior: MapTileBehavior = MapTileBehavior.KeepSize;
     /** 图块放大行为，即当图块比格子小时，应该如何渲染 */
-    tileMagnifyBehavior: MapTileBehavior = MapTileBehavior.FitToSize;
-    /** 图块水平对齐，仅当图块行为为 `KeepSize` 时有效 */
+    tileMagnifyBehavior: MapTileBehavior = MapTileBehavior.FitWidth;
+    /** 图块水平对齐，在 `KeepSize` 和 `FitHeight` 行为下有效 */
     tileAlignX: MapTileAlign = MapTileAlign.Center;
-    /** 图块竖直对齐，仅当图块行为为 `KeepSize` 时有效 */
+    /** 图块竖直对齐，在 `KeepSize` 和 `FitWidth` 行为下有效 */
     tileAlignY: MapTileAlign = MapTileAlign.End;
     /** 图块大小与网格大小的判断方式，如果图块大于网格，则执行缩小行为，否则执行放大行为 */
     tileTestMode: MapTileSizeTestMode = MapTileSizeTestMode.WidthOrHeight;
@@ -586,9 +586,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
      */
     syncMapBackground(): void {
         if (!this.map) return;
-        const bgImages = this.map.images.filter(
-            img => img.canvas === 'bg' && !img.disabled
-        );
+        const bgImages = this.map.images.filter(img => !img.disabled);
         if (bgImages.length === 1) {
             const single = bgImages[0];
             if (single.x === 0 && single.y === 0) {
@@ -925,28 +923,35 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     configRendering(config: Partial<IMapRenderConfig>): void {
+        let vertexDirty = false;
         if (!isNil(config.minBehavior)) {
             this.tileMinifyBehavior = config.minBehavior;
-            this.updateRequired = true;
+            vertexDirty = true;
         }
         if (!isNil(config.magBehavior)) {
             this.tileMagnifyBehavior = config.magBehavior;
-            this.updateRequired = true;
+            vertexDirty = true;
         }
         if (!isNil(config.tileAlignX)) {
             this.tileAlignX = config.tileAlignX;
-            this.updateRequired = true;
+            vertexDirty = true;
         }
         if (!isNil(config.tileAlignY)) {
             this.tileAlignY = config.tileAlignY;
-            this.updateRequired = true;
+            vertexDirty = true;
         }
         if (!isNil(config.tileTestMode)) {
             this.tileTestMode = config.tileTestMode;
-            this.updateRequired = true;
+            vertexDirty = true;
         }
         if (!isNil(config.frameSpeed)) {
             this.frameSpeed = config.frameSpeed;
+        }
+        if (vertexDirty) {
+            this.sortedLayers.forEach(v => {
+                this.vertex.updateArea(v, 0, 0, this.mapWidth, this.mapHeight);
+            });
+            this.updateRequired = true;
         }
     }
 

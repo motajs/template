@@ -31,9 +31,9 @@ export interface IMapDataGetter {
     readonly tileMinifyBehavior: MapTileBehavior;
     /** 图块放大行为，即图块比格子小时应该如何处理 */
     readonly tileMagnifyBehavior: MapTileBehavior;
-    /** 图块水平对齐，仅当图块行为为 `KeepSize` 时有效 */
+    /** 图块水平对齐，在 `KeepSize` 和 `FitHeight` 行为下有效 */
     readonly tileAlignX: MapTileAlign;
-    /** 图块竖直对齐，仅当图块行为为 `KeepSize` 时有效 */
+    /** 图块竖直对齐，在 `KeepSize` 和 `FitWidth` 行为下有效 */
     readonly tileAlignY: MapTileAlign;
     /** 图块大小与格子大小判断方式 */
     readonly tileTestMode: MapTileSizeTestMode;
@@ -89,6 +89,74 @@ const enum VertexUpdate {
     NoFrame = 0b011,
     /** 全部更新 */
     All = 0b111
+}
+
+/**
+ * 按 Float32 共享边界计算无接缝格子宽度
+ */
+function snapCellWidth(left: number, right: number): number {
+    let w = Math.fround(right - left);
+    const edgeRight = Math.fround(left + w);
+    if (edgeRight < right) {
+        const deltaX = Math.max(right - edgeRight, Math.abs(w) * 1.2e-7);
+        w = Math.fround(w + deltaX);
+    }
+    return w;
+}
+
+/**
+ * 按 Float32 共享边界计算无接缝格子高度
+ */
+function snapCellHeight(top: number, bottom: number): number {
+    let h = Math.fround(top - bottom);
+    const edgeBottom = Math.fround(top - h);
+    if (edgeBottom > bottom) {
+        const deltaY = Math.max(edgeBottom - bottom, Math.abs(h) * 1.2e-7);
+        h = Math.fround(h + deltaY);
+    }
+    return h;
+}
+
+/**
+ * 按水平对齐方式计算图块左边界（NDC）
+ */
+function alignTileX(
+    cl: number,
+    cw: number,
+    cwu: number,
+    tw: number,
+    twu: number,
+    align: MapTileAlign
+): number {
+    switch (align) {
+        case MapTileAlign.Start:
+            return cl;
+        case MapTileAlign.Center:
+            return cl + cwu - twu;
+        case MapTileAlign.End:
+            return cl + cw - tw;
+    }
+}
+
+/**
+ * 按竖直对齐方式计算图块上边界（NDC）
+ */
+function alignTileY(
+    ct: number,
+    ch: number,
+    chu: number,
+    th: number,
+    thu: number,
+    align: MapTileAlign
+): number {
+    switch (align) {
+        case MapTileAlign.Start:
+            return ct;
+        case MapTileAlign.Center:
+            return ct - chu + thu;
+        case MapTileAlign.End:
+            return ct - ch + th;
+    }
 }
 
 /**
@@ -534,76 +602,55 @@ export class MapVertexGenerator
             const right = Math.fround((pos.mapX + 1) * cw - 1);
             const top = Math.fround(ct);
             const bottom = Math.fround(1 - (pos.mapY + 1) * ch);
-            let w = Math.fround(right - left);
-            let h = Math.fround(top - bottom);
-            const edgeRight = Math.fround(left + w);
-            if (edgeRight < right) {
-                const deltaX = Math.max(
-                    right - edgeRight,
-                    Math.abs(w) * 1.2e-7
-                );
-                w = Math.fround(w + deltaX);
-            }
-            const edgeBottom = Math.fround(top - h);
-            if (edgeBottom > bottom) {
-                const deltaY = Math.max(
-                    edgeBottom - bottom,
-                    Math.abs(h) * 1.2e-7
-                );
-                h = Math.fround(h + deltaY);
-            }
-            return {
-                x: left,
-                y: top,
-                w,
-                h
-            };
-        } else {
-            // 维持大小，需要判断对齐
-            // 下面这些计算是经过推导后的最简表达式，因此和语义可能不同
-            // twu, thu, cwu, chu 的准确含义应该是“归一化尺寸的一半”，这样就好理解了
-
-            const twu = width / renderWidth; // normalized texture width in range [0, 1]
-            const thu = height / renderHeight; // normalized texture width in range [0, 1]
-            const tw = twu * 2; // normalized texture width in range [-1, 1]
-            const th = thu * 2; // normalized texture height in range [-1, 1]
-            let left = 0;
-            let top = 0;
-            switch (tileAlignX) {
-                case MapTileAlign.Start: {
-                    // 左对齐
-                    left = cl;
-                    break;
-                }
-                case MapTileAlign.Center: {
-                    // 左右居中对齐
-                    left = cl + cwu - twu;
-                    break;
-                }
-                case MapTileAlign.End: {
-                    // 右对齐
-                    left = cl + cw - tw;
-                    break;
-                }
-            }
-            switch (tileAlignY) {
-                case MapTileAlign.Start: {
-                    // 上对齐
-                    top = ct;
-                    break;
-                }
-                case MapTileAlign.Center: {
-                    // 上下居中对齐
-                    top = ct - chu + thu;
-                    break;
-                }
-                case MapTileAlign.End: {
-                    // 下对齐
-                    top = ct - ch + th;
-                }
-            }
-            return { x: left, y: top, w: tw, h: th };
+            const w = snapCellWidth(left, right);
+            const h = snapCellHeight(top, bottom);
+            return { x: left, y: top, w, h };
         }
+
+        if (mode === MapTileBehavior.FitWidth) {
+            // 宽度适应格子，高度按原始宽高比缩放；竖直方向受 tileAlignY 影响
+            const left = Math.fround(cl);
+            const right = Math.fround((pos.mapX + 1) * cw - 1);
+            const w = snapCellWidth(left, right);
+            const drawH = width > 0 ? (height * cellWidth) / width : cellHeight;
+            if (drawH === cellHeight) {
+                const top = Math.fround(ct);
+                const bottom = Math.fround(1 - (pos.mapY + 1) * ch);
+                return { x: left, y: top, w, h: snapCellHeight(top, bottom) };
+            }
+            const thu = drawH / renderHeight;
+            const th = thu * 2;
+            const top = alignTileY(ct, ch, chu, th, thu, tileAlignY);
+            return { x: left, y: top, w, h: th };
+        }
+
+        if (mode === MapTileBehavior.FitHeight) {
+            // 高度适应格子，宽度按原始宽高比缩放；水平方向受 tileAlignX 影响
+            const top = Math.fround(ct);
+            const bottom = Math.fround(1 - (pos.mapY + 1) * ch);
+            const h = snapCellHeight(top, bottom);
+            const drawW =
+                height > 0 ? (width * cellHeight) / height : cellWidth;
+            if (drawW === cellWidth) {
+                const left = Math.fround(cl);
+                const right = Math.fround((pos.mapX + 1) * cw - 1);
+                return { x: left, y: top, w: snapCellWidth(left, right), h };
+            }
+            const twu = drawW / renderWidth;
+            const tw = twu * 2;
+            const left = alignTileX(cl, cw, cwu, tw, twu, tileAlignX);
+            return { x: left, y: top, w: tw, h };
+        }
+
+        // KeepSize：维持原始尺寸，需要判断双轴对齐
+        // twu, thu, cwu, chu 的准确含义是“归一化尺寸的一半”
+        const twu = width / renderWidth;
+        const thu = height / renderHeight;
+        const tw = twu * 2;
+        const th = thu * 2;
+        const left = alignTileX(cl, cw, cwu, tw, twu, tileAlignX);
+        const top = alignTileY(ct, ch, chu, th, thu, tileAlignY);
+        return { x: left, y: top, w: tw, h: th };
     }
 
     /**

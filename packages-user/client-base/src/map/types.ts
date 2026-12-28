@@ -45,7 +45,11 @@ export const enum MapTileBehavior {
     /** 适应到格子尺寸，宽高会被设置为格子尺寸，如果比例不对会被拉伸 */
     FitToSize,
     /** 保持图块尺寸，具体渲染位置会受到对齐属性的影响 */
-    KeepSize
+    KeepSize,
+    /** 按比例缩放使宽度与格子宽度一致，高度按原始宽高比缩放，竖直位置受 `tileAlignY` 影响 */
+    FitWidth,
+    /** 按比例缩放使高度与格子高度一致，宽度按原始宽高比缩放，水平位置受 `tileAlignX` 影响 */
+    FitHeight
 }
 
 export const enum MapTileSizeTestMode {
