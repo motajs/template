@@ -94,7 +94,7 @@ function createMockEnvironment(verifyMode: boolean = false) {
     const tileStore = createMockTileStore([
         createTileRaw(1, 'yellowWall', TileType.Terrain, false),
         createTileRaw(2, 'ground', TileType.Terrain, true),
-        createTileRaw(3, 'yellowDoor', TileType.Animate, false, true),
+        createTileRaw(3, 'yellowDoor', TileType.Terrain, false, true),
         createTileRaw(4, 'slime', TileType.Enemy, false),
         createTileRaw(5, 'npc', TileType.Npc, false),
         createTileRaw(6, 'torch', TileType.Terrain, false)
@@ -258,12 +258,12 @@ describe('遮挡图构建 buildOccluderGrid', () => {
         const store = createMockTileStore([
             createTileRaw(1, 'wall', TileType.Terrain, false),
             createTileRaw(2, 'ground', TileType.Terrain, true),
-            createTileRaw(3, 'door', TileType.Animate, false, true),
+            createTileRaw(3, 'door', TileType.Terrain, false, true),
             createTileRaw(4, 'slime', TileType.Enemy, false),
             createTileRaw(5, 'npc', TileType.Npc, false),
             createTileRaw(6, 'item', TileType.Item, true),
-            createTileRaw(7, 'yellowWall', TileType.Animate, false),
-            createTileRaw(8, 'lavaNet', TileType.Animate, true)
+            createTileRaw(7, 'yellowWall', TileType.Terrain, false),
+            createTileRaw(8, 'lavaNet', TileType.Terrain, true)
         ]);
         expect(isOccluderTile(0, store)).toBe(false);
         expect(isOccluderTile(1, store)).toBe(true);

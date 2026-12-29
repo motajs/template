@@ -53,11 +53,13 @@ vi.mock('../../misc', async () => {
         SETTING_AUTOSAVE_ON_DOOR: 'autosave.door',
         SETTING_AUTOSAVE_ON_FLOOR: 'autosave.floor',
         SETTING_AUTOSAVE_ON_ITEM: 'autosave.item',
+        SETTING_CRITICAL_PRECISION: 'system.criticalPrecision',
         SETTING_DISPLAY_CRITICAL: 'display.critical',
         SETTING_DISPLAY_ENEMY_DAMAGE: 'display.enemyDamage',
         SETTING_DISPLAY_EXTRA_DAMAGE: 'display.extraDamage',
         SETTING_DISPLAY_ITEM_DETAIL: 'display.itemDetail',
-        SETTING_FLOOR_CHANGE_TIME: 'display.floorChangeTime'
+        SETTING_FLOOR_CHANGE_TIME: 'display.floorChangeTime',
+        getCriticalPrecision: () => 12
     };
 });
 vi.mock('../../initialize', () => ({}));

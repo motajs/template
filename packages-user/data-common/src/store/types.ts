@@ -9,10 +9,8 @@ export const enum TileType {
     Unknown,
     /** 空白图块 */
     None,
-    /** 地形类图块 */
+    /** 普通图块 */
     Terrain,
-    /** 动画类图块 */
-    Animate,
     /** 道具类图块 */
     Item,
     /** 怪物类图块 */
@@ -369,8 +367,13 @@ export interface IMapRawData {
     readonly map: Record<number, number[]>;
     /** 每个地图图层的字符串别名 */
     readonly layerAlias: Record<number, string>;
-    /** 每个地图图层中，指定位置图块的事件数据，外层键为图层纵深，中层键为图块位置索引，内层键为事件优先级 */
+    /** 每个地图图层中，指定位置坐标的点事件数据，外层键为图层纵深，中层键为图块位置索引，内层键为事件优先级 */
     readonly events: Record<number, Record<number, Record<number, string>>>;
+    /** 每个地图图层中，指定位置图块实例的初始图块事件数据（随该图块移动或消除），外层键为图层纵深，中层键为图块位置索引，内层键为事件优先级 */
+    readonly tileEvents?: Record<
+        number,
+        Record<number, Record<number, string>>
+    >;
 }
 
 export interface IMapStore {

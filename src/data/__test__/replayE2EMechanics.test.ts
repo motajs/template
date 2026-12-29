@@ -449,9 +449,9 @@ async function buildTerrainToolsScenario(
     addTile(4, 'box', TileType.Terrain, false, { hitPass: true });
     addTile(5, 'flower', TileType.Terrain, true);
     addTile(6, 'boxed', TileType.Terrain, false, { hitPass: true });
-    addTile(7, 'ice', TileType.Animate, false);
-    addTile(8, 'lava', TileType.Animate, false, { canFreeze: true });
-    addTile(9, 'yellowDoor', TileType.Animate, false, {
+    addTile(7, 'ice', TileType.Terrain, false);
+    addTile(8, 'lava', TileType.Terrain, false, { canFreeze: true });
+    addTile(9, 'yellowDoor', TileType.Terrain, false, {
         hitPass: true,
         doorInfo: { keys: { yellowKey: 1 } }
     });

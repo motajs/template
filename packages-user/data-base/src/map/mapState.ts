@@ -96,6 +96,21 @@ export class MapState implements IMapState {
                     eventView.markPure();
                 }
             }
+
+            // 设置单格图块实例的初始图块事件
+            const rawTileEvents = raw.tileEvents?.[z];
+            if (rawTileEvents) {
+                for (const [index, slot] of Object.entries(rawTileEvents)) {
+                    const indexNum = Number(index);
+                    const x = indexNum % raw.width;
+                    const y = Math.floor(indexNum / raw.width);
+                    const parsed = new Map<number, string>();
+                    for (const [priority, id] of Object.entries(slot)) {
+                        parsed.set(Number(priority), id);
+                    }
+                    layer.setInitialTileEvents(x, y, parsed);
+                }
+            }
             if (alias === 'event') {
                 state.setEventLayer(layer);
             }

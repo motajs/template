@@ -69,6 +69,14 @@ export class MapLayer
 
     /** 点事件视图，key = y * width + x */
     private readonly pointEvents: Map<number, ILayerEventView> = new Map();
+    /** 地图原始配置中各格静态图块实例的初始图块事件，key = y * width + x */
+    private readonly initialTileEvents: Map<
+        number,
+        {
+            readonly tileNum: number;
+            readonly events: ReadonlyMap<number, string>;
+        }
+    > = new Map();
 
     constructor(
         width: number,
@@ -118,6 +126,40 @@ export class MapLayer
 
     getPointEvent(x: number, y: number): ReadonlyMap<number, string> | null {
         return this.event(x, y)?.get() ?? null;
+    }
+
+    setInitialTileEvents(
+        x: number,
+        y: number,
+        events: ReadonlyMap<number, string>
+    ): void {
+        if (!this.inMap(x, y)) return;
+        const index = this.indexer.index(x, y);
+        const tileNum = this.mapArray[index];
+        if (events.size === 0) {
+            this.initialTileEvents.delete(index);
+        } else {
+            this.initialTileEvents.set(index, {
+                tileNum,
+                events: new Map(events)
+            });
+        }
+        const cached = this.staticTileCache.get(index);
+        if (cached) {
+            cached.restoreInitialEvents();
+        }
+    }
+
+    getInitialTileEvents(
+        x: number,
+        y: number,
+        currentTileNum: number
+    ): ReadonlyMap<number, string> | null {
+        if (!this.inMap(x, y)) return null;
+        const index = this.indexer.index(x, y);
+        const entry = this.initialTileEvents.get(index);
+        if (!entry || entry.tileNum !== currentTileNum) return null;
+        return entry.events;
     }
 
     //#endregion

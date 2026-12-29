@@ -170,6 +170,58 @@ describe('MapState floor registration', () => {
         expect(mapState.getActiveMap('F1')).toBeNull();
         expect(mapState.getMap('F1')).toBe(map);
     });
+
+    // 验证 fromRaw 加载单格初始 tileEvents，并兼容存读档、图块替换与动态化迁移
+    it('loads map-level initial tileEvents and preserves them across save/load and dynamic transfer', () => {
+        const mapState = createFixture();
+        const raw: IMapRawData = {
+            ...createRaw(),
+            tileEvents: {
+                0: {
+                    0: { 10: 'override-base', 30: 'extra-tile-event' }
+                }
+            }
+        };
+
+        const map = mapState.fromRaw(raw)!;
+        const layer = map.eventLayer!;
+        layer.compareWith(new Uint32Array([1, 2, 1, 2]));
+
+        const tile = layer.getTile(0, 0)!;
+        expect(tile.tileEvent().get()).toEqual(
+            new Map([
+                [10, 'override-base'],
+                [30, 'extra-tile-event']
+            ])
+        );
+        expect(tile.tileEvent().dirty()).toBe(false);
+
+        // 未修改时存档后读档，重新获取的静态图块仍保留初始图块事件
+        const untouchedSave = layer.saveState(2);
+        layer.loadState(untouchedSave, 2);
+        expect(layer.getTile(0, 0)!.tileEvent().get()).toEqual(
+            new Map([
+                [10, 'override-base'],
+                [30, 'extra-tile-event']
+            ])
+        );
+
+        // 转为动态图块时，初始图块事件随动态图块一同带走
+        const dynamic = layer.transferToDynamic(0, 0, true)!;
+        expect(dynamic.tileEvent().get()).toEqual(
+            new Map([
+                [10, 'override-base'],
+                [30, 'extra-tile-event']
+            ])
+        );
+
+        // 读档还原后，若图块被替换为其它编号，则不再继承原格初始图块事件
+        layer.loadState(untouchedSave, 2);
+        layer.setBlock(2, 0, 0);
+        expect(layer.getTile(0, 0)!.tileEvent().get()).toEqual(
+            new Map([[20, 'alternate-event']])
+        );
+    });
 });
 
 describe('MapState raw validation codes', () => {

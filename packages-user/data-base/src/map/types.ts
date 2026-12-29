@@ -635,6 +635,30 @@ export interface IMapLayer
     getPointEvent(x: number, y: number): ReadonlyMap<number, string> | null;
 
     /**
+     * 设置指定坐标静态图块实例的初始图块事件（来自地图原始配置，随该格初始图块生效）
+     * @param x 横坐标
+     * @param y 纵坐标
+     * @param events 优先级到事件 id 的映射
+     */
+    setInitialTileEvents(
+        x: number,
+        y: number,
+        events: ReadonlyMap<number, string>
+    ): void;
+
+    /**
+     * 获取指定坐标静态图块实例的初始图块事件配置（仅当当前图块数字仍等于初始图块数字时返回）
+     * @param x 横坐标
+     * @param y 纵坐标
+     * @param currentTileNum 当前该格的静态图块数字
+     */
+    getInitialTileEvents(
+        x: number,
+        y: number,
+        currentTileNum: number
+    ): ReadonlyMap<number, string> | null;
+
+    /**
      * 当前图层是否为脏，即是否经过了修改，相对于设置的参考基准。
      * 图层相对于参考基准变化时一定为 `true`，但为 `true` 时图层不一定相对参考基准发生了变化。
      * 此标记仅针对静态图层，动态图块的改动不会影响此值。

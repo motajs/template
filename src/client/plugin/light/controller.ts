@@ -125,7 +125,6 @@ export function isOccluderTile(num: number, tileStore: ITileStore): boolean {
     if (raw.doorInfo) return true;
     return (
         raw.type === TileType.Terrain ||
-        raw.type === TileType.Animate ||
         raw.type === TileType.Autotile ||
         raw.type === TileType.Tileset
     );

@@ -65,11 +65,13 @@ vi.mock('../../misc', async () => {
     const func = await import('../../misc/func');
     return {
         ...func,
+        SETTING_CRITICAL_PRECISION: 'system.criticalPrecision',
         SETTING_DISPLAY_CRITICAL: 'display.critical',
         SETTING_DISPLAY_ENEMY_DAMAGE: 'display.enemyDamage',
         SETTING_DISPLAY_EXTRA_DAMAGE: 'display.extraDamage',
         SETTING_DISPLAY_ITEM_DETAIL: 'display.itemDetail',
-        SETTING_FLOOR_CHANGE_TIME: 'display.floorChangeTime'
+        SETTING_FLOOR_CHANGE_TIME: 'display.floorChangeTime',
+        getCriticalPrecision: () => 12
     };
 });
 

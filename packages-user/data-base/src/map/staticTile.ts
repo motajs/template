@@ -13,7 +13,28 @@ export class StaticTile
 {
     constructor(x: number, y: number, layer: IMapLayer) {
         super(x, y, layer);
+        this.restoreInitialEvents();
+    }
+
+    /**
+     * 恢复当前静态图块的初始事件基准（图块默认事件叠加地图配置的该格初始图块事件）
+     */
+    restoreInitialEvents(): void {
         this.restoreDefaultEvents();
+        const initial = this.layer.getInitialTileEvents(
+            this.locator.x,
+            this.locator.y,
+            this.num()
+        );
+        if (!initial || initial.size === 0) return;
+        const eventView = this.tileEvent();
+        for (const [priority, id] of initial) {
+            if (eventView.get().has(priority)) {
+                eventView.delete(priority);
+            }
+            eventView.set(priority, id);
+        }
+        eventView.markPure();
     }
 
     num(): number {
@@ -52,7 +73,7 @@ export class StaticTile
     }
 
     loadState(save: Readonly<IStaticBlockSave>): void {
-        this.restoreDefaultEvents();
+        this.restoreInitialEvents();
         if (save.events) {
             const eventView = this.tileEvent();
             eventView.clear();
