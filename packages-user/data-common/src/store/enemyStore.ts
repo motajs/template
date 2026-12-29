@@ -15,6 +15,14 @@ export class EnemyStore<THero> implements IEnemyStore<THero> {
         this.dataMap.set(enemy.num, enemy);
     }
 
+    setEnemy(enemy: IEnemyRawData<THero>): void {
+        this.dataMap.set(enemy.num, enemy);
+    }
+
+    deleteEnemy(num: number): void {
+        this.dataMap.delete(num);
+    }
+
     getEnemy(token: number | string): IEnemyRawData<THero> | null {
         const num = this.tileStore.num(token);
         if (isNil(num)) return null;

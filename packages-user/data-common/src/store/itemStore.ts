@@ -15,6 +15,14 @@ export class ItemStore<THero> implements IItemStore<THero> {
         this.dataMap.set(data.num, data);
     }
 
+    setItem(data: IItemRawData<THero>): void {
+        this.dataMap.set(data.num, data);
+    }
+
+    deleteItem(num: number): void {
+        this.dataMap.delete(num);
+    }
+
     getData(token: number | string): IItemRawData<THero> | null {
         const num = this.tileStore.num(token);
         if (isNil(num)) return null;

@@ -166,6 +166,8 @@ function createFixture(
     const events = new Map<string, object>();
     const store: IGameEventStore = {
         addEvent() {},
+        setEvent() {},
+        deleteEvent() {},
         getEvent<
             P extends Record<string, any>,
             E extends Record<string, any>,

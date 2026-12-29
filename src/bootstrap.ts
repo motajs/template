@@ -18,3 +18,9 @@ const client = createClientCore(new WebLoadStarter());
 window.mainClient = client;
 window.logReplaySafetyDetail = logReplaySafetyDetail;
 client.sceneController.open(LoadSceneUI, {});
+
+if (import.meta.env.DEV) {
+    void import('./dev/hotReload').then(mod => {
+        mod.attachDevHotReload(client);
+    });
+}

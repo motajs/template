@@ -176,6 +176,10 @@ export class MotaDataLoader
         return this.configMap.get(identifier) ?? null;
     }
 
+    setConfig(identifier: string, config: unknown): void {
+        this.configMap.set(identifier, config);
+    }
+
     loaded(): Promise<void> {
         return this.loadedPromise;
     }

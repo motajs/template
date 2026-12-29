@@ -648,6 +648,17 @@ export class MapLayer
         this.layerDirty = !this.isEqualToRef();
     }
 
+    replaceReference(
+        data: Uint32Array,
+        width: number = this.width,
+        height: number = this.height
+    ): void {
+        this.refArray = data;
+        this.refWidth = width;
+        this.refHeight = height;
+        this.layerDirty = !this.isEqualToRef();
+    }
+
     /**
      * 裁剪超出新图层范围的点事件，并按新宽度重建索引
      * @param oldWidth 变更前的图层宽度，用于解码旧索引

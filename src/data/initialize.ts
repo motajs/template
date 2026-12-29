@@ -327,6 +327,14 @@ export class MainDataPlugin implements IDataMainPlugin {
 
         // 统一通过配置驱动的重置器计算初始楼层、怪物基准、标志位、商店与勇士状态
         this.reseter.reset();
+
+        // 开发态阻断 item.ts / event.ts 冒泡触发整页刷新，由 src/dev/hotReload.ts 负责热替换注册表
+        if (import.meta.hot) {
+            import.meta.hot.accept(
+                ['@/content/item', '@/content/event'],
+                () => {}
+            );
+        }
     }
 
     /**

@@ -104,20 +104,42 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         this.hasReference = false;
     }
 
-    compareWith(reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>): void {
-        const isSubsequentCall = this.hasReference;
-        if (isSubsequentCall) {
-            logger.warn(117);
-        }
+    /**
+     * 写入参考快照并在需要时刷新脏模板集合
+     * @param reference 参考怪物映射
+     * @param refreshExisting 是否刷新所有已有模板的脏标记
+     */
+    private applyReference(
+        reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>,
+        refreshExisting: boolean
+    ): void {
         this.referenceByCode = new Map();
         reference.forEach((enemy, key) => {
             this.referenceByCode.set(key, enemy.clone());
         });
         this.hasReference = true;
         this.dirtySet.clear();
-        if (isSubsequentCall) {
-            this.refreshDirty(reference.keys());
+        if (refreshExisting) {
+            const allCodes = new Set<number>([
+                ...this.prefabByCode.keys(),
+                ...reference.keys()
+            ]);
+            this.refreshDirty(allCodes);
         }
+    }
+
+    compareWith(reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>): void {
+        const isSubsequentCall = this.hasReference;
+        if (isSubsequentCall) {
+            logger.warn(117);
+        }
+        this.applyReference(reference, isSubsequentCall);
+    }
+
+    replaceReference(
+        reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>
+    ): void {
+        this.applyReference(reference, true);
     }
 
     @shouldReplay('Modifying enemy prefab attribute should be replayed.')

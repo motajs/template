@@ -28,15 +28,19 @@ export class TileStore implements ITileStore {
         return this.dataMap.get(num)?.type ?? TileType.Unknown;
     }
 
-    addTile(data: ITileRawData): void {
+    private writeTile(data: ITileRawData, warnOnConflict: boolean): void {
         const oldData = this.dataMap.get(data.num);
         const oldNum = this.idMap.get(data.id);
         if (oldData) {
-            logger.warn(133, data.num.toString(), oldData.id);
+            if (warnOnConflict) {
+                logger.warn(133, data.num.toString(), oldData.id);
+            }
             this.deleteBy(oldData.num, oldData.id);
         }
         if (!isNil(oldNum) && oldNum !== data.num) {
-            logger.warn(134, data.id, oldNum.toString());
+            if (warnOnConflict) {
+                logger.warn(134, data.id, oldNum.toString());
+            }
             const oldIdData = this.dataMap.get(oldNum);
             if (oldIdData) {
                 this.deleteBy(oldIdData.num, oldIdData.id);
@@ -49,6 +53,20 @@ export class TileStore implements ITileStore {
         this.eventMap.set(data.num, this.createEventMap(data.events));
         this.idMap.set(data.id, data.num);
         this.numMap.set(data.num, data.id);
+    }
+
+    addTile(data: ITileRawData): void {
+        this.writeTile(data, true);
+    }
+
+    setTile(data: ITileRawData): void {
+        this.writeTile(data, false);
+    }
+
+    deleteTile(num: number): void {
+        const oldData = this.dataMap.get(num);
+        if (!oldData) return;
+        this.deleteBy(oldData.num, oldData.id);
     }
 
     idToNumber(id: string): number | undefined {

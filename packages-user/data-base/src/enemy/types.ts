@@ -232,6 +232,14 @@ export interface IEnemyManager<TAttr> extends ISaveableContent<
     compareWith(reference: ReadonlyMap<number, IReadonlyEnemy<TAttr>>): void;
 
     /**
+     * 静默替换参考快照并重新计算脏集合，不发出重复设置警告
+     * @param reference code -> 新的参考怪物映射
+     */
+    replaceReference(
+        reference: ReadonlyMap<number, IReadonlyEnemy<TAttr>>
+    ): void;
+
+    /**
      * 修改指定怪物模板的属性，修改完成后自动与参考模板比较并更新 dirty 集合
      * @param token 怪物的图块数字或 `id`
      * @param modify 修改函数，传入可写怪物对象，返回修改后的对象

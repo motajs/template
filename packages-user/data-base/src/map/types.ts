@@ -535,6 +535,14 @@ export interface IMapLayer
     compareWith(data: Uint32Array): void;
 
     /**
+     * 替换图层的参考基准并重新计算脏状态，适用于开发态地图热重载
+     * @param data 新的图层静态地图矩阵
+     * @param width 可选，新参考基准宽度，默认取当前图层宽度
+     * @param height 可选，新参考基准高度，默认取当前图层高度
+     */
+    replaceReference(data: Uint32Array, width?: number, height?: number): void;
+
+    /**
      * 判断指定坐标是否在地图内
      * @param x 横坐标
      * @param y 纵坐标

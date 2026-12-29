@@ -53,6 +53,16 @@ function createMockTileStore(tiles: ITileRawData[]): ITileStore {
             byNum.set(tile.num, tile);
             byId.set(tile.id, tile.num);
         },
+        setTile: tile => {
+            byNum.set(tile.num, tile);
+            byId.set(tile.id, tile.num);
+        },
+        deleteTile: num => {
+            const prev = byNum.get(num);
+            if (!prev) return;
+            byNum.delete(num);
+            byId.delete(prev.id);
+        },
         idToNumber: id => byId.get(id),
         numberToId: num => byNum.get(num)?.id,
         num: token => (typeof token === 'number' ? token : byId.get(token)),

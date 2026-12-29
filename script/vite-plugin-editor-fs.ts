@@ -15,6 +15,12 @@ import type { Plugin, ViteDevServer } from 'vite';
 /** Vite 编辑器文件系统代理的固定路由前缀 */
 export const EDITOR_FS_API_PREFIX = '/__mota_editor_fs';
 
+/** Vite 开发态游戏内容热重载自定义事件名 */
+export const CONTENT_HMR_EVENT = 'mota:content-hmr';
+
+/** 内容变更热重载防抖时间（毫秒） */
+const CONTENT_HMR_DEBOUNCE_MS = 80;
+
 /** 与 `@motajs/editor-core` 一致的目录条目类型枚举值 */
 const ENTRY_KIND_FILE = 0;
 const ENTRY_KIND_DIRECTORY = 1;
@@ -409,6 +415,93 @@ async function handleFsRequest(
     throw createHttpError(404, `Unknown editor fs endpoint: ${action}`);
 }
 
+function isHotReloadableContentFile(posixRelPath: string): boolean {
+    const fileName = posixRelPath.split('/').pop() ?? '';
+    if (
+        fileName === '.schema.jsonc' ||
+        fileName === '.schema.json' ||
+        fileName.endsWith('.schema.jsonc') ||
+        fileName.endsWith('.schema.json')
+    ) {
+        return false;
+    }
+    return fileName.endsWith('.jsonc') || fileName.endsWith('.json');
+}
+
+class ContentHmrWatcher {
+    private readonly contentRoot: string;
+    private readonly server: ViteDevServer;
+    private readonly pendingPaths: Set<string> = new Set();
+    private watcher: FSWatcher | null = null;
+    private flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+    constructor(root: string, server: ViteDevServer) {
+        this.contentRoot = path.resolve(root, 'public', 'content');
+        this.server = server;
+        this.start();
+    }
+
+    private start(): void {
+        void stat(this.contentRoot)
+            .then(info => {
+                if (!info.isDirectory()) return;
+                this.watcher = fsWatch(
+                    this.contentRoot,
+                    { recursive: true },
+                    (_eventType, filename) => {
+                        if (
+                            typeof filename !== 'string' ||
+                            filename.length === 0
+                        ) {
+                            return;
+                        }
+                        const fullPath = path.resolve(
+                            this.contentRoot,
+                            filename
+                        );
+                        const rel = toPosixRelative(this.contentRoot, fullPath);
+                        if (!rel || !isHotReloadableContentFile(rel)) {
+                            return;
+                        }
+                        this.schedule(rel);
+                    }
+                );
+                this.watcher.unref();
+            })
+            .catch(() => undefined);
+    }
+
+    private schedule(relPath: string): void {
+        this.pendingPaths.add(relPath);
+        if (this.flushTimer !== null) {
+            clearTimeout(this.flushTimer);
+        }
+        this.flushTimer = setTimeout(() => {
+            this.flushTimer = null;
+            if (this.pendingPaths.size === 0) return;
+            const paths = [...this.pendingPaths].sort();
+            this.pendingPaths.clear();
+            this.server.ws.send({
+                type: 'custom',
+                event: CONTENT_HMR_EVENT,
+                data: { paths }
+            });
+        }, CONTENT_HMR_DEBOUNCE_MS);
+    }
+
+    dispose(): void {
+        if (this.flushTimer !== null) {
+            clearTimeout(this.flushTimer);
+            this.flushTimer = null;
+        }
+        this.pendingPaths.clear();
+        if (this.watcher !== null) {
+            this.watcher.close();
+            this.watcher = null;
+        }
+    }
+}
+
 /**
  * 创建开发态编辑器文件系统代理插件，仅在 `vite serve` 下挂载
  * @param options 可选路由前缀与监听忽略目录
@@ -428,9 +521,15 @@ export function createEditorFsPlugin(options?: IEditorFsPluginOptions): Plugin {
         configureServer(server: ViteDevServer): void {
             const root = path.resolve(server.config.root);
             const watchHub = new ProjectWatchHub(root, ignored);
+            const isTestMode =
+                Boolean(process.env.VITEST) || server.config.mode === 'test';
+            const contentHmr = isTestMode
+                ? null
+                : new ContentHmrWatcher(root, server);
 
             server.httpServer?.once('close', () => {
                 watchHub.dispose();
+                contentHmr?.dispose();
             });
 
             server.middlewares.use((req, res, next) => {

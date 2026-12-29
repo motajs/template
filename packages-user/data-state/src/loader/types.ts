@@ -94,4 +94,11 @@ export interface IMotaDataLoader extends IHookable<IMotaDataLoaderHooks> {
      * @param identifier 配置文件标识符
      */
     getConfig<T>(identifier: string): T | null;
+
+    /**
+     * 覆盖指定标识符对应的配置对象缓存
+     * @param identifier 配置文件标识符
+     * @param config 新的配置对象
+     */
+    setConfig(identifier: string, config: unknown): void;
 }

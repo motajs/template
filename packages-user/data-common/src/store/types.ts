@@ -115,6 +115,18 @@ export interface ITileStore {
     addTile(data: ITileRawData): void;
 
     /**
+     * 静默写入或覆盖一个图块定义，不输出冲突警告
+     * @param data 图块原始定义
+     */
+    setTile(data: ITileRawData): void;
+
+    /**
+     * 按图块数字删除图块定义及其双向索引
+     * @param num 图块数字
+     */
+    deleteTile(num: number): void;
+
+    /**
      * 根据图块 id 查询对应图块数字
      * @param id 图块 id
      */
@@ -258,6 +270,18 @@ export interface IItemStore<THero> {
      * @param data 道具原始数据
      */
     addItem(data: IItemRawData<THero>): void;
+
+    /**
+     * 静默写入或覆盖道具原始数据定义，不输出冲突警告
+     * @param data 道具原始数据
+     */
+    setItem(data: IItemRawData<THero>): void;
+
+    /**
+     * 按图块数字删除道具原始数据定义
+     * @param num 道具图块数字
+     */
+    deleteItem(num: number): void;
 }
 
 //#endregion
@@ -406,6 +430,22 @@ export interface IGameEventStore {
     ): void;
 
     /**
+     * 静默写入或覆盖事件实例，不输出冲突警告
+     * @param id 事件 id
+     * @param event 事件内容
+     */
+    setEvent(
+        id: string,
+        event: IReadonlyGameEvent<Record<string, any>, Record<string, any>, any>
+    ): void;
+
+    /**
+     * 删除指定事件实例
+     * @param id 事件 id
+     */
+    deleteEvent(id: string): void;
+
+    /**
      * 根据事件 id 获取事件实例
      * @param id 事件 id
      */
@@ -437,6 +477,18 @@ export interface IEnemyStore<T> {
      * @param enemy 怪物原始数据
      */
     addEnemy(enemy: IEnemyRawData<T>): void;
+
+    /**
+     * 静默写入或覆盖怪物原始数据定义，不输出冲突警告
+     * @param enemy 怪物原始数据
+     */
+    setEnemy(enemy: IEnemyRawData<T>): void;
+
+    /**
+     * 按图块数字删除怪物原始数据定义
+     * @param num 怪物图块数字
+     */
+    deleteEnemy(num: number): void;
 
     /**
      * 根据图块数字或图块 id 获取怪物原始数据
