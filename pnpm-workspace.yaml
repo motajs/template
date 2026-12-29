@@ -12,3 +12,9 @@ allowBuilds:
   esbuild: true
   less: true
   ttf2woff2: true
+overrides:
+  '@motajs/utils': 'file:../motajs-monorepo/.local-packs/motajs-utils.tgz'
+  '@motajs/react-hooks': 'file:../motajs-monorepo/.local-packs/motajs-react-hooks.tgz'
+  '@motajs/react-monaco-editor': 'file:../motajs-monorepo/.local-packs/motajs-react-monaco-editor.tgz'
+  '@motajs/editor-core': 'file:../motajs-monorepo/.local-packs/motajs-editor-core.tgz'
+  '@motajs/editor-impl': 'file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz'

@@ -15,7 +15,15 @@
         "skipLibCheck": true,
         "noEmit": true,
         "paths": {
-            "@motajs/*": ["./packages/*/src"],
+            "@motajs/animate": ["./packages/animate/src"],
+            "@motajs/anon-tokyo": ["./packages/anon-tokyo/src"],
+            "@motajs/audio": ["./packages/audio/src"],
+            "@motajs/common": ["./packages/common/src"],
+            "@motajs/loader": ["./packages/loader/src"],
+            "@motajs/render": ["./packages/render/src"],
+            "@motajs/render-anim": ["./packages/render-anim/src"],
+            "@motajs/render-vue": ["./packages/render-vue/src"],
+            "@motajs/system": ["./packages/system/src"],
             "@user/*": ["./packages-user/*/src"],
             "@dp/*": ["./src/data/plugin/*"],
             "@/*": ["./src/*"]

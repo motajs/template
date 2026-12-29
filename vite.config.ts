@@ -4,6 +4,7 @@ import vuejsx from '@vitejs/plugin-vue-jsx';
 import path from 'path';
 import postcssPresetEnv from 'postcss-preset-env';
 import * as glob from 'glob';
+import { createEditorFsPlugin } from './script/vite-plugin-editor-fs';
 
 const custom = [
     'container', 'custom', 'text', 'image', 'shader', 'comment', 'container-custom',
@@ -33,6 +34,7 @@ const aliasesUser = glob.sync('packages-user/*/src').map((srcPath) => {
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
+        createEditorFsPlugin(),
         vue({
             template: {
                 compilerOptions: {
@@ -44,6 +46,18 @@ export default defineConfig({
             isCustomElement
         })
     ],
+    optimizeDeps: {
+        entries: ['index.html', 'editor.html'],
+        exclude: ['@motajs/react-monaco-editor'],
+        include: [
+            '@motajs/editor-impl > @motajs/react-monaco-editor > onigasm',
+            '@motajs/editor-impl > @motajs/react-monaco-editor > monaco-textmate',
+            '@motajs/editor-impl > @motajs/react-monaco-editor > monaco-editor-textmate',
+            'react',
+            'react-dom',
+            'react/jsx-runtime'
+        ]
+    },
     base: `./`,
     esbuild: {
         supported: {
@@ -62,7 +76,12 @@ export default defineConfig({
     },
     test: {
         testTimeout: 30000,
-        hookTimeout: 30000
+        hookTimeout: 30000,
+        server: {
+            deps: {
+                inline: [/@motajs\/editor-/]
+            }
+        }
     },
     css: {
         preprocessorOptions: {
