@@ -96,4 +96,46 @@ describe('ReplaySystem save and load round trips', () => {
 
         expect(info.map(v => v.code)).toContain(156);
     });
+
+    // 验证 saveState 按实际已用长度裁切缓冲区，且空录像与紧凑快照读回后仍可正常续录扩容
+    it('trims unused preallocated bytes in saveState and expands cleanly after loadState', () => {
+        const emptySystem = createSystem();
+        const emptySnapshot = emptySystem.saveState();
+        expect(emptySnapshot.length).toBe(0);
+        expect(emptySnapshot.commandArray.byteLength).toBe(0);
+        expect(emptySnapshot.paramArray.byteLength).toBe(0);
+
+        emptySystem.loadState(emptySnapshot);
+        emptySystem.record(2, 7);
+        expect(emptySystem.array.length).toBe(1);
+        expect(emptySystem.array.get(0)).toEqual({
+            command: 2,
+            params: [7],
+            index: 0
+        });
+
+        const system = createSystem();
+        const rawCmdBytes = system.array.getCommandArray().byteLength;
+        const rawParamBytes = system.array.getParamArray().byteLength;
+        system.record(2, 0);
+
+        const trimmed = system.saveState();
+        expect(trimmed.commandArray.byteLength).toBeLessThan(rawCmdBytes);
+        expect(trimmed.paramArray.byteLength).toBeLessThan(rawParamBytes);
+        expect(trimmed.commandArray.byteLength).toBe(2);
+
+        system.loadState(trimmed);
+        system.record(3, 42);
+        expect(system.array.length).toBe(2);
+        expect(system.array.get(0)).toEqual({
+            command: 2,
+            params: [0],
+            index: 0
+        });
+        expect(system.array.get(1)).toEqual({
+            command: 3,
+            params: [42],
+            index: 1
+        });
+    });
 });

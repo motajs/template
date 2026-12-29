@@ -15,6 +15,7 @@ import {
     createEventRegistrations,
     registerCoreDataEvents
 } from '../registrations';
+import { hydrateEventStatements } from '../expression';
 import { MainDataPlugin } from '../../initialize';
 import { FaceGroup } from '@user/data-common';
 import { DataShopPlugin } from '../../plugin/shop';
@@ -114,7 +115,7 @@ function createTestCore() {
         num: 20,
         id: 'yellowDoor',
         events: {},
-        type: TileType.Animate,
+        type: TileType.Terrain,
         pass: { onlyEvents: false, outPass: 0, inPass: 0 },
         eventPass: false,
         translucence: false,
@@ -359,5 +360,73 @@ describe('data-side event built-ins', () => {
 
         expect(state.flags.getFieldValue('triggered')).toBe(true);
         expect(state.eventSystem.asyncManager.size()).toBe(0);
+    });
+
+    // 验证内建 $expr:status:/item:/flag: 前缀表达式在事件执行中可直接读取勇士状态、道具与变量
+    it('resolves built-in status:, item:, and flag: $expr prefixes at runtime', async () => {
+        const { state } = createTestCore();
+        state.tileStore.addTile({
+            num: 65,
+            id: 'yellowKey',
+            events: {},
+            type: TileType.Item,
+            pass: { onlyEvents: false, outPass: 15, inPass: 15 },
+            eventPass: true,
+            translucence: false,
+            faceIds: []
+        });
+        state.itemStore.addItem({
+            num: 65,
+            name: '黄钥匙',
+            desc: '',
+            type: 0,
+            useInBook: false,
+            canUse: false,
+            hideInToolbox: false
+        } as never);
+        state.hero.getModifiableAttribute().set('hp', 555);
+        state.hero.items.addItem('yellowKey', 3);
+        state.flags.setFieldValue('bonus', 42);
+
+        const rawStmts: Statement[] = [
+            {
+                type: StatementType.Call,
+                functionName: 'setValue',
+                builtIn: true,
+                parameters: {
+                    name: 'flag:copiedHp',
+                    operator: '=',
+                    value: { $expr: 'status:hp' } as never
+                }
+            },
+            {
+                type: StatementType.Call,
+                functionName: 'setValue',
+                builtIn: true,
+                parameters: {
+                    name: 'flag:copiedKeys',
+                    operator: '=',
+                    value: { $expr: 'item:yellowKey' } as never
+                }
+            },
+            {
+                type: StatementType.Call,
+                functionName: 'setValue',
+                builtIn: true,
+                parameters: {
+                    name: 'flag:copiedBonus',
+                    operator: '=',
+                    value: { $expr: 'flag:bonus' } as never
+                }
+            }
+        ];
+
+        const hydrated = hydrateEventStatements(rawStmts, {});
+        const env = createEnv(state);
+        await state.eventSystem.executor.interpreter.exec(hydrated, {}, env);
+
+        expect(state.flags.getFieldValue('copiedHp')).toBe(555);
+        expect(state.flags.getFieldValue('copiedKeys')).toBe(3);
+        expect(state.flags.getFieldValue('copiedBonus')).toBe(42);
     });
 });

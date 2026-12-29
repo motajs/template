@@ -135,12 +135,7 @@ export class ReplaySystem
     }
 
     saveState(): IReplaySystemSave {
-        const base: IReplaySystemSave = {
-            length: this.array.length,
-            commandWidth: this.array.commandWidth,
-            commandArray: this.array.getCommandArray().slice(),
-            paramArray: this.array.getParamArray().slice()
-        };
+        const base: IReplaySystemSave = this.array.slice();
         if (this.sandbox && !this.sandbox.ended) {
             const remaining = this.sandbox.getRemainingSlice();
             if (remaining && remaining.length > 0) {

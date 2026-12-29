@@ -78,6 +78,32 @@ export const SETTING_AUTOSAVE_ON_ITEM = 'save.autoOnItem';
 export const SETTING_AUTOSAVE_LIMIT = 'system.autosaveLimit';
 /** 录像路线折叠开关设置项 id */
 export const SETTING_ROUTE_FOLDING = 'system.routeFolding';
+/** 临界计算精度设置项 id */
+export const SETTING_CRITICAL_PRECISION = 'system.criticalPrecision';
+/** 临界计算精度默认值 */
+export const DEFAULT_CRITICAL_PRECISION = 12;
+/** 临界计算精度最小值 */
+export const MIN_CRITICAL_PRECISION = 8;
+/** 临界计算精度最大值 */
+export const MAX_CRITICAL_PRECISION = 24;
+
+/**
+ * 读取当前配置的临界二分计算精度（范围 8~24，默认 12）
+ */
+export function getCriticalPrecision(
+    state: Partial<Pick<IClientCore, 'mainSettings'>> | null | undefined
+): number {
+    const raw = state?.mainSettings
+        ?.getSetting(SETTING_CRITICAL_PRECISION)
+        ?.getValue();
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+        return DEFAULT_CRITICAL_PRECISION;
+    }
+    return Math.max(
+        MIN_CRITICAL_PRECISION,
+        Math.min(MAX_CRITICAL_PRECISION, Math.round(raw))
+    );
+}
 
 /**
  * 将当前设置系统状态持久化到全局存储
@@ -478,6 +504,22 @@ export function initializeSettings(state: IClientCore): void {
         }
     });
 
+    const criticalPrecision = defineRangeSetting({
+        id: SETTING_CRITICAL_PRECISION,
+        name: '临界计算精度',
+        description:
+            '临界二分迭代上限（8~24，默认 12）。数值越高大数值临界越精确但计算开销越大，调低更流畅',
+        min: MIN_CRITICAL_PRECISION,
+        max: MAX_CRITICAL_PRECISION,
+        step: 1,
+        defaultValue: DEFAULT_CRITICAL_PRECISION
+    });
+    criticalPrecision.addHook({
+        onUpdateValue: () => {
+            persistSettings(state);
+        }
+    });
+
     //#endregion
 
     settings.setGroup('audio', '音频设置', [
@@ -512,7 +554,7 @@ export function initializeSettings(state: IClientCore): void {
         autosaveOnItem,
         autosaveLimit
     ]);
-    settings.setGroup('system', '系统设置', [routeFolding]);
+    settings.setGroup('system', '系统设置', [routeFolding, criticalPrecision]);
 
     // 首次启动尚无持久化设置时，也立即将默认音量同步到播放器
     applyEffectiveBgmVolume(state);

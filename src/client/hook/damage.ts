@@ -28,8 +28,10 @@ import {
 } from '../config';
 import {
     formatNumber,
+    getCriticalPrecision,
     getDamageColor,
     getItemDetailColor,
+    SETTING_CRITICAL_PRECISION,
     SETTING_DISPLAY_CRITICAL,
     SETTING_DISPLAY_ENEMY_DAMAGE,
     SETTING_DISPLAY_EXTRA_DAMAGE,
@@ -230,6 +232,8 @@ export interface IFloorDamageRenderOptions {
     readonly showExtraDamage: ExtraDamageDisplayMode;
     /** 是否显示宝石/血瓶/装备属性显伤 */
     readonly showItemDetail: boolean;
+    /** 临界二分计算精度（省略时自动读取系统设置） */
+    readonly criticalPrecision?: number;
     /** 自定义怪物伤害后缀解析函数 */
     readonly suffixResolver?: EnemyDamageSuffixResolver;
 }
@@ -252,6 +256,8 @@ export function renderFloorDamageToTextManager(
         showItemDetail
     } = options;
     const colors = options.colors ?? DEFAULT_MAP_DAMAGE_COLOR_CONFIG;
+    const criticalPrecision =
+        options.criticalPrecision ?? getCriticalPrecision(state);
     const suffixResolver =
         options.suffixResolver ??
         colors.suffixResolver ??
@@ -300,7 +306,7 @@ export function renderFloorDamageToTextManager(
 
                 if (showCritical) {
                     const firstCritical = damageSystem
-                        .calculateViewCritical(view, 'atk')
+                        .calculateViewCritical(view, 'atk', criticalPrecision)
                         .next().value;
                     const criText = formatNumber(
                         firstCritical?.nextDiff ?? 0,
@@ -584,7 +590,8 @@ export class ClientMapDamageDisplay implements IClientMapDamageDisplay {
             SETTING_DISPLAY_ENEMY_DAMAGE,
             SETTING_DISPLAY_CRITICAL,
             SETTING_DISPLAY_EXTRA_DAMAGE,
-            SETTING_DISPLAY_ITEM_DETAIL
+            SETTING_DISPLAY_ITEM_DETAIL,
+            SETTING_CRITICAL_PRECISION
         ];
         for (const id of ids) {
             const setting = this.state.mainSettings.getSetting(id);

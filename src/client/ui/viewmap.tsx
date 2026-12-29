@@ -202,18 +202,48 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
         return formatNumber(num ?? 0, 6);
     };
 
-    const changeTo = (index: number) => {
-        const list = viewableFloor.value;
-        if (list.length === 0) return;
-        const res = clamp(index, 0, list.length - 1);
-        now.value = list[res][0];
+    const currentIndex = computed(() =>
+        viewableFloor.value.findIndex(([id]) => id === now.value)
+    );
+    const isAtBottom = computed(
+        () => viewableFloor.value.length <= 1 || currentIndex.value <= 0
+    );
+    const isAtTop = computed(
+        () =>
+            viewableFloor.value.length <= 1 ||
+            currentIndex.value >= viewableFloor.value.length - 1
+    );
+
+    const BOUNDARY_SOUND_COOLDOWN = 150;
+    let lastBoundarySoundTime = 0;
+
+    const notifyFloorBoundary = (isUpper: boolean) => {
+        const nowTime = Date.now();
+        if (nowTime - lastBoundarySoundTime >= BOUNDARY_SOUND_COOLDOWN) {
+            lastBoundarySoundTime = nowTime;
+            props.state.soundPlayer.play('error.opus');
+        }
+        const label = isFlyMode ? '可传送' : '可浏览';
+        tip.value?.drawTip(
+            isUpper ? `已是最高${label}楼层` : `已是最低${label}楼层`
+        );
     };
 
     const changeFloor = (delta: number) => {
+        if (delta === 0) return;
         const list = viewableFloor.value;
-        const currentIndex = list.findIndex(([id]) => id === now.value);
-        const base = currentIndex === -1 ? 0 : currentIndex;
-        changeTo(base + delta);
+        if (list.length === 0) {
+            notifyFloorBoundary(delta > 0);
+            return;
+        }
+        const idx = currentIndex.value;
+        const base = idx === -1 ? 0 : idx;
+        const target = clamp(base + delta, 0, list.length - 1);
+        if (target === base) {
+            notifyFloorBoundary(delta > 0);
+            return;
+        }
+        now.value = list[target][0];
     };
 
     const openBook = () => {
@@ -594,37 +624,113 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                         strokeStyle="rgba(255, 255, 255, 0.22)"
                         lineWidth={1}
                     />
-                    <text
-                        text="<<10"
-                        font={portraitActionFont}
-                        loc={[34, 74]}
-                        anc={[0.5, 0.5]}
+                    <g-rectr
+                        loc={[8, 57, 52, 34]}
+                        circle={[6]}
+                        fill
+                        stroke
+                        fillStyle={
+                            isAtBottom.value
+                                ? 'rgba(255, 255, 255, 0.03)'
+                                : 'rgba(255, 255, 255, 0.08)'
+                        }
+                        strokeStyle={
+                            isAtBottom.value
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(255, 255, 255, 0.28)'
+                        }
+                        lineWidth={1}
                         cursor="pointer"
                         onClick={() => changeFloor(-10)}
                     />
                     <text
-                        text="<1"
+                        text="<<10"
                         font={portraitActionFont}
-                        loc={[94, 74]}
+                        fillStyle={isAtBottom.value ? '#666666' : '#ffffff'}
+                        loc={[34, 74]}
                         anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[68, 57, 52, 34]}
+                        circle={[6]}
+                        fill
+                        stroke
+                        fillStyle={
+                            isAtBottom.value
+                                ? 'rgba(255, 255, 255, 0.03)'
+                                : 'rgba(255, 255, 255, 0.08)'
+                        }
+                        strokeStyle={
+                            isAtBottom.value
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(255, 255, 255, 0.28)'
+                        }
+                        lineWidth={1}
                         cursor="pointer"
                         onClick={() => changeFloor(-1)}
                     />
                     <text
-                        text="1>"
+                        text="<1"
                         font={portraitActionFont}
-                        loc={[154, 74]}
+                        fillStyle={isAtBottom.value ? '#666666' : '#ffffff'}
+                        loc={[94, 74]}
                         anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[128, 57, 52, 34]}
+                        circle={[6]}
+                        fill
+                        stroke
+                        fillStyle={
+                            isAtTop.value
+                                ? 'rgba(255, 255, 255, 0.03)'
+                                : 'rgba(255, 255, 255, 0.08)'
+                        }
+                        strokeStyle={
+                            isAtTop.value
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(255, 255, 255, 0.28)'
+                        }
+                        lineWidth={1}
                         cursor="pointer"
                         onClick={() => changeFloor(1)}
                     />
                     <text
-                        text="10>>"
+                        text="1>"
                         font={portraitActionFont}
-                        loc={[214, 74]}
+                        fillStyle={isAtTop.value ? '#666666' : '#ffffff'}
+                        loc={[154, 74]}
                         anc={[0.5, 0.5]}
+                        noevent
+                    />
+                    <g-rectr
+                        loc={[188, 57, 52, 34]}
+                        circle={[6]}
+                        fill
+                        stroke
+                        fillStyle={
+                            isAtTop.value
+                                ? 'rgba(255, 255, 255, 0.03)'
+                                : 'rgba(255, 255, 255, 0.08)'
+                        }
+                        strokeStyle={
+                            isAtTop.value
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(255, 255, 255, 0.28)'
+                        }
+                        lineWidth={1}
                         cursor="pointer"
                         onClick={() => changeFloor(10)}
+                    />
+                    <text
+                        text="10>>"
+                        font={portraitActionFont}
+                        fillStyle={isAtTop.value ? '#666666' : '#ffffff'}
+                        loc={[214, 74]}
+                        anc={[0.5, 0.5]}
+                        noevent
                     />
                     <g-line
                         line={[252, 60, 252, 88]}
@@ -845,6 +951,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     />
                     <text
                         text="「 上移十层 」"
+                        fillStyle={isAtTop.value ? '#666666' : '#ffffff'}
                         loc={[HALF_STATUS_WIDTH, 70]}
                         anc={[0.5, 0.5]}
                         cursor="pointer"
@@ -852,6 +959,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     />
                     <text
                         text="「 上移一层 」"
+                        fillStyle={isAtTop.value ? '#666666' : '#ffffff'}
                         loc={[HALF_STATUS_WIDTH, 110]}
                         anc={[0.5, 0.5]}
                         cursor="pointer"
@@ -866,6 +974,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     />
                     <text
                         text="「 下移一层 」"
+                        fillStyle={isAtBottom.value ? '#666666' : '#ffffff'}
                         loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 110]}
                         anc={[0.5, 0.5]}
                         cursor="pointer"
@@ -873,6 +982,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     />
                     <text
                         text="「 下移十层 」"
+                        fillStyle={isAtBottom.value ? '#666666' : '#ffffff'}
                         loc={[HALF_STATUS_WIDTH, STATUS_BAR_HEIGHT - 70]}
                         anc={[0.5, 0.5]}
                         cursor="pointer"
@@ -949,6 +1059,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 />
                 <text
                     text="上移地图"
+                    fillStyle={isAtTop.value ? '#777777' : '#ffffff'}
                     loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, 24]}
                     anc={[0.5, 0.5]}
                     zIndex={20}
@@ -956,6 +1067,7 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                 />
                 <text
                     text="下移地图"
+                    fillStyle={isAtBottom.value ? '#777777' : '#ffffff'}
                     loc={[HALF_MAP_WIDTH + STATUS_BAR_WIDTH, MAP_HEIGHT - 24]}
                     anc={[0.5, 0.5]}
                     zIndex={20}

@@ -7,6 +7,9 @@ import {
     Value
 } from '@motajs/anon-tokyo';
 import { logger } from '@motajs/common';
+import { IHeroAttr } from '@user/data-common';
+import { ICoreState } from '@user/data-state';
+import { IBlockEventEnv } from '@user/data-system';
 
 /** JSONC 事件语句中的表达式引用占位对象（加载时按全局表达式表还原为 anon-tokyo Expression 函数） */
 export interface IEventExpressionRef {
@@ -51,6 +54,67 @@ function lookupExpression(
 }
 
 /**
+ * 从执行作用域中提取核心状态对象
+ */
+function readStateFromScope(scope: Scope): ICoreState | undefined {
+    const env = scope?.env as IBlockEventEnv | undefined;
+    return env?.state as ICoreState | undefined;
+}
+
+/**
+ * 解析内建前缀表达式（`status:` 勇士状态、`item:` 道具数量、`flag:` 变量）
+ */
+function resolveBuiltInExpression(
+    key: string
+): EventExpressionHandler | undefined {
+    if (key.startsWith('status:')) {
+        const attrKey = key.slice('status:'.length);
+        return scope => {
+            const state = readStateFromScope(scope);
+            if (!state) return undefined;
+            if (attrKey === 'x') return state.hero.location?.x ?? 0;
+            if (attrKey === 'y') return state.hero.location?.y ?? 0;
+            if (attrKey === 'floorId')
+                return state.hero.location?.floorId ?? '';
+            const attr = state.hero.attribute;
+            if (!attr) return undefined;
+            if (typeof attr.getFinalAttribute === 'function') {
+                return attr.getFinalAttribute(attrKey as keyof IHeroAttr);
+            }
+            return attr.getBaseAttribute(attrKey as keyof IHeroAttr);
+        };
+    }
+
+    if (key.startsWith('item:')) {
+        const itemKey = key.slice('item:'.length);
+        return scope => {
+            const state = readStateFromScope(scope);
+            if (!state) return 0;
+            const asNum = Number(itemKey);
+            if (
+                itemKey.length > 0 &&
+                Number.isInteger(asNum) &&
+                String(asNum) === itemKey
+            ) {
+                return state.hero.items.itemCount(asNum);
+            }
+            return state.hero.items.itemCount(itemKey);
+        };
+    }
+
+    if (key.startsWith('flag:')) {
+        const flagKey = key.slice('flag:'.length);
+        return scope => {
+            const state = readStateFromScope(scope);
+            if (!state) return undefined;
+            return state.flags.getFieldValue(flagKey);
+        };
+    }
+
+    return undefined;
+}
+
+/**
  * 将 JSONC 中的表达式引用还原为 anon-tokyo `Expression` 函数；若原本已是函数则原样返回
  */
 function resolveExpression(
@@ -61,7 +125,9 @@ function resolveExpression(
         return raw as Expression;
     }
     if (isEventExpressionRef(raw)) {
-        const handler = lookupExpression(registry, raw.$expr);
+        const handler =
+            lookupExpression(registry, raw.$expr) ??
+            resolveBuiltInExpression(raw.$expr);
         if (!handler) {
             logger.warn(171, raw.$expr);
             return () => undefined;
