@@ -12,6 +12,16 @@ const LIST_FILE_NAME = '.list.jsonc';
 /** 永远全量输出、不参与清单过滤的素材目录名 */
 const DEFAULTS_DIRECTORY = 'defaults';
 
+/** 判断文件名是否为仅编辑器使用的 JSON Schema 文件 */
+function isEditorSchemaFile(name: string): boolean {
+    return (
+        name === '.schema.jsonc' ||
+        name === '.schema.json' ||
+        name.endsWith('.schema.jsonc') ||
+        name.endsWith('.schema.json')
+    );
+}
+
 export interface IContentBuildOptions {
     /** content 素材的源目录 */
     readonly sourceDir: string;
@@ -150,6 +160,10 @@ async function processDirectory(
 
         if (entry.isDirectory()) {
             await processDirectory(source, target, chars, counter, false);
+            continue;
+        }
+
+        if (isEditorSchemaFile(entry.name)) {
             continue;
         }
 

@@ -1,0 +1,35 @@
+// Schema for single enemy entry in public/content/enemy.jsonc (IEnemyRawData)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "num": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "怪物对应的图块数字编号"
+        },
+        "attribute": {
+            "type": "object",
+            "description": "怪物基础数值属性",
+            "properties": {
+                "name": { "type": "string", "description": "怪物显示名称" },
+                "hp": { "type": "number", "description": "生命值" },
+                "atk": { "type": "number", "description": "攻击力" },
+                "def": { "type": "number", "description": "防御力" },
+                "money": { "type": "number", "description": "击败获得金币" },
+                "exp": { "type": "number", "description": "击败获得经验" },
+                "point": { "type": "number", "description": "击败获得加点" }
+            },
+            "required": ["name", "hp", "atk", "def", "money", "exp", "point"],
+            "x-order": ["name", "hp", "atk", "def", "money", "exp", "point"]
+        },
+        "special": {
+            "type": "object",
+            "x-widget": "enemySpecial",
+            "description": "怪物特殊属性映射（点击右侧按钮打开可视化弹窗编辑属性与参数）",
+            "additionalProperties": true
+        }
+    },
+    "required": ["num", "attribute", "special"],
+    "x-order": ["num", "attribute", "special"]
+}

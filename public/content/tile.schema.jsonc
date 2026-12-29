@@ -1,0 +1,141 @@
+// Schema for single tile entry in public/content/tile.jsonc (ITileRawData)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "num": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "图块数字编号"
+        },
+        "id": {
+            "type": "string",
+            "description": "图块字符串 id"
+        },
+        "type": {
+            "type": "integer",
+            "enum": [0, 1, 2, 3, 4, 5, 6, 7],
+            "x-enum-titles": {
+                "0": "未知 (Unknown)",
+                "1": "空白 (None)",
+                "2": "普通图块 (Terrain)",
+                "3": "道具 (Item)",
+                "4": "怪物 (Enemy)",
+                "5": "NPC (Npc)",
+                "6": "自动元件 (Autotile)",
+                "7": "Tileset 切片 (Tileset)"
+            },
+            "description": "图块逻辑分类"
+        },
+        "eventPass": {
+            "type": "boolean",
+            "description": "是否可走上去触发（false 表示撞击触发，true 表示踩上去触发）"
+        },
+        "pass": {
+            "type": "object",
+            "description": "图块四方向通行掩码（Up=1, Right=2, Down=4, Left=8，全通=15，全阻=0）",
+            "properties": {
+                "onlyEvents": {
+                    "type": "boolean",
+                    "description": "是否仅当图块位于事件层时生效"
+                },
+                "outPass": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15,
+                    "x-control": 6,
+                    "x-bitmask-bits": [
+                        { "bit": 1, "label": "上" },
+                        { "bit": 2, "label": "右" },
+                        { "bit": 4, "label": "下" },
+                        { "bit": 8, "label": "左" }
+                    ],
+                    "description": "允许离开的方向（勾选表示可离开）"
+                },
+                "inPass": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15,
+                    "x-control": 6,
+                    "x-bitmask-bits": [
+                        { "bit": 1, "label": "上" },
+                        { "bit": 2, "label": "右" },
+                        { "bit": 4, "label": "下" },
+                        { "bit": 8, "label": "左" }
+                    ],
+                    "description": "允许进入的方向（勾选表示可进入）"
+                }
+            },
+            "required": ["onlyEvents", "outPass", "inPass"],
+            "x-order": ["onlyEvents", "outPass", "inPass"]
+        },
+        "translucence": {
+            "type": "boolean",
+            "description": "是否包含半透明像素（仅确有半透明像素时设为 true）"
+        },
+        "canBreak": {
+            "type": "boolean",
+            "description": "是否可被破墙镐或地震卷轴破坏"
+        },
+        "canFreeze": {
+            "type": "boolean",
+            "description": "是否可被冰冻徽章冻结消除"
+        },
+        "doorInfo": {
+            "type": "object",
+            "description": "门类图块开门配置",
+            "properties": {
+                "canOpen": { "type": "boolean", "description": "是否允许直接撞击开启" },
+                "time": { "type": "number", "description": "开关门每帧动画间隔（毫秒）" },
+                "openSound": {
+                    "type": "string",
+                    "x-widget": "audio",
+                    "description": "开门音效文件名"
+                },
+                "closeSound": {
+                    "type": "string",
+                    "x-widget": "audio",
+                    "description": "关门音效文件名"
+                },
+                "keys": {
+                    "type": "object",
+                    "x-widget": "itemKeyRecord",
+                    "description": "开门消耗的钥匙及数量（如 { yellowKey: 1 }）",
+                    "additionalProperties": { "type": "integer" }
+                },
+                "requireKeys": {
+                    "type": "object",
+                    "x-widget": "itemKeyRecord",
+                    "description": "开门需要持有但不消耗的钥匙及数量",
+                    "additionalProperties": { "type": "integer" }
+                }
+            },
+            "x-order": ["canOpen", "keys", "requireKeys", "time", "openSound", "closeSound"]
+        },
+        "faceIds": {
+            "type": "array",
+            "x-widget": "faceIds",
+            "description": "图块朝向绑定列表（每个朝向对应一个图块编号）"
+        },
+        "events": {
+            "type": "object",
+            "x-widget": "priorityEvents",
+            "description": "图块默认事件映射（键为优先级数字，值为事件 id）",
+            "additionalProperties": { "type": "string" }
+        }
+    },
+    "required": ["num", "id", "type", "eventPass", "pass", "events"],
+    "x-order": [
+        "num",
+        "id",
+        "type",
+        "eventPass",
+        "pass",
+        "canBreak",
+        "canFreeze",
+        "translucence",
+        "faceIds",
+        "doorInfo",
+        "events"
+    ]
+}

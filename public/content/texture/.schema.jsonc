@@ -1,0 +1,94 @@
+// Schema for single texture entry in public/content/texture/.list.jsonc (IClientTextureListEntry)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "source": {
+            "type": "string",
+            "description": "素材图片文件名"
+        },
+        "type": {
+            "type": "string",
+            "enum": [
+                "image",
+                "grid",
+                "rowAnimate",
+                "columnAnimate",
+                "scanAnimate",
+                "autotile",
+                "tileset"
+            ],
+            "x-enum-titles": {
+                "image": "普通图片 (image)",
+                "grid": "网格图块 (grid)",
+                "rowAnimate": "横向动画 (rowAnimate)",
+                "columnAnimate": "纵向动画 (columnAnimate)",
+                "scanAnimate": "扫描动画 (scanAnimate)",
+                "autotile": "自动元件 (autotile)",
+                "tileset": "图块集 (tileset)"
+            },
+            "description": "贴图读取与使用方式"
+        },
+        "width": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "网格单格宽度（像素，用于 grid/rowAnimate/columnAnimate/scanAnimate）"
+        },
+        "height": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "网格单格高度（像素，用于 grid/rowAnimate/columnAnimate/scanAnimate）"
+        },
+        "map": {
+            "type": "array",
+            "description": "按切分顺序排列的图块数字编号列表",
+            "items": {
+                "type": "integer",
+                "minimum": 1
+            }
+        },
+        "autotileType": {
+            "type": "integer",
+            "enum": [0, 1],
+            "x-enum-titles": {
+                "0": "2x3 小型自动元件",
+                "1": "3x4 标准自动元件"
+            },
+            "description": "自动元件切分类型（仅 autotile 生效）"
+        },
+        "connections": {
+            "type": "array",
+            "description": "自动元件跨图块连接目标（图块数字或字符串 id）",
+            "items": {
+                "type": ["integer", "string"]
+            }
+        },
+        "cellWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "图块集切片单元宽度（像素，仅 tileset 生效）"
+        },
+        "cellHeight": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "图块集切片单元高度（像素，仅 tileset 生效）"
+        },
+        "identifier": {
+            "type": ["integer", "object"],
+            "description": "自动元件图块编号（正整数）或图块集标识对象 { index, alias }"
+        }
+    },
+    "required": ["source", "type"],
+    "x-order": [
+        "source",
+        "type",
+        "width",
+        "height",
+        "map",
+        "identifier",
+        "autotileType",
+        "connections",
+        "cellWidth",
+        "cellHeight"
+    ]
+}

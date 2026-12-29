@@ -195,6 +195,7 @@ async function getAllChars(): Promise<string> {
     await collectFiles(contentSourceDir, files, '.jsonc');
 
     for (const file of files) {
+        if (file.endsWith('.schema.jsonc')) continue;
         const text = await readFile(file, 'utf-8');
         for (const char of text) chars.add(char);
     }
