@@ -107,16 +107,24 @@ function createCodePanelOpener(core: EditorCore): ICodePanelOpener {
             void openPanelTab(core, CODE_PANEL_TYPE_ID, { fragment: request });
         },
         openRange(request: ICodeFileRangeOpenRequest): void {
+            const hasAnchors =
+                request.startAnchor.length > 0 && request.endAnchor.length > 0;
+            const openParam: Record<string, unknown> = hasAnchors
+                ? {
+                      target: { path: request.path },
+                      selection: {
+                          startAnchor: request.startAnchor,
+                          endAnchor: request.endAnchor,
+                          includeStartLine: request.includeStartLine
+                      }
+                  }
+                : {
+                      target: { path: request.path }
+                  };
             void openPanelTab(
                 core,
                 CODE_PANEL_TYPE_ID,
-                {
-                    target: { path: request.path },
-                    selection: {
-                        startAnchor: request.startAnchor,
-                        endAnchor: request.endAnchor
-                    }
-                },
+                openParam,
                 request.path
             );
         }

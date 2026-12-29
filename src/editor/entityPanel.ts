@@ -1082,13 +1082,7 @@ class EntityPanel implements IEditorPanel {
                     this.copiedPayload !== undefined &&
                     this.copiedPayload.kind === this.store.state.kind,
                 onOpenItemScript: () => {
-                    const opener = this.options.getCodeOpener();
-                    if (opener === null) return;
-                    opener.openRange({
-                        path: 'src/content/item.ts',
-                        startAnchor: '',
-                        endAnchor: ''
-                    });
+                    void this.openCurrentItemScript();
                 },
                 onOpenBatchConvert: (initialTarget: 'enemy' | 'item') => {
                     this.store.setState(prev => ({
@@ -1105,6 +1099,62 @@ class EntityPanel implements IEditorPanel {
                 onConfirmBatchConvert: (request: IBatchConvertRequest) =>
                     this.executeBatchConvert(request)
             });
+    }
+
+    private async openCurrentItemScript(): Promise<void> {
+        const opener = this.options.getCodeOpener();
+        if (opener === null) return;
+
+        const itemScriptPath = 'src/content/item.ts';
+        const selected = this.store.state.items[this.store.state.selectedIndex];
+        const num = typeof selected?.num === 'number' ? selected.num : -1;
+
+        if (num < 0) {
+            opener.openRange({
+                path: itemScriptPath,
+                startAnchor: '',
+                endAnchor: ''
+            });
+            return;
+        }
+
+        const exportKey = `item${String(num).padStart(3, '0')}`;
+        const source = await this.options.fs
+            .readFile(itemScriptPath)
+            .catch(() => '');
+        const declMatch = new RegExp(`export\\s+const\\s+${exportKey}\\b`).exec(
+            source
+        );
+
+        if (declMatch === null) {
+            opener.openRange({
+                path: itemScriptPath,
+                startAnchor: '',
+                endAnchor: ''
+            });
+            return;
+        }
+
+        const startAnchor = declMatch[0];
+        const searchFrom = declMatch.index + startAnchor.length;
+        const splitMarker = '// --- SYSTEM ITEM SPLIT --- //';
+        const endMarker = '// --- SYSTEM ITEM END --- //';
+        const splitPos = source.indexOf(splitMarker, searchFrom);
+        const endPos = source.indexOf(endMarker, searchFrom);
+
+        let endAnchor = '';
+        if (splitPos !== -1 && (endPos === -1 || splitPos < endPos)) {
+            endAnchor = splitMarker;
+        } else if (endPos !== -1) {
+            endAnchor = endMarker;
+        }
+
+        opener.openRange({
+            path: itemScriptPath,
+            startAnchor,
+            endAnchor,
+            includeStartLine: true
+        });
     }
 
     async initialize(): Promise<void> {
