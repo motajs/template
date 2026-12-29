@@ -927,6 +927,14 @@ export const EquipBox = defineComponent<EquipBoxProps>(props => {
                     })}
                 </Scroll>
 
+                {/* 左侧属性列与右侧装备区的竖向分割线 */}
+                <g-line
+                    line={[RIGHT_LEFT, 8, RIGHT_LEFT, h - 36]}
+                    strokeStyle="rgba(255, 255, 255, 0.2)"
+                    lineWidth={1}
+                    noevent
+                />
+
                 {/* 描述区 */}
                 <text
                     text="未选择装备"

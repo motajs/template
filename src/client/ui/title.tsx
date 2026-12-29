@@ -500,7 +500,10 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         const halfH = viewport.halfHeight.value;
         const [bgW, bgH] = bgSize.value;
         const titleY = isPortrait ? 140 : TITLE_Y;
-        const buttonsY = h - BUTTONS_HEIGHT - (isPortrait ? 56 : 0);
+        const menuBottomY = h - (isPortrait ? 84 : 28);
+        const menuMaxH = Math.max(BUTTONS_HEIGHT, buttonHeight, hardHeight);
+        const itemHitW = BUTTONS_WIDTH - 12;
+        const itemRowH = 40;
         return (
             <container loc={viewport.fullLoc.value} alpha={mainAlpha.ref.value}>
                 <image
@@ -520,14 +523,14 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                 />
                 <container
                     zIndex={15}
-                    loc={[halfW, buttonsY, BUTTONS_WIDTH, BUTTONS_HEIGHT]}
-                    anc={[0.5, 0]}
+                    loc={[halfW, menuBottomY, BUTTONS_WIDTH, menuMaxH]}
+                    anc={[0.5, 1]}
                 >
                     <g-rectr
-                        loc={[2, BUTTONS_HEIGHT / 2]}
+                        loc={[2, menuMaxH - 2]}
                         width={BUTTONS_WIDTH - 4}
                         height={rectHeight.ref.value - 4}
-                        anc={[0, 0.5]}
+                        anc={[0, 1]}
                         circle={[16]}
                         fill
                         stroke
@@ -535,58 +538,75 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
                         strokeStyle="rgba(255, 204, 0, 1)"
                         lineWidth={3}
                         zIndex={0}
+                        noevent
                     />
                     <container
                         hidden={selectHard.value}
-                        loc={[
-                            0,
-                            BUTTONS_HEIGHT / 2,
-                            BUTTONS_WIDTH,
-                            buttonHeight
-                        ]}
-                        anc={[0, 0.5]}
+                        loc={[0, menuMaxH, BUTTONS_WIDTH, buttonHeight]}
+                        anc={[0, 1]}
                         alpha={buttonsAlpha.ref.value}
                         zIndex={5}
                     >
                         {buttons.map((v, i) => {
-                            const x = BUTTONS_WIDTH / 2;
-                            const y = 30 + i * 40;
+                            const rowY = 10 + i * itemRowH;
                             return (
-                                <text
-                                    text={v.name}
-                                    font={buttonFont}
-                                    loc={[x, y]}
-                                    anc={[0.5, 0.5]}
+                                <container
+                                    loc={[6, rowY, itemHitW, itemRowH]}
                                     cursor="pointer"
-                                    filter={buttonFilter}
-                                    fillStyle={v.colorTrans.ref.value}
                                     onEnter={() => enterMain(i)}
                                     onClick={() => clickButton(v.code, i)}
-                                />
+                                >
+                                    <g-rect
+                                        loc={[0, 0, itemHitW, itemRowH]}
+                                        fill
+                                        fillStyle="rgba(0, 0, 0, 0.001)"
+                                        cursor="pointer"
+                                    />
+                                    <text
+                                        text={v.name}
+                                        font={buttonFont}
+                                        loc={[itemHitW / 2, itemRowH / 2]}
+                                        anc={[0.5, 0.5]}
+                                        filter={buttonFilter}
+                                        fillStyle={v.colorTrans.ref.value}
+                                        noevent
+                                    />
+                                </container>
                             );
                         })}
                     </container>
                     <container
                         hidden={!selectHard.value}
-                        loc={[0, BUTTONS_HEIGHT / 2, BUTTONS_WIDTH, hardHeight]}
-                        anc={[0, 0.5]}
+                        loc={[0, menuMaxH, BUTTONS_WIDTH, hardHeight]}
+                        anc={[0, 1]}
                         alpha={buttonsAlpha.ref.value}
+                        zIndex={5}
                     >
                         {hard.map((v, i) => {
-                            const x = BUTTONS_WIDTH / 2;
-                            const y = 30 + i * 40;
+                            const rowY = 10 + i * itemRowH;
                             return (
-                                <text
-                                    text={v.name}
-                                    font={buttonFont}
-                                    loc={[x, y]}
-                                    anc={[0.5, 0.5]}
+                                <container
+                                    loc={[6, rowY, itemHitW, itemRowH]}
                                     cursor="pointer"
-                                    filter={buttonFilter}
-                                    fillStyle={v.colorTrans.ref.value}
                                     onEnter={() => enterHard(i)}
                                     onClick={() => clickButton(v.code, i)}
-                                />
+                                >
+                                    <g-rect
+                                        loc={[0, 0, itemHitW, itemRowH]}
+                                        fill
+                                        fillStyle="rgba(0, 0, 0, 0.001)"
+                                        cursor="pointer"
+                                    />
+                                    <text
+                                        text={v.name}
+                                        font={buttonFont}
+                                        loc={[itemHitW / 2, itemRowH / 2]}
+                                        anc={[0.5, 0.5]}
+                                        filter={buttonFilter}
+                                        fillStyle={v.colorTrans.ref.value}
+                                        noevent
+                                    />
+                                </container>
                             );
                         })}
                     </container>

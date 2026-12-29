@@ -112,6 +112,7 @@ export interface ISaveProps extends IGameUIPropsBase, DefaultProps {
 
 export interface SaveItemProps extends DefaultProps {
     index: number;
+    mode: SaveMode;
     selected: boolean;
     inDelete: boolean;
     favorite?: boolean;
@@ -140,6 +141,7 @@ const saveBtnProps = {
     props: [
         'loc',
         'index',
+        'mode',
         'selected',
         'inDelete',
         'favorite',
@@ -156,6 +158,10 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
     const compactFont = Font.defaults({ size: 13 });
     const statusFont = Font.defaults({ size: 12 });
     const compactStatusFont = Font.defaults({ size: 10 });
+    const emptyLabelFont = Font.defaults({ size: 32, weight: 700 });
+    const compactEmptyLabelFont = Font.defaults({ size: 26, weight: 700 });
+    const autoLabelFont = Font.defaults({ size: 20, weight: 700 });
+    const compactAutoLabelFont = Font.defaults({ size: 16, weight: 700 });
 
     const [loc, w, h] = lwh(props);
 
@@ -226,6 +232,23 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
         const curFont = props.compact ? compactFont : font;
         const curStatusFont = props.compact ? compactStatusFont : statusFont;
         const timeStep = props.compact ? 11 : 12;
+        const isAutosaveInSaveMode =
+            props.mode === SaveMode.Save && props.index === -1;
+        const emptyLabel = isAutosaveInSaveMode
+            ? '自动'
+            : props.mode === SaveMode.Save
+              ? '存'
+              : props.mode === SaveMode.Load
+                ? '读'
+                : '';
+        const curEmptyFont = isAutosaveInSaveMode
+            ? props.compact
+                ? compactAutoLabelFont
+                : autoLabelFont
+            : props.compact
+              ? compactEmptyLabelFont
+              : emptyLabelFont;
+        const boxCenterY = itemTop.value + (w.value - 4) / 2;
         return (
             <container loc={loc.value} nocache>
                 <text
@@ -244,6 +267,22 @@ export const SaveItem = defineComponent<SaveItemProps>(props => {
                     fillStyle="gray"
                     cursor="pointer"
                     zIndex={0}
+                />
+                <text
+                    hidden={!!props.data || emptyLabel.length === 0}
+                    text={emptyLabel}
+                    font={curEmptyFont}
+                    fillStyle={
+                        isAutosaveInSaveMode
+                            ? 'rgba(255, 255, 255, 0.35)'
+                            : props.mode === SaveMode.Save
+                              ? 'rgba(255, 255, 255, 0.72)'
+                              : 'rgba(255, 255, 255, 0.55)'
+                    }
+                    loc={[w.value / 2, boxCenterY]}
+                    anc={[0.5, 0.5]}
+                    zIndex={2}
+                    noevent
                 />
                 <Thumbnail
                     hidden={!props.data}
@@ -801,6 +840,7 @@ export const Save = defineComponent<ISaveProps, SaveEmits, keyof SaveEmits>(
                                         key={index}
                                         loc={v}
                                         index={index}
+                                        mode={props.mode}
                                         selected={selected.value === i}
                                         inDelete={inDelete.value}
                                         favorite={favoriteSet.value.has(index)}

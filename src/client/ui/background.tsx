@@ -15,7 +15,7 @@ export const MainBackground = defineComponent<MainBackgroundProps>(() => {
         <g-rect
             loc={viewport.fullLoc.value}
             fill
-            fillStyle="rgba(0, 0, 0, 0.8)"
+            fillStyle="rgba(0, 0, 0, 1)"
         />
     );
 }, mainBackgroundProps);
