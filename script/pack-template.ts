@@ -16,22 +16,34 @@ const TEMPLATE_SCRIPTS = [
     'script/build-game.ts',
     'script/build-resource.ts',
     'script/build-plugin.ts',
-    'script/utils.ts'
+    'script/utils.ts',
+    'script/vite-plugin-editor-fs.ts'
 ];
 
-/** 样板包根目录需要原样复制的文件（.gitignore 与 pnpm-lock.yaml 单独处理） */
+/** 样板包根目录需要原样复制的文件（.gitignore、pnpm-workspace.yaml 与 pnpm-lock.yaml 单独处理） */
 const TEMPLATE_ROOT_FILES = [
     '.madgerc',
     '.nvmrc',
     '.prettierignore',
     '.prettierrc',
+    'editor.html',
     'eslint.config.js',
     'index.html',
     'LICENSE',
-    'pnpm-workspace.yaml',
     'tsconfig.json',
     'vite.config.ts'
 ];
+
+/** 本地开发期指向兄弟仓库的编辑器依赖包前缀 */
+const LOCAL_EDITOR_PACK_PREFIX = 'file:../motajs-monorepo/.local-packs/';
+
+/** 打包到样板目录内的编辑器依赖包目录（相对样板根目录） */
+const VENDOR_EDITOR_DIR = 'vendor/motajs-editor';
+const VENDOR_EDITOR_PREFIX = `file:${VENDOR_EDITOR_DIR}/`;
+
+/** 匹配引用本地编辑器 tarball 的路径 */
+const LOCAL_EDITOR_PACK_PATTERN =
+    /file:\.\.\/motajs-monorepo\/\.local-packs\/([^'"\s(),]+?\.tgz)/g;
 
 /** 样板包需要原样复制的目录（packages 单独按子包复制以支持输出到 packages/create-template/template） */
 const TEMPLATE_DIRS = ['.vscode', 'packages-user', 'public/content', 'src'];
@@ -93,16 +105,68 @@ function shouldCopyPath(src: string): boolean {
 }
 
 /**
+ * 收集文本中引用的全部本地编辑器 tarball 文件名
+ * @param texts 待扫描的配置文件原文
+ */
+function collectLocalEditorPacks(texts: readonly string[]): string[] {
+    const names = new Set<string>();
+    for (const text of texts) {
+        for (const match of text.matchAll(LOCAL_EDITOR_PACK_PATTERN)) {
+            if (match[1]) {
+                names.add(match[1]);
+            }
+        }
+    }
+    return [...names].sort();
+}
+
+/**
+ * 将本地编辑器 tarball 引用重写为样板目录内的 vendor 相对路径
+ * @param content 待重写文本
+ */
+function rewriteLocalEditorPackRefs(content: string): string {
+    return content.split(LOCAL_EDITOR_PACK_PREFIX).join(VENDOR_EDITOR_PREFIX);
+}
+
+/**
+ * 若存在本地编辑器 tarball 引用，将其复制到样板内的 vendor 目录以支持独立安装
+ * @param outputDir 目标样板目录
+ * @param fileNames 待复制的 tarball 文件名列表
+ */
+async function vendorLocalEditorPacks(
+    outputDir: string,
+    fileNames: readonly string[]
+): Promise<boolean> {
+    if (fileNames.length === 0) return false;
+
+    const sourceDir = resolve(base, '../motajs-monorepo/.local-packs');
+    const targetDir = resolve(outputDir, VENDOR_EDITOR_DIR);
+    await ensureDir(targetDir);
+
+    await Promise.all(
+        fileNames.map(fileName =>
+            copy(resolve(sourceDir, fileName), resolve(targetDir, fileName))
+        )
+    );
+    return true;
+}
+
+/**
  * 生成样板专用的 package.json，移除仓库内部脚本，保留依赖与锁文件一致
  * @param outputDir 目标样板目录
+ * @param rawPkg 根目录 package.json 原文
  */
-async function writeTemplatePackageJson(outputDir: string): Promise<void> {
-    const raw = await readFile(resolve(base, 'package.json'), 'utf-8');
-    const pkg = JSON.parse(raw) as Record<string, unknown>;
+async function writeTemplatePackageJson(
+    outputDir: string,
+    rawPkg: string
+): Promise<void> {
+    const rewritten = rewriteLocalEditorPackRefs(rawPkg);
+    const pkg = JSON.parse(rewritten) as Record<string, unknown>;
     const templatePkg = {
         ...pkg,
         scripts: {
             dev: 'vite',
+            editor: 'vite --open /editor.html',
             preview: 'vite preview',
             lint: 'eslint',
             'build:game': 'vue-tsc --noEmit && tsx script/build-game.ts',
@@ -118,7 +182,24 @@ async function writeTemplatePackageJson(outputDir: string): Promise<void> {
 }
 
 /**
- * 生成样板专用的 pnpm-lock.yaml，剔除不会随样板分发的 packages/create-template importer
+ * 生成样板专用的 pnpm-workspace.yaml，重写本地编辑器依赖路径
+ * @param outputDir 目标样板目录
+ * @param rawWorkspace 根目录 pnpm-workspace.yaml 原文
+ */
+async function writeTemplatePnpmWorkspace(
+    outputDir: string,
+    rawWorkspace: string
+): Promise<void> {
+    const rewritten = rewriteLocalEditorPackRefs(rawWorkspace);
+    await writeFile(
+        resolve(outputDir, 'pnpm-workspace.yaml'),
+        rewritten,
+        'utf-8'
+    );
+}
+
+/**
+ * 生成样板专用的 pnpm-lock.yaml，剔除不会随样板分发的 packages/create-template importer 并重写本地依赖路径
  * @param outputDir 目标样板目录
  */
 async function writeTemplatePnpmLock(
@@ -130,7 +211,26 @@ async function writeTemplatePnpmLock(
         /\r?\n {2}packages\/create-template:[\s\S]*?(?=\r?\n\r?\n|\r?\n {2}\S)/,
         ''
     );
-    await writeFile(resolve(outputDir, fileName), cleaned, 'utf-8');
+    const rewritten = rewriteLocalEditorPackRefs(cleaned);
+    await writeFile(resolve(outputDir, fileName), rewritten, 'utf-8');
+}
+
+/**
+ * 生成样板专用的 .gitignore，确保内置的编辑器依赖包不会被通配符忽略
+ * @param outputDir 目标样板目录
+ * @param fileName 目标文件名（`.gitignore` 或 `_gitignore`）
+ * @param hasVendoredPacks 是否内置了本地编辑器依赖包
+ */
+async function writeTemplateGitignore(
+    outputDir: string,
+    fileName: string,
+    hasVendoredPacks: boolean
+): Promise<void> {
+    const raw = await readFile(resolve(base, '.gitignore'), 'utf-8');
+    const content = hasVendoredPacks
+        ? `${raw.trimEnd()}\n\n# 保留随样板内置的本地编辑器依赖包\n!${VENDOR_EDITOR_DIR}/*.tgz\n`
+        : raw;
+    await writeFile(resolve(outputDir, fileName), content, 'utf-8');
 }
 
 /**
@@ -180,8 +280,11 @@ async function writeTemplateReadme(
 # 安装依赖
 pnpm install
 
-# 启动本地开发服务（Vite）
+# 启动本地开发服务（Vite，游戏页 / 与编辑器页 /editor.html）
 pnpm dev
+
+# 启动开发服务并直接打开可视化编辑器
+pnpm run editor
 
 # 类型检查
 pnpm run check:type
@@ -199,7 +302,8 @@ pnpm preview
 - \`src/content/\`：自定义事件与道具效果脚本
 - \`src/data/\`：数据端逻辑（战斗、寻路、移动、钩子与插件）
 - \`src/client/\`：渲染端 UI、地图渲染与交互控制
-- \`script/\`：游戏构建脚本（输出 \`dist/\` 含 \`index.html\`、\`data.js\` 与裁剪压缩后的 \`content/\`）
+- \`editor.html\` / \`src/editor/\`：可视化编辑器入口与面板适配（地图、实体、事件、游戏配置、素材与代码编辑）
+- \`script/\`：游戏构建脚本与开发态编辑器文件系统插件（构建输出 \`dist/\` 含 \`index.html\`、\`data.js\` 与裁剪压缩后的 \`content/\`）
 `;
     await writeFile(resolve(outputDir, 'README.md'), readme, 'utf-8');
 }
@@ -257,6 +361,12 @@ export async function packTemplateDirectory(
         )
         .map(entry => `packages/${entry.name}`);
 
+    const [rawPkg, rawWorkspace] = await Promise.all([
+        readFile(resolve(base, 'package.json'), 'utf-8'),
+        readFile(resolve(base, 'pnpm-workspace.yaml'), 'utf-8')
+    ]);
+    const localEditorPacks = collectLocalEditorPacks([rawPkg, rawWorkspace]);
+
     await Promise.all([
         ...TEMPLATE_DIRS.map(rel =>
             copy(resolve(base, rel), resolve(outputDir, rel), {
@@ -273,11 +383,16 @@ export async function packTemplateDirectory(
         ),
         ...TEMPLATE_ROOT_FILES.map(rel =>
             copy(resolve(base, rel), resolve(outputDir, rel))
-        ),
-        copy(resolve(base, '.gitignore'), resolve(outputDir, gitignoreDest))
+        )
     ]);
 
-    await writeTemplatePackageJson(outputDir);
+    const hasVendoredPacks = await vendorLocalEditorPacks(
+        outputDir,
+        localEditorPacks
+    );
+    await writeTemplateGitignore(outputDir, gitignoreDest, hasVendoredPacks);
+    await writeTemplatePackageJson(outputDir, rawPkg);
+    await writeTemplatePnpmWorkspace(outputDir, rawWorkspace);
     await writeTemplatePnpmLock(outputDir, lockfileDest);
     await writeTemplateTsconfigNode(outputDir);
     await writeTemplateReadme(outputDir, version);

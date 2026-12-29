@@ -18,7 +18,7 @@ const HELP_TEXT = `用法：
 
 选项：
   --name <id>      工程标识（同时写入 package.json 与 core.jsonc）
-  --title <title>  游戏标题（写入 core.jsonc 与 index.html）
+  --title <title>  游戏标题（写入 core.jsonc、index.html 与 editor.html）
   -y, --yes        非交互模式，全部使用默认值
   -f, --force      目标目录非空时直接清空覆盖
   --install        创建完成后自动执行 pnpm install
@@ -171,7 +171,12 @@ async function main(): Promise<void> {
     if (!installed) {
         process.stdout.write('  pnpm install\n');
     }
-    process.stdout.write('  pnpm dev\n');
+    process.stdout.write(
+        '  pnpm dev          # 启动本地开发服务（游戏 / 与编辑器 /editor.html）\n'
+    );
+    process.stdout.write(
+        '  pnpm run editor   # 启动开发服务并直接打开可视化编辑器\n'
+    );
     process.stdout.write('  pnpm run build:game\n\n');
 }
 

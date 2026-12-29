@@ -35,7 +35,7 @@ export interface IScaffoldOptions {
     readonly targetDir: string;
     /** 工程标识（写入 package.json 与 core.jsonc） */
     readonly projectName: string;
-    /** 游戏标题（写入 core.jsonc 与 index.html） */
+    /** 游戏标题（写入 core.jsonc、index.html 与 editor.html） */
     readonly gameTitle: string;
     /** 是否先清空目标目录 */
     readonly overwrite?: boolean;
@@ -261,4 +261,16 @@ export async function scaffoldProject(
     const htmlPath = join(targetDir, 'index.html');
     const htmlRaw = await readFile(htmlPath, 'utf-8');
     await writeFile(htmlPath, patchIndexHtml(htmlRaw, gameTitle), 'utf-8');
+
+    const editorHtmlPath = join(targetDir, 'editor.html');
+    const hasEditorHtml =
+        (await stat(editorHtmlPath).catch(() => null)) !== null;
+    if (hasEditorHtml) {
+        const editorHtmlRaw = await readFile(editorHtmlPath, 'utf-8');
+        await writeFile(
+            editorHtmlPath,
+            patchIndexHtml(editorHtmlRaw, `${gameTitle} - 编辑器`),
+            'utf-8'
+        );
+    }
 }

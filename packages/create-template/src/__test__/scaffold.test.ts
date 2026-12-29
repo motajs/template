@@ -214,4 +214,54 @@ describe('@motajs/create-template scaffold', () => {
         expect(coreText).toContain('"name": "star-tower"');
         expect(coreText).toContain('"title": "星辰魔塔"');
     });
+
+    // 验证 scaffoldProject 会更新 editor.html 标题并完整保留内置编辑器依赖包目录
+    it('patches editor.html title and preserves vendored editor packs when present', async () => {
+        const root = await createTempDir();
+        const tplDir = join(root, 'template');
+        const targetDir = join(root, 'output');
+
+        await writeFixtureFile(
+            tplDir,
+            'package.json',
+            JSON.stringify({ name: 'mota-ts', version: '3.0.0-prerelease' })
+        );
+        await writeFixtureFile(
+            tplDir,
+            'public/content/core.jsonc',
+            '// header\n{ "name": "template", "title": "魔塔样板" }\n'
+        );
+        await writeFixtureFile(
+            tplDir,
+            'index.html',
+            '<!DOCTYPE html><html><head><title>HTML5魔塔</title></head></html>'
+        );
+        await writeFixtureFile(
+            tplDir,
+            'editor.html',
+            '<!DOCTYPE html><html><head><title>MotaJS Editor</title></head></html>'
+        );
+        await writeFixtureFile(
+            tplDir,
+            'vendor/motajs-editor/motajs-editor-core.tgz',
+            'mock-tgz'
+        );
+
+        await scaffoldProject({
+            templateDir: tplDir,
+            targetDir,
+            projectName: 'luna-tower',
+            gameTitle: '月光魔塔'
+        });
+
+        expect(
+            await readFile(join(targetDir, 'editor.html'), 'utf-8')
+        ).toContain('<title>月光魔塔 - 编辑器</title>');
+        expect(
+            await readFile(
+                join(targetDir, 'vendor/motajs-editor/motajs-editor-core.tgz'),
+                'utf-8'
+            )
+        ).toBe('mock-tgz');
+    });
 });

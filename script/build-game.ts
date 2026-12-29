@@ -94,6 +94,7 @@ async function buildClient(outDir: string) {
             emptyOutDir: false,
             minify: !DEBUG_BUILD,
             rollupOptions: {
+                input: resolve(process.cwd(), 'index.html'),
                 external: ['@wasm-audio-decoders/opus-ml'],
                 output: {
                     format: 'es',
