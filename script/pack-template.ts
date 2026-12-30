@@ -16,6 +16,7 @@ const TEMPLATE_SCRIPTS = [
     'script/build-game.ts',
     'script/build-resource.ts',
     'script/build-plugin.ts',
+    'script/build-source.ts',
     'script/utils.ts',
     'script/vite-plugin-editor-fs.ts'
 ];
@@ -303,7 +304,7 @@ pnpm preview
 - \`src/data/\`：数据端逻辑（战斗、寻路、移动、钩子与插件）
 - \`src/client/\`：渲染端 UI、地图渲染与交互控制
 - \`editor.html\` / \`src/editor/\`：可视化编辑器入口与面板适配（地图、实体、事件、游戏配置、素材与代码编辑）
-- \`script/\`：游戏构建脚本与开发态编辑器文件系统插件（构建输出 \`dist/\` 含 \`index.html\`、\`data.js\` 与裁剪压缩后的 \`content/\`）
+- \`script/\`：游戏构建脚本与开发态编辑器文件系统插件（构建输出 \`dist/\` 含 \`index.html\`、\`data.js\`、\`source.zip\` 与裁剪压缩后的 \`content/\`；可用 \`pnpm run build:game -- --no-source\` 跳过源码包）
 `;
     await writeFile(resolve(outputDir, 'README.md'), readme, 'utf-8');
 }

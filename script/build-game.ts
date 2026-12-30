@@ -5,6 +5,7 @@ import { copy, emptyDir, ensureDir } from 'fs-extra';
 import { readdir, readFile, stat } from 'fs/promises';
 import { dataIsolationPlugin, replayDecoratorPlugin } from './build-plugin';
 import { buildContent } from './build-resource';
+import { buildSourceArchive, ISourceArchiveStats } from './build-source';
 import { formatSize } from './utils';
 
 /** 打包调试 */
@@ -30,14 +31,22 @@ const enum ProgressStatus {
  * 输出构建步骤
  * @param step 步骤数
  * @param final 最后一步的状态
+ * @param includeSource 是否包含源码打包步骤
  */
-function logProgress(step: number, final: ProgressStatus) {
+function logProgress(
+    step: number,
+    final: ProgressStatus,
+    includeSource: boolean = true
+) {
     const list = [
         `1. 构建前准备`,
         `2. 构建渲染端`,
         `3. 构建数据端`,
         `4. 处理 content`,
-        `5. 收尾`
+        includeSource
+            ? `5. 打包源码`
+            : `5. 打包源码（已通过 --no-source 跳过）`,
+        `6. 收尾`
     ];
 
     const str = list.reduce((prev, curr, idx) => {
@@ -54,6 +63,8 @@ function logProgress(step: number, final: ProgressStatus) {
                 case ProgressStatus.Warn:
                     return prev + `⚠️   ${curr}\r\n`;
             }
+        } else if (idx === 4 && !includeSource) {
+            return prev + `⚠️   ${curr}\r\n`;
         } else {
             return prev + `✅  ${curr}\r\n`;
         }
@@ -223,20 +234,22 @@ async function getDirectorySize(dir: string): Promise<number> {
 }
 
 async function buildGame() {
-    logProgress(0, ProgressStatus.Working);
+    const includeSource = !process.argv.slice(2).includes('--no-source');
+
+    logProgress(0, ProgressStatus.Working, includeSource);
 
     await ensureDir(distDir);
     await emptyDir(distDir);
 
-    logProgress(1, ProgressStatus.Working);
+    logProgress(1, ProgressStatus.Working, includeSource);
 
     await buildClient(distDir);
 
-    logProgress(2, ProgressStatus.Working);
+    logProgress(2, ProgressStatus.Working, includeSource);
 
     await buildData(distDir, resolve(process.cwd(), 'src/dataEntry.ts'));
 
-    logProgress(3, ProgressStatus.Working);
+    logProgress(3, ProgressStatus.Working, includeSource);
 
     const chars = await getAllChars();
     const content = await buildContent({
@@ -245,11 +258,22 @@ async function buildGame() {
         chars
     });
 
-    logProgress(4, ProgressStatus.Working);
+    let sourceStats: ISourceArchiveStats | null = null;
+    if (includeSource) {
+        logProgress(4, ProgressStatus.Working, includeSource);
+        sourceStats = await buildSourceArchive({
+            rootDir: process.cwd(),
+            outputPath: resolve(distDir, 'source.zip')
+        });
+    } else {
+        logProgress(4, ProgressStatus.Warn, includeSource);
+    }
+
+    logProgress(5, ProgressStatus.Working, includeSource);
 
     await copy(resolve(process.cwd(), 'LICENSE'), resolve(distDir, 'LICENSE'));
 
-    logProgress(4, ProgressStatus.Success);
+    logProgress(5, ProgressStatus.Success, includeSource);
 
     const dataStats = await stat(resolve(distDir, 'data.js'));
     const totalSize = await getDirectorySize(distDir);
@@ -261,6 +285,18 @@ async function buildGame() {
     process.stdout.write(
         `content：${content.files} 个文件，其中 ${content.jsonc} 个 jsonc、${content.fonts} 个字体\r\n`
     );
+    if (sourceStats) {
+        process.stdout.write(
+            `源码包：source.zip（${sourceStats.files} 个文件，${formatSize(sourceStats.size)}）\r\n`
+        );
+    } else {
+        process.stdout.write(
+            `⚠️   已通过 --no-source 跳过源码打包（未生成 dist/source.zip）。\r\n`
+        );
+        process.stdout.write(
+            `⚠️   本样板采用 LGPL-3.0 协议，公开发布构建产物时请务必通过其他途径（如公开源码仓库链接）提供对应源码与构建脚本，避免违反协议。\r\n`
+        );
+    }
     process.stdout.write(`dist 体积：${formatSize(totalSize)}\r\n`);
     process.stdout.write(`游戏已经输出至 dist 文件夹\r\n`);
 }
