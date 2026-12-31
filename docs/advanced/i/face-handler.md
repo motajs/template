@@ -4,9 +4,7 @@
 
 两个落点之间夹着一套换算。`IFaceHandler` 把任意朝向变成本组支持的方向、位移、反方向与旋转；`IRoleFaceBinder` 把朝向映射成图块数字。
 
-本篇只讲数据端。这些值最后怎么画、动画怎么播，由渲染端读取后完成。
-
-<!-- TODO(renderer): 朝向图块绘制 -->
+本篇只讲数据端。这些值在地图上的角色绘制与朝向动画由 `heroRenderer` 与 `dynamicTileRenderer` 负责，详见[地图渲染器与扩展](../ii/map-renderer-and-extensions.md)。
 
 ## 朝向模型
 

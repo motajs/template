@@ -2,7 +2,7 @@
 
 怪物属性和勇士属性一样，不只是数据表里多一列。属性对象要在接口、默认模板、内容数据与伤害计算之间保持一致；只在接口里加字段，读取处会拿到 `undefined`，参与运算后变成 `NaN`。新增属性真正要补的，是这条链路上的每一处。
 
-本篇以攻速（`atkSpeed`，怪物每回合的伤害按百分比缩放）与护甲（`armor`，怪物受到的伤害按百分比减免）为例，走完「改接口 → 补数据 → 读取与修改 → 接入伤害、光环、查询与最终效果」的数据端流程。它与[新增勇士属性](./adding-hero-attribute.md)构成对照：勇士属性偏重修饰器与装备，怪物属性偏重上下文构建时的计算顺序。编辑器新增属性项与怪物图鉴属于对应端的实现，需要编辑器的部分只留占位。
+本篇以攻速（`atkSpeed`，怪物每回合的伤害按百分比缩放）与护甲（`armor`，怪物受到的伤害按百分比减免）为例，走完「改接口 → 补数据 → 读取与修改 → 接入伤害、光环、查询与最终效果 → 接入怪物图鉴显示」的完整流程。它与[新增勇士属性](./adding-hero-attribute.md)构成对照：勇士属性偏重修饰器与装备，怪物属性偏重上下文构建时的计算顺序。
 
 ## 怪物属性在哪里
 
@@ -29,7 +29,7 @@ export interface IEnemyAttr {
 }
 ```
 
-具体数值来自 `IEnemyRawData.attribute`：怪物模板由 `num`（图块数字）、`attribute`（属性对象）与 `special`（特殊属性）组成。默认模板写在 `src/content/defaults/enemy.jsonc`，实际内容写在 `src/content/enemy.jsonc`。内容文件里每个怪物条目都有一份自己的 `attribute`，不会与默认模板合并。
+具体数值来自 `IEnemyRawData.attribute`：怪物模板由 `num`（图块数字）、`attribute`（属性对象）与 `special`（特殊属性）组成。默认模板写在 `public/content/defaults/enemy.jsonc`，实际内容写在 `public/content/enemy.jsonc`。内容文件里每个怪物条目都有一份自己的 `attribute`，不会与默认模板合并。
 
 默认模板在运行时不会被用来补全内容条目：加载器只是把它以 `enemy-default` 的标识读进配置表，供编辑器/校验端新建条目、核对字段形状；`enemyStore` 构建怪物时只读 `enemy.jsonc` 里的条目。因此它既不是新游戏内容的兜底值，也不会参与读档迁移。
 
@@ -56,15 +56,9 @@ export interface IEnemyAttr {
 
 ## 补数据
 
-接口增加字段后，默认模板与每一条怪物内容都要补齐。默认模板 `src/content/defaults/enemy.jsonc` 的 `attribute` 是单个对象。
+接口增加字段后，默认模板与每一条怪物内容都要补齐。在编辑器怪物面板或直接打开 `public/content/defaults/enemy.jsonc`（单个对象）与 `public/content/enemy.jsonc`（条目数组），为每份 `attribute` 补齐 `"atkSpeed": 100` 与 `"armor": 0`。
 
-> **需要编辑器**：在默认怪物模板的 `attribute` 中补齐 `atkSpeed` 与 `armor`。
-
-`src/content/enemy.jsonc` 是一个数组，每个怪物条目也要补同样的两个键。
-
-> **需要编辑器**：在每条怪物内容的 `attribute` 中补齐 `atkSpeed` 与 `armor`。
-
-内容对象不会与默认模板合并，缺键就是缺键。读取到 `undefined` 后，`armor / 100` 与 `atkSpeed / 100` 都会变成 `NaN`，伤害与回合数随之失真。新增属性后，确认编辑器里的默认模板与每条怪物内容都补齐了这两个键。
+内容对象不会与默认模板合并，缺键就是缺键。读取到 `undefined` 后，`armor / 100` 与 `atkSpeed / 100` 都会变成 `NaN`，伤害与回合数随之失真。新增属性后，确认默认模板与每条怪物内容都补齐了这两个键。
 
 ### 旧存档迁移
 
@@ -340,16 +334,28 @@ state.enemyContext.registerFinalEffect(new ArmorFinalEffect());
 
 内置的 `MainEnemyFinalEffect`（`src/data/enemy/final.ts`）已经在 `initializeEnemy` 里注册；自写效果是追加执行，不是替换。最终效果与光环、查询的时序关系见[怪物上下文与战斗深入的「与光环、查询、最终的交互」](./enemy-context-and-combat.md#与光环、查询、最终的交互)。
 
-## 编辑器与图鉴
+## 怪物图鉴与详情显示
 
-编辑器需要在怪物属性面板增加攻速与护甲两个输入项；怪物图鉴需要显示它们的当前值。两处都属于对应端的实现，不在本篇范围内：
+数据端跑通后，为了让玩家在怪物手册列表与详情页里直接看到怪物的攻速与护甲，需要调整客户端的两处 UI 组件：
 
-- `需要编辑器 · 新增怪物属性项`
-- `怪物图鉴`
+- **怪物手册摘要行**（`src/client/ui/enemyOne.tsx`）：该组件供怪物手册列表和详情页顶部复用，内部通过响应式 `enemy`（自动按 `showComputed` 在 `getComputedEnemy()` 与 `getBaseEnemy()` 之间切换）读取属性并渲染 3×3 网格。你可以直接在网格中替换闲置槽位或将列数扩展为 4 列，读取 `enemy.value.getAttribute('atkSpeed')` 和 `enemy.value.getAttribute('armor')` 并配合 `format(...)` 格式化展示。
+- **怪物详情页附加信息条**（`src/client/ui/bookDetail.tsx`）：如果不想让手册列表太拥挤，更推荐把攻速与护甲放到详情页的附加信息条（`META_BAR_HEIGHT` 所在行）或属性摘要区中，仅当 `atkSpeed !== 100` 或 `armor > 0` 时高亮显示，既保留列表简洁又能完整呈现光环加成后的实时数值。
 
-<!-- TODO(advanced-II): 编辑器属性项与怪物图鉴 -->
+```ts
+// 在 enemyOne.tsx 或 bookDetail.tsx 的 computed 中直接读取当前视图属性
+const extraStatText = computed(() => {
+    const target = enemy.value;
+    if (!target) return '';
+    const speed = target.getAttribute('atkSpeed');
+    const armor = target.getAttribute('armor');
+    const parts: string[] = [];
+    if (speed !== 100) parts.push(`攻速 ${speed}%`);
+    if (armor > 0) parts.push(`护甲 ${armor}%`);
+    return parts.join('  ');
+});
+```
 
-数据端完成后，这两个入口只需要读取计算后怪物的 `atkSpeed` 与 `armor`。
+由于组件统一读取 `enemy.value`，玩家在详情页切换「基础属性 / 计算后属性」或切换多变体标签时，攻速与护甲的数值会自动跟着刷新。如果要深度调整图鉴的滚动与自定义排版，可查阅[视口适配与双布局](./viewport-and-layout.md)与[渲染指南](../../render-guide/)（渲染指南学习成本较高，普通字段增删不必深入，复杂界面改动也可交给 AI Agent 完成）。
 
 ## 怎么验证
 
@@ -425,6 +431,6 @@ function verifyEnemyAttribute(
 - **直接改原始怪物要标脏**：`getModifiableEnemy()` 的修改不会自动同步，必须 `markDirty()` 后调用 `state.enemyContext.requestRefresh(view)`，再重新读取计算后怪物与伤害。
 - **护甲要夹在有效区间**：计算器先把护甲夹到 `0`–`100`；夹紧后 `≥ 100` 时勇士每回合伤害为 `0`、怪物无法被击败，负值会被夹到 `0`，不会放大伤害。
 - **攻速改动会影响回合数**：凡是依赖 `turn` 的逻辑（支援、先攻、状态持续时间）都要跟着复核，不能只改伤害数字。
-- **编辑器与图鉴读取计算后怪物**：它们不属于本篇的数据端流程。
+- **图鉴组件统一读当前视图怪物**：在 `enemyOne.tsx` 与 `bookDetail.tsx` 中通过组件自身的 `enemy` 计算属性读取字段，才能同时支持基础属性、计算后属性以及同种怪多变体切换。
 
 返回[高级 II 导览](./index.md)。

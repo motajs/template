@@ -316,6 +316,6 @@ async function verifyPathfinding(
 - **`onAfterTeleportTo` 不是瞬移专用**：它挂在移动控制器结束回调上，逐步移动结束时同样会触发。
 - **`interrupt()` 会等待底层移动停止**：它返回 `Promise`，需要确保停止后再开始新的移动。
 
-渲染端如何表现寻路移动不在本篇范围内。 <!-- TODO(renderer): 寻路移动动画与瞬移表现 -->
+客户端对勇士行走动画、跳过动画及瞬移步间视觉停顿的处理见[地图渲染器与扩展](./map-renderer-and-extensions.md)与[存读档与录像回放](./save-and-replay-ui.md)。
 
 返回[高级 II 导览](./index.md)。

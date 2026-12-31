@@ -2,17 +2,17 @@
 
 勇士属性不只是数据表里多一列。一个属性会同时被类型常量、内容配置、修饰器、伤害计算、装备与界面读取；只在接口里加字段，读取处会拿到 `undefined`，参与运算后变成 `NaN`。新增属性真正要补的，是这条链路上的每一处。
 
-本篇以攻速（`atkSpeed`，每回合造成的伤害按百分比缩放）与护甲（`armor`，按百分比减免最终伤害）为例，走完「改接口 → 补默认值与初始值 → 读取与修饰 → 接入伤害计算」的数据端流程。编辑器负责新增属性项与内容配置，状态栏负责显示；这些都属于对应端的实现，需要编辑器的部分只留占位。
+本篇以攻速（`atkSpeed`，每回合造成的伤害按百分比缩放）与护甲（`armor`，按百分比减免最终伤害）为例，走完「改接口 → 补默认值与初始值 → 读取与修饰 → 接入伤害计算 → 接入编辑器配置与状态栏展示」的完整流程。
 
 ## 新增属性要改哪五处
 
-| 位置     | 文件                                     | 要做什么                               |
-| -------- | ---------------------------------------- | -------------------------------------- |
-| 类型     | `packages-user/data-common/src/types.ts` | 在 `IHeroAttr` 中增加字段              |
-| 默认值   | `packages-user/data-state/src/shared.ts` | 补齐 `HERO_DEFAULT_ATTRIBUTE`          |
-| 初始值   | `src/content/core.jsonc`                 | 由编辑器补齐 `init.hero.attribute`     |
-| 计算接入 | `src/data/enemy/calculator.ts` 等读取处  | 让属性真正影响伤害或其他运算           |
-| 显示     | 编辑器与渲染端                           | 编辑器属性项、状态栏显示（本篇不实现） |
+| 位置     | 文件                                                           | 要做什么                                   |
+| -------- | -------------------------------------------------------------- | ------------------------------------------ |
+| 类型     | `packages-user/data-common/src/types.ts`                       | 在 `IHeroAttr` 中增加字段                  |
+| 默认值   | `packages-user/data-state/src/shared.ts`                       | 补齐 `HERO_DEFAULT_ATTRIBUTE`              |
+| 初始值   | `public/content/core.jsonc`                                    | 在编辑器或配置中补齐 `init.hero.attribute` |
+| 计算接入 | `src/data/enemy/calculator.ts` 等读取处                        | 让属性真正影响伤害或其他运算               |
+| 显示     | `src/client/ui/statusBar.tsx` 与 `public/content/client.jsonc` | 监听新属性并在状态栏渲染展示项             |
 
 前四处缺一不可。接口决定编译期可见性，`core.jsonc` 决定运行期取值，计算接入决定属性是否真的起作用；`HERO_DEFAULT_ATTRIBUTE` 只保证类型形状完整，不是运行时兜底。显示可以后补，但数据端必须先跑通。
 
@@ -86,13 +86,9 @@ export const HERO_DEFAULT_ATTRIBUTE: IHeroAttr = {
 };
 ```
 
-实际进入游戏的初始值来自内容配置 `src/content/core.jsonc` 的 `init.hero.attribute`，由 `src/data/initialize.ts` 的 `afterLoad` 调用 `state.hero.createAttribute(coreConfig.init.hero.attribute)`，直接交给 `HeroAttribute` 构造。它不会与默认值合并，缺键就是缺键；`HERO_DEFAULT_ATTRIBUTE` 不会在运行时兜底。
+实际进入游戏的初始值来自内容配置 `public/content/core.jsonc` 的 `init.hero.attribute`，由 `src/data/initialize.ts` 的 `afterLoad` 调用 `state.hero.createAttribute(coreConfig.init.hero.attribute)`，直接交给 `HeroAttribute` 构造。它不会与默认值合并，缺键就是缺键；`HERO_DEFAULT_ATTRIBUTE` 不会在运行时兜底。
 
-> **需要编辑器**：在 `core.jsonc` 的 `init.hero.attribute` 中补齐 `atkSpeed` 与 `armor`。
-
-这两项不是可选项。`core.jsonc` 的 `init.hero.attribute` 由编辑器维护，必须补齐这两个键。
-
-若只在接口与默认值里加、忘了内容配置，`getBaseAttribute('atkSpeed')` 会返回 `undefined`，`atkSpeed / 100` 随之变成 `NaN`，伤害与回合数都会失真。
+在编辑器「全局配置」或直接打开 `public/content/core.jsonc`，往 `init.hero.attribute` 中补齐 `"atkSpeed": 100` 与 `"armor": 0`。这两项不是可选项，缺键会导致 `getBaseAttribute('atkSpeed')` 返回 `undefined`，`atkSpeed / 100` 随之变成 `NaN`，伤害与回合数都会失真。
 
 ### 旧存档迁移
 
@@ -383,17 +379,36 @@ export class MainDamageCalculator implements IDamageCalculator<
 
 道具效果若要直接改攻速，也可以调用 `state.hero.getModifiableAttribute().add('atkSpeed', value)` 或挂修饰器；道具效果属于内容层，这里不额外展开。
 
-## 编辑器与状态栏
+## 编辑器配置与状态栏显示
 
-编辑器需要在英雄属性面板增加攻速与护甲两个输入项，并负责维护 `core.jsonc` 里的内容配置；状态栏需要在合适的位置显示它们的当前值。这些都属于对应端的实现，不在本篇范围内：
+数据端跑通后，还需要把新属性接到内容配置与状态栏上，玩家才能在界面里看到实时变化：
 
-- `需要编辑器 · 新增英雄属性项`
-- `需要编辑器 · 内容配置`
-- `渲染端 · 状态栏`
+1. **内容配置与图标**：在 `public/content/core.jsonc` 的 `init.hero.attribute` 中维护初始值；如果希望通过配置开关控制是否展示，也可以在 `public/content/client.jsonc` 的 `statusBarItems` 中增加开关名（如 `enableAtkSpeed`、`enableArmor`），并把图标文件登记到 `public/content/images/`。
+2. **状态栏监听与渲染**：打开 `src/client/ui/statusBar.tsx`，在 `LeftStatusBar` 里按现有属性的写法补齐三处：
 
-<!-- TODO(advanced-II): 编辑器属性项、内容配置与状态栏显示 -->
+```ts
+// 1. 声明响应式 ref（放在 hp / atk / def 同区域）
+const atkSpeed = ref(hero.getFinalAttribute('atkSpeed'));
+const armor = ref(hero.getFinalAttribute('armor'));
 
-数据端完成后，编辑器与状态栏只需要读取 `getFinalAttribute('atkSpeed')` 与 `getFinalAttribute('armor')`。
+// 2. 在 heroAttrHook.onUpdateAttribute 的 switch 中追加分支
+case 'atkSpeed':
+    atkSpeed.value = value as number;
+    break;
+case 'armor':
+    armor.value = value as number;
+    break;
+
+// 3. 按需追加到 statusInfo 列表（与 enableAtk / enableDef 并列）
+statusInfo.push({
+    icon: atkIcon,
+    value: computed(() => `${formatNumber(atkSpeed.value)}%`),
+    font: font1,
+    color: '#fff'
+});
+```
+
+状态栏监听的是 `IHeroAttributeHooks.onUpdateAttribute`，底层已经把修饰器重算后的最终值推给了回调，因此不需要在渲染端重复计算装备加成。如果打算彻底重排状态栏的网格结构或增加自定义样式组件，可参考[视口适配与双布局](./viewport-and-layout.md)和[系统设置与界面改造](../../intermediate/settings-and-ui-customization.md)；若要从零手写复杂的画布组件，再查阅[渲染指南](../../render-guide/)（该部分难度较高，非深度定制场景可直接交由 AI Agent 协助修改）。
 
 ## 怎么验证
 
@@ -441,8 +456,6 @@ function verifyHeroAttribute(
 - **`save = true` 的修饰器要注册类型**：读档按 `type` 查构造器，未注册的修饰器会被静默跳过，数值看起来「读档后消失了」。
 - **护甲要夹在有效区间**：计算器先把护甲夹到 `0`–`100`；夹紧后 `≥ 100` 时最终伤害为 `0`，不是治疗，负值会被夹到 `0`，不会放大伤害。
 - **攻速改动会影响回合数**：凡是依赖 `turn` 的逻辑（支援、先攻、状态持续时间）都要跟着复核，不能只改伤害数字。
-- **编辑器与状态栏读取最终属性**：它们不属于本篇的数据端流程。
-
-渲染端如何展示这两个属性不在本篇范围内。 <!-- TODO(renderer): 攻速与护甲的状态栏显示 -->
+- **编辑器与状态栏读取最终属性**：渲染端状态栏通过 `IHeroAttributeHooks` 自动接收重算后的最终值，不要在 UI 组件里手动叠加装备加成。
 
 返回[高级 II 导览](./index.md)。

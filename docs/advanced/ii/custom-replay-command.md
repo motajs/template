@@ -130,7 +130,7 @@ export class ReplaySkillEffect extends BaseReplayCommand {
 }
 ```
 
-渲染端的播放表现按渲染端教程处理，本篇只写数据端。 <!-- TODO(renderer): 被动录像的渲染端消费 -->
+客户端对回放暂停、瞬时步停顿、主动边界回退及无头验证的处理见[存读档与录像回放](./save-and-replay-ui.md)。
 
 ## 用基类减少样板
 

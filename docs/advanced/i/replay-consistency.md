@@ -66,7 +66,7 @@ export class ShopSystem implements IShopSystem {
 | `@ignoreReplay(reason)`  | 确实不该计入录像的被动 / 延迟路径 | 把<strong>整段</strong>检查标记为忽略 |
 
 :::warning 录像记录缺失
-如果带 `@shouldReplay` 的方法执行了，而这次执行没有产生任何录像记录，控制台会输出一条<strong>「录像记录缺失」</strong>的警告，并列出这次执行经过的标记方法。看到它，说明这条路径该记却没记。检测的内部原理留到 `高级 III · 录像深层原理`。
+如果带 `@shouldReplay` 的方法执行了，而这次执行没有产生任何录像记录，控制台会输出一条<strong>「录像记录缺失」</strong>的警告，并列出这次执行经过的标记方法。看到它，说明这条路径该记却没记。检测的内部原理见[录像系统底层](../iii/replay-internals.md)。
 
 警告里还会附一条可直接复制的调用，形如 `Mota.require('@user/data-common').logReplaySafetyDetail(0);`。把它粘到控制台执行，就能展开这次检查的完整调用路径，逐层看到经过的标记方法。这个调用形式之后可能会调整，以控制台实际打印的那条为准。
 :::
@@ -84,6 +84,33 @@ export class ShopSystem implements IShopSystem {
 所以它不能用来「消掉某条告警」。你消掉的是整段检查，真正的漏记会被一起放过。它只适合确实不该计入录像的路径，例如异步内容、延迟回调这类不会立刻改变状态的方法。源码注释也明确写了这层意思，并提醒不要用它规避告警。`reason` 目前不会出现在告警输出里，写它是为了后来的人知道这里为什么可以忽略。
 
 同一个插件里，入口方法与被它调用的内部方法可以都标：安全检查会按调用嵌套组织路径，越靠里越接近真正改变状态的位置。但把标记集中在真正改状态的那一层，告警会更短、更好读。
+
+## 临时禁用录制
+
+有些内部或被动流程会复用带有录制逻辑的方法，但这次调用本身并不属于「玩家直接产生的新操作」。例如：
+
+- `CoreState.loadState` 恢复每个可存档对象期间，内部调用属性、位置与图层恢复接口，不能把读档动作记成玩家录像步；
+- 一个已被记录的复合指令或事件内部，需要调用另一个原本也会写录像的辅助方法。
+
+这类场景不能靠 `@ignoreReplay`（它只关闭安全检查，不会阻止 `record()` 写入录像），而应使用 `replaySystem.disable()` 与 `replaySystem.revert()`：
+
+```ts
+import { ICoreState } from '@user/data-state';
+
+/** 在被动流程中临时屏蔽录像写入，结束后成对恢复 */
+function applyInternalMove(state: ICoreState, task: () => void): void {
+    state.replaySystem.disable();
+    try {
+        task();
+    } finally {
+        state.replaySystem.revert();
+    }
+}
+```
+
+`disable()` 与 `revert()` 内部维护的不是简单布尔值，而是一个**嵌套深度计数器**：每次调用 `disable()` 计数加 `1`，每次调用 `revert()` 计数减 `1`（最小为 `0`），只有当计数归零时录制才重新生效。因此外层和内层可以安全嵌套，不会出现内层一恢复就把外层的禁用状态意外打开的问题。
+
+`state.replaySystem.array.clearDisableFlag()` 会直接把禁用层数清零，仅用于极端异常兜底或引擎级重置，常规业务代码务必成对使用 `disable()` 与 `revert()`，不要直接清空全部嵌套层级。
 
 ## 能保证什么，不能保证什么
 
@@ -124,7 +151,7 @@ export class ShopSystem implements IShopSystem {
 - <strong>异步回调里的记录要处理顺序</strong>。录像步会落在错误的时点，检查也看不出来。
 - <strong>没有告警不等于没问题</strong>。入口没标记、或者检查没有覆盖到这段执行，都不会有告警。
 
-需要自定义录像指令或新的录制入口时，属于 `高级 II · 自定义录像行为`；录像格式与沙盒原理见 `高级 III · 录像深层原理`。
+需要自定义录像指令或新的录制入口时，见[自定义录像指令](../ii/custom-replay-command.md)；录像格式与沙盒原理见[录像系统底层](../iii/replay-internals.md)。
 
 ## 小结
 

@@ -227,6 +227,10 @@ export default defineConfig({
                             link: '/advanced/i/plugin-system'
                         },
                         {
+                            text: '渲染端插件',
+                            link: '/advanced/i/client-plugins'
+                        },
+                        {
                             text: '可存档内容',
                             link: '/advanced/i/saveable-content'
                         },
@@ -289,6 +293,22 @@ export default defineConfig({
                         {
                             text: '怪物上下文与战斗深入',
                             link: '/advanced/ii/enemy-context-and-combat'
+                        },
+                        {
+                            text: '地图渲染器与扩展',
+                            link: '/advanced/ii/map-renderer-and-extensions'
+                        },
+                        {
+                            text: '素材管理与自动元件',
+                            link: '/advanced/ii/materials-and-autotile'
+                        },
+                        {
+                            text: '存读档与录像回放',
+                            link: '/advanced/ii/save-and-replay-ui'
+                        },
+                        {
+                            text: '视口适配与双布局',
+                            link: '/advanced/ii/viewport-and-layout'
                         }
                     ]
                 },
@@ -316,6 +336,10 @@ export default defineConfig({
                         {
                             text: 'CoreState 组装与初始化',
                             link: '/advanced/iii/core-state'
+                        },
+                        {
+                            text: '客户端架构与热重载',
+                            link: '/advanced/iii/client-architecture'
                         },
                         {
                             text: '插件内部机制',
