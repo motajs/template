@@ -56,10 +56,12 @@ export interface IReplayVerifyProps extends IGameUIPropsBase {
     readonly route: IReplayArraySnapshot;
     /** 弹窗标题 */
     readonly title?: string;
+    /** 可选难度标识（未传时自动读取录像快照中的 `hard` 字段） */
+    readonly hard?: string;
 }
 
 const replayVerifyProps = {
-    props: ['controller', 'instance', 'state', 'route', 'title']
+    props: ['controller', 'instance', 'state', 'route', 'title', 'hard']
 } satisfies SetupComponentOptions<IReplayVerifyProps>;
 
 export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
@@ -122,7 +124,7 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
         if (!s) return '';
         let flag = '';
         if (s.win) {
-            flag = ' [通关]';
+            flag = s.norank ? ' [通关(不计榜)]' : ' [通关]';
         } else if (s.lose) {
             flag = ' [阵亡]';
         }
@@ -152,6 +154,7 @@ export const ReplayVerify = defineComponent<IReplayVerifyProps>(props => {
     onMounted(() => {
         verifyReplay(props.route, {
             loadStarter: new WebLoadStarter(),
+            hard: props.hard,
             yieldIntervalMs: 16,
             isCanceled: () => canceled,
             onProgress: info => {
@@ -335,7 +338,8 @@ export const ReplayVerifyUI = new GameUI('replay-verify', ReplayVerify);
 export function openReplayVerify(
     controller: IUIController<IGameUIPropsBase>,
     route: IReplayArraySnapshot,
-    title?: string
+    title?: string,
+    hard?: string
 ): void {
-    controller.open(ReplayVerifyUI, { route, title });
+    controller.open(ReplayVerifyUI, { route, title, hard });
 }

@@ -567,6 +567,26 @@ export async function startReplayRestFromSave(
 }
 
 /**
+ * 将当前录像及开局难度标识打包编码为 CBOR 字节数组
+ * @param state 渲染端主状态对象
+ * @param compression 压缩级别，默认高压缩
+ */
+export function encodeCurrentReplay(
+    state: IClientBase,
+    compression: SaveCompression = SaveCompression.HighCompression
+): Uint8Array {
+    const hard = state.flags?.getFieldValue<string>('hard');
+    const saveable: ISaveableContent<IReplaySystemSave> = {
+        saveState: comp => {
+            const base = state.replaySystem.saveState(comp);
+            return hard ? { ...base, hard } : base;
+        },
+        loadState: () => {}
+    };
+    return state.cbor.toCBOR(saveable, compression);
+}
+
+/**
  * 将当前录像编码为 CBOR 并下载为本地录像文件
  * @param state 渲染端主状态对象
  * @param filename 自定义文件名，省略时自动按游戏名与时间戳生成
@@ -575,10 +595,7 @@ export function downloadCurrentReplay(
     state: IClientBase,
     filename?: string
 ): void {
-    const bytes = state.cbor.toCBOR(
-        state.replaySystem,
-        SaveCompression.HighCompression
-    );
+    const bytes = encodeCurrentReplay(state, SaveCompression.HighCompression);
     const targetName =
         filename ?? `${getGameName(state)}_${formatDate()}.h5route`;
     downloadFile(targetName, bytes);
@@ -607,7 +624,7 @@ export async function importLocalReplay(
         startIndex: 0,
         autoStopOnComplete: false
     });
-    await runReplayStartEvents(state);
+    await runReplayStartEvents(state, decoded.data.hard ?? '');
     state.emitTip('已导入录像（暂停中）');
     return true;
 }

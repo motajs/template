@@ -84,7 +84,8 @@ export class ReplaySandbox
         readonly route: IReplayArray,
         readonly system: IReplaySystem,
         startIndex: number,
-        readonly autoStopOnComplete: boolean = true
+        readonly autoStopOnComplete: boolean = true,
+        readonly ignoreOrphanPassive: boolean = false
     ) {
         super();
         const clampedStart = Math.max(0, Math.min(startIndex, route.length));
@@ -166,15 +167,21 @@ export class ReplaySandbox
         const curr = this.appendingStep;
         if (!curr) {
             logger.error(73);
+            this.passiveFailed = true;
+            this.lastFailedStep = null;
             return null;
         }
         const command = this.system.getCommand(curr.command);
         if (!command) {
             logger.warn(157, curr.command.toString());
+            this.passiveFailed = true;
+            this.lastFailedStep = curr;
             return null;
         }
         if (command.type === ReplayCommandType.Active) {
             logger.error(73);
+            this.passiveFailed = true;
+            this.lastFailedStep = curr;
             return null;
         }
 
@@ -275,6 +282,13 @@ export class ReplaySandbox
         // 如果当前录像步是被动录像步，说明它没有在上一个主动录像步期间完成，则忽略并进入后续播放
         if (command.type !== ReplayCommandType.Active) {
             logger.warn(194, curr.command.toString(), this.last.toString());
+            if (!this.ignoreOrphanPassive) {
+                this.lastFailedStep = curr;
+                return {
+                    step: curr,
+                    success: false
+                };
+            }
             this.replayedCount++;
             this.appendingStep = this.reader.read();
             return {
@@ -305,8 +319,10 @@ export class ReplaySandbox
         // 然后执行当前录像步，此时一定是主动录像步，可以直接调
         const status = await command.execute(curr);
         if (this.passiveFailed) {
+            const failedStep = this.lastFailedStep ?? curr;
+            this.lastFailedStep = failedStep;
             return {
-                step: this.lastFailedStep ?? curr,
+                step: failedStep,
                 success: false
             };
         }
@@ -447,9 +463,12 @@ export class ReplaySandbox
         this.passiveFailed = false;
         this.initializing = true;
         this.playing = true;
-        await task();
-        this.playing = wasPlaying;
-        this.initializing = false;
+        try {
+            await task();
+        } finally {
+            this.playing = wasPlaying;
+            this.initializing = false;
+        }
         if (this.passiveFailed) {
             this.finishLoop(false, false);
             return false;
@@ -655,7 +674,16 @@ export class ReplaySandbox
         if (this.needPause) {
             this.needPause = false;
             this.pausing = true;
+            if (this.loopWaiters.length > 0) {
+                this.finishLoop(true, true);
+            }
             this.resolvePauseWaiters();
+        } else if (
+            !this.ended &&
+            !this.pausing &&
+            this.loopWaiters.length > 0
+        ) {
+            void this.startReplayLoop();
         }
         return res.success;
     }

@@ -103,7 +103,8 @@ export class ReplaySystem
             config.route,
             this,
             config.startIndex ?? 0,
-            config.autoStopOnComplete ?? true
+            config.autoStopOnComplete ?? true,
+            config.ignoreOrphanPassive ?? false
         );
         this.sandbox = sandbox;
         sandbox.addHook({

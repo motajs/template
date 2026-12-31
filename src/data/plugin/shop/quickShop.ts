@@ -1,49 +1,18 @@
-import { ISaveableContent, ReplayCode, shouldReplay } from '@user/data-common';
+import { ReplayCode, shouldReplay } from '@user/data-common';
 import { ICoreState, QuickShopTargetType } from '@user/data-state';
 import { IStateSystem } from '@user/data-system';
 import { executeEventById } from '../../hero/floor';
 import { getMapAttachedData } from '../../map';
+import {
+    IQuickShopEntry,
+    IQuickShopRegistry,
+    IQuickShopRegistrySave,
+    IShopPlugin,
+    IShopState
+} from './types';
 
 export { QuickShopTargetType };
-
-/** 快捷商店条目定义 */
-export interface IQuickShopEntry {
-    /** 快捷商店唯一 id */
-    readonly id: string;
-    /** 列表显示的标题 */
-    readonly title: string;
-    /** 触发类型 */
-    readonly type: QuickShopTargetType;
-    /** 目标 id（道具商店 id 或公共事件 id） */
-    readonly target: string;
-    /** 是否启用 */
-    enabled: boolean;
-}
-
-/** 快捷商店注册表存档格式 */
-export interface IQuickShopRegistrySave {
-    readonly entries: readonly IQuickShopEntry[];
-}
-
-/** 快捷商店注册表接口 */
-export interface IQuickShopRegistry extends ISaveableContent<IQuickShopRegistrySave> {
-    /** 注册或更新快捷商店条目 */
-    register(entry: IQuickShopEntry): void;
-    /** 移除指定快捷商店条目 */
-    remove(id: string): void;
-    /** 清空所有快捷商店条目 */
-    clear(): void;
-    /** 查询指定快捷商店条目 */
-    get(id: string): IQuickShopEntry | null;
-    /** 启用指定快捷商店 */
-    enable(id: string): void;
-    /** 禁用指定快捷商店 */
-    disable(id: string): void;
-    /** 列出全部已启用的快捷商店条目 */
-    listEnabled(): IQuickShopEntry[];
-    /** 列出全部快捷商店条目 */
-    listAll(): IQuickShopEntry[];
-}
+export type { IQuickShopEntry, IQuickShopRegistry, IQuickShopRegistrySave };
 
 /**
  * 判断当前楼层是否允许使用快捷商店
@@ -68,6 +37,65 @@ export function canUseQuickShop(state: ICoreState): boolean {
 }
 
 /**
+ * 判断指定公共事件 id 是否已作为启用态的事件快捷商店注册
+ * @param state 数据端主对象
+ * @param eventId 目标公共事件 id
+ */
+export function isQuickShopEventEnabled(
+    state: ICoreState,
+    eventId: string
+): boolean {
+    const core = state as Partial<ICoreState>;
+    const shopPlugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
+    if (!shopPlugin) return false;
+    const entries = shopPlugin.plugin.quickShop.listEnabled();
+    return entries.some(
+        entry =>
+            entry.type === QuickShopTargetType.Event && entry.target === eventId
+    );
+}
+
+/**
+ * 通过 `openShop` 事件解锁指定道具商店与对应的快捷商店条目
+ * @param state 数据端主对象
+ * @param shopId 商店 id
+ */
+export function unlockShopByEvent(
+    state: ICoreState,
+    shopId: string
+): IShopState | null {
+    const core = state as Partial<ICoreState>;
+    const shopPlugin = core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
+    if (!shopPlugin) return null;
+    const shopState = shopPlugin.plugin.manager.getShop(shopId);
+    if (shopState && !shopState.enabled) {
+        shopState.enable();
+    }
+    shopPlugin.plugin.quickShop?.enable(shopId);
+    return shopState;
+}
+
+/**
+ * 判断当前状态下是否允许对指定道具商店执行交易：
+ * 商店必须已启用，且要么正处于由事件打开的会话中，要么当前楼层允许使用快捷商店
+ * @param state 数据端主对象
+ * @param shopState 目标商店状态对象
+ * @param shopPlugin 商店插件实例
+ */
+export function canAccessShopForTrade(
+    state: ICoreState,
+    shopState: IShopState,
+    shopPlugin: IShopPlugin
+): boolean {
+    if (!shopState.enabled) return false;
+    const current = shopPlugin.shop.getCurrentShop();
+    if (current && current.id === shopState.id) {
+        return true;
+    }
+    return canUseQuickShop(state);
+}
+
+/**
  * 通过快捷商店触发公共事件商店：校验当前楼层允许使用且目标事件存在，记录录像后执行事件
  * @param state 数据端系统状态
  * @param eventId 目标公共事件 id
@@ -76,7 +104,11 @@ export async function triggerQuickShopEvent(
     state: IStateSystem,
     eventId: string
 ): Promise<boolean> {
-    if (!canUseQuickShop(state as ICoreState)) {
+    const core = state as ICoreState;
+    if (!canUseQuickShop(core)) {
+        return false;
+    }
+    if (!isQuickShopEventEnabled(core, eventId)) {
         return false;
     }
     if (!state.eventStore.getEvent(eventId)) {

@@ -2,6 +2,7 @@ import { ILoadTaskStarter } from '@motajs/loader';
 import {
     IReplayArraySnapshot,
     IReplayStepHandler,
+    IReplaySystemSave,
     ReplayArray,
     ReplayCommandWidth
 } from '@user/data-common';
@@ -50,8 +51,14 @@ export interface IVerifyReplaySummary {
     readonly money: number;
     /** 终态经验 */
     readonly exp: number;
+    /** 录像对应的难度标识 */
+    readonly hard: string;
     /** 是否触发通关标志 */
     readonly win: boolean;
+    /** 通关结局或原因说明 */
+    readonly winReason: string;
+    /** 是否标记为不计入榜单 */
+    readonly norank: boolean;
     /** 是否触发失败/死亡标志 */
     readonly lose: boolean;
 }
@@ -131,7 +138,10 @@ function collectSummary(state: ICoreState): IVerifyReplaySummary {
         mdef: attr.getFinalAttribute('mdef'),
         money: attr.getFinalAttribute('money'),
         exp: attr.getFinalAttribute('exp'),
+        hard: state.flags.getFieldValueDefaults('hard', ''),
         win: state.flags.getFieldValueDefaults('win', false),
+        winReason: state.flags.getFieldValueDefaults('winReason', ''),
+        norank: state.flags.getFieldValueDefaults('norank', false),
         lose: state.flags.getFieldValueDefaults('lose', false)
     };
 }
@@ -150,6 +160,8 @@ export async function verifyReplay(
     const startTime = Date.now();
     const total = snapshot.length;
     const logs: IVerifyReplayTipEntry[] = [];
+    const snapshotHard = (snapshot as Partial<IReplaySystemSave>).hard;
+    const effectiveHard = options.hard ?? snapshotHard ?? '';
 
     let state: ICoreState;
     if (options.coreState) {
@@ -180,7 +192,10 @@ export async function verifyReplay(
                         mdef: 0,
                         money: 0,
                         exp: 0,
+                        hard: effectiveHard,
                         win: false,
+                        winReason: '',
+                        norank: false,
                         lose: false
                     },
                     elapsedMs: Date.now() - startTime
@@ -264,22 +279,37 @@ export async function verifyReplay(
     });
 
     const shouldRunStart = options.runStartEvents ?? true;
+    if (options.isCanceled?.()) {
+        canceled = true;
+    }
+
     let initOk = true;
-    if (shouldRunStart) {
+    if (shouldRunStart && !canceled) {
         initOk = await sandbox.runInit(() =>
-            runStartGameEvents(state, options.hard ?? '')
+            runStartGameEvents(state, effectiveHard)
         );
     }
 
-    const runResult = initOk
-        ? await sandbox.runToEnd()
-        : {
-              ok: false,
-              replayed: sandbox.getReplayed(),
-              total,
-              failedStep: sandbox.getResult()?.failedStep ?? null,
-              interrupted: false
-          };
+    if (!canceled && options.isCanceled?.()) {
+        canceled = true;
+    }
+
+    const runResult =
+        initOk && !canceled
+            ? await sandbox.runToEnd()
+            : {
+                  ok: false,
+                  replayed: sandbox.getReplayed(),
+                  total,
+                  failedStep: canceled
+                      ? null
+                      : (sandbox.getResult()?.failedStep ?? null),
+                  interrupted: canceled
+              };
+
+    if (!canceled && options.isCanceled?.()) {
+        canceled = true;
+    }
     stepHook.unload();
     tipHook.unload();
     deathHook.unload();

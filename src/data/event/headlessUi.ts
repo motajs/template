@@ -4,6 +4,7 @@ import { ICoreState } from '@user/data-state';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
 import { formatText } from '../misc/text';
+import { IShopPlugin, unlockShopByEvent } from '../plugin/shop';
 import { consumePassiveReplay } from '../replay/passive';
 
 interface IHeadlessTipParam {
@@ -38,6 +39,11 @@ interface IHeadlessWinParam {
 
 interface IHeadlessLoseParam {
     readonly reason?: string;
+}
+
+interface IHeadlessOpenShopParam {
+    readonly id: string;
+    readonly open?: boolean;
 }
 
 /** 无头模式默认注册的 UI/交互/纯表现事件名称列表（供客户端覆盖注册前先卸载） */
@@ -105,7 +111,6 @@ export const HEADLESS_NOOP_EVENT_NAMES: readonly string[] = [
     'callLoad',
     'autoSave',
     'restart',
-    'openShop',
     'exit',
     'playBgm',
     'pauseBgm',
@@ -374,5 +379,24 @@ export class HeadlessEventLose implements BuiltInFunction<
         this.state.emitTip(
             param.reason ? formatText(param.reason, this.state) : '游戏失败'
         );
+    }
+}
+
+export class HeadlessEventOpenShop implements BuiltInFunction<
+    IHeadlessOpenShopParam,
+    IBlockEventEnv
+> {
+    name: string = 'openShop';
+
+    constructor(private readonly state: ICoreState) {}
+
+    func(param: IHeadlessOpenShopParam) {
+        const shopState = unlockShopByEvent(this.state, param.id);
+        if (param.open === false || !shopState || !shopState.enabled) {
+            return;
+        }
+        const dataShop =
+            this.state.getDataPlugin<IShopPlugin>('data-shop-plugin');
+        dataShop?.plugin.shop.openShop(shopState);
     }
 }

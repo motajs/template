@@ -3,11 +3,50 @@ import { IHeroAttr, ISaveableContent } from '@user/data-common';
 import {
     ICoreStateExtended,
     IDataPluginDefine,
+    QuickShopTargetType,
     ShopCurrency
 } from '@user/data-state';
-import { IQuickShopRegistry } from './quickShop';
 
-export { ShopCurrency };
+export { QuickShopTargetType, ShopCurrency };
+
+/** 快捷商店条目定义 */
+export interface IQuickShopEntry {
+    /** 快捷商店唯一 id */
+    readonly id: string;
+    /** 列表显示的标题 */
+    readonly title: string;
+    /** 触发类型 */
+    readonly type: QuickShopTargetType;
+    /** 目标 id（道具商店 id 或公共事件 id） */
+    readonly target: string;
+    /** 是否启用 */
+    enabled: boolean;
+}
+
+/** 快捷商店注册表存档格式 */
+export interface IQuickShopRegistrySave {
+    readonly entries: readonly IQuickShopEntry[];
+}
+
+/** 快捷商店注册表接口 */
+export interface IQuickShopRegistry extends ISaveableContent<IQuickShopRegistrySave> {
+    /** 注册或更新快捷商店条目 */
+    register(entry: IQuickShopEntry): void;
+    /** 移除指定快捷商店条目 */
+    remove(id: string): void;
+    /** 清空所有快捷商店条目 */
+    clear(): void;
+    /** 查询指定快捷商店条目 */
+    get(id: string): IQuickShopEntry | null;
+    /** 启用指定快捷商店 */
+    enable(id: string): void;
+    /** 禁用指定快捷商店 */
+    disable(id: string): void;
+    /** 列出全部已启用的快捷商店条目 */
+    listEnabled(): IQuickShopEntry[];
+    /** 列出全部快捷商店条目 */
+    listAll(): IQuickShopEntry[];
+}
 
 export interface IShopPlugin extends IDataPluginDefine {
     /** 商店插件所使用的商店系统对象 */

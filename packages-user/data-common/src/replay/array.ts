@@ -250,7 +250,7 @@ export class ReplayArray implements IReplayArray {
         } else if (typeof param === 'number') {
             let type = 1;
             let byte = 2;
-            if (Number.isInteger(param)) {
+            if (Number.isSafeInteger(param)) {
                 if (param < 128 && param >= -128) {
                     // 1 - int8
                     type = 1;

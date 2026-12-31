@@ -59,6 +59,7 @@ import {
     HeadlessEventInput,
     HeadlessEventInput2,
     HeadlessEventLose,
+    HeadlessEventOpenShop,
     HeadlessEventTip,
     HeadlessEventWait,
     HeadlessEventWin,
@@ -138,6 +139,7 @@ export function registerCoreDataEvents(state: ICoreState): void {
         new HeadlessEventWait(state),
         new HeadlessEventWin(state),
         new HeadlessEventLose(state),
+        new HeadlessEventOpenShop(state),
         ...HEADLESS_NOOP_EVENT_NAMES.map(name => new HeadlessNoopEvent(name))
     ]);
 }

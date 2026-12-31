@@ -149,6 +149,9 @@ export class EventDisableShop implements BuiltInFunction<
         } else {
             manager.disableShop(param.id);
             quickShop?.disable(param.id);
+            if (plugin.plugin.shop.getCurrentShop()?.id === param.id) {
+                plugin.plugin.shop.closeShop();
+            }
         }
     }
 }

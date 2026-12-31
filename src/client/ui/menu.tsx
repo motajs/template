@@ -347,9 +347,13 @@ export const ReplaySettings = defineComponent<MainSettingsProps>(props => {
                 break;
             }
             case ReplayChoice.VerifyCurrent: {
-                const snapshot = props.state.replaySystem.saveState(
+                const base = props.state.replaySystem.saveState(
                     SaveCompression.NoCompression
                 );
+                const hard = props.state.flags.getFieldValue<string>('hard');
+                const snapshot: IReplaySystemSave = hard
+                    ? { ...base, hard }
+                    : base;
                 openReplayVerify(props.controller, snapshot, '验证当前录像');
                 break;
             }

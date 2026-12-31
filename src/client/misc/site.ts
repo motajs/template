@@ -8,6 +8,7 @@ import {
 import { ICoreStateCoreConfig } from '@user/data-state';
 import {
     cloneReplayArray,
+    encodeCurrentReplay,
     getStateReseter,
     runReplayStartEvents
 } from './func';
@@ -174,10 +175,7 @@ function resolveHardInfo(
  */
 export function encodeReplayToBase64(state: IClientBase): string {
     if (!state.cbor || !state.replaySystem) return '';
-    const bytes = state.cbor.toCBOR(
-        state.replaySystem,
-        SaveCompression.HighCompression
-    );
+    const bytes = encodeCurrentReplay(state, SaveCompression.HighCompression);
     return uint8ArrayToBase64(bytes);
 }
 
@@ -422,7 +420,7 @@ export async function startReplayFromSnapshot(
         startIndex: 0,
         autoStopOnComplete: false
     });
-    await runReplayStartEvents(state);
+    await runReplayStartEvents(state, snapshot.hard ?? '');
     state.emitTip('已从链接加载录像（暂停中）');
     return true;
 }

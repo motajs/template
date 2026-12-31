@@ -18,6 +18,7 @@ import {
     waitLastItemUseEvent
 } from '../hero';
 import {
+    canAccessShopForTrade,
     IShopPlugin,
     ShopTradeResult,
     triggerQuickShopEvent
@@ -34,6 +35,9 @@ export abstract class BaseReplayCommand implements IReplayCommand {
     protected abstract readonly name: string;
     /** 预期的参数类型列表 */
     protected abstract readonly paramTypes: readonly string[];
+
+    /** 当前指令执行前是否保留由事件打开的商店会话 */
+    protected readonly keepOpenShop: boolean = false;
 
     abstract readonly type: ReplayCommandType;
 
@@ -88,6 +92,12 @@ export abstract class BaseReplayCommand implements IReplayCommand {
     }
 
     execute(step: IReplayStepHandler): Promise<ReplayCommandResult> {
+        if (!this.keepOpenShop) {
+            const core = this.state as Partial<ICoreState>;
+            const plugin =
+                core.getDataPlugin?.<IShopPlugin>('data-shop-plugin');
+            plugin?.plugin.shop.closeShop();
+        }
         if (!this.assertParameter(this.name, step.params, this.paramTypes)) {
             return Promise.resolve(ReplayCommandResult.Failed);
         } else {
@@ -366,6 +376,7 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
     readonly type: ReplayCommandType = ReplayCommandType.Active;
 
     protected readonly name: string = 'shop-buy';
+    protected readonly keepOpenShop: boolean = true;
     protected readonly paramTypes: readonly string[] = [
         'string',
         'number',
@@ -390,6 +401,12 @@ export class ReplayShopBuy extends BaseReplayCommand implements IReplayCommand {
         const shopState = plugin.plugin.manager.getShop(shopId);
         if (!shopState) {
             this.logStepFailure(step, `shop '${shopId}' not found`);
+            return ReplayCommandResult.Failed;
+        }
+        if (
+            !canAccessShopForTrade(core as ICoreState, shopState, plugin.plugin)
+        ) {
+            this.logStepFailure(step, `shop '${shopId}' is not accessible`);
             return ReplayCommandResult.Failed;
         }
 
@@ -419,6 +436,7 @@ export class ReplayShopSell
     readonly type: ReplayCommandType = ReplayCommandType.Active;
 
     protected readonly name: string = 'shop-sell';
+    protected readonly keepOpenShop: boolean = true;
     protected readonly paramTypes: readonly string[] = [
         'string',
         'number',
@@ -443,6 +461,12 @@ export class ReplayShopSell
         const shopState = plugin.plugin.manager.getShop(shopId);
         if (!shopState) {
             this.logStepFailure(step, `shop '${shopId}' not found`);
+            return ReplayCommandResult.Failed;
+        }
+        if (
+            !canAccessShopForTrade(core as ICoreState, shopState, plugin.plugin)
+        ) {
+            this.logStepFailure(step, `shop '${shopId}' is not accessible`);
             return ReplayCommandResult.Failed;
         }
 

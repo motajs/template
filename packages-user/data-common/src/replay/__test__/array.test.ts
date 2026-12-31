@@ -559,6 +559,25 @@ describe('ReplayArray param codec', () => {
         }
     });
 
+    // 验证超出 JS 安全整数范围的大整数走 float64（type 6）编码，避免 int32 高位溢出篡改数值
+    it('round-trips unsafe large integers through float64 without corruption', () => {
+        const unsafeIntegers: readonly number[] = [
+            2 ** 53,
+            -(2 ** 53),
+            2 ** 62,
+            -(2 ** 62),
+            Number.MAX_VALUE,
+            -Number.MAX_VALUE
+        ];
+
+        for (const value of unsafeIntegers) {
+            const array = createArray();
+            array.add(0, [value]);
+            expectParamTyped(array.get(0).params[0], value);
+            expect(firstParamToken(array)).toBe(6);
+        }
+    });
+
     // 验证多字节 bigint 与超 int32 的 int64 混在同一步时逐参数精确读回
     it('round-trips a heterogeneous step mixing a multi-byte bigint and an int64 value', () => {
         const array = createArray();

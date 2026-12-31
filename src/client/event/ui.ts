@@ -9,7 +9,7 @@ import { isNil } from 'lodash-es';
 import { markRaw, watch } from 'vue';
 import { formatText } from '@/data/misc';
 import { consumePassiveReplay } from '@/data/replay';
-import { IShopPlugin } from '@/data/plugin/shop';
+import { IShopPlugin, unlockShopByEvent } from '@/data/plugin/shop';
 import { IClientShopPlugin } from '../plugin/shop';
 import { isAutosaveForbidden, markAutosaveDirty } from '../hook/autosave';
 import { POP_BOX_WIDTH } from '../uiConstant';
@@ -756,23 +756,23 @@ export class EventOpenShop implements BuiltInFunction<
             this.state.getDataPlugin<IShopPlugin>('data-shop-plugin');
         if (!dataShop) return;
 
-        const shopState = dataShop.plugin.manager.getShop(param.id);
         // 同步解锁目标商店与快捷商店注册表条目
-        if (shopState && !shopState.enabled) {
-            shopState.enable();
-        }
-        dataShop.plugin.quickShop?.enable(param.id);
+        const shopState = unlockShopByEvent(this.state, param.id);
 
         if (param.open === false) {
             return;
         }
 
-        const clientShop =
-            this.state.getClientPlugin<IClientShopPlugin>('client-shop-plugin');
-        if (!clientShop || !shopState || !shopState.enabled) return;
+        if (!shopState || !shopState.enabled) return;
 
         dataShop.plugin.shop.openShop(shopState);
         if (isReplaying(this.state)) {
+            return;
+        }
+
+        const clientShop =
+            this.state.getClientPlugin<IClientShopPlugin>('client-shop-plugin');
+        if (!clientShop) {
             dataShop.plugin.shop.closeShop();
             return;
         }

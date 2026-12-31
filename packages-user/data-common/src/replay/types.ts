@@ -495,6 +495,8 @@ export interface IReplaySandboxConfig {
     save?: Map<string, unknown>;
     /** 播完全部录像步时是否自动停止并释放沙箱，默认 `true` */
     autoStopOnComplete?: boolean;
+    /** 遇到未被主动步消费的孤立被动录像步时是否忽略并跳过，默认 `false`（直接判定失败） */
+    ignoreOrphanPassive?: boolean;
 }
 
 export interface IReplaySystemSave {
@@ -533,6 +535,8 @@ export interface IReplaySystemSave {
     readonly replayIndex?: number;
     /** 存档时若正处于录像回放中且尚有未播放尾段，记录剩余未播放录像切片 */
     readonly remaining?: IReplayArraySnapshot;
+    /** 录像开局时选择的难度标识（对应 `core.levelChoose` 中的 `name`） */
+    readonly hard?: string;
 }
 
 export interface IReplaySystem

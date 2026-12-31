@@ -237,8 +237,8 @@ describe('ReplaySandbox stepping', () => {
         expect(error).toHaveBeenCalledWith(73);
     });
 
-    // 验证主动步之后出现被动步时告警码 194 并继续忽略该被动步
-    it('warns code 194 when a passive step follows an active step', async () => {
+    // 验证主动步之后出现孤立被动步时默认告警码 194 并判定失败，显式开启 ignoreOrphanPassive 时才忽略跳过
+    it('warns code 194 and fails by default on an orphan passive step unless ignoreOrphanPassive is enabled', async () => {
         const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
@@ -251,12 +251,44 @@ describe('ReplaySandbox stepping', () => {
         });
         system.record(1);
         system.record(2);
+        const strictSandbox = createSandbox(system);
+
+        await expect(strictSandbox.step()).resolves.toBe(true);
+        await expect(strictSandbox.step()).resolves.toBe(false);
+        expect(warn).toHaveBeenCalledWith(194, '2', '1');
+
+        const lenientSandbox = system.createReplaySandbox({
+            route: system.array,
+            reseter: { reset: () => {} },
+            ignoreOrphanPassive: true
+        });
+        await expect(lenientSandbox.step()).resolves.toBe(true);
+        await expect(lenientSandbox.step()).resolves.toBe(true);
+    });
+
+    // 验证主动步或 runInit 调用 getPassive 缺少被动步应答时判定回放失败
+    it('fails replay when getPassive finds no matching passive step during active step or runInit', async () => {
+        vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(async () => {
+                system.sandbox?.getPassive();
+                return ReplayCommandResult.Success;
+            })
+        );
+        system.record(1);
         const sandbox = createSandbox(system);
 
-        await expect(sandbox.step()).resolves.toBe(true);
-        await expect(sandbox.step()).resolves.toBe(true);
+        const res = await sandbox.runToEnd();
+        expect(res.ok).toBe(false);
+        expect(res.failedStep?.command).toBe(1);
 
-        expect(warn).toHaveBeenCalledWith(194, '2', '1');
+        const initSandbox = createSandbox(system);
+        const initOk = await initSandbox.runInit(async () => {
+            initSandbox.getPassive();
+        });
+        expect(initOk).toBe(false);
     });
 });
 
@@ -563,5 +595,92 @@ describe('ReplaySandbox playback control', () => {
         const res = await sandbox.runToEnd();
         expect(res.ok).toBe(true);
         expect(executed).toEqual([1]);
+    });
+
+    // 验证 runInit 回调抛出异常后正确复位状态标记，不导致沙箱永久卡死
+    it('resets initializing and playing flags when runInit throws', async () => {
+        const executed: number[] = [];
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(async step => {
+                executed.push(step.index);
+                return ReplayCommandResult.Success;
+            })
+        );
+        system.record(1);
+        const sandbox = createSandbox(system);
+
+        await expect(
+            sandbox.runInit(async () => {
+                throw new Error('init boom');
+            })
+        ).rejects.toThrow('init boom');
+
+        expect(sandbox.playing).toBe(false);
+        const res = await sandbox.runToEnd();
+        expect(res.ok).toBe(true);
+        expect(executed).toEqual([1]);
+    });
+
+    // 验证异步 step 执行期间并发调用 runToEnd 或 playTo 时单步结束后自动续播并兑现 Promise
+    it('resumes and resolves concurrent runToEnd and playTo invoked during an in-flight step', async () => {
+        const first = createDeferred();
+        const executed: number[] = [];
+        const system = new ReplaySystem();
+        system.registerCommand(
+            1,
+            createCommand(async step => {
+                executed.push(step.index);
+                if (step.index === 1) {
+                    return first.promise;
+                }
+                return ReplayCommandResult.Success;
+            })
+        );
+        system.record(1);
+        system.record(1);
+        system.record(1);
+        const sandbox = createSandbox(system);
+
+        const stepPromise = sandbox.step();
+        const runPromise = sandbox.runToEnd();
+        first.resolve(ReplayCommandResult.Success);
+
+        await expect(stepPromise).resolves.toBe(true);
+        const runResult = await runPromise;
+        expect(runResult.ok).toBe(true);
+        expect(runResult.replayed).toBe(3);
+        expect(executed).toEqual([1, 2, 3]);
+
+        // 再测并发 step + playTo 在目标步暂停并兑现
+        const secondGate = createDeferred();
+        const executed2: number[] = [];
+        const system2 = new ReplaySystem();
+        system2.registerCommand(
+            1,
+            createCommand(async step => {
+                executed2.push(step.index);
+                if (step.index === 1) {
+                    return secondGate.promise;
+                }
+                return ReplayCommandResult.Success;
+            })
+        );
+        system2.record(1);
+        system2.record(1);
+        system2.record(1);
+        const sandbox2 = createSandbox(system2);
+
+        const s = sandbox2.step();
+        const to2 = sandbox2.playTo(2);
+        secondGate.resolve(ReplayCommandResult.Success);
+
+        await expect(s).resolves.toBe(true);
+        const to2Result = await to2;
+        expect(to2Result.ok).toBe(true);
+        expect(to2Result.replayed).toBe(2);
+        expect(sandbox2.pausing).toBe(true);
+        expect(executed2).toEqual([1, 2]);
     });
 });

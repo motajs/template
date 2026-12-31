@@ -49,6 +49,9 @@ export class ShopSystem implements IShopSystem {
             logger.warn(199);
             return ShopTradeResult.Invalid;
         }
+        if (!this.current.enabled) {
+            return ShopTradeResult.Invalid;
+        }
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
             logger.warn(200, item.toString());
@@ -86,6 +89,9 @@ export class ShopSystem implements IShopSystem {
         if (!Number.isInteger(count)) return ShopTradeResult.Invalid;
         if (!this.current || !this.hero) {
             logger.warn(199);
+            return ShopTradeResult.Invalid;
+        }
+        if (!this.current.enabled) {
             return ShopTradeResult.Invalid;
         }
         const num = this.state.tileStore.num(item);
