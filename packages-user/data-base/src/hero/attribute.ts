@@ -86,7 +86,10 @@ export class HeroAttribute<THero>
         for (const modifier of modifierList as IHeroModifier<THero[K]>[]) {
             const nextValue = modifier.modify(value, baseValue, name);
             // 部署之后就没必要弹这个警告了，额外判断反而可能会有一定的性能损失，直接 tree-shaking 优化掉
-            if (import.meta.env.DEV && this.isSameReference(value, nextValue)) {
+            if (
+                import.meta.env?.DEV &&
+                this.isSameReference(value, nextValue)
+            ) {
                 // 对于对象属性，如果返回值和原始值的引用相同，那么应该抛出警告
                 const modiferName = modifier.constructor.name;
                 logger.warn(109, modiferName, String(name));
@@ -107,7 +110,10 @@ export class HeroAttribute<THero>
         for (const modifier of modifierList as IHeroModifier<THero[K]>[]) {
             const nextValue = modifier.modify(value, baseValue, name);
             // 部署之后就没必要弹这个警告了，额外判断反而可能会有一定的性能损失，直接 tree-shaking 优化掉
-            if (import.meta.env.DEV && this.isSameReference(value, nextValue)) {
+            if (
+                import.meta.env?.DEV &&
+                this.isSameReference(value, nextValue)
+            ) {
                 // 对于对象属性，如果返回值和原始值的引用相同，那么应该抛出警告
                 const modiferName = modifier.constructor.name;
                 logger.warn(109, modiferName, String(name));

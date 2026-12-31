@@ -63,6 +63,41 @@ function ensureNodePolyfills(): void {
             return value;
         };
     }
+    const weakProto = WeakMap.prototype as WeakMap<WeakKey, unknown> & {
+        getOrInsert?: <K extends WeakKey, V>(
+            this: WeakMap<K, V>,
+            key: K,
+            value: V
+        ) => V;
+        getOrInsertComputed?: <K extends WeakKey, V>(
+            this: WeakMap<K, V>,
+            key: K,
+            callback: (key: K) => V
+        ) => V;
+    };
+    if (!weakProto.getOrInsert) {
+        weakProto.getOrInsert = function <K extends WeakKey, V>(
+            this: WeakMap<K, V>,
+            key: K,
+            value: V
+        ): V {
+            if (this.has(key)) return this.get(key) as V;
+            this.set(key, value);
+            return value;
+        };
+    }
+    if (!weakProto.getOrInsertComputed) {
+        weakProto.getOrInsertComputed = function <K extends WeakKey, V>(
+            this: WeakMap<K, V>,
+            key: K,
+            callback: (key: K) => V
+        ): V {
+            if (this.has(key)) return this.get(key) as V;
+            const value = callback(key);
+            this.set(key, value);
+            return value;
+        };
+    }
 }
 
 function guessContentType(filePath: string): string {

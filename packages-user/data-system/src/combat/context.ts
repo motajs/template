@@ -483,7 +483,7 @@ export class EnemyContext<TEnemy, THero>
             const aura = this.convertSpecial(adding, handler);
             if (aura) {
                 // 新生成的光环只能影响之后的阶段，不能反过来影响当前优先级链
-                if (import.meta.env.DEV && aura.priority > currentPriority) {
+                if (import.meta.env?.DEV && aura.priority > currentPriority) {
                     logger.warn(
                         99,
                         aura.priority.toString(),
@@ -503,7 +503,7 @@ export class EnemyContext<TEnemy, THero>
             const aura = this.convertedAura.get(deleting);
             if (aura) {
                 // 当前阶段不允许删除同优先级或更高优先级的已生效光环。
-                if (import.meta.env.DEV && aura.priority >= currentPriority) {
+                if (import.meta.env?.DEV && aura.priority >= currentPriority) {
                     logger.warn(
                         98,
                         aura.priority.toString(),
@@ -524,7 +524,7 @@ export class EnemyContext<TEnemy, THero>
             if (!aura) continue;
             affectedAuras.add(aura);
 
-            if (import.meta.env.DEV && aura.priority >= currentPriority) {
+            if (import.meta.env?.DEV && aura.priority >= currentPriority) {
                 logger.warn(
                     98,
                     aura.priority.toString(),
@@ -793,7 +793,7 @@ export class EnemyContext<TEnemy, THero>
 
         for (const adding of toAdd) {
             enemy.addSpecial(adding);
-            if (import.meta.env.DEV) {
+            if (import.meta.env?.DEV) {
                 const aura = this.convertSpecial(adding, handler);
                 if (aura) {
                     logger.warn(101, adding.code.toString());
@@ -803,7 +803,7 @@ export class EnemyContext<TEnemy, THero>
 
         for (const deleting of toDelete) {
             enemy.deleteSpecial(deleting);
-            if (import.meta.env.DEV) {
+            if (import.meta.env?.DEV) {
                 const aura = this.convertSpecial(deleting, handler);
                 if (aura) {
                     logger.warn(101, deleting.code.toString());
@@ -813,7 +813,7 @@ export class EnemyContext<TEnemy, THero>
 
         for (const special of enemy.iterateSpecials()) {
             const success = modifier.modify(handler, special);
-            if (import.meta.env.DEV && success) {
+            if (import.meta.env?.DEV && success) {
                 const aura = this.convertedAura.get(special);
                 if (aura) {
                     logger.warn(101, special.code.toString());
