@@ -157,6 +157,40 @@ export default defineConfig({
                             ]
                         },
                         {
+                            text: '内容与客户端',
+                            collapsed: false,
+                            items: [
+                                {
+                                    text: '道具效果',
+                                    link: '/intermediate/item-effects'
+                                },
+                                {
+                                    text: '事件表达式与函数事件',
+                                    link: '/intermediate/event-scripts'
+                                },
+                                {
+                                    text: '客户端总览',
+                                    link: '/intermediate/client-overview'
+                                },
+                                {
+                                    text: '音频与音效',
+                                    link: '/intermediate/audio'
+                                },
+                                {
+                                    text: '客户端事件与画面特效',
+                                    link: '/intermediate/client-events-and-effects'
+                                },
+                                {
+                                    text: '客户端钩子与显伤',
+                                    link: '/intermediate/client-hooks-and-damage'
+                                },
+                                {
+                                    text: '系统设置与界面改造',
+                                    link: '/intermediate/settings-and-ui-customization'
+                                }
+                            ]
+                        },
+                        {
                             text: '其他',
                             collapsed: false,
                             items: [

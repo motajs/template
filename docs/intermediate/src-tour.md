@@ -28,36 +28,43 @@
 
 ## src/client：渲染端
 
-凡是「玩家看到什么、点了什么」——画面、动画、界面——都由 `src/client` 负责。它的构成与数据端一一对应：
+凡是「玩家看到什么、听到什么、点了什么」——画面、音效、特效、设置与界面——都由 `src/client` 负责。常见子目录：
 
-- `src/client/entry.ts`：渲染端入口，创建渲染端主对象；
-- `src/client/initialize.ts`：渲染端主插件；
-- `src/client/plugin/`：渲染端插件；
-- `src/client/ui/`：界面相关代码。
+- `src/client/config.ts`：渲染端业务配置表（默认战斗音效与动画、显伤配色、快捷道具顺序）；
+- `src/client/hook/`：客户端响应钩子（战斗演出、道具反馈、地图显伤、切层、自动存档）；
+- `src/client/event/` 与 `src/client/effect/`：客户端内建事件以及幕布、闪屏、震屏、视口与立绘控制器；
+- `src/client/misc/`：系统设置、音频音量、快捷键与录像回退辅助；
+- `src/client/plugin/`：渲染端插件（如光照、商店界面）；
+- `src/client/ui/`：全部内置界面（状态栏、怪物手册、标题页、存档页等）；
+- `src/client/entry.ts` 与 `src/client/initialize.ts`：渲染端入口与主插件（一般不需要改）。
 
-两侧如何分工、各自负责什么，见[数据端与渲染端](./data-vs-render.md)。
+两侧如何分工、各自负责什么，见[数据端与渲染端](./data-vs-render.md)与[客户端总览](./client-overview.md)。
 
-## src/content：内容层（初级教程范畴）
+## public/content 与 src/content：内容层
 
-游戏内容与代码逻辑分开存放，大多以 `.jsonc` 形式存在。想调数值、换贴图、改地图，就来这里找：
+游戏的内容数据和内容脚本分成两个位置存放：
 
-- `core.jsonc`：核心配置，如勇士初始属性与初始位置；
-- `enemy.jsonc`、`item.jsonc`、`tile.jsonc`：怪物、道具、图块定义；
-- `maps/`：游戏地图；
-- `item.ts`：道具效果的代码实现——内容层可以写少量代码，用来描述「使用某个道具会发生什么」。
+- **`public/content/`**（配置数据，主要在可视化编辑器内修改）：
+    - `core.jsonc`：核心配置，如游戏标题、勇士初始属性、商店、难度与升级配置；
+    - `enemy.jsonc`、`item.jsonc`、`tile.jsonc`：怪物、道具、图块定义；
+    - `maps/`：楼层地图与楼层列表；
+    - `events/`：可视化编排的公共事件；
+    - `images/`、`audio/`、`fonts/`、`animates/`：贴图、音频、字体与动画素材。
+- **`src/content/`**（内容层代码脚本，支持开发期热重载）：
+    - `item.ts`：宝石、血瓶、永久与消耗道具的效果实现（见[道具效果](./item-effects.md)）；
+    - `event.ts`：供事件积木查表的表达式与函数型自定义事件（见[事件表达式与函数事件](./event-scripts.md)）。
 
-这一层的内容**主要在编辑器内修改**，对应的是**初级教程**的内容，本中级教程不会让你手工编辑这些 `.jsonc` 文件。这里只把它们当作「配置数据的存放处」来了解：知道某个图块、怪物或道具的编号与字段长什么样，才能在代码里正确定位它（例如 `tile.jsonc` 里条目的 `num` 就是[图块数字](./map-tiles.md)，配合 `state.tileStore` 换算）。要在代码里读写这些内容，请继续看后续各篇。
+`public/content/` 里的 `.jsonc` 文件主要通过可视化编辑器修改；了解其中 `num`、`id` 等字段的含义，有助于在代码里正确定位它们（例如配合 `state.tileStore` 换算图块数字）。
 
-## src/constant.ts：常量
-
-游戏的底层核心常量都集中在这个文件，例如数据端核心配置 `CORE_URL`、勇士默认朝向组 `HERO_FACE`、渲染画布 `RENDER_CANVAS`、渲染宽高 `RENDER_WIDTH` 与 `RENDER_HEIGHT` 等。文件里已注明「不懂的话千万不要动」，一般不需要修改。
-
-## 其余文件（通常不用改）
+## 其余文件与目录（通常不用改）
 
 下面这些文件各有职责，但绝大多数需求都碰不到它们，知道它们在哪、干什么就够了：
 
-- `src/data.ts`：数据端入口，仅在录像验证时运行；
-- `src/bootstrap.ts`：启动入口，创建渲染端主对象并打开加载界面；
+- `src/constant.ts`：底层核心常量（如 `CORE_URL`、`HERO_FACE`、`RENDER_CANVAS`），一般不动；
+- `src/dataEntry.ts`：纯数据端构建入口，仅在 Node 录像验证时运行；
+- `src/bootstrap.ts`：浏览器启动入口，创建渲染端主对象并打开加载界面；
+- `src/editor/`：内置可视化编辑器的项目适配层，一般不动；
+- `src/dev/`：开发期热重载接入代码，一般不动；
 - `src/package.json`：入口包的依赖声明；
 - `src/styles.less`：全局样式。
 
@@ -65,15 +72,17 @@
 
 把上面几节收成一张表，动手前对照一下：
 
-| 路径               | 用途             | 是否通常需要改动           |
-| ------------------ | ---------------- | -------------------------- |
-| `src/data/`        | 数据端逻辑与结果 | 是，本教程重点             |
-| `src/client/`      | 渲染端画面与交互 | 视需求，交互类需求会改     |
-| `src/content/`     | 游戏内容数据     | 配置数据，主要在编辑器内改 |
-| `src/constant.ts`  | 底层核心常量     | 否，一般不动               |
-| `src/data.ts`      | 数据端入口       | 否，一般不动               |
-| `src/bootstrap.ts` | 启动入口         | 否，一般不动               |
-| `src/package.json` | 入口包依赖声明   | 否，一般不动               |
-| `src/styles.less`  | 全局样式         | 否，一般不动               |
+| 路径                      | 用途                   | 是否通常需要改动             |
+| ------------------------- | ---------------------- | ---------------------------- |
+| `src/data/`               | 数据端逻辑与结果       | 是，本教程重点               |
+| `src/client/`             | 渲染端音画、设置与界面 | 视需求，表现与设置类需求会改 |
+| `src/content/`            | 道具效果与事件脚本     | 是，自定义道具/表达式时改    |
+| `public/content/`         | 地图、实体与素材配置   | 主要在可视化编辑器内修改     |
+| `src/constant.ts`         | 底层核心常量           | 否，一般不动                 |
+| `src/dataEntry.ts`        | 纯数据端构建入口       | 否，一般不动                 |
+| `src/bootstrap.ts`        | 浏览器启动入口         | 否，一般不动                 |
+| `src/editor/`、`src/dev/` | 编辑器适配与热重载     | 否，一般不动                 |
+| `src/package.json`        | 入口包依赖声明         | 否，一般不动                 |
+| `src/styles.less`         | 全局样式               | 否，一般不动                 |
 
 想先补齐读写这些文件所需的语法与类型知识，见[代码基础](./code-basics.md)。

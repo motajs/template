@@ -1,8 +1,6 @@
 # 数据插件
 
-当你有一组相关功能想打包在一起、挂到数据端主对象 `state` 上，并让它们按固定的时机自动初始化，就可以把它做成一个**数据插件**。插件是数据端的**强拓展系统**：它把一组相关的对象与逻辑收拢到一处，随数据端启动一起加装。本篇只讲基础用法，插件系统更底层的工作原理（依赖如何排序、三个时机在加载流程中的位置等）会在**高级教程**中系统讲解（预留标记：`高级教程 · 插件系统工作原理`）；待高级教程就位后，此处会替换为链接。
-
-<!-- TODO(advanced): 插件系统工作原理 -->
+当你有一组相关功能想打包在一起、挂到数据端主对象 `state` 上，并让它们按固定的时机自动初始化，就可以把它做成一个**数据插件**。插件是数据端的**强拓展系统**：它把一组相关的对象与逻辑收拢到一处，随数据端启动一起加装。本篇只讲基础用法，插件的进阶扩展见[插件系统](../advanced/i/plugin-system.md)，依赖排序与底层调度原理见[插件内部机制](../advanced/iii/plugin-internals.md)。
 
 ## 插件定义 IDataPluginDefine
 
@@ -60,6 +58,44 @@ awake(state: ICoreState): void {
 
 ## 示例
 
-:::info 占位 / 待提供
-一个较简单的插件示例待补充。是否将它纳入本篇，取决于示例本身的难度。
-:::
+下面实现一个最简「击杀计数插件」：在 `awake` 阶段把计数器接入存档，在 `afterLoad` 阶段挂载战后钩子记录击败次数，并提供 `getCount()` 供外部读取。
+
+```ts
+import { ICoreState, IDataPluginDefine } from '@user/data-state';
+import { ISaveableContent } from '@user/data-common';
+
+/** 击杀计数数据插件：记录累计击败怪物数量并随存档保存 */
+export class KillCounterPlugin implements IDataPluginDefine {
+    readonly id = 'kill-counter';
+    readonly dependencies: readonly string[] = [];
+
+    private count = 0;
+
+    private readonly saveable: ISaveableContent<number> = {
+        saveState: () => this.count,
+        loadState: saved => {
+            this.count = typeof saved === 'number' ? saved : 0;
+        }
+    };
+
+    awake(state: ICoreState): void {
+        state.addSaveableContent('@plugin/kill-counter', this.saveable);
+    }
+
+    async initialize(): Promise<void> {}
+
+    async afterLoad(state: ICoreState): Promise<void> {
+        state.combat.addHook({
+            onAfterCombat: () => {
+                this.count += 1;
+            }
+        });
+    }
+
+    getCount(): number {
+        return this.count;
+    }
+}
+```
+
+把 `new KillCounterPlugin()` 加进 `src/data/plugin/list.ts` 的 `dataPlugins` 数组后，其他代码就能随时通过 `state.getDataPlugin<KillCounterPlugin>('kill-counter')?.plugin.getCount()` 查询累计击杀数。

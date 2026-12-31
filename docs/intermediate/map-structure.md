@@ -90,8 +90,6 @@ const eventLayer = map.eventLayer; // IMapLayer | null
 
 图块的读写见[地图图块](./map-tiles.md)。
 
-> 地图的通行性判定、图块移动与踩踏触发等更底层的内容，会在**高级教程**中讲解（预留标记：`高级教程 · 地图通行与踩踏`）；待高级教程就位后，此处会替换为链接。
-
-<!-- TODO(advanced): 地图通行与踩踏 -->
+> 地图的通行性判定与寻路原理见[通行性谓词与寻路原理](../advanced/iii/passability-and-pathfinding.md)，坐标点事件与图块事件的区别见[点事件与图块事件](../advanced/ii/point-and-tile-events.md)。
 
 想从 `state` 出发找到地图对象，见[数据端总览](./data-state-overview.md)；勇士当前所在楼层见[勇士位置](./hero-location.md)。
