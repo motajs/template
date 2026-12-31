@@ -1,8 +1,8 @@
 import { build, loadConfigFromFile, mergeConfig, UserConfig } from 'vite';
 import legacy from '@vitejs/plugin-legacy';
 import { resolve } from 'path';
-import { copy, emptyDir, ensureDir } from 'fs-extra';
-import { readdir, readFile, stat } from 'fs/promises';
+import { copy, emptyDir, ensureDir, pathExists } from 'fs-extra';
+import { readdir, readFile, stat, writeFile } from 'fs/promises';
 import { dataIsolationPlugin, replayDecoratorPlugin } from './build-plugin';
 import { buildContent } from './build-resource';
 import { buildSourceArchive, ISourceArchiveStats } from './build-source';
@@ -272,6 +272,14 @@ async function buildGame() {
     logProgress(5, ProgressStatus.Working, includeSource);
 
     await copy(resolve(process.cwd(), 'LICENSE'), resolve(distDir, 'LICENSE'));
+
+    const mainJsSource = resolve(process.cwd(), 'public/main.js');
+    const mainJsDest = resolve(distDir, 'main.js');
+    if (await pathExists(mainJsSource)) {
+        await copy(mainJsSource, mainJsDest);
+    } else {
+        await writeFile(mainJsDest, '', 'utf-8');
+    }
 
     logProgress(5, ProgressStatus.Success, includeSource);
 
