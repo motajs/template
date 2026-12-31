@@ -408,7 +408,7 @@ describe('CoreState save and load guards', () => {
             state.addSaveableContent('@system/hero', state.hero)
         );
 
-        expect(result.info.map(info => info.code)).toContain(112);
+        expect(result.info.map(info => info.code)).toContain(1);
         expect(state.getSaveableContent('@system/hero')).toBe(state.hero);
     });
 
@@ -424,7 +424,7 @@ describe('CoreState save and load guards', () => {
             state.bindSaveableExecuter(fake as never, { afterLoad: () => {} })
         );
 
-        expect(result.info.map(info => info.code)).toContain(113);
+        expect(result.info.map(info => info.code)).toContain(2);
     });
 
     // 验证存档缺失某个 saveable key 时经 logger.catch 观测到警告码 177
@@ -439,7 +439,7 @@ describe('CoreState save and load guards', () => {
             state.loadState(snapshot, SaveCompression.NoCompression)
         );
 
-        expect(result.info.map(info => info.code)).toContain(177);
+        expect(result.info.map(info => info.code)).toContain(3);
     });
 
     // 验证存档缺失 saveable key 时只触发警告码 177，不再误报 178（177/178 语义互斥）
@@ -455,8 +455,8 @@ describe('CoreState save and load guards', () => {
         );
 
         const codes = result.info.map(info => info.code);
-        expect(codes).toContain(177);
-        expect(codes).not.toContain(178);
+        expect(codes).toContain(3);
+        expect(codes).not.toContain(4);
     });
 
     // 验证存档含未注册（未加载）key 时经 logger.catch 观测到警告码 178（#06-09-5）
@@ -471,7 +471,7 @@ describe('CoreState save and load guards', () => {
             state.loadState(snapshot, SaveCompression.NoCompression)
         );
 
-        expect(result.info.map(info => info.code)).toContain(178);
+        expect(result.info.map(info => info.code)).toContain(4);
     });
 });
 

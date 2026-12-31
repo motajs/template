@@ -114,7 +114,7 @@ describe('LayerEventView per-priority dirty tracking', () => {
 
         const result = logger.catch(() => view.set(10, 'second'));
 
-        expect(result.info.map(info => info.code)).toContain(136);
+        expect(result.info.map(info => info.code)).toContain(23);
         expect(view.get()).toEqual(new Map([[10, 'second']]));
     });
 });

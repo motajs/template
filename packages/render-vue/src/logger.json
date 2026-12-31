@@ -1,0 +1,7 @@
+{
+    "error": {},
+    "warn": {
+        "1": "Plain text children in JSX are discouraged because their properties cannot be updated directly. Use the <text> element instead.",
+        "2": "Plain text nodes are not supported outside a <text> element."
+    }
+}

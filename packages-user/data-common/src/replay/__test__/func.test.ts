@@ -60,7 +60,7 @@ describe('replay safety collection', () => {
             endReplaySafetyCollection();
         });
 
-        const detail = info.find(v => v.code === 161);
+        const detail = info.find(v => v.code === 15);
         expect(detail).toBeDefined();
         expect(detail!.message).toContain('outer: outer');
         expect(detail!.message).toContain('inner: inner');
@@ -70,7 +70,7 @@ describe('replay safety collection', () => {
         const detailed = logger.catch(() =>
             logReplaySafetyDetail(Number(match![1]))
         );
-        expect(detailed.info.map(v => v.code)).not.toContain(162);
+        expect(detailed.info.map(v => v.code)).not.toContain(16);
         expect(group).toHaveBeenCalled();
         expect(output).toHaveBeenCalled();
     });
@@ -85,21 +85,21 @@ describe('replay safety collection', () => {
             endReplaySafetyCollection();
         });
 
-        expect(info.map(v => v.code)).toContain(159);
+        expect(info.map(v => v.code)).toContain(13);
     });
 
     // 验证收集外调用 end 触发告警码 160
     it('warns code 160 when ending outside a collection', () => {
         const { info } = logger.catch(() => endReplaySafetyCollection());
 
-        expect(info.map(v => v.code)).toContain(160);
+        expect(info.map(v => v.code)).toContain(14);
     });
 
     // 验证查询不存在的详情 code 触发告警码 162
     it('warns code 162 when the detail code is unknown', () => {
         const { info } = logger.catch(() => logReplaySafetyDetail(987654));
 
-        expect(info.map(v => v.code)).toContain(162);
+        expect(info.map(v => v.code)).toContain(16);
     });
 
     // 验证 ignoreReplay 跳过收集输出并在结束后完全重置生命周期
@@ -118,13 +118,13 @@ describe('replay safety collection', () => {
             fixture.ignored();
             endReplaySafetyCollection();
         });
-        expect(first.info.map(v => v.code)).not.toContain(161);
+        expect(first.info.map(v => v.code)).not.toContain(15);
 
         const second = logger.catch(() => {
             beginReplaySafetyCollection(system);
             endReplaySafetyCollection();
         });
-        expect(second.info.map(v => v.code)).not.toContain(159);
+        expect(second.info.map(v => v.code)).not.toContain(13);
     });
 
     // 验证收集未开始时 shouldReplay 直接透传原方法的返回值
@@ -161,7 +161,7 @@ describe('replay safety collection', () => {
             endReplaySafetyCollection();
         });
 
-        const detail = info.find(v => v.code === 161);
+        const detail = info.find(v => v.code === 15);
         expect(detail).toBeDefined();
         const occurrences = detail!.message.match(/step: step/g) ?? [];
         expect(occurrences.length).toBe(1);
@@ -187,7 +187,7 @@ describe('replay safety collection', () => {
             ignoreCurrentReplaySafety();
             endReplaySafetyCollection();
         });
-        expect(info.map(v => v.code)).not.toContain(161);
+        expect(info.map(v => v.code)).not.toContain(15);
     });
 
     // 验证带有 REPLAY_SAFETY_IGNORED 标记的隔离实例豁免 @shouldReplay 警告，而普通实例保持检查
@@ -211,13 +211,13 @@ describe('replay safety collection', () => {
             isolated.mutate();
             endReplaySafetyCollection();
         });
-        expect(isolatedLog.info.map(v => v.code)).not.toContain(161);
+        expect(isolatedLog.info.map(v => v.code)).not.toContain(15);
 
         const liveLog = logger.catch(() => {
             beginReplaySafetyCollection(system);
             live.mutate();
             endReplaySafetyCollection();
         });
-        expect(liveLog.info.map(v => v.code)).toContain(161);
+        expect(liveLog.info.map(v => v.code)).toContain(15);
     });
 });

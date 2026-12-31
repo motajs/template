@@ -143,7 +143,7 @@ describe('Enemy save and load round trips', () => {
             enemy.loadState(saved, SaveCompression.NoCompression)
         );
 
-        expect(result.info.map(info => info.code)).toContain(120);
+        expect(result.info.map(info => info.code)).toContain(13);
         expect(enemy.getSpecial<number>(6)!.getValue()).toBe(3);
     });
 });
@@ -233,6 +233,6 @@ describe('EnemyManager save and load round trips', () => {
             manager.loadState(saved, SaveCompression.NoCompression)
         );
 
-        expect(result.info.map(info => info.code)).toContain(119);
+        expect(result.info.map(info => info.code)).toContain(12);
     });
 });

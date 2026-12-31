@@ -1,7 +1,7 @@
 import { IHotkeyEmitInfo, IHotkeySystem } from '@motajs/system';
 import { IHotkeyUsing } from './types';
 import { getCurrentInstance, onBeforeMount, onBeforeUnmount } from 'vue';
-import { logger } from '@motajs/common';
+import { clientBaseLogger } from '../logger';
 
 class HotkeyUsing implements IHotkeyUsing {
     /** 作用域 Promise */
@@ -40,7 +40,7 @@ class HotkeyUsing implements IHotkeyUsing {
                 system.leaveScope();
                 this.keyScope = null;
             } else {
-                logger.warn(211);
+                clientBaseLogger.warn(28);
             }
         });
     }

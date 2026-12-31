@@ -1,0 +1,32 @@
+{
+    "error": {
+        "1": "Cannot bind face direction to main block $1: allocate the block first with 'malloc'.",
+        "2": "Cannot bind face direction to main block $1: the main direction cannot be overridden.",
+        "3": "Cannot $1 replay parameter type $2: unsupported in this engine version.",
+        "4": "Replay error while executing '$1': see the accompanying error message for details.",
+        "5": "Unexpected 'getPassive' call when no passive replay step is pending. Check the replay array or playback logic."
+    },
+    "warn": {
+        "1": "TileStore.addTile: tile number $1 already exists (id: '$2') and will be overwritten.",
+        "2": "TileStore.addTile: tile ID '$1' already maps to number $2 and will be overwritten.",
+        "3": "Unknown replay parameter type $1 (stringified value: $2).",
+        "4": "Replay $1 array growth multiplier must be greater than 1 (got $2).",
+        "5": "Replay $1 array reached its maximum length ($2). Increase the limit if needed, or check for unintended repeated recording.",
+        "6": "Boolean replay parameter must be 0 or 1 (got $1).",
+        "7": "BigInt replay parameter is outside the representable range [-(2n**2040n - 1n), 2n**2040n - 1n]; parameter ignored.",
+        "8": "A single replay command accepts at most 255 parameters (got $1); extra parameters will be ignored.",
+        "9": "Cannot narrow replay command code $1 from uint16 to uint8 because it exceeds 255.",
+        "10": "Replay read stream has expired. Ignore if intentional, or check your replay reading logic.",
+        "11": "Replay playback requires a valid, non-expired read stream. Create a new replay sandbox.",
+        "12": "Replay error: unknown command code $1.",
+        "13": "Cannot begin replay safety collection while another collection is already active.",
+        "14": "Replay safety collection end was called with no active collection.",
+        "15": "Replay safety violation detected. Summary below; run '$1' for full details:\n$2",
+        "16": "No replay safety detail found for code $1: the record may have expired or never existed.",
+        "17": "Replay command code $1 is already registered; existing registration will be kept.",
+        "18": "Game event ID '$1' is already registered and will be overwritten.",
+        "19": "Replay.$1 received out-of-range index $2 (current length: $3); operation ignored.",
+        "20": "Tile number $1 is already registered in the $2 store and will be overwritten.",
+        "21": "Unexpected passive replay command $1 encountered after active command $2 completed. Continuing playback and ignoring it."
+    }
+}

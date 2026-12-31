@@ -7,3 +7,4 @@ export * from './sound';
 export * from './source';
 export * from './support';
 export * from './types';
+export * from './logger';

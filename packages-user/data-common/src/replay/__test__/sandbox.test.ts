@@ -9,6 +9,7 @@ import {
     ReplayCommandResult,
     ReplayCommandType
 } from '../types';
+import { dataCommonLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -84,7 +85,9 @@ describe('ReplaySandbox stepping', () => {
 
     // 验证执行失败的命令触发错误码 72 并停止后续步骤
     it('errors code 72 and stops when a command returns false', async () => {
-        const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const error = vi
+            .spyOn(dataCommonLogger, 'error')
+            .mockImplementation(() => {});
         const executed: number[] = [];
         const system = new ReplaySystem();
         system.registerCommand(
@@ -108,20 +111,22 @@ describe('ReplaySandbox stepping', () => {
         await expect(sandbox.step()).resolves.toBe(false);
 
         expect(executed).toEqual([1]);
-        expect(error).toHaveBeenCalledWith(72, 'execute');
+        expect(error).toHaveBeenCalledWith(4, 'execute');
         expect(sandbox.getReplayed()).toBe(0);
     });
 
     // 验证未知指令触发告警码 157 并返回 false
     it('warns code 157 for an unknown command', async () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(dataCommonLogger, 'warn')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         system.record(9);
         const sandbox = createSandbox(system);
 
         await expect(sandbox.step()).resolves.toBe(false);
 
-        expect(warn).toHaveBeenCalledWith(157, '9');
+        expect(warn).toHaveBeenCalledWith(12, '9');
     });
 
     // 验证切换指令时先成功收尾上一步再执行下一步
@@ -160,7 +165,9 @@ describe('ReplaySandbox stepping', () => {
 
     // 验证收尾失败触发错误码 72 并停止
     it('errors code 72 when finalize fails', async () => {
-        const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const error = vi
+            .spyOn(dataCommonLogger, 'error')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
             1,
@@ -180,12 +187,14 @@ describe('ReplaySandbox stepping', () => {
         await expect(sandbox.step()).resolves.toBe(true);
         await expect(sandbox.step()).resolves.toBe(false);
 
-        expect(error).toHaveBeenCalledWith(72, 'finalize');
+        expect(error).toHaveBeenCalledWith(4, 'finalize');
     });
 
     // 验证读取流过期时触发告警码 156 并返回 false
     it('warns code 156 when the read stream expired', async () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(dataCommonLogger, 'warn')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
             1,
@@ -199,7 +208,7 @@ describe('ReplaySandbox stepping', () => {
 
         await expect(sandbox.step()).resolves.toBe(false);
 
-        expect(warn).toHaveBeenCalledWith(156);
+        expect(warn).toHaveBeenCalledWith(11);
     });
 
     // 验证沙箱从指定起始索引开始读取并正确报告已播放步数
@@ -229,17 +238,21 @@ describe('ReplaySandbox stepping', () => {
 
     // 验证无待播被动步时调用 getPassive 触发错误码 73 并返回 null
     it('errors code 73 when getPassive is called with no pending passive step', () => {
-        const error = vi.spyOn(logger, 'error').mockImplementation(() => {});
+        const error = vi
+            .spyOn(dataCommonLogger, 'error')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         const sandbox = createSandbox(system);
 
         expect(sandbox.getPassive()).toBeNull();
-        expect(error).toHaveBeenCalledWith(73);
+        expect(error).toHaveBeenCalledWith(5);
     });
 
     // 验证主动步之后出现孤立被动步时默认告警码 194 并判定失败，显式开启 ignoreOrphanPassive 时才忽略跳过
     it('warns code 194 and fails by default on an orphan passive step unless ignoreOrphanPassive is enabled', async () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(dataCommonLogger, 'warn')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
             1,
@@ -255,7 +268,7 @@ describe('ReplaySandbox stepping', () => {
 
         await expect(strictSandbox.step()).resolves.toBe(true);
         await expect(strictSandbox.step()).resolves.toBe(false);
-        expect(warn).toHaveBeenCalledWith(194, '2', '1');
+        expect(warn).toHaveBeenCalledWith(21, '2', '1');
 
         const lenientSandbox = system.createReplaySandbox({
             route: system.array,
@@ -268,7 +281,7 @@ describe('ReplaySandbox stepping', () => {
 
     // 验证主动步或 runInit 调用 getPassive 缺少被动步应答时判定回放失败
     it('fails replay when getPassive finds no matching passive step during active step or runInit', async () => {
-        vi.spyOn(logger, 'error').mockImplementation(() => {});
+        vi.spyOn(dataCommonLogger, 'error').mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
             1,
@@ -430,7 +443,9 @@ describe('ReplaySandbox playback control', () => {
 
     // 验证 play 遇到过期读取流时告警码 156 且不进入播放
     it('warns code 156 when playing with an expired stream', async () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(dataCommonLogger, 'warn')
+            .mockImplementation(() => {});
         const system = new ReplaySystem();
         system.registerCommand(
             1,
@@ -443,7 +458,7 @@ describe('ReplaySandbox playback control', () => {
         sandbox.play();
         await new Promise<void>(resolve => setTimeout(resolve, 0));
 
-        expect(warn).toHaveBeenCalledWith(156);
+        expect(warn).toHaveBeenCalledWith(11);
         expect(sandbox.ended).toBe(false);
     });
 

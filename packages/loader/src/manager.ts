@@ -1,11 +1,7 @@
 import { clamp } from 'lodash-es';
 import { ILoadManager, ILoadManagerHooks, ILoadTask } from './types';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
+import { loaderLogger } from './logger';
 
 interface ITaskProgressRecord {
     /** 已累计计入总进度的字节数 */
@@ -72,7 +68,7 @@ export class LoadManager
 
     onProgress(task: ILoadTask, loaded: number, total: number): void {
         if (!this.addedTasks.has(task)) {
-            logger.warn(95);
+            loaderLogger.warn(2);
             return;
         }
         const safeLoaded = Math.max(0, loaded);

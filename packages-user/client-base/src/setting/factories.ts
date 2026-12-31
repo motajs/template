@@ -24,10 +24,10 @@ import {
     Hookable,
     HookController,
     IHookBase,
-    IHookController,
-    logger
+    IHookController
 } from '@motajs/common';
 import { IGameUIPropsBase } from '../types';
+import { clientBaseLogger } from '../logger';
 
 /**
  * 将数值按步长对齐并收敛到允许的区间内，同时消除浮点计算产生的尾差
@@ -204,8 +204,8 @@ export class RangeSetting
 
         const steps = (this.max - this.min) / this.step;
         if (Math.abs(steps - Math.round(steps)) > 1e-8) {
-            logger.warn(
-                214,
+            clientBaseLogger.warn(
+                30,
                 this.min.toString(),
                 this.max.toString(),
                 this.step.toString()

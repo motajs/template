@@ -2,13 +2,13 @@ import {
     Hookable,
     HookController,
     IHookBase,
-    IHookController,
-    logger
+    IHookController
 } from '@motajs/common';
 import { CanvasStyle, Font, MotaOffscreenCanvas2D } from '@motajs/render';
 import { isNil } from 'lodash-es';
 import { IExcitable } from '@motajs/animate';
 import { IMaterialFramedData, ITextureManager } from '../material';
+import { clientBaseLogger } from '../logger';
 
 /** 文字的安全填充，会填充在文字的上侧和下侧，防止削顶和削底 */
 const SAFE_PAD = 1;
@@ -751,7 +751,7 @@ export class TextContentParser {
             const color = this.fillStyleStack.pop();
             if (this.resolved.length > 0) this.addTextNode(pointer, false);
             if (!color) {
-                logger.warn(54, '[/c]', pointer.toString());
+                clientBaseLogger.warn(1, '[/c]', pointer.toString());
                 return end;
             }
             this.status.fillStyle = color;
@@ -772,7 +772,7 @@ export class TextContentParser {
             const size = this.fontSizeStack.pop();
             if (this.resolved.length > 0) this.addTextNode(pointer, false);
             if (!size) {
-                logger.warn(54, '[/s]', pointer.toString());
+                clientBaseLogger.warn(1, '[/s]', pointer.toString());
                 return end;
             }
             this.status.fontSize = size;
@@ -795,7 +795,7 @@ export class TextContentParser {
             const font = this.fontFamilyStack.pop();
             if (this.resolved.length > 0) this.addTextNode(pointer, false);
             if (!font) {
-                logger.warn(54, '[/f]', pointer.toString());
+                clientBaseLogger.warn(1, '[/f]', pointer.toString());
                 return end;
             }
             this.status.fontFamily = font;
@@ -830,7 +830,7 @@ export class TextContentParser {
         const name = header.slice(0, equalIndex);
         const param = header.slice(equalIndex + 1);
         if (name !== 'w' || !param) {
-            logger.warn(55, '[w=...]');
+            clientBaseLogger.warn(2, '[w=...]');
             return pointer;
         }
         const time = parseInt(param);
@@ -845,7 +845,7 @@ export class TextContentParser {
         const name = header.slice(0, equalIndex);
         const param = header.slice(equalIndex + 1);
         if (name !== 'icon' || !param) {
-            logger.warn(55, '[icon=...]');
+            clientBaseLogger.warn(2, '[icon=...]');
             return pointer;
         }
         if (/^\d+$/.test(param)) {
@@ -1312,7 +1312,11 @@ export class TextContentParser {
             case TextContentType.Icon: {
                 const block = this.generateBlock(node, 1);
                 if (block.type !== TextContentType.Icon) {
-                    logger.warn(64, String(node.type), String(block.type));
+                    clientBaseLogger.warn(
+                        3,
+                        String(node.type),
+                        String(block.type)
+                    );
                     return;
                 }
                 if (this.lineWidth + block.width > width) {

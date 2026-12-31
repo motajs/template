@@ -1,8 +1,8 @@
 import { IShopState, IShopStateSave, ShopCurrency } from './types';
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
 import { shouldReplay } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
+import { dataLogger } from '../../logger';
 
 export class ShopState implements IShopState {
     enabled: boolean = false;
@@ -24,7 +24,7 @@ export class ShopState implements IShopState {
     addItem(token: number | string, count: number): void {
         const num = this.state.tileStore.num(token);
         if (isNil(num)) {
-            logger.warn(196, token.toString());
+            dataLogger.warn(2, token.toString());
             return;
         }
         // 注意，这里不把库存为 0 的置空是因为置空之后迭代不到，商店将不再显示这个道具
@@ -36,7 +36,7 @@ export class ShopState implements IShopState {
     getCount(token: number | string): number {
         const num = this.state.tileStore.num(token);
         if (isNil(num)) {
-            logger.warn(196, token.toString());
+            dataLogger.warn(2, token.toString());
             return -1;
         }
         return this.items.get(num) ?? -1;
@@ -50,7 +50,7 @@ export class ShopState implements IShopState {
     setPrice(item: number | string, buy: number, sell: number): void {
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
-            logger.warn(196, item.toString());
+            dataLogger.warn(2, item.toString());
             return;
         }
         this.buyPrice.set(num, buy);
@@ -60,7 +60,7 @@ export class ShopState implements IShopState {
     getPrice(item: number | string): [buy: number, sell: number] {
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
-            logger.warn(196, item.toString());
+            dataLogger.warn(2, item.toString());
             return [-1, -1];
         }
         const buy = this.buyPrice.get(num);
@@ -97,7 +97,7 @@ export class ShopState implements IShopState {
 
     loadState(state: IShopStateSave): void {
         if (state.id !== this.id) {
-            logger.warn(197, this.id, state.id);
+            dataLogger.warn(3, this.id, state.id);
             return;
         }
         this.enabled = state.enabled;

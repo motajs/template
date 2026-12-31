@@ -36,7 +36,7 @@ import {
     IMapLayerHooks
 } from '@user/data-base';
 import { TileType } from '@user/data-common';
-import { IHookController, logger } from '@motajs/common';
+import { IHookController } from '@motajs/common';
 import { compileProgramWith } from '@motajs/render';
 import { isNil, maxBy } from 'lodash-es';
 import { IMapDataGetter, MapVertexGenerator } from './vertex';
@@ -52,6 +52,7 @@ import {
 } from './constant';
 import { OverlayBlock, StaticBlockStatus } from './status';
 import { IExcitableController, IExcitation } from '@motajs/animate';
+import { clientBaseLogger } from '../logger';
 
 const enum BackgroundType {
     Static,
@@ -399,7 +400,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
 
     setCanvasSize(width: number, height: number): void {
         if (this.canvasSizeFreezed) {
-            logger.warn(215);
+            clientBaseLogger.warn(31);
             return;
         }
         if (width === this.canvas.width && height === this.canvas.height) {
@@ -982,10 +983,13 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         }
         // 其他判断
         if (pool.size > 64 && import.meta.env.DEV) {
-            logger.warn(82);
+            clientBaseLogger.warn(8);
         }
         if (pool.size > this.gl.MAX_VERTEX_UNIFORM_VECTORS) {
-            logger.error(39, this.gl.MAX_VERTEX_UNIFORM_VECTORS.toString());
+            clientBaseLogger.error(
+                9,
+                this.gl.MAX_VERTEX_UNIFORM_VECTORS.toString()
+            );
         }
         return [...pool];
     }
@@ -1009,7 +1013,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         const tileProgram = compileProgramWith(gl, vs, mapFrag);
         const backProgram = compileProgramWith(gl, backVert, backFrag);
         if (!tileProgram || !backProgram) {
-            logger.error(28);
+            clientBaseLogger.error(1);
             return null;
         }
 
@@ -1036,7 +1040,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             !backTrans ||
             !backFrame
         ) {
-            logger.error(29);
+            clientBaseLogger.error(2);
             return null;
         }
 
@@ -1359,7 +1363,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             if (dirty.size === 0) return;
             this.assetData.unmark(data.tileTextureMark);
             data.tileTextureMark = this.assetData.mark();
-            logger.warn(87);
+            clientBaseLogger.warn(10);
             gl.bindTexture(gl.TEXTURE_2D_ARRAY, tile);
             const sizeChanged = this.checkTextureArraySize(
                 gl,
@@ -1623,13 +1627,13 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     ): Promise<IBackgroundUploadResult | null> {
         if (renderable.length === 0) {
             // 纹理不包含动画可渲染数据
-            logger.error(36);
+            clientBaseLogger.error(6);
             return null;
         }
         const { w, h } = renderable[0].rect;
         if (renderable.some(v => v.rect.w !== w || v.rect.h !== h)) {
             // 如果纹理每帧尺寸不一致
-            logger.error(37);
+            clientBaseLogger.error(7);
             return null;
         }
         const images = await Promise.all(
@@ -1660,7 +1664,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         const tex = this.manager.getTile(tile);
         if (!tex) {
             // 图块不存在
-            logger.error(35);
+            clientBaseLogger.error(5);
             return Promise.resolve(null);
         }
         if (tex.frames === 1) {
@@ -1783,7 +1787,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         const gl = this.gl;
         const data = this.contextData;
         if (!this.assetData) {
-            logger.error(31);
+            clientBaseLogger.error(3);
             return {
                 canvas: this.canvas,
                 area: { blockList: [], dirty: [], render: [] }
@@ -2129,10 +2133,10 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             tile = block;
         } else {
             if (!this.manager.assetContainsTexture(block.texture)) {
-                logger.error(34);
+                clientBaseLogger.error(4);
             }
             if (this.getOffsetIndex(block.offset) === -1) {
-                logger.error(41);
+                clientBaseLogger.error(11);
             }
             texture = block;
             tile = -1;

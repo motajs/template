@@ -12,8 +12,8 @@ import {
     IStaticTile
 } from './types';
 import { DynamicTileMover } from './mover';
-import { logger } from '@motajs/common';
 import { MapTileBase } from './tile';
+import { dataBaseLogger } from '../logger';
 
 export class DynamicTile
     extends MapTileBase<IDynamicBlockSave>
@@ -37,7 +37,7 @@ export class DynamicTile
         this.mover = new DynamicTileMover(this);
         const data = this.state.tileStore.getData(num);
         if (!data) {
-            logger.warn(143, num.toString());
+            dataBaseLogger.warn(24, num.toString());
             this.tileRaw = null;
         } else {
             this.tileRaw = data;
@@ -58,7 +58,7 @@ export class DynamicTile
         this.tileNum = num;
         const data = this.state.tileStore.getData(num);
         if (!data) {
-            logger.warn(143, num.toString());
+            dataBaseLogger.warn(24, num.toString());
             this.tileRaw = null;
         } else {
             this.tileRaw = data;

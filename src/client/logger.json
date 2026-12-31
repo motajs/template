@@ -1,0 +1,9 @@
+{
+    "error": {
+        "1": "Failed to initialize $1 side: core config is not loaded."
+    },
+    "warn": {
+        "1": "Uncaught promise rejection in waiting box component: $1",
+        "2": "Event(setBlock): unknown tile '$1'."
+    }
+}

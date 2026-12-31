@@ -3,7 +3,7 @@ import {
     isAudioStreamSupport,
     isAudioSupport
 } from './support';
-import { IHookController, logger } from '@motajs/common';
+import { IHookController } from '@motajs/common';
 import { StreamLoader } from '@motajs/loader';
 import {
     IAudioRoute,
@@ -14,6 +14,7 @@ import {
     IMotaAudioContext
 } from './types';
 import { AudioElementSource, AudioStreamSource } from './source';
+import { audioLogger } from './logger';
 
 interface BGMInfo {
     /** 音频路由 */
@@ -205,7 +206,7 @@ export class BGMPlayer implements IBGMPlayer {
     addBGMFromURL(id: string, url: string) {
         const type = guessTypeByExt(id);
         if (!type) {
-            logger.warn(50, id.split('.').slice(0, -1).join('.'));
+            audioLogger.warn(4, id.split('.').slice(0, -1).join('.'));
             return;
         }
         const gain = this.ac.createVolumeEffect();

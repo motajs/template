@@ -152,7 +152,7 @@ describe('Enemy special composition', () => {
             enemy.addSpecial(createSpecial(6, 9))
         );
 
-        expect(result.info.map(info => info.code)).toContain(96);
+        expect(result.info.map(info => info.code)).toContain(5);
         expect(enemy.getSpecial<number>(6)!.getValue()).toBe(3);
         expect([...enemy.iterateSpecials()]).toHaveLength(1);
     });

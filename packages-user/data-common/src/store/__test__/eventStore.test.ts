@@ -13,7 +13,7 @@ import {
 interface TestModules {
     GameEvent: typeof import('@user/data-common').GameEvent;
     GameEventStore: typeof import('@user/data-common').GameEventStore;
-    logger: typeof import('@motajs/common').logger;
+    dataCommonLogger: typeof import('@user/data-common').dataCommonLogger;
 }
 
 let modules: TestModules;
@@ -22,11 +22,10 @@ beforeAll(async () => {
     vi.stubGlobal('main', { replayChecking: true });
     vi.stubGlobal('location', { origin: 'http://localhost' });
     const commonModule = await import('@user/data-common');
-    const loggerModule = await import('@motajs/common');
     modules = {
         GameEvent: commonModule.GameEvent,
         GameEventStore: commonModule.GameEventStore,
-        logger: loggerModule.logger
+        dataCommonLogger: commonModule.dataCommonLogger
     };
 });
 
@@ -69,12 +68,12 @@ describe('GameEventStore public barrel behavior', () => {
         const store = new modules.GameEventStore();
         const firstEvent = createEvent();
         const secondEvent = createEvent();
-        const warning = vi.spyOn(modules.logger, 'warn');
+        const warning = vi.spyOn(modules.dataCommonLogger, 'warn');
 
         store.addEvent('duplicate-id', firstEvent);
         store.addEvent('duplicate-id', secondEvent);
 
-        expect(warning).toHaveBeenCalledWith(170, 'duplicate-id');
+        expect(warning).toHaveBeenCalledWith(18, 'duplicate-id');
         expect(store.getEvent('duplicate-id')).toBe(secondEvent);
     });
 });

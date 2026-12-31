@@ -20,7 +20,7 @@ import {
 import { IMapRenderer, IOverlayBlock, IRenderBlockMover } from '../types';
 import { RenderBlockMover } from '../moving';
 import { clamp, isNil } from 'lodash-es';
-import { IFaceHandler, IHookController, logger } from '@motajs/common';
+import { IFaceHandler, IHookController } from '@motajs/common';
 import { IMaterialFramedData } from '../../material';
 import { ITexture, ITextureSplitter, TextureRowSplitter } from '@motajs/render';
 import {
@@ -37,6 +37,7 @@ import {
     IExcitation,
     linear
 } from '@motajs/animate';
+import { clientBaseLogger } from '../../logger';
 
 /** 默认的移动时长 */
 const DEFAULT_TIME = 100;
@@ -299,7 +300,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             ...image.split(MapHeroRenderer.splitter, image.height / 4)
         ];
         if (textures.length !== 4) {
-            logger.warn(90, 'hero');
+            clientBaseLogger.warn(11, 'hero');
             return;
         }
         const faceList = [
@@ -686,7 +687,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         }
         const last = this.entities[this.entities.length - 1];
         if (last.moving) {
-            logger.warn(92);
+            clientBaseLogger.warn(13);
             return identifier;
         }
         const dir4 = this.getDir4();
@@ -700,7 +701,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
             faced ? faced.identifier : image
         );
         if (!tex) {
-            logger.warn(91, image.toString());
+            clientBaseLogger.warn(12, image.toString());
             return identifier;
         }
         const handler = this.hero.mover.faceHandler;
@@ -794,7 +795,7 @@ export class MapHeroRenderer implements IMapHeroRenderer, IExcitable<number> {
         const index = this.entities.findIndex(v => v.identifier === follower);
         if (index <= 0) return;
         if (this.entities[index].moving) {
-            logger.warn(93);
+            clientBaseLogger.warn(14);
             return;
         }
         if (index === this.entities.length - 1) {

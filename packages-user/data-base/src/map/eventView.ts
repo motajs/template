@@ -1,6 +1,6 @@
-import { logger } from '@motajs/common';
 import { ILayerEventView } from './types';
 import { shouldReplay } from '@user/data-common';
+import { dataBaseLogger } from '../logger';
 
 export class LayerEventView implements ILayerEventView {
     /** 当前绑定的事件 */
@@ -47,7 +47,7 @@ export class LayerEventView implements ILayerEventView {
     @shouldReplay('Setting layer event view should be replayed.')
     set(priority: number, event: string): void {
         if (this.store.has(priority)) {
-            logger.warn(136, priority.toString());
+            dataBaseLogger.warn(23, priority.toString());
         }
         const before = this.isEntryDirty(priority);
         this.store.set(priority, event);

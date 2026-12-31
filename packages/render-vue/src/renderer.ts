@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     RenderItem,
     RenderText,
@@ -7,6 +6,7 @@ import {
     IRenderTreeRoot
 } from '@motajs/render';
 import { createRenderer } from 'vue';
+import { renderVueLogger } from './logger';
 
 export function createRendererFor(renderer: IRenderTreeRoot) {
     return createRenderer<IRenderItem, IRenderItem>({
@@ -45,7 +45,7 @@ export function createRendererFor(renderer: IRenderTreeRoot) {
             if (/^\s*$/.test(text)) {
                 return new Comment();
             } else {
-                logger.warn(38);
+                renderVueLogger.warn(1);
             }
             return new RenderText();
         },
@@ -58,7 +58,7 @@ export function createRendererFor(renderer: IRenderTreeRoot) {
             if (node instanceof RenderText) {
                 node.setText(text);
             } else {
-                logger.warn(39);
+                renderVueLogger.warn(2);
             }
         },
 
@@ -66,7 +66,7 @@ export function createRendererFor(renderer: IRenderTreeRoot) {
             if (node instanceof RenderText) {
                 node.setText(text);
             } else {
-                logger.warn(39);
+                renderVueLogger.warn(2);
             }
         },
 

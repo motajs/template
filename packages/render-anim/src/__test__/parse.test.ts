@@ -36,21 +36,21 @@ interface ISprite {
 
 // 每个错误码在 logger.json 中占用的参数数量，用于校验调用点 arity
 const ERROR_PARAM_COUNTS: Record<number, number> = {
-    82: 1,
-    83: 0,
-    84: 0,
-    85: 1,
-    86: 1,
-    87: 1,
-    88: 2,
-    89: 1,
-    90: 0,
-    91: 2,
-    92: 3,
-    93: 1,
-    94: 3,
-    95: 1,
-    96: 1
+    1: 1,
+    2: 0,
+    3: 0,
+    4: 1,
+    5: 1,
+    6: 1,
+    7: 2,
+    8: 1,
+    9: 0,
+    10: 2,
+    11: 3,
+    12: 1,
+    13: 3,
+    14: 1,
+    15: 1
 };
 
 // 记录解析器输出的错误码与错误参数
@@ -75,7 +75,10 @@ const renderMock = vi.hoisted(() => {
     return { FakeTexture, FakeCanvas2D };
 });
 
-vi.mock('@motajs/common', () => ({ logger: loggerMock }));
+vi.mock('@motajs/common', () => ({
+    logger: loggerMock,
+    createLogger: () => loggerMock
+}));
 
 vi.mock('@motajs/render', () => ({
     Texture: renderMock.FakeTexture,
@@ -366,269 +369,266 @@ describe('parseRenderAnimation success', () => {
 });
 
 describe('parseRenderAnimation header failures', () => {
-    // 缓冲区短于头部长度时返回 null 并记录 82
+    // 缓冲区短于头部长度时返回 null 并记录 1
     it('reports a too short buffer', async () => {
-        await expectFailure(buildAnimation(makeMeta()).slice(0, 10), 82);
+        await expectFailure(buildAnimation(makeMeta()).slice(0, 10), 1);
     });
 
-    // 签名字节不匹配时返回 null 并记录 83
+    // 签名字节不匹配时返回 null 并记录 2
     it('reports an invalid signature', async () => {
         const signature = new DataView(buildAnimation(makeMeta()));
         signature.setUint32(0, 0, false);
-        await expectFailure(signature.buffer as ArrayBuffer, 83);
+        await expectFailure(signature.buffer as ArrayBuffer, 2);
     });
 
-    // 版本号不受支持时返回 null 并记录 84
+    // 版本号不受支持时返回 null 并记录 3
     it('reports an unsupported version', async () => {
         const version = new DataView(buildAnimation(makeMeta()));
         version.setUint32(4, 3, true);
-        await expectFailure(version.buffer as ArrayBuffer, 84);
+        await expectFailure(version.buffer as ArrayBuffer, 3);
     });
 
-    // 总长度与头部字段不符时返回 null 并记录 82
+    // 总长度与头部字段不符时返回 null 并记录 1
     it('reports a total length mismatch', async () => {
         const total = new DataView(buildAnimation(makeMeta()));
         total.setUint32(8, total.getUint32(8, true) + 1, true);
-        await expectFailure(total.buffer as ArrayBuffer, 82);
+        await expectFailure(total.buffer as ArrayBuffer, 1);
     });
 
-    // imageDataSize 小 4 时返回 null 并记录 82
+    // imageDataSize 小 4 时返回 null 并记录 1
     it('reports an invalid imageDataSize', async () => {
         const imageSize = new DataView(buildAnimation(makeMeta()));
         imageSize.setUint32(8, 3, true);
-        await expectFailure(imageSize.buffer as ArrayBuffer, 82);
+        await expectFailure(imageSize.buffer as ArrayBuffer, 1);
     });
 
-    // metaDataSize 为 0 时返回 null 并记录 82
+    // metaDataSize 为 0 时返回 null 并记录 1
     it('reports an invalid metaDataSize', async () => {
         const metaSize = new DataView(buildAnimation(makeMeta()));
         metaSize.setUint32(12, 0, true);
-        await expectFailure(metaSize.buffer as ArrayBuffer, 82);
+        await expectFailure(metaSize.buffer as ArrayBuffer, 1);
     });
 });
 
 describe('parseRenderAnimation sprite failures', () => {
-    // sprite 数量为 0 时返回 null 并记录 85
+    // sprite 数量为 0 时返回 null 并记录 4
     it('reports a zero sprite count', async () => {
         const zeroCount = new DataView(buildAnimation(makeMeta()));
         zeroCount.setUint32(16, 0, true);
-        await expectFailure(zeroCount.buffer as ArrayBuffer, 85);
+        await expectFailure(zeroCount.buffer as ArrayBuffer, 4);
     });
 
-    // sprite 宽度为 0 时返回 null 并记录 86
+    // sprite 宽度为 0 时返回 null 并记录 5
     it('reports a zero sprite width', async () => {
         const zeroWidth = new DataView(buildAnimation(makeMeta()));
         zeroWidth.setUint32(20, 0, true);
-        await expectFailure(zeroWidth.buffer as ArrayBuffer, 86);
+        await expectFailure(zeroWidth.buffer as ArrayBuffer, 5);
     });
 
-    // sprite 高度为 0 时返回 null 并记录 86
+    // sprite 高度为 0 时返回 null 并记录 5
     it('reports a zero sprite height', async () => {
         const zeroHeight = new DataView(buildAnimation(makeMeta()));
         zeroHeight.setUint32(24, 0, true);
-        await expectFailure(zeroHeight.buffer as ArrayBuffer, 86);
+        await expectFailure(zeroHeight.buffer as ArrayBuffer, 5);
     });
 
-    // sprite 尺寸表超出 imageDataSize 时返回 null 并记录 85
+    // sprite 尺寸表超出 imageDataSize 时返回 null 并记录 4
     it('reports a sprite table beyond imageDataSize', async () => {
         const overflow = new DataView(buildAnimation(makeMeta()));
         overflow.setUint32(16, 100, true);
-        await expectFailure(overflow.buffer as ArrayBuffer, 85);
+        await expectFailure(overflow.buffer as ArrayBuffer, 4);
     });
 });
 
 describe('parseRenderAnimation bitmap failures', () => {
-    // bitmaps 不是数组时返回 null 并记录 87
+    // bitmaps 不是数组时返回 null 并记录 6
     it('reports a non array bitmap list', async () => {
-        await expectFailure(
-            buildAnimation({ ...makeMeta(), bitmaps: 'x' }),
-            87
-        );
+        await expectFailure(buildAnimation({ ...makeMeta(), bitmaps: 'x' }), 6);
     });
 
-    // 位图数量与 sprite 数量不一致时返回 null 并记录 87
+    // 位图数量与 sprite 数量不一致时返回 null 并记录 6
     it('reports a bitmap count mismatch', async () => {
         await expectFailure(
             buildAnimation(makeMeta(), [
                 { width: 32, height: 32 },
                 { width: 32, height: 32 }
             ]),
-            87
+            6
         );
     });
 
-    // 位图项不是对象时返回 null 并记录 88
+    // 位图项不是对象时返回 null 并记录 7
     it('reports a non object bitmap item', async () => {
         await expectFailure(
             buildAnimation({ ...makeMeta(), bitmaps: [42] }),
-            88
+            7
         );
     });
 
-    // 位图 x 非数字时返回 null 并记录 88
+    // 位图 x 非数字时返回 null 并记录 7
     it('reports a non numeric bitmap x', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: NaN, y: 0, width: 32, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图 y 非数字时返回 null 并记录 88
+    // 位图 y 非数字时返回 null 并记录 7
     it('reports a non numeric bitmap y', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: NaN, width: 32, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图 width 非数字时返回 null 并记录 88
+    // 位图 width 非数字时返回 null 并记录 7
     it('reports a non numeric bitmap width', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: 0, width: NaN, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图 height 非数字时返回 null 并记录 88
+    // 位图 height 非数字时返回 null 并记录 7
     it('reports a non numeric bitmap height', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: 0, width: 32, height: NaN }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图 x 为负时返回 null 并记录 88
+    // 位图 x 为负时返回 null 并记录 7
     it('reports a negative bitmap x', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: -1, y: 0, width: 32, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图 y 为负时返回 null 并记录 88
+    // 位图 y 为负时返回 null 并记录 7
     it('reports a negative bitmap y', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: -1, width: 32, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图宽度为 0 时返回 null 并记录 88
+    // 位图宽度为 0 时返回 null 并记录 7
     it('reports a zero bitmap width', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: 0, width: 0, height: 32 }] })
             ),
-            88
+            7
         );
     });
 
-    // 位图高度为 0 时返回 null 并记录 88
+    // 位图高度为 0 时返回 null 并记录 7
     it('reports a zero bitmap height', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ bitmaps: [{ x: 0, y: 0, width: 32, height: 0 }] })
             ),
-            88
+            7
         );
     });
 
-    // 解码后位图越界时返回 null、关闭位图并记录索引 0 的 89
+    // 解码后位图越界时返回 null、关闭位图并记录索引 0 的 8
     it('reports bitmaps outside the decoded image and closes it', async () => {
         const bitmap = mockBitmap(16, 16);
 
-        await expectFailure(buildAnimation(makeMeta()), 89);
+        await expectFailure(buildAnimation(makeMeta()), 8);
         expect(bitmap.close).toHaveBeenCalled();
         expect(loggerMock.error.mock.calls[0][1]).toBe('0');
     });
 });
 
 describe('parseRenderAnimation metadata failures', () => {
-    // 元数据为 JSON 数字原语时返回 null 并记录 95
+    // 元数据为 JSON 数字原语时返回 null 并记录 14
     it('reports numeric primitive metadata', async () => {
-        await expectFailure(buildRawAnimation('42'), 95);
+        await expectFailure(buildRawAnimation('42'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('not-object');
     });
 
-    // 元数据为 JSON null 时返回 null 并记录 95
+    // 元数据为 JSON null 时返回 null 并记录 14
     it('reports null metadata', async () => {
-        await expectFailure(buildRawAnimation('null'), 95);
+        await expectFailure(buildRawAnimation('null'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('not-object');
     });
 
-    // 元数据为 JSON 数字 0 时返回 null 并记录 95
+    // 元数据为 JSON 数字 0 时返回 null 并记录 14
     it('reports zero metadata', async () => {
-        await expectFailure(buildRawAnimation('0'), 95);
+        await expectFailure(buildRawAnimation('0'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('not-object');
     });
 
-    // 元数据为 JSON false 时返回 null 并记录 95
+    // 元数据为 JSON false 时返回 null 并记录 14
     it('reports boolean metadata', async () => {
-        await expectFailure(buildRawAnimation('false'), 95);
+        await expectFailure(buildRawAnimation('false'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('not-object');
     });
 
-    // 元数据为 JSON 空字符串时返回 null 并记录 95
+    // 元数据为 JSON 空字符串时返回 null 并记录 14
     it('reports string metadata', async () => {
-        await expectFailure(buildRawAnimation('""'), 95);
+        await expectFailure(buildRawAnimation('""'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('not-object');
     });
 
-    // 元数据不是合法 JSON 时返回 null 并记录 95
+    // 元数据不是合法 JSON 时返回 null 并记录 14
     it('reports invalid metadata JSON', async () => {
-        await expectFailure(buildRawAnimation('{'), 95);
+        await expectFailure(buildRawAnimation('{'), 14);
         expect(loggerMock.error.mock.calls[0][1]).toBe('invalid-json');
     });
 
-    // frame 不是数组时返回 null 并记录 90
+    // frame 不是数组时返回 null 并记录 9
     it('reports a non array frame list', async () => {
-        await expectFailure(buildAnimation({ ...makeMeta(), frame: 'x' }), 90);
+        await expectFailure(buildAnimation({ ...makeMeta(), frame: 'x' }), 9);
     });
 
-    // 帧项不是对象时返回 null 并记录 91
+    // 帧项不是对象时返回 null 并记录 10
     it('reports a non object frame item', async () => {
-        await expectFailure(buildAnimation({ ...makeMeta(), frame: [42] }), 91);
+        await expectFailure(buildAnimation({ ...makeMeta(), frame: [42] }), 10);
     });
 
-    // objects 存在但不是数组时返回 null 并记录 91
+    // objects 存在但不是数组时返回 null 并记录 10
     it('reports a non array objects field', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ objects: 'x' }] })),
-            91
+            10
         );
     });
 
-    // 对象项不是数组元组时返回 null 并记录 92
+    // 对象项不是数组元组时返回 null 并记录 11
     it('reports a non array object tuple', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ objects: [42] }] })),
-            92
+            11
         );
     });
 
-    // 元组只有 4 个元素时返回 null 并记录 92
+    // 元组只有 4 个元素时返回 null 并记录 11
     it('reports a short object tuple', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0, 0, 0, 100]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 元组有 8 个元素时返回 null 并记录 92
+    // 元组有 8 个元素时返回 null 并记录 11
     it('reports a long object tuple', async () => {
         await expectFailure(
             buildAnimation(
@@ -636,41 +636,41 @@ describe('parseRenderAnimation metadata failures', () => {
                     frame: [{ objects: [[0, 0, 0, 100, 255, 0, 0, 0]] }]
                 })
             ),
-            92
+            11
         );
     });
 
-    // sound 存在但不是数组时返回 null 并记录 91
+    // sound 存在但不是数组时返回 null 并记录 10
     it('reports a non array sound field', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ sound: 'x' }] })),
-            91
+            10
         );
     });
 });
 
 describe('parseRenderAnimation object failures', () => {
-    // 对象位图索引越界时返回 null 并记录 92
+    // 对象位图索引越界时返回 null 并记录 11
     it('reports an out of range object index', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[1, 0, 0, 100, 255]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象位图索引不是整数时返回 null 并记录 92
+    // 对象位图索引不是整数时返回 null 并记录 11
     it('reports a non integer object index', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0.5, 0, 0, 100, 255]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象横坐标非法时返回 null 并记录帧索引 / 对象索引 / 原因的 92
+    // 对象横坐标非法时返回 null 并记录帧索引 / 对象索引 / 原因的 11
     it('reports an invalid object x', async () => {
         await expectFailure(
             buildAnimation(
@@ -678,14 +678,14 @@ describe('parseRenderAnimation object failures', () => {
                     frame: [{ objects: [[0, NaN, 0, 100, 255, 0, 0]] }]
                 })
             ),
-            92
+            11
         );
         expect(loggerMock.error.mock.calls[0][1]).toBe('0');
         expect(loggerMock.error.mock.calls[0][2]).toBe('0');
         expect(loggerMock.error.mock.calls[0][3]).toBe('invalid-x');
     });
 
-    // 对象纵坐标非法时返回 null 并记录 92
+    // 对象纵坐标非法时返回 null 并记录 11
     it('reports an invalid object y', async () => {
         await expectFailure(
             buildAnimation(
@@ -693,51 +693,51 @@ describe('parseRenderAnimation object failures', () => {
                     frame: [{ objects: [[0, 0, NaN, 100, 255, 0, 0]] }]
                 })
             ),
-            92
+            11
         );
     });
 
-    // 对象缩放为 0 时返回 null 并记录 92
+    // 对象缩放为 0 时返回 null 并记录 11
     it('reports a zero object scale', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0, 0, 0, 0, 255, 0, 0]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象缩放非法时返回 null 并记录 92
+    // 对象缩放非法时返回 null 并记录 11
     it('reports an invalid object scale', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0, 0, 0, NaN, 255, 0, 0]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象不透明度越界时返回 null 并记录 92
+    // 对象不透明度越界时返回 null 并记录 11
     it('reports an out of range object opacity', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0, 0, 0, 100, 300, 0, 0]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象不透明度非法时返回 null 并记录 92
+    // 对象不透明度非法时返回 null 并记录 11
     it('reports an invalid object opacity', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ objects: [[0, 0, 0, 100, NaN, 0, 0]] }] })
             ),
-            92
+            11
         );
     });
 
-    // 对象镜像方向非法时返回 null 并记录 92
+    // 对象镜像方向非法时返回 null 并记录 11
     it('reports an invalid object mirror', async () => {
         await expectFailure(
             buildAnimation(
@@ -745,11 +745,11 @@ describe('parseRenderAnimation object failures', () => {
                     frame: [{ objects: [[0, 0, 0, 100, 255, NaN, 0]] }]
                 })
             ),
-            92
+            11
         );
     });
 
-    // 对象旋转角度非法时返回 null 并记录 92
+    // 对象旋转角度非法时返回 null 并记录 11
     it('reports an invalid object rotate', async () => {
         await expectFailure(
             buildAnimation(
@@ -757,64 +757,64 @@ describe('parseRenderAnimation object failures', () => {
                     frame: [{ objects: [[0, 0, 0, 100, 255, 0, NaN]] }]
                 })
             ),
-            92
+            11
         );
     });
 });
 
 describe('parseRenderAnimation ratio and blend failures', () => {
-    // ratio 为 0 时返回 null 并记录 93
+    // ratio 为 0 时返回 null 并记录 12
     it('reports a zero ratio', async () => {
-        await expectFailure(buildAnimation(makeMeta({ ratio: 0 })), 93);
+        await expectFailure(buildAnimation(makeMeta({ ratio: 0 })), 12);
     });
 
-    // ratio 为负数时返回 null 并记录 93
+    // ratio 为负数时返回 null 并记录 12
     it('reports a negative ratio', async () => {
-        await expectFailure(buildAnimation(makeMeta({ ratio: -1 })), 93);
+        await expectFailure(buildAnimation(makeMeta({ ratio: -1 })), 12);
     });
 
-    // ratio 非数字时返回 null 并记录 93
+    // ratio 非数字时返回 null 并记录 12
     it('reports a non numeric ratio', async () => {
-        await expectFailure(buildAnimation(makeMeta({ ratio: NaN })), 93);
+        await expectFailure(buildAnimation(makeMeta({ ratio: NaN })), 12);
     });
 
-    // blend 为 2 时返回 null 并记录 93
+    // blend 为 2 时返回 null 并记录 12
     it('reports an unsupported blend value', async () => {
-        await expectFailure(buildAnimation(makeMeta({ blend: 2 })), 93);
+        await expectFailure(buildAnimation(makeMeta({ blend: 2 })), 12);
     });
 
-    // blend 为负数时返回 null 并记录 93
+    // blend 为负数时返回 null 并记录 12
     it('reports a negative blend value', async () => {
-        await expectFailure(buildAnimation(makeMeta({ blend: -1 })), 93);
+        await expectFailure(buildAnimation(makeMeta({ blend: -1 })), 12);
     });
 
-    // blend 非数字时返回 null 并记录 93
+    // blend 非数字时返回 null 并记录 12
     it('reports a non numeric blend value', async () => {
-        await expectFailure(buildAnimation(makeMeta({ blend: NaN })), 93);
+        await expectFailure(buildAnimation(makeMeta({ blend: NaN })), 12);
     });
 });
 
 describe('parseRenderAnimation sound failures', () => {
-    // 音效名称为空时返回 null 并记录帧索引 / 音效索引 / 原因的 94
+    // 音效名称为空时返回 null 并记录帧索引 / 音效索引 / 原因的 13
     it('reports an empty sound name', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ sound: [{ name: '' }] }] })),
-            94
+            13
         );
         expect(loggerMock.error.mock.calls[0][1]).toBe('0');
         expect(loggerMock.error.mock.calls[0][2]).toBe('0');
         expect(loggerMock.error.mock.calls[0][3]).toBe('invalid-name');
     });
 
-    // 音效名称非字符串时返回 null 并记录 94
+    // 音效名称非字符串时返回 null 并记录 13
     it('reports a non string sound name', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ sound: [{ name: 1 }] }] })),
-            94
+            13
         );
     });
 
-    // 音效音量非法时返回 null 并记录 94
+    // 音效音量非法时返回 null 并记录 13
     it('reports an invalid sound volume', async () => {
         await expectFailure(
             buildAnimation(
@@ -822,31 +822,31 @@ describe('parseRenderAnimation sound failures', () => {
                     frame: [{ sound: [{ name: '音效', volume: NaN }] }]
                 })
             ),
-            94
+            13
         );
     });
 
-    // 音效音高非法时返回 null 并记录 94
+    // 音效音高非法时返回 null 并记录 13
     it('reports an invalid sound pitch', async () => {
         await expectFailure(
             buildAnimation(
                 makeMeta({ frame: [{ sound: [{ name: '音效', pitch: NaN }] }] })
             ),
-            94
+            13
         );
     });
 
-    // 音效项不是对象时返回 null 并记录 94
+    // 音效项不是对象时返回 null 并记录 13
     it('reports a non object sound item', async () => {
         await expectFailure(
             buildAnimation(makeMeta({ frame: [{ sound: [42] }] })),
-            94
+            13
         );
     });
 });
 
 describe('parseRenderAnimation decode failures', () => {
-    // 图像解码抛错时返回 null 并记录 96
+    // 图像解码抛错时返回 null 并记录 15
     it('reports a decode failure', async () => {
         vi.stubGlobal(
             'createImageBitmap',
@@ -855,16 +855,16 @@ describe('parseRenderAnimation decode failures', () => {
             })
         );
 
-        await expectFailure(buildAnimation(makeMeta()), 96);
+        await expectFailure(buildAnimation(makeMeta()), 15);
         expect(loggerMock.error.mock.calls[0][1]).toBe('decode-failed');
     });
 
-    // 纹理创建抛错时关闭位图、返回 null 并记录 96
+    // 纹理创建抛错时关闭位图、返回 null 并记录 15
     it('reports a texture failure and closes the bitmap', async () => {
         renderState.failTexture = true;
         const bitmap = mockBitmap(32, 32);
 
-        await expectFailure(buildAnimation(makeMeta()), 96);
+        await expectFailure(buildAnimation(makeMeta()), 15);
         expect(loggerMock.error.mock.calls[0][1]).toBe('texture-failed');
         expect(bitmap.close).toHaveBeenCalled();
     });
@@ -893,7 +893,7 @@ describe('parseRenderAnimation static guard', () => {
             "constwebpBlob=newBlob([webpBytes],{type:'image/webp'});"
         );
         expect(compact).toContain(
-            "if(!isRecord(meta)){logger.error(95,'not-object');returnnull;}returnmeta;"
+            "if(!isRecord(meta)){renderAnimLogger.error(14,'not-object');returnnull;}returnmeta;"
         );
 
         const validateMeta = extractFunctionBody(source, 'validateMeta');
@@ -903,8 +903,10 @@ describe('parseRenderAnimation static guard', () => {
         expect(validateMeta.includes('forEach')).toBe(false);
         expect(bounds.includes('forEach')).toBe(false);
 
-        // 越界路径必须先关闭图像再记录 89 号，且宽高仍在 close 前读取用于判定
-        const closeIndex = compact.indexOf('image.close();logger.error(89,');
+        // 越界路径必须先关闭图像再记录 8 号，且宽高仍在 close 前读取用于判定
+        const closeIndex = compact.indexOf(
+            'image.close();renderAnimLogger.error(8,'
+        );
         expect(closeIndex).toBeGreaterThan(-1);
         const widthIndex = compact.indexOf('image.width');
         const heightIndex = compact.indexOf('image.height');
@@ -913,28 +915,28 @@ describe('parseRenderAnimation static guard', () => {
         expect(widthIndex).toBeLessThan(closeIndex);
         expect(heightIndex).toBeLessThan(closeIndex);
 
-        // 纹理失败路径必须先关闭图像再记录 96 号
+        // 纹理失败路径必须先关闭图像再记录 15 号
         expect(compact).toContain(
-            "image.close();logger.error(96,'texture-failed');"
+            "image.close();renderAnimLogger.error(15,'texture-failed');"
         );
 
-        // 92 与 94 必须帧索引在前、对象或音效索引在后、原因最后
+        // 11 与 13 必须帧索引在前、对象或音效索引在后、原因最后
         expect(compact).toContain(
-            'logger.error(92,frameIndex.toString(),objectIndex.toString(),'
+            'renderAnimLogger.error(11,frameIndex.toString(),objectIndex.toString(),'
         );
         expect(compact).toContain(
-            'logger.error(94,frameIndex.toString(),i.toString(),'
+            'renderAnimLogger.error(13,frameIndex.toString(),i.toString(),'
         );
 
-        // 82 到 96 全部出现在调用点，且 92 到 96 均为合法码
-        for (let code = 82; code <= 96; code++) {
+        // 1 到 15 全部出现在调用点，且 11 到 15 均为合法码
+        for (let code = 1; code <= 15; code++) {
             const callPattern = new RegExp(
-                'logger\\.error\\(\\s*' + code + '\\b'
+                'renderAnimLogger\\.error\\(\\s*' + code + '\\b'
             );
             expect(callPattern.test(source)).toBe(true);
         }
 
-        // 每个 logger.error 实参只能是索引的 .toString() 或允许的连字符原因
+        // 每个 renderAnimLogger.error 实参只能是索引的 .toString() 或允许的连字符原因
         const allowedReasons = [
             'buffer-too-short',
             'length-mismatch',
@@ -966,7 +968,7 @@ describe('parseRenderAnimation static guard', () => {
             'texture-failed'
         ];
         const indexPattern = /^[A-Za-z_][A-Za-z0-9_]*\.toString\(\)$/;
-        const callPrefix = 'logger.error(';
+        const callPrefix = 'renderAnimLogger.error(';
         const callArgs: string[] = [];
         let scanFrom = 0;
         let callStart = source.indexOf(callPrefix, scanFrom);
@@ -1051,7 +1053,7 @@ describe('parseRenderAnimation static guard', () => {
             if (part.trim().length > 0) {
                 args.push(part.trim());
             }
-            expect(/^(8[2-9]|9[0-6])$/.test(args[0])).toBe(true);
+            expect(/^([1-9]|1[0-5])$/.test(args[0])).toBe(true);
             for (const rawArg of args.slice(1)) {
                 const arg = rawArg.trim();
                 if (indexPattern.test(arg)) {

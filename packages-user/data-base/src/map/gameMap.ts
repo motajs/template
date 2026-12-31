@@ -1,9 +1,4 @@
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     IGameMap,
     IGameMapHooks,
@@ -25,6 +20,7 @@ import {
     shouldReplay
 } from '@user/data-common';
 import { MapLayer } from './mapLayer';
+import { dataBaseLogger } from '../logger';
 
 export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
     readonly layerList: Set<IResizableMapLayer> = new Set();
@@ -140,7 +136,7 @@ export class GameMap extends Hookable<IGameMapHooks> implements IGameMap {
             this.eventLayer = null;
         } else {
             if (!this.layerList.has(layer as IResizableMapLayer)) {
-                logger.warn(131);
+                dataBaseLogger.warn(22);
                 return;
             }
             this.eventLayer = layer;

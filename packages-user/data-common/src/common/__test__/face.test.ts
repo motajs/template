@@ -76,7 +76,7 @@ describe('RoleFaceBinder malloc and bind', () => {
             binder.bind(2, 99, FaceDirection.Up)
         );
 
-        expect(result.info.map(info => info.code)).toContain(43);
+        expect(result.info.map(info => info.code)).toContain(1);
         expect(binder.getMainFace(2)).toBeNull();
         expect(binder.getFaceDirection(2)).toBe(FaceDirection.Unknown);
     });
@@ -90,7 +90,7 @@ describe('RoleFaceBinder malloc and bind', () => {
             binder.bind(2, 1, FaceDirection.Down)
         );
 
-        expect(result.info.map(info => info.code)).toContain(44);
+        expect(result.info.map(info => info.code)).toContain(2);
         expect(binder.getMainFace(2)).toBeNull();
         expect(binder.getFaceDirection(2)).toBe(FaceDirection.Unknown);
     });

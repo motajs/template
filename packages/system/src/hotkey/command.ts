@@ -1,6 +1,6 @@
-import { logger } from '@motajs/common';
 import { KeyCode } from './keyCodes';
 import { HotkeyEmitMode, IHotkeyCommand, IHotkeyCommandInit } from './types';
+import { systemLogger } from '../logger';
 
 export class HotkeyCommand implements IHotkeyCommand {
     readonly priority: number;
@@ -38,11 +38,11 @@ export class HotkeyCommand implements IHotkeyCommand {
 
     setKeys(count: number): void {
         if (!Number.isInteger(count)) {
-            logger.warn(207, 'float');
+            systemLogger.warn(6, 'float');
             return;
         }
         if (count < 0) {
-            logger.warn(207, 'negative integer');
+            systemLogger.warn(6, 'negative integer');
             return;
         }
         if (count > this.keys.length) {
@@ -59,15 +59,15 @@ export class HotkeyCommand implements IHotkeyCommand {
 
     setKeyCombination(index: number, keys: KeyCode[]): void {
         if (!Number.isInteger(index)) {
-            logger.warn(206, 'float');
+            systemLogger.warn(5, 'float');
             return;
         }
         if (index < 0) {
-            logger.warn(206, 'negetive integer');
+            systemLogger.warn(5, 'negetive integer');
             return;
         }
         if (index >= this.keys.length) {
-            logger.warn(206, 'integer but exceeds combination count');
+            systemLogger.warn(5, 'integer but exceeds combination count');
             return;
         }
         this.keys[index] = keys.slice();

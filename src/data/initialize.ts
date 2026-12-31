@@ -32,7 +32,7 @@ import {
 } from './enemy';
 import { initializeReplay } from './replay';
 import { hydrateEventStatements, registerCoreDataEvents } from './event';
-import { IHookable, logger } from '@motajs/common';
+import { IHookable } from '@motajs/common';
 import {
     areOnlyPureChangeFloorEvents,
     createPathCostFunction,
@@ -50,6 +50,7 @@ import { CoreStateReseter, getSeededRandom, ICoreStateReseter } from './misc';
 import { getMapAttachedData } from './map';
 import { MAIN_DATA_PLUGIN_ID } from './constant';
 import { isNil } from 'lodash-es';
+import { dataLogger } from './logger';
 
 interface IFaceBindingEntry {
     /** 朝向方向 */
@@ -217,7 +218,7 @@ export class MainDataPlugin implements IDataMainPlugin {
         // 进行勇士的加载后初始化
         const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
         if (!coreConfig) {
-            logger.error(79, 'Data');
+            dataLogger.error(2, 'Data');
             return;
         }
 
@@ -296,7 +297,7 @@ export class MainDataPlugin implements IDataMainPlugin {
 
         const dir = state.faceManager.get(this.heroFace);
         if (!dir) {
-            logger.error(80);
+            dataLogger.error(3);
             return;
         }
         state.hero.createAttribute(coreConfig.init.hero.attribute);
@@ -383,8 +384,8 @@ export class MainDataPlugin implements IDataMainPlugin {
             for (const entry of group) {
                 const prevByDir = dirToEntry.get(entry.dir);
                 if (prevByDir && prevByDir.num !== entry.num) {
-                    logger.warn(
-                        1002,
+                    dataLogger.warn(
+                        8,
                         prevByDir.source.toString(),
                         prevByDir.num.toString(),
                         entry.dir.toString(),
@@ -396,8 +397,8 @@ export class MainDataPlugin implements IDataMainPlugin {
                 }
                 const prevByNum = numToEntry.get(entry.num);
                 if (prevByNum && prevByNum.dir !== entry.dir) {
-                    logger.warn(
-                        1002,
+                    dataLogger.warn(
+                        8,
                         prevByNum.source.toString(),
                         prevByNum.num.toString(),
                         prevByNum.dir.toString(),

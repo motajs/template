@@ -194,7 +194,7 @@ describe('MapLayer static matrix', () => {
             (layer.getMapData as LooseMapDataArgs)(1)
         );
 
-        expect(result.info.map(info => info.code)).toContain(80);
+        expect(result.info.map(info => info.code)).toContain(3);
         expect(result.ret).toHaveLength(0);
     });
 
@@ -204,7 +204,7 @@ describe('MapLayer static matrix', () => {
 
         const result = logger.catch(() => layer.getMapData(1, 1, 2, 2));
 
-        expect(result.info.map(info => info.code)).toContain(81);
+        expect(result.info.map(info => info.code)).toContain(4);
         expect([...result.ret]).toEqual([2, 0, 0, 0]);
     });
 
@@ -227,15 +227,15 @@ describe('MapLayer static matrix', () => {
         const incomplete = logger.catch(() =>
             layer.putMapData(new Uint32Array([1, 2, 3]), 0, 0, 2)
         );
-        expect(incomplete.info.map(info => info.code)).toContain(8);
-        expect(incomplete.info.map(info => info.code)).not.toContain(9);
+        expect(incomplete.info.map(info => info.code)).toContain(1);
+        expect(incomplete.info.map(info => info.code)).not.toContain(2);
 
         const overflow = logger.catch(() =>
             layer.putMapData(new Uint32Array([1, 2, 3, 4]), 1, 0, 3)
         );
         const codes = overflow.info.map(info => info.code);
-        expect(codes).toContain(8);
-        expect(codes).toContain(9);
+        expect(codes).toContain(1);
+        expect(codes).toContain(2);
     });
 
     // 验证 setMapRef 长度不符时告警 123，匹配时替换内部引用
@@ -246,7 +246,7 @@ describe('MapLayer static matrix', () => {
         const result = logger.catch(() =>
             layer.setMapRef(new Uint32Array([0, 0, 0]))
         );
-        expect(result.info.map(info => info.code)).toContain(123);
+        expect(result.info.map(info => info.code)).toContain(16);
         expect(layer.getMapRef()).toBe(before);
 
         const replacement = new Uint32Array([3, 3, 3, 3]);
@@ -407,7 +407,7 @@ describe('MapLayer dynamic conversion', () => {
 
         const result = logger.catch(() => layer.transferToDynamic(0, 0));
 
-        expect(result.info.map(info => info.code)).toContain(127);
+        expect(result.info.map(info => info.code)).toContain(19);
         expect(result.ret?.num()).toBe(0);
     });
 
@@ -427,7 +427,7 @@ describe('MapLayer dynamic conversion', () => {
 
         const result = logger.catch(() => layer.transferToDynamic(9, 9));
 
-        expect(result.info.map(info => info.code)).toContain(128);
+        expect(result.info.map(info => info.code)).toContain(20);
         expect(result.ret).toBeNull();
     });
 
@@ -540,7 +540,7 @@ describe('MapLayer dynamic conversion', () => {
 
         const result = logger.catch(() => layer.transferToStatic(tile));
 
-        expect(result.info.map(info => info.code)).toContain(128);
+        expect(result.info.map(info => info.code)).toContain(20);
         expect(result.ret).toBeNull();
     });
 
@@ -551,7 +551,7 @@ describe('MapLayer dynamic conversion', () => {
 
         const result = logger.catch(() => layer.transferToStatic(tile));
 
-        expect(result.info.map(info => info.code)).toContain(129);
+        expect(result.info.map(info => info.code)).toContain(21);
         expect(layer.getBlock(0, 0)).toBe(1);
     });
 
@@ -683,7 +683,7 @@ describe('MapLayer dirty state and doors', () => {
         expect(layer.getBlock(0, 0)).toBe(3);
 
         const result = logger.catch(() => layer.closeDoor(5, 0, 0));
-        expect(result.info.map(info => info.code)).toContain(46);
+        expect(result.info.map(info => info.code)).toContain(1);
         await result.ret;
 
         expect(layer.getBlock(0, 0)).toBe(3);

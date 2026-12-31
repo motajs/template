@@ -117,7 +117,7 @@ describe('MapState floor registration', () => {
         expect(mapState.getMap('unknown')).toBeNull();
 
         const repeated = logger.catch(() => mapState.createMap('F1', 2, 2));
-        expect(repeated.info.map(info => info.code)).toContain(121);
+        expect(repeated.info.map(info => info.code)).toContain(14);
         expect(mapState.getMap('F1')).not.toBe(first);
         expect(mapState.maps).toEqual(['F1']);
     });
@@ -243,7 +243,7 @@ describe('MapState raw validation codes', () => {
                 Reflect.set(raw, 'layerAlias', { 0: 'a', 1: 'b' });
                 Reflect.set(raw, 'events', { 0: {}, 1: {} });
             },
-            code: 60
+            code: 5
         },
         {
             name: 'area not divisible by width',
@@ -252,7 +252,7 @@ describe('MapState raw validation codes', () => {
                 Reflect.set(raw, 'layerAlias', { 0: 'a' });
                 Reflect.set(raw, 'events', { 0: {} });
             },
-            code: 61
+            code: 6
         }
     ];
 

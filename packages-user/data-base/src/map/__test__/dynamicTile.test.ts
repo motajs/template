@@ -124,7 +124,7 @@ describe('DynamicTile model', () => {
 
         const result = logger.catch(() => new DynamicTile(99, 0, 0, layer));
 
-        expect(result.info.map(info => info.code)).toContain(143);
+        expect(result.info.map(info => info.code)).toContain(24);
         expect(result.ret.num()).toBe(99);
         expect(result.ret.raw()).toBeNull();
     });
@@ -138,7 +138,7 @@ describe('DynamicTile model', () => {
         expect(tile.raw()?.id).toBe('base');
 
         const result = logger.catch(() => tile.set(99));
-        expect(result.info.map(info => info.code)).toContain(143);
+        expect(result.info.map(info => info.code)).toContain(24);
         expect(tile.num()).toBe(99);
         expect(tile.raw()).toBeNull();
 
@@ -198,7 +198,7 @@ describe('DynamicTile model', () => {
 
         const result = logger.catch(() => tile.toStatic());
 
-        expect(result.info.map(info => info.code)).toContain(129);
+        expect(result.info.map(info => info.code)).toContain(21);
         expect(result.ret?.num()).toBe(1);
     });
 

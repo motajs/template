@@ -293,7 +293,7 @@ describe('pathfinding graph building', () => {
         );
 
         expect(result.ret).toBeNull();
-        expect(result.info.map(info => info.code)).toContain(173);
+        expect(result.info.map(info => info.code)).toContain(18);
     });
 
     // 验证默认注入 Dir4FaceHandler 时中心节点拥有四条正交邻域边
@@ -389,7 +389,7 @@ describe('pathfinding graph building', () => {
         );
 
         expect(result.ret).toBeNull();
-        expect(result.info.map(info => info.code)).toContain(173);
+        expect(result.info.map(info => info.code)).toContain(18);
     });
 
     // 验证谓词与方向处理器齐备而起始位置越界时，构建入口告警越界守卫码 183 并返回 null
@@ -408,7 +408,7 @@ describe('pathfinding graph building', () => {
         );
 
         expect(result.ret).toBeNull();
-        expect(result.info.map(info => info.code)).toContain(183);
+        expect(result.info.map(info => info.code)).toContain(21);
     });
 
     // 验证墙体隔断区域不进入有向图：图仅包含从起始位置沿可通行边可达的节点
@@ -472,7 +472,7 @@ describe('pathfinding graph building', () => {
             builder.build({ x: 0, y: 0 })
         );
 
-        expect(result.info.map(info => info.code)).not.toContain(174);
+        expect(result.info.map(info => info.code)).not.toContain(19);
         expect(result.ret!.nodes.get(1 * 3 + 1)!.cost).toBe(
             Number.POSITIVE_INFINITY
         );
@@ -496,7 +496,7 @@ describe('pathfinding graph building', () => {
             builder.build({ x: 0, y: 0 })
         );
 
-        expect(result.info.filter(info => info.code === 174)).toHaveLength(1);
+        expect(result.info.filter(info => info.code === 19)).toHaveLength(1);
         expect(result.ret!.nodes.get(1 * 3 + 1)!.cost).toBe(1);
     });
 
@@ -518,7 +518,7 @@ describe('pathfinding graph building', () => {
             builder.build({ x: 0, y: 0 })
         );
 
-        expect(result.info.filter(info => info.code === 174)).toHaveLength(1);
+        expect(result.info.filter(info => info.code === 19)).toHaveLength(1);
         expect(result.ret!.nodes.get(1 * 3 + 1)!.cost).toBe(1);
     });
 });

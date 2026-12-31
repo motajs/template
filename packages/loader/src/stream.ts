@@ -1,5 +1,5 @@
-import { logger } from '@motajs/common';
 import { IStreamLoader, IStreamReader } from './types';
+import { loaderLogger } from './logger';
 
 export class StreamLoader implements IStreamLoader {
     /** 传输目标 */
@@ -17,7 +17,7 @@ export class StreamLoader implements IStreamLoader {
      */
     pipe(reader: IStreamReader) {
         if (this.loading) {
-            logger.warn(46);
+            loaderLogger.warn(1);
             return;
         }
         this.target.add(reader);
@@ -26,7 +26,7 @@ export class StreamLoader implements IStreamLoader {
 
     unpipe(reader: IStreamReader): void {
         if (this.loading) {
-            logger.warn(46);
+            loaderLogger.warn(1);
             return;
         }
         this.target.delete(reader);
@@ -38,7 +38,7 @@ export class StreamLoader implements IStreamLoader {
         const response = await window.fetch(this.url);
         const stream = response.body;
         if (!stream) {
-            logger.error(23);
+            loaderLogger.error(1);
             return;
         }
         // 获取读取器

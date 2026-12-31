@@ -13,10 +13,10 @@ import {
 } from './types';
 import vert from './shader/pack.vert?raw';
 import frag from './shader/pack.frag?raw';
-import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
 import { compileProgramWith } from '../utils';
 import { SizedCanvasImageSource } from '../types';
+import { renderLogger } from '../logger';
 
 interface IndexMarkedComposedData {
     /** 组合数据 */
@@ -255,7 +255,7 @@ export class TextureMaxRectsWebGL2Composer implements ITextureComposer<IMaxRects
             const source = v.source;
             if (map.has(source)) return;
             if (source.width !== width || source.height !== height) {
-                logger.warn(73);
+                renderLogger.warn(15);
                 return;
             }
             map.set(source, map.size);

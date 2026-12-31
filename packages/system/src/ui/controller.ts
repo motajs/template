@@ -21,7 +21,7 @@ import {
     VNode
 } from 'vue';
 import { UIContainer } from './container';
-import { logger } from '@motajs/common';
+import { systemLogger } from '../logger';
 
 export class UIController<
     PB extends IUIDefaultPropsBase<any>
@@ -62,7 +62,7 @@ export class UIController<
 
     createPropsBase(instance: IUIInstance<UIComponent, PB>): PB {
         if (!this.creator) {
-            logger.error(74);
+            systemLogger.error(1);
             // @ts-expect-error 不存在构造函数时的
             return { instance, controller: this } as PB;
         } else {

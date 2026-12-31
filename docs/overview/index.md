@@ -11,7 +11,7 @@
 | 开发独立玩法插件、地图后处理、存档迁移或定制底层 | [高级教程总导览](../advanced/)                                 | 已读中级教程核心篇目         |
 | 从零手写复杂的自定义 TSX 画布 UI 组件与动效      | [渲染指南](../render-guide/)                                   | 熟悉 Vue 3 与基础 TSX        |
 | 速查 15 个运行时工作区包的导出类、接口与枚举     | [API 参考总览](../api/)                                        | 了解对应模块概念             |
-| 排查控制台 `[ERROR Code N]` / `[WARNING Code N]` | [错误码与警告码参考](../logger/)                               | 无（支持按编号直查）         |
+| 排查控制台 `[ERROR scope:code]` / `[WARNING scope:code]` | [错误码与警告码参考](../logger/)                               | 无（支持按模块和编号直查）   |
 | 让 AI 编程助手帮你改代码、修 Bug 或设计关卡      | [Agent 参考 · 架构速查](../agent/architecture-quickref.md)     | 无（可直接喂给 AI Agent）    |
 
 ::: tip 关于渲染指南的阅读建议

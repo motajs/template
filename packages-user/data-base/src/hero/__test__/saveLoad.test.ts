@@ -423,7 +423,7 @@ describe('HeroEquipsStore save and load round trips', () => {
             env.store.loadState(saved, SaveCompression.NoCompression)
         );
 
-        expect(result.info.map(info => info.code)).toContain(59);
+        expect(result.info.map(info => info.code)).toContain(4);
     });
 
     // 验证空存档读档把 uid 计数器重置为 0（由随后的 add 发号 0 观测）且不产生码 58
@@ -441,7 +441,7 @@ describe('HeroEquipsStore save and load round trips', () => {
         // 码 58 分支现在只剩「非空数组但 maxBy 返回 undefined（畸形条目）」的防御
         // 路径可达，空存档不再触发；该分支属 equipStore 的现有实现，保持原样
         expect(env.store.add(10)).toBe(0);
-        expect(result.info.map(info => info.code)).not.toContain(58);
+        expect(result.info.map(info => info.code)).not.toContain(3);
     });
 });
 

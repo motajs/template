@@ -1,4 +1,4 @@
-import { logger } from '@motajs/common';
+import { renderLogger } from '../logger';
 
 export interface IFontConfig {
     /** 字体类型 */
@@ -72,7 +72,7 @@ export class Font implements IFontConfig {
         let font = this.build();
         this.fallbacks.forEach(v => {
             if (used.has(v)) {
-                logger.warn(62, this.build());
+                renderLogger.warn(10, this.build());
                 return;
             }
             used.add(v);

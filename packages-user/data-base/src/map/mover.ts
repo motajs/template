@@ -1,4 +1,4 @@
-import { ITileLocator, logger } from '@motajs/common';
+import { ITileLocator } from '@motajs/common';
 import {
     FaceGroup,
     ObjectMover,
@@ -8,6 +8,7 @@ import {
 } from '@user/data-common';
 import { IDynamicTile } from './types';
 import { DYNAMIC_MOVER_FACE } from '../shared';
+import { dataBaseLogger } from '../logger';
 
 const enum DynamicMoveCode {
     /** 正常执行 */
@@ -39,12 +40,16 @@ export class DynamicTileMover extends ObjectMover<IDynamicTile> {
         tile: IDynamicTile
     ): Promise<ITileLocator> {
         if (code !== DynamicMoveCode.Success) {
-            logger.warn(126, 'DynamicMoveCode.Success (0)', code.toString());
+            dataBaseLogger.warn(
+                18,
+                'DynamicMoveCode.Success (0)',
+                code.toString()
+            );
             return { x: tile.x, y: tile.y };
         }
         const handler = tile.state.faceManager.get(FaceGroup.Dir8);
         if (!handler) {
-            logger.warn(192);
+            dataBaseLogger.warn(29);
             return { x: tile.x, y: tile.y };
         }
         switch (step.type) {

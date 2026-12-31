@@ -1,0 +1,26 @@
+{
+    "error": {},
+    "warn": {
+        "1": "Multiple aura converters matched special code $1; conversion skipped.",
+        "2": "Special modifier conflicts with aura priority $1 (current priority: $2), which may cause unexpected behavior.",
+        "3": "Converted aura priority ($1) is higher than current stage priority ($2); aura skipped.",
+        "4": "A single special aura cannot both add and remove specials. Split it into two separate auras.",
+        "5": "Local refresh affected an aura converted from special $1. Specials may have been modified outside special auras or special queries.",
+        "6": "No map damage converter is registered; skipping map damage refresh.",
+        "7": "No map damage reducer is registered; reduced map damage is unavailable.",
+        "8": "Failed to mark enemy dirty: target enemy is not in the current context.",
+        "9": "No damage calculator is registered; damage calculation is unavailable.",
+        "10": "Hero status is not bound; damage calculation is unavailable.",
+        "11": "Hero attributes must be bound before running enemy context calculations.",
+        "12": "Expected $1 to belong to the same CoreState instance as CombatFlow.",
+        "13": "Expected $1 to be bound before starting combat flow, got null.",
+        "14": "Duplicate combat script priority detected; each script should have a distinct priority.",
+        "15": "An issue occurred in the damage system bound to CombatFlow; check the console for details.",
+        "16": "Event ID '$1' was not found in the event store and will be skipped.",
+        "17": "Event returned non-boolean value '$1' during reduction; JavaScript short-circuit semantics will be applied.",
+        "18": "Missing required '$1' binding for map graph construction; returning an empty result.",
+        "19": "Pathfinding cost function returned a negative value or NaN; falling back to default cost 1.",
+        "20": "Cannot bind '$1' to '$2': both instances must belong to the same CoreState.",
+        "21": "Map graph construction requires an in-bounds starting location."
+    }
+}

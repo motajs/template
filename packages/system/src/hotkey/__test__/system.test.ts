@@ -5,6 +5,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { KeyCode } from '../keyCodes';
 import { HotkeySystem } from '../system';
 import { HotkeyEmitMode, IHotkeyCommand, IHotkeyCommandInit } from '../types';
+import { systemLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -130,14 +131,16 @@ describe('HotkeySystem', () => {
     // 重复注册同名指令发出告警 204 并返回已有对象
     it('warns 204 for duplicate commands and returns the existing one', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const init = createInit({ defaults: [[KeyCode.KeyS]] });
         const first = addCommand(system, 'save', init);
 
         const second = addCommand(system, 'save', init);
 
         expect(second).toBe(first);
-        expect(warn).toHaveBeenCalledWith(204, 'save');
+        expect(warn).toHaveBeenCalledWith(3, 'save');
         expect([...system.iterateCommands()].length).toBe(1);
     });
 
@@ -188,7 +191,9 @@ describe('HotkeySystem', () => {
     // 无参 leaveScope 只弹出栈顶一级且不误发 205（修正 3 的直接回归）
     it('pops exactly one scope on no-arg leaveScope without warning', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const parentHandler = vi.fn();
         const childHandler = vi.fn();
         addCommand(system, 'fire', createInit({ defaults: [[KeyCode.KeyA]] }));
@@ -209,10 +214,12 @@ describe('HotkeySystem', () => {
     // 空栈调用无参 leaveScope 发出告警 205 且不抛错
     it('warns 205 when leaving with an empty scope stack', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
 
         expect(() => system.leaveScope()).not.toThrow();
-        expect(warn).toHaveBeenCalledWith(205);
+        expect(warn).toHaveBeenCalledWith(4);
     });
 
     // leaveScope(sym) 保留指定作用域并丢弃其上方的作用域
@@ -241,7 +248,9 @@ describe('HotkeySystem', () => {
     // leaveScope 指定不存在的作用域发出告警 205 且栈顶实现仍然生效
     it('warns 205 when leaving an unknown scope and keeps the top scope', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const handler = vi.fn();
         addCommand(system, 'fire', createInit({ defaults: [[KeyCode.KeyA]] }));
         system.enterScope();
@@ -251,29 +260,33 @@ describe('HotkeySystem', () => {
         system.down(KeyCode.KeyA);
         system.up(KeyCode.KeyA);
 
-        expect(warn).toHaveBeenCalledWith(205);
+        expect(warn).toHaveBeenCalledWith(4);
         expect(handler).toHaveBeenCalledTimes(1);
     });
 
     // 没有作用域时 when 与 implement 各发出告警 201 并返回自身
     it('warns 201 for when and implement without an active scope', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
 
         expect(system.when(() => true)).toBe(system);
         expect(system.implement('fire', () => {})).toBe(system);
         expect(warn).toHaveBeenCalledTimes(2);
-        expect(warn).toHaveBeenCalledWith(201);
+        expect(warn).toHaveBeenCalledWith(1);
     });
 
     // implement 未注册的指令发出告警 202 并返回自身
     it('warns 202 when implementing a nonexistent command', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         system.enterScope();
 
         expect(system.implement('missing', () => {})).toBe(system);
-        expect(warn).toHaveBeenCalledWith(202, 'missing');
+        expect(warn).toHaveBeenCalledWith(2, 'missing');
     });
 
     // KeyUp 组合在辅助键仍按住时抬起主键触发，且上下文按活引用口径构造
@@ -373,7 +386,9 @@ describe('HotkeySystem', () => {
     // 两个常规键的 KeyUp 组合在最后一个键抬起时触发且不告警
     it('triggers a KeyUp combination with two regular keys', () => {
         const system = new HotkeySystem();
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const handler = vi.fn();
         addCommand(
             system,
@@ -402,7 +417,9 @@ describe('HotkeySystem', () => {
 
     // 空组合在 KeyUp 模式下不触发且不产生告警
     it('does not trigger or warn for an empty combination', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const system = new HotkeySystem();
         const handler = vi.fn();
         addCommand(system, 'empty', createInit({ defaults: [[]] }));

@@ -13,7 +13,7 @@ import {
     IStaticBlockSave,
     IStaticTile
 } from './types';
-import { Hookable, HookController, ITileLocator, logger } from '@motajs/common';
+import { Hookable, HookController, ITileLocator } from '@motajs/common';
 import {
     FaceDirection,
     IDataCommon,
@@ -27,6 +27,7 @@ import {
 import { DynamicTile } from './dynamicTile';
 import { LayerEventView } from './eventView';
 import { StaticTile } from './staticTile';
+import { dataBaseLogger } from '../logger';
 
 export class MapLayer
     extends Hookable<IMapLayerHooks, IMapLayerHookController>
@@ -269,7 +270,7 @@ export class MapLayer
     @shouldReplay('Setting map layer data should be replayed.')
     putMapData(array: Uint32Array, x: number, y: number, width: number): void {
         if (array.length % width !== 0) {
-            logger.warn(8);
+            dataBaseLogger.warn(1);
         }
         this.layerDirty = true;
         const h = Math.ceil(array.length / width);
@@ -285,7 +286,7 @@ export class MapLayer
         const r = x + width;
         const b = y + h;
         if (x < 0 || y < 0 || r > w || b > this.height) {
-            logger.warn(9);
+            dataBaseLogger.warn(2);
         }
         const nl = Math.max(x, 0);
         const nt = Math.max(y, 0);
@@ -329,7 +330,7 @@ export class MapLayer
             return new Uint32Array(this.mapArray);
         }
         if (isNil(y) || isNil(width) || isNil(height)) {
-            logger.warn(80);
+            dataBaseLogger.warn(3);
             return new Uint32Array();
         }
         const w = this.width;
@@ -337,7 +338,7 @@ export class MapLayer
         const r = x + width;
         const b = y + height;
         if (x < 0 || y < 0 || r > w || b > h) {
-            logger.warn(81);
+            dataBaseLogger.warn(4);
         }
         const nl = Math.max(x, 0);
         const nt = Math.max(y, 0);
@@ -357,8 +358,8 @@ export class MapLayer
     @shouldReplay('Setting map layer reference should be replayed.')
     setMapRef(array: Uint32Array): void {
         if (array.length !== this.width * this.height) {
-            logger.warn(
-                123,
+            dataBaseLogger.warn(
+                16,
                 array.length.toString(),
                 (this.width * this.height).toString()
             );
@@ -444,12 +445,12 @@ export class MapLayer
         keepEvent: boolean = true
     ): IDynamicTile | null {
         if (!this.inMap(x, y)) {
-            logger.warn(128, x.toString(), y.toString());
+            dataBaseLogger.warn(20, x.toString(), y.toString());
             return null;
         }
         const num = this.getBlock(x, y);
         if (num === 0) {
-            logger.warn(127, x.toString(), y.toString());
+            dataBaseLogger.warn(19, x.toString(), y.toString());
         }
         const staticTile = this.getTile(x, y);
         const keptEvents =
@@ -499,11 +500,11 @@ export class MapLayer
     ): IStaticTile | null {
         const { x, y } = tile;
         if (!this.inMap(x, y)) {
-            logger.warn(128, x.toString(), y.toString());
+            dataBaseLogger.warn(20, x.toString(), y.toString());
             return null;
         }
         if (this.getBlock(x, y) !== 0) {
-            logger.warn(129, x.toString(), y.toString());
+            dataBaseLogger.warn(21, x.toString(), y.toString());
         }
         return this.toStatic(tile, keepEvent);
     }
@@ -514,7 +515,7 @@ export class MapLayer
         keepEvent: boolean = true
     ): IStaticTile | null {
         if (!this.inMap(tile.x, tile.y)) {
-            logger.warn(128, tile.x.toString(), tile.y.toString());
+            dataBaseLogger.warn(20, tile.x.toString(), tile.y.toString());
             return null;
         }
         if (this.getBlock(tile.x, tile.y) !== 0) return null;
@@ -589,7 +590,7 @@ export class MapLayer
         const index = this.indexer.index(x, y);
         const nowNum = this.mapArray[index];
         if (nowNum !== 0) {
-            logger.error(46, x.toString(), y.toString());
+            dataBaseLogger.error(1, x.toString(), y.toString());
             return;
         }
         await Promise.all(
@@ -1048,7 +1049,7 @@ export class MapLayer
             this.setMapRef(new Uint32Array(this.refArray));
             this.layerDirty = false;
         } else {
-            logger.warn(124, this.zIndex.toString());
+            dataBaseLogger.warn(17, this.zIndex.toString());
         }
 
         if (save.staticBlocks) {
@@ -1085,13 +1086,13 @@ export class MapLayer
                 this.setMapRef(buf);
                 this.layerDirty = true;
             } else {
-                logger.warn(124, this.zIndex.toString());
+                dataBaseLogger.warn(17, this.zIndex.toString());
             }
         } else if (this.refArray) {
             this.setMapRef(new Uint32Array(this.refArray));
             this.layerDirty = false;
         } else {
-            logger.warn(124, this.zIndex.toString());
+            dataBaseLogger.warn(17, this.zIndex.toString());
         }
 
         if (save.staticBlocks) {

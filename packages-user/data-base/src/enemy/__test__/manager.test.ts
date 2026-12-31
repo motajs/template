@@ -459,7 +459,7 @@ describe('EnemyManager comparer and dirty tracking', () => {
             manager.compareWith(new Map([[1, createPrefab(1, 'slime')]]))
         );
 
-        expect(result.info.map(info => info.code)).toContain(117);
+        expect(result.info.map(info => info.code)).toContain(10);
         expect(dirtyCodes(manager)).toEqual([]);
     });
 
@@ -478,7 +478,7 @@ describe('EnemyManager comparer and dirty tracking', () => {
             })
         );
 
-        expect(result.info.map(info => info.code)).toContain(118);
+        expect(result.info.map(info => info.code)).toContain(11);
         expect(dirtyCodes(manager)).toEqual([1]);
     });
 });

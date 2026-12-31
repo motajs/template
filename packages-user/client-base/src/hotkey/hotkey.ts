@@ -5,7 +5,7 @@ import {
     KeyCode
 } from '@motajs/system';
 import { IClientHotkey, IClientHotkeySave, IHotkeyCommandGroup } from './types';
-import { logger } from '@motajs/common';
+import { clientBaseLogger } from '../logger';
 
 export class ClientHotkey implements IClientHotkey {
     system: IHotkeySystem = new HotkeySystem();
@@ -16,7 +16,7 @@ export class ClientHotkey implements IClientHotkey {
     setGroup(group: string, name: string, commands: IHotkeyCommand[]): void {
         if (commands.length > 0) {
             if (this.groups.has(group)) {
-                logger.warn(208, group);
+                clientBaseLogger.warn(25, group);
             }
             this.groups.set(group, {
                 name,
@@ -31,7 +31,7 @@ export class ClientHotkey implements IClientHotkey {
         const obj = this.groups.get(group);
         if (!obj) return;
         if (obj.commands.includes(command)) {
-            logger.warn(210, command.command, group);
+            clientBaseLogger.warn(27, command.command, group);
             return;
         }
         obj.commands.push(command);
@@ -71,7 +71,7 @@ export class ClientHotkey implements IClientHotkey {
         for (const [id, keys] of state.keys) {
             const command = this.system.getCommand(id);
             if (!command) {
-                logger.warn(209, id);
+                clientBaseLogger.warn(26, id);
                 return;
             }
             command.setKeys(keys.length);

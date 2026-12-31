@@ -1,5 +1,7 @@
 import { generateSidebar } from './api';
+import { generateLoggerDocs } from './logger';
 
-(() => {
-    generateSidebar();
+(async () => {
+    await generateSidebar();
+    await generateLoggerDocs();
 })();

@@ -473,6 +473,7 @@ describe('Section 3 Audit — Shop Currency, QuickShop Damage Lock, Doors, Fly &
     it('supports ShopCurrency.Exp in ShopState and ShopSystem', () => {
         const state = createBaseState();
         const shop = new ShopState('expShop', state);
+        shop.enable();
         shop.setCurrency(ShopCurrency.Exp);
         shop.addItem('yellowKey', 5);
         shop.setPrice('yellowKey', 20, 10);

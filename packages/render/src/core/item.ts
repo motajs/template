@@ -1,12 +1,7 @@
 import { isEqual, isNil } from 'lodash-es';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Transform } from './transform';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     ActionEventMap,
     ActionType,
@@ -24,6 +19,7 @@ import {
     RenderPosition
 } from './types';
 import { transformCanvas } from './utils';
+import { renderLogger } from '../logger';
 
 interface RenderItemCanvasData {
     autoScale: boolean;
@@ -265,7 +261,11 @@ export abstract class RenderItem<
     update(item: IRenderItem = this): void {
         if (import.meta.env.DEV) {
             if (this.forbidUpdate) {
-                logger.warn(61, this.constructor.name, this.uid.toString());
+                renderLogger.warn(
+                    9,
+                    this.constructor.name,
+                    this.uid.toString()
+                );
             }
         }
         if (this.parent) {
@@ -940,7 +940,7 @@ export abstract class RenderItem<
         if (typeof expected === 'string') {
             const type = typeof value;
             if (type !== expected) {
-                logger.error(21, key, expected, type);
+                renderLogger.error(9, key, expected, type);
                 return false;
             } else {
                 return true;
@@ -949,8 +949,8 @@ export abstract class RenderItem<
             if (value instanceof expected) {
                 return true;
             } else {
-                logger.error(
-                    21,
+                renderLogger.error(
+                    9,
                     key,
                     expected.name,
                     value?.constructor?.name ?? typeof value

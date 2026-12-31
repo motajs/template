@@ -7,6 +7,7 @@ import {
 } from '../../../../packages/system/src/hotkey';
 import {
     beginReplaySafetyCollection,
+    dataCommonLogger,
     endReplaySafetyCollection,
     ReplayArray,
     ReplayCode,
@@ -186,18 +187,20 @@ describe('Client replay rewind stack and animation clock', () => {
             hotkey.down(KeyCode.KeyA);
             hotkey.up(KeyCode.KeyA);
         });
-        expect(unrecorded.info.map(v => v.code)).toContain(161);
+        expect(unrecorded.info.map(v => v.code)).toContain(15);
 
         const recorded = logger.catch(() => {
             hotkey.down(KeyCode.KeyB);
             hotkey.up(KeyCode.KeyB);
         });
-        expect(recorded.info.map(v => v.code)).not.toContain(161);
+        expect(recorded.info.map(v => v.code)).not.toContain(15);
     });
 
-    // 验证包含被动录像步与分层降采样时，回退仅落到主动步边界、不触发告警码 194 且可一路回退至起点
+    // 验证包含被动录像步与分层降采样时，回退仅落到主动步边界、不触发孤立被动步告警且可一路回退至起点
     it('rewinds across passive steps and downsampled checkpoints back to step 0 without warning 194', async () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(dataCommonLogger, 'warn')
+            .mockImplementation(() => {});
         const replay = new ReplaySystem();
 
         let counter = 0;
@@ -317,8 +320,8 @@ describe('Client replay rewind stack and animation clock', () => {
         const replayAgain = await replay.sandbox!.runToEnd();
         expect(replayAgain.ok).toBe(true);
         expect(counter).toBe(simCounter);
-        const warned194 = warn.mock.calls.some(args => args[0] === 194);
-        expect(warned194).toBe(false);
+        const warnedOrphan = warn.mock.calls.some(args => args[0] === 21);
+        expect(warnedOrphan).toBe(false);
     });
 
     // 验证 onActionLockEnter 在嵌套行为锁首次进入时触发一次且可正确退订

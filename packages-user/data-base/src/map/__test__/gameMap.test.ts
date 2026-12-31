@@ -173,7 +173,7 @@ describe('GameMap settings', () => {
         );
 
         const result = logger.catch(() => map.setEventLayer(foreign));
-        expect(result.info.map(info => info.code)).toContain(131);
+        expect(result.info.map(info => info.code)).toContain(22);
         expect(map.eventLayer).toBeNull();
 
         map.setEventLayer(layer);

@@ -10,7 +10,6 @@ import {
     IClientPlugin,
     IClientPluginDefine
 } from './types';
-import { logger } from '@motajs/common';
 import {
     IMotaAudioContext,
     ISoundPlayer,
@@ -62,6 +61,7 @@ import { createUIPropsBase } from './ui/func';
 import { IWeatherController, WeatherController } from './render';
 import { App, markRaw } from 'vue';
 import { createRendererFor } from '@motajs/render-vue';
+import { clientModulesLogger } from './logger';
 
 /** 移动端常见 User-Agent 关键字 */
 const MOBILE_UA_PATTERN =
@@ -141,7 +141,7 @@ export class ClientCore extends CoreState implements IClientCore {
 
         if (!config.eventFallback) {
             this.eventSystem.setFallback(name => {
-                logger.warn(218, name);
+                clientModulesLogger.warn(2, name);
             });
         }
 
@@ -258,7 +258,7 @@ export class ClientCore extends CoreState implements IClientCore {
         // 渲染端插件注册表
         for (const define of config.clientPlugins) {
             if (this.clientPlugins.has(define.id)) {
-                logger.error(78, define.id);
+                clientModulesLogger.error(4, define.id);
                 continue;
             }
             this.clientPlugins.set(define.id, {
@@ -300,11 +300,11 @@ export class ClientCore extends CoreState implements IClientCore {
         this.addSaveableContent('weather', this.weather);
         const result = this.orderedClientPlugins;
         if (result.cyclic.size > 0) {
-            logger.error(76, [...result.cyclic].join(', '));
+            clientModulesLogger.error(2, [...result.cyclic].join(', '));
         }
         for (const [pluginId, lacked] of result.missing) {
             for (const dependency of lacked) {
-                logger.error(77, pluginId, dependency);
+                clientModulesLogger.error(3, pluginId, dependency);
             }
         }
         for (const id of result.order) {
@@ -368,7 +368,7 @@ export class ClientCore extends CoreState implements IClientCore {
         yield* super.load();
         for (const plugin of this.clientPlugins.values()) {
             if (plugin.status !== PluginStatus.Loaded) {
-                logger.error(81, plugin.plugin.id);
+                clientModulesLogger.error(5, plugin.plugin.id);
             }
         }
     }

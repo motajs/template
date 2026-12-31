@@ -1,9 +1,4 @@
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import { ILoadManager, LoadManager } from '@motajs/loader';
 import {
     IRoleFaceBinder,
@@ -66,6 +61,7 @@ import { IPluginOrderResult, orderPlugins } from './plugin';
 import { IMotaDataLoader, MotaDataLoader } from './loader';
 import { BuiltInFallback } from '@motajs/anon-tokyo';
 import { CoreStateMetadata } from './meta';
+import { dataStateLogger } from './logger';
 
 /** 数据端无头模式下的默认事件回退处理器，安全忽略未注册的事件函数 */
 const DEFAULT_HEADLESS_EVENT_FALLBACK: BuiltInFallback = () => void 0;
@@ -160,7 +156,7 @@ export class CoreState
         // 数据端插件注册表
         for (const define of config.dataPlugins) {
             if (this.dataPlugins.has(define.id)) {
-                logger.error(78, define.id);
+                dataStateLogger.error(6, define.id);
                 continue;
             }
             this.dataPlugins.set(define.id, {
@@ -199,8 +195,8 @@ export class CoreState
         if (plugin.status === expected) {
             return true;
         } else {
-            logger.error(
-                80,
+            dataStateLogger.error(
+                7,
                 plugin.plugin.id,
                 expected.toString(),
                 plugin.status.toString()
@@ -228,11 +224,11 @@ export class CoreState
     awake(): void {
         const result = this.orderedDataPlugins;
         if (result.cyclic.size > 0) {
-            logger.error(76, [...result.cyclic].join(', '));
+            dataStateLogger.error(4, [...result.cyclic].join(', '));
         }
         for (const [pluginId, lacked] of result.missing) {
             for (const dependency of lacked) {
-                logger.error(77, pluginId, dependency);
+                dataStateLogger.error(5, pluginId, dependency);
             }
         }
         for (const id of result.order) {
@@ -297,7 +293,7 @@ export class CoreState
         await this.afterLoad();
         for (const plugin of this.dataPlugins.values()) {
             if (plugin.status !== PluginStatus.Loaded) {
-                logger.error(81, plugin.plugin.id);
+                dataStateLogger.error(8, plugin.plugin.id);
             }
         }
     }
@@ -308,7 +304,7 @@ export class CoreState
 
     addSaveableContent(id: string, content: ISaveableContent<unknown>): void {
         if (this.saveables.has(id)) {
-            logger.warn(112, id);
+            dataStateLogger.warn(1, id);
             return;
         }
         this.saveables.set(id, content);
@@ -330,7 +326,7 @@ export class CoreState
             this.executors.set(saveable, executor);
         } else {
             if (!this.addedSaveables.has(content)) {
-                logger.warn(113);
+                dataStateLogger.warn(2);
                 return;
             }
             this.executors.set(content, executor);
@@ -356,7 +352,7 @@ export class CoreState
         for (const [key, value] of this.saveables) {
             // 使用 has 判断是否在映射中，而非值的非空判断，因为空值也有可能是存档的一部分
             if (!state.has(key)) {
-                logger.warn(177, key);
+                dataStateLogger.warn(3, key);
                 continue;
             }
             const data = state.get(key);
@@ -375,7 +371,7 @@ export class CoreState
         const remain = loaded.difference(total);
         if (remain.size > 0) {
             const ids = [...remain].join(' | ');
-            logger.warn(178, ids);
+            dataStateLogger.warn(4, ids);
         }
     }
 

@@ -1,4 +1,4 @@
-import { cumsum, logger } from '@motajs/common';
+import { cumsum } from '@motajs/common';
 import {
     ExcitationCurve,
     ExcitationCurve2D,
@@ -7,6 +7,7 @@ import {
     IAnimatable,
     IExcitable
 } from './types';
+import { animateLogger } from './logger';
 
 //#region 工具函数
 
@@ -176,8 +177,8 @@ export function sequenceCurve(
         seq.length === scale.length &&
         seq.length === move.length;
     if (seq.length === 0 || !lenEqual) {
-        logger.warn(
-            216,
+        animateLogger.warn(
+            1,
             seq.length.toString(),
             duration.length.toString(),
             scale.length.toString(),

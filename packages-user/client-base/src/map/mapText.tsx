@@ -1,9 +1,4 @@
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -18,6 +13,7 @@ import {
     IMapTextRenderable,
     IMapVertexBlock
 } from './types';
+import { clientBaseLogger } from '../logger';
 
 export class MapTextManager
     extends Hookable<IMapTextManagerHooks>
@@ -46,7 +42,7 @@ export class MapTextManager
     requireBlockArea(x: number, y: number): Readonly<IMapTextArea> | null {
         const { mapWidth, mapHeight } = this.renderer;
         if (x < 0 || y < 0 || x >= mapWidth || y >= mapHeight) {
-            logger.error(47);
+            clientBaseLogger.error(12);
             return null;
         }
         const index = y * mapWidth + x;

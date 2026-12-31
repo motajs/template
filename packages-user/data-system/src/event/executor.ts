@@ -2,8 +2,7 @@ import {
     Hookable,
     HookController,
     IHookBase,
-    IHookController,
-    logger
+    IHookController
 } from '@motajs/common';
 import { IGameEventStore, shouldReplay } from '@user/data-common';
 import { AnonTokyoInterpreter } from '@motajs/anon-tokyo';
@@ -16,6 +15,7 @@ import {
     IGameEventInvocation,
     IGameEventExecutorHooks
 } from './types';
+import { dataSystemLogger } from '../logger';
 
 export class EventExecutor
     extends Hookable<IGameEventExecutorHooks>
@@ -63,14 +63,14 @@ export class EventExecutor
         if (mode === EventReduceMode.OrReduce) {
             return results.reduce((prev, curr) => {
                 if (typeof curr !== 'boolean') {
-                    logger.warn(172, String(curr));
+                    dataSystemLogger.warn(17, String(curr));
                 }
                 return prev || curr;
             }, false);
         } else if (mode === EventReduceMode.AndReduce) {
             return results.reduce((prev, curr) => {
                 if (typeof curr !== 'boolean') {
-                    logger.warn(172, String(curr));
+                    dataSystemLogger.warn(17, String(curr));
                 }
                 return prev && curr;
             }, true);
@@ -103,14 +103,14 @@ export class EventExecutor
             const id = invocation.id;
             const store = this.storeRef();
             if (!store) {
-                logger.warn(171, id);
+                dataSystemLogger.warn(16, id);
                 continue;
             }
             const event = store.getEvent<IBlockEventParam, IBlockEventEnv, any>(
                 id
             );
             if (!event) {
-                logger.warn(171, id);
+                dataSystemLogger.warn(16, id);
                 continue;
             }
             if (event.trigger !== invocation.env.trigger) continue;

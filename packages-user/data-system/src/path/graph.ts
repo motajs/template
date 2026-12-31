@@ -1,4 +1,4 @@
-import { ITileLocator, logger, IFaceHandler } from '@motajs/common';
+import { ITileLocator, IFaceHandler } from '@motajs/common';
 import { ILocationIndexer, MapLocIndexer } from '@user/data-common';
 import {
     ILayerLocation,
@@ -13,6 +13,7 @@ import {
     IMapGraphBuilder,
     PathCostFunction
 } from './types';
+import { dataSystemLogger } from '../logger';
 
 export class MapGraphBuilder implements IMapGraphBuilder {
     /** 绑定的地图图层，图节点来源 */
@@ -58,7 +59,7 @@ export class MapGraphBuilder implements IMapGraphBuilder {
         const cost = this.cost ? this.cost(block) : 1;
         // Infinity 是合法损失，仅 NaN 或负数视为非法并回退为单位损失
         if (Number.isNaN(cost) || cost < 0) {
-            logger.warn(174);
+            dataSystemLogger.warn(19);
             return 1;
         }
         return cost;
@@ -69,19 +70,19 @@ export class MapGraphBuilder implements IMapGraphBuilder {
         const face = this.face;
         const predicate = this.predicate;
         if (!layer) {
-            logger.warn(173, 'IMapLayer');
+            dataSystemLogger.warn(18, 'IMapLayer');
             return null;
         }
         if (!predicate) {
-            logger.warn(173, 'IPassPredicate');
+            dataSystemLogger.warn(18, 'IPassPredicate');
             return null;
         }
         if (!face) {
-            logger.warn(173, 'IFaceHandler');
+            dataSystemLogger.warn(18, 'IFaceHandler');
             return null;
         }
         if (!layer.inMap(start.x, start.y)) {
-            logger.warn(183);
+            dataSystemLogger.warn(21);
             return null;
         }
 

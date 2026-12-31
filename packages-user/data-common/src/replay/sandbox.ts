@@ -1,9 +1,4 @@
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     IReplayArray,
     IReplayArraySnapshot,
@@ -17,6 +12,7 @@ import {
     ReplayCommandResult,
     ReplayCommandType
 } from './types';
+import { dataCommonLogger } from '../logger';
 
 interface IReplayStepResult {
     /** 录像是否播放成功 */
@@ -166,20 +162,20 @@ export class ReplaySandbox
     getPassive(): IReplayPassiveHandler | null {
         const curr = this.appendingStep;
         if (!curr) {
-            logger.error(73);
+            dataCommonLogger.error(5);
             this.passiveFailed = true;
             this.lastFailedStep = null;
             return null;
         }
         const command = this.system.getCommand(curr.command);
         if (!command) {
-            logger.warn(157, curr.command.toString());
+            dataCommonLogger.warn(12, curr.command.toString());
             this.passiveFailed = true;
             this.lastFailedStep = curr;
             return null;
         }
         if (command.type === ReplayCommandType.Active) {
-            logger.error(73);
+            dataCommonLogger.error(5);
             this.passiveFailed = true;
             this.lastFailedStep = curr;
             return null;
@@ -211,7 +207,7 @@ export class ReplaySandbox
         if (this.last === -1) return ReplayCommandResult.Success;
         const last = this.system.getCommand(this.last);
         if (!last) {
-            logger.warn(157, this.last.toString());
+            dataCommonLogger.warn(12, this.last.toString());
             return ReplayCommandResult.Failed;
         }
         return last.finalize?.() ?? ReplayCommandResult.Success;
@@ -228,10 +224,10 @@ export class ReplaySandbox
     ): boolean {
         if (status === ReplayCommandResult.Success) return true;
         else if (status === ReplayCommandResult.Failed) {
-            logger.error(72, method);
+            dataCommonLogger.error(4, method);
             return false;
         } else {
-            logger.log(
+            dataCommonLogger.log(
                 `Ignored replay error with a Ignored status returned by ${method} command.`
             );
             return true;
@@ -246,7 +242,7 @@ export class ReplaySandbox
             };
         }
         if (this.reader.expired) {
-            logger.warn(156);
+            dataCommonLogger.warn(11);
             return {
                 step: null,
                 success: false
@@ -271,7 +267,7 @@ export class ReplaySandbox
 
         const command = this.system.getCommand(curr.command);
         if (!command) {
-            logger.warn(157, curr.command.toString());
+            dataCommonLogger.warn(12, curr.command.toString());
             this.lastFailedStep = curr;
             return {
                 step: curr,
@@ -281,7 +277,11 @@ export class ReplaySandbox
 
         // 如果当前录像步是被动录像步，说明它没有在上一个主动录像步期间完成，则忽略并进入后续播放
         if (command.type !== ReplayCommandType.Active) {
-            logger.warn(194, curr.command.toString(), this.last.toString());
+            dataCommonLogger.warn(
+                21,
+                curr.command.toString(),
+                this.last.toString()
+            );
             if (!this.ignoreOrphanPassive) {
                 this.lastFailedStep = curr;
                 return {
@@ -391,7 +391,7 @@ export class ReplaySandbox
             return;
         }
         if (this.reader.expired) {
-            logger.warn(156);
+            dataCommonLogger.warn(11);
             this.finishLoop(false, false);
             return;
         }
@@ -412,7 +412,7 @@ export class ReplaySandbox
                 break;
             }
             if (this.reader.expired) {
-                logger.warn(156);
+                dataCommonLogger.warn(11);
                 failed = true;
                 break;
             }

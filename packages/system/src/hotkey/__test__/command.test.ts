@@ -4,6 +4,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { HotkeyCommand } from '../command';
 import { KeyCode } from '../keyCodes';
 import { HotkeyEmitMode, IHotkeyCommandInit } from '../types';
+import { systemLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -86,7 +87,9 @@ describe('HotkeyCommand', () => {
 
     // 默认组合为空数组时既不告警，长度也为 0
     it('accepts an empty defaults list without warning', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const command = createCommand('save', createInit());
 
         expect(warn).not.toHaveBeenCalled();
@@ -95,7 +98,9 @@ describe('HotkeyCommand', () => {
 
     // setKeys(0) 合法：不告警、缩容到空且迭代结果为空
     it('shrinks to zero combinations with setKeys(0)', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const command = createCommand(
             'save',
             createInit({ defaults: [[KeyCode.KeyS]] })
@@ -110,7 +115,9 @@ describe('HotkeyCommand', () => {
 
     // setKeys 对负值与非整数各告警一次 207 并保持原状
     it('warns 207 for negative and non-integer counts in setKeys', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const command = createCommand(
             'save',
             createInit({ defaults: [[KeyCode.KeyS]] })
@@ -119,7 +126,7 @@ describe('HotkeyCommand', () => {
         command.setKeys(-1);
         command.setKeys(1.5);
 
-        expect(warn.mock.calls.map(c => c[0])).toEqual([207, 207]);
+        expect(warn.mock.calls.map(c => c[0])).toEqual([6, 6]);
         expect(command.length).toBe(1);
         expect(command.getKeyCombination(0)).toEqual([KeyCode.KeyS]);
     });
@@ -143,7 +150,9 @@ describe('HotkeyCommand', () => {
 
     // setKeyCombination 对非整数、负数、越界索引各告警一次 206 并保持原状
     it('warns 206 for invalid combination indexes', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const command = createCommand(
             'save',
             createInit({ defaults: [[KeyCode.KeyS]] })
@@ -153,7 +162,7 @@ describe('HotkeyCommand', () => {
         command.setKeyCombination(-1, [KeyCode.KeyA]);
         command.setKeyCombination(3, [KeyCode.KeyA]);
 
-        expect(warn.mock.calls.map(c => c[0])).toEqual([206, 206, 206]);
+        expect(warn.mock.calls.map(c => c[0])).toEqual([5, 5, 5]);
         expect(command.length).toBe(1);
         expect(command.getKeyCombination(0)).toEqual([KeyCode.KeyS]);
     });
@@ -177,7 +186,9 @@ describe('HotkeyCommand', () => {
 
     // KeyUp 模式接受包含多个常规键的组合且不告警
     it('accepts multiple regular keys without warning', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         const command = createCommand(
             'save',
             createInit({ defaults: [[KeyCode.KeyA, KeyCode.KeyB]] })
@@ -192,7 +203,9 @@ describe('HotkeyCommand', () => {
 
     // KeyUp 模式接受多个辅助键或空组合且不告警
     it('accepts auxiliary and empty combinations without warning', () => {
-        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const warn = vi
+            .spyOn(systemLogger, 'warn')
+            .mockImplementation(() => {});
         createCommand(
             'both',
             createInit({ defaults: [[KeyCode.Ctrl, KeyCode.Shift]] })

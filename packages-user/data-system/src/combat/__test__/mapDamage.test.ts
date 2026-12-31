@@ -501,7 +501,7 @@ describe('MapDamage sourced conversion and reduction', () => {
 
         const result = modules.logger.catch(() => fixture.damage.refreshAll());
 
-        expect(result.info.map(v => v.code)).toContain(102);
+        expect(result.info.map(v => v.code)).toContain(6);
     });
 
     // 验证未设置合并器时合并查询告警 103 并返回 null
@@ -513,7 +513,7 @@ describe('MapDamage sourced conversion and reduction', () => {
         );
 
         expect(result.ret).toBeNull();
-        expect(result.info.map(v => v.code)).toContain(103);
+        expect(result.info.map(v => v.code)).toContain(7);
     });
 
     // 验证既无伤害来源又无定位符时标记怪物脏会告警 104
@@ -524,7 +524,7 @@ describe('MapDamage sourced conversion and reduction', () => {
             fixture.damage.markEnemyDirty(createUnknownView(fixture))
         );
 
-        expect(result.info.map(v => v.code)).toContain(104);
+        expect(result.info.map(v => v.code)).toContain(8);
     });
 
     // 验证已注册怪物的 markEnemyDirty 会按其视图重新转换有来源伤害

@@ -7,3 +7,4 @@ export * from './hook';
 export * from './initialize';
 export * from './uiConstant';
 export * from './viewport';
+export * from './logger';

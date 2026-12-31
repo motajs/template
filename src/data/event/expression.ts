@@ -6,10 +6,10 @@ import {
     StatementType,
     Value
 } from '@motajs/anon-tokyo';
-import { logger } from '@motajs/common';
 import { IHeroAttr } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IBlockEventEnv } from '@user/data-system';
+import { dataLogger } from '../logger';
 
 /** JSONC 事件语句中的表达式引用占位对象（加载时按全局表达式表还原为 anon-tokyo Expression 函数） */
 export interface IEventExpressionRef {
@@ -129,7 +129,7 @@ function resolveExpression(
             lookupExpression(registry, raw.$expr) ??
             resolveBuiltInExpression(raw.$expr);
         if (!handler) {
-            logger.warn(171, raw.$expr);
+            dataLogger.warn(1, raw.$expr);
             return () => undefined;
         }
         const arg = raw.arg;

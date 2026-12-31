@@ -1,4 +1,4 @@
-import { logger } from '@motajs/common';
+import { renderLogger } from './logger';
 
 export interface ICompiledProgram {
     /** 着色器程序 */
@@ -28,7 +28,7 @@ export function compileShader(
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
         const info = gl.getShaderInfoLog(shader);
         const typeStr = type === gl.VERTEX_SHADER ? 'vertex' : 'fragment';
-        logger.error(10, typeStr, info ?? '');
+        renderLogger.error(2, typeStr, info ?? '');
         return null;
     }
 
@@ -53,7 +53,7 @@ export function compileProgram(
 
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         const info = gl.getProgramInfoLog(program);
-        logger.error(9, info ?? '');
+        renderLogger.error(1, info ?? '');
         return null;
     }
 

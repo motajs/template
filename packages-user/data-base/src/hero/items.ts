@@ -16,12 +16,8 @@ import {
     IHeroItemState,
     IHeroState
 } from './types';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
+import { dataBaseLogger } from '../logger';
 
 export class HeroItems<THero>
     extends Hookable<IHeroItemsHooks>
@@ -207,7 +203,7 @@ export class HeroItems<THero>
             const store = this.state.tileStore;
             const id = store.id(raw.num);
             if (isNil(id)) {
-                logger.warn(193, raw.num.toString());
+                dataBaseLogger.warn(30, raw.num.toString());
                 continue;
             }
             map.set(save.num, {

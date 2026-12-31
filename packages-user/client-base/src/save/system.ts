@@ -1,5 +1,4 @@
 import Dexie, { Table } from 'dexie';
-import { logger } from '@motajs/common';
 import { IGlobalTrasaction, ISaveSystem, ISaveSystemConfig } from './types';
 import { isNil } from 'lodash-es';
 import {
@@ -7,6 +6,7 @@ import {
     ISaveableContent,
     ISaveRead
 } from '@user/data-common';
+import { clientBaseLogger } from '../logger';
 
 interface ISaveRecord {
     /** 存档 id */
@@ -146,8 +146,8 @@ export class SaveSystem implements ISaveSystem {
         });
         const t1 = performance.now();
         if (t1 - t0 > this.autosaveTimeTolerance) {
-            logger.warn(
-                115,
+            clientBaseLogger.warn(
+                16,
                 (t1 - t0).toFixed(0),
                 this.autosaveTimeTolerance.toString()
             );
@@ -177,7 +177,11 @@ export class SaveSystem implements ISaveSystem {
         performance.clearMarks('save-mark-end');
         performance.clearMeasures('save-mark');
         if (dt > this.saveTimeTolerance) {
-            logger.warn(114, dt.toFixed(0), this.saveTimeTolerance.toString());
+            clientBaseLogger.warn(
+                15,
+                dt.toFixed(0),
+                this.saveTimeTolerance.toString()
+            );
         }
     }
 

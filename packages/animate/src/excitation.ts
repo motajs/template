@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     IExcitation,
     IExcitable,
@@ -9,6 +8,7 @@ import {
     IExcitationDivider,
     IIntervalExcitation
 } from './types';
+import { animateLogger } from './logger';
 
 /**
  * IExcitation 抽象基类，管理受激励对象的注册、激励与移除。
@@ -35,7 +35,7 @@ export abstract class ExcitationBase<T> implements IExcitation<T> {
      */
     add(object: IExcitable<T>): IExcitableController<T> | null {
         if (this.destroyed) {
-            logger.error(48, 'add');
+            animateLogger.error(1, 'add');
             return null;
         }
         this.excitables.add(object);
@@ -52,7 +52,7 @@ export abstract class ExcitationBase<T> implements IExcitation<T> {
      */
     remove(object: IExcitable<T>): boolean {
         if (this.destroyed) {
-            logger.error(48, 'remove');
+            animateLogger.error(1, 'remove');
             return false;
         }
         return this.excitables.delete(object);
@@ -265,7 +265,7 @@ export class ExcitationVariator
 
     setSpeed(speed: number): void {
         if (!this.source) {
-            logger.error(49, 'set speed');
+            animateLogger.error(2, 'set speed');
             return;
         }
 
@@ -281,7 +281,7 @@ export class ExcitationVariator
         mode: VariatorCurveMode = VariatorCurveMode.SourceRelated
     ): Promise<void> {
         if (!this.source) {
-            logger.error(49, 'curve speed');
+            animateLogger.error(2, 'curve speed');
             return Promise.resolve();
         }
 
@@ -350,7 +350,7 @@ export class ExcitationDivider<T>
 
     payload(): T {
         if (!this.source) {
-            logger.error(52);
+            animateLogger.error(5);
             throw new Error('Expected an excitation binding');
         }
         return this.nowPayload ?? this.source.payload();

@@ -12,12 +12,8 @@ import {
 } from './types';
 import { PrefixedJSONCProcessor } from './jsoncProcessor';
 import { ICoreStateCoreConfig } from '../common';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
+import { dataStateLogger } from '../logger';
 
 export class MotaDataLoader
     extends Hookable<IMotaDataLoaderHooks>
@@ -117,7 +113,7 @@ export class MotaDataLoader
             this.manager.addTask(coreTask);
             const promise = coreTask.loaded().then(obj => {
                 if (this.configMap.has(id)) {
-                    logger.error(68, id);
+                    dataStateLogger.error(3, id);
                     return;
                 }
                 this.configMap.set(id, obj);
@@ -144,7 +140,7 @@ export class MotaDataLoader
             this.manager.addTask(task);
             const promise = task.loaded().then(obj => {
                 if (this.configMap.has(id)) {
-                    logger.error(68, id);
+                    dataStateLogger.error(3, id);
                     return;
                 }
                 this.configMap.set(id, obj);

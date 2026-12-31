@@ -224,8 +224,8 @@ describe('MapLayer save and load round trips', () => {
             dirty.layer.loadState(highSave, SaveCompression.HighCompression)
         );
 
-        expect(lowResult.info.map(info => info.code)).toContain(124);
-        expect(highResult.info.map(info => info.code)).toContain(124);
+        expect(lowResult.info.map(info => info.code)).toContain(17);
+        expect(highResult.info.map(info => info.code)).toContain(17);
     });
 
     // 验证动态块多于存档时读档后等于存档，且重复读档不累积（#06-17-8）
@@ -300,7 +300,7 @@ describe('MapState save and load round trips', () => {
             )
         );
 
-        expect(result.info.map(info => info.code)).toContain(55);
+        expect(result.info.map(info => info.code)).toContain(2);
     });
 
     // 验证存档中缺失楼层时经 logger.catch 观测到警告码 122
@@ -321,7 +321,7 @@ describe('MapState save and load round trips', () => {
             )
         );
 
-        expect(result.info.map(info => info.code)).toContain(122);
+        expect(result.info.map(info => info.code)).toContain(15);
     });
 
     // 验证地图运行时动态改变尺寸后，在三档压缩级别下均可双向正确存读档恢复尺寸与图块

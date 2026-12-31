@@ -19,13 +19,13 @@ import {
     ITurnBlockEventParam
 } from './types';
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
 import { openDoorWithEvents } from '../hero/door';
 import {
     getPossibleLayer,
     runEventTask,
     updateFloorImgDisabled
 } from './utils';
+import { dataLogger } from '../logger';
 
 export class EventSetBlock implements BuiltInFunction<
     ISetBlockEventParam,
@@ -41,7 +41,7 @@ export class EventSetBlock implements BuiltInFunction<
 
         const num = env.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            dataLogger.warn(7, String(param.tile));
             return;
         }
 
@@ -68,7 +68,7 @@ export class EventAnimateSetBlock implements BuiltInFunction<
                 ? 0
                 : env.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            dataLogger.warn(7, String(param.tile));
             return;
         }
 
@@ -93,7 +93,7 @@ export class EventSetBgFgBlock implements BuiltInFunction<
 
         const num = env.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            dataLogger.warn(7, String(param.tile));
             return;
         }
 
@@ -244,7 +244,7 @@ export class EventCloseDoor implements BuiltInFunction<
 
         const num = env.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            dataLogger.warn(7, String(param.tile));
             return;
         }
 
@@ -371,7 +371,7 @@ export class EventReplaceBlock implements BuiltInFunction<
                 ? 0
                 : env.state.tileStore.num(param.to);
         if (isNil(fromNum) || isNil(toNum)) {
-            logger.warn(1001, String(isNil(fromNum) ? param.from : param.to));
+            dataLogger.warn(7, String(isNil(fromNum) ? param.from : param.to));
             return 0;
         }
         if (fromNum === toNum) return 0;

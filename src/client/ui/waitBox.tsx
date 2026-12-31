@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import { ElementAnchor, ElementLocator } from '@motajs/render';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import { computed, defineComponent, ref, SetupContext } from 'vue';
@@ -12,6 +11,7 @@ import {
     IGameUIPropsBase
 } from '@user/client-base';
 import { xywh } from '@motajs/render-vue';
+import { clientLogger } from '../logger';
 
 export interface WaitBoxProps<T>
     extends Partial<BackgroundProps>, Partial<TextContentProps> {
@@ -121,7 +121,7 @@ export const WaitBox = defineComponent<
                 resolve(value);
             },
             reason => {
-                logger.warn(63, reason);
+                clientLogger.warn(1, reason);
                 if (settled) return;
                 settled = true;
                 emit('reject', reason);

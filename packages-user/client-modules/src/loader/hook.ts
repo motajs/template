@@ -1,12 +1,12 @@
-import { logger } from '@motajs/common';
 import { IMotaDataLoader, IMotaDataLoaderHooks } from '@user/data-state';
 import { IClientConfig } from '../common';
+import { clientModulesLogger } from '../logger';
 
 export class RenderLoaderHooks implements IMotaDataLoaderHooks {
     onCoreConfigLoaded?(loader: IMotaDataLoader): Promise<void> {
         const client = loader.getConfig<IClientConfig>('client');
         if (!client) {
-            logger.error(69, 'Client');
+            clientModulesLogger.error(1, 'Client');
             return Promise.resolve();
         }
 

@@ -6,7 +6,6 @@ import {
     ReadableStreamSource,
     WEBM
 } from 'mediabunny';
-import { logger } from '@motajs/common';
 import {
     AudioCodec,
     AudioContainer,
@@ -16,6 +15,7 @@ import {
     IAudioFormatInfo
 } from './types';
 import { parseOpusIdentificationHeader } from './opusSession';
+import { audioLogger } from './logger';
 
 const enum StreamFormatGuess {
     NeedMore,
@@ -265,7 +265,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
         if (this.format === StreamFormatGuess.OggVorbis) {
             await this.runVorbisChunk(null);
         } else if (this.format === StreamFormatGuess.NeedMore) {
-            if (done) this.fail(25);
+            if (done) this.fail(1);
         } else {
             this.bridge?.close();
         }
@@ -287,11 +287,11 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
         this.headerHex = toHexHeader(this.prefix);
         if (guess === StreamFormatGuess.NeedMore) {
             if (this.prefixBytes < SNIFF_LIMIT) return;
-            this.fail(25);
+            this.fail(1);
             return;
         }
         if (guess === StreamFormatGuess.Unsupported) {
-            this.fail(25);
+            this.fail(1);
             return;
         }
         this.format = guess;
@@ -302,7 +302,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
         this.prepareOpus(guess);
         this.openOpus(guess).catch(() => {
             // 关闭或释放导致的中止不记录错误码
-            if (!this.ended && !this.failed) this.fail(97);
+            if (!this.ended && !this.failed) this.fail(2);
         });
     }
 
@@ -339,7 +339,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
             return;
         }
         if (!readable) {
-            this.fail(97);
+            this.fail(2);
             return;
         }
         const track = await input.getPrimaryAudioTrack();
@@ -349,7 +349,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
             return;
         }
         if (!track) {
-            this.fail(97);
+            this.fail(2);
             return;
         }
         const config = await track.getDecoderConfig();
@@ -359,12 +359,12 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
             return;
         }
         if (!config || !(config.description instanceof Uint8Array)) {
-            this.fail(97);
+            this.fail(2);
             return;
         }
         const header = parseOpusIdentificationHeader(config.description);
         if (!header) {
-            this.fail(97);
+            this.fail(2);
             return;
         }
         const codec = await track.getCodec();
@@ -374,12 +374,12 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
             return;
         }
         if (codec !== 'opus') {
-            this.fail(25);
+            this.fail(1);
             return;
         }
         const decoder = this.opusDecoder;
         if (!decoder) {
-            this.fail(97);
+            this.fail(2);
             return;
         }
         const info: IAudioFormatInfo = {
@@ -397,7 +397,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
         }
         this.info = info;
         this.consumeOpus(track).catch(() => {
-            if (!this.ended && !this.failed) this.fail(25);
+            if (!this.ended && !this.failed) this.fail(1);
         });
     }
 
@@ -430,7 +430,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
     private async openVorbis(): Promise<void> {
         this.format = StreamFormatGuess.OggVorbis;
         const decoder = await loadVorbisStreamDecoder().catch(() => {
-            if (!this.ended && !this.failed) this.fail(97);
+            if (!this.ended && !this.failed) this.fail(2);
             return null;
         });
         if (!decoder) return;
@@ -455,7 +455,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
             // 解码库对损坏数据可能直接拒绝，按解码失败终止
             vorbis.free();
             this.vorbis = null;
-            this.fail(25);
+            this.fail(1);
             return;
         }
         this.enqueueVorbis(decoded);
@@ -503,7 +503,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
     private enqueue(chunk: IAudioDecodedChunk): void {
         if (chunk.errors.length > 0 && !this.errorReported) {
             this.errorReported = true;
-            logger.error(25, this.headerHex);
+            audioLogger.error(1, this.headerHex);
         }
         this.pending.push(chunk);
         this.wake();
@@ -527,7 +527,7 @@ export class AudioStreamDecoder implements IAudioStreamDecoder {
         if (this.failed) return;
         this.failed = true;
         this.ended = true;
-        logger.error(code, this.headerHex);
+        audioLogger.error(code, this.headerHex);
         this.bridge?.close();
         this.vorbis?.free();
         this.vorbis = null;

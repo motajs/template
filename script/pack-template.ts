@@ -98,7 +98,8 @@ function shouldCopyPath(src: string): boolean {
         rel.startsWith('packages/create-template/') ||
         rel === 'docs/.vitepress/cache' ||
         rel.startsWith('docs/.vitepress/cache/') ||
-        rel === 'docs/.vitepress/apiSidebar.ts'
+        rel === 'docs/.vitepress/apiSidebar.ts' ||
+        rel === 'docs/.vitepress/loggerSidebar.ts'
     ) {
         return false;
     }

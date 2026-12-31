@@ -1,5 +1,4 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { logger } from '@motajs/common';
 import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import { clamp, isNil } from 'lodash-es';
@@ -12,6 +11,7 @@ import {
     IShowHideHeroEventParam,
     IUnfollowEventParam
 } from './types';
+import { clientLogger } from '../logger';
 
 export class EventFollow implements BuiltInFunction<
     IFollowEventParam,
@@ -24,7 +24,7 @@ export class EventFollow implements BuiltInFunction<
     func(param: IFollowEventParam) {
         const num = this.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            clientLogger.warn(2, String(param.tile));
             return;
         }
         this.state.heroRenderer.addFollower(num);
@@ -54,7 +54,7 @@ export class EventUnfollow implements BuiltInFunction<
         if (!isNil(param.tile)) {
             const num = this.state.tileStore.num(param.tile);
             if (isNil(num)) {
-                logger.warn(1001, String(param.tile));
+                clientLogger.warn(2, String(param.tile));
                 return;
             }
             await renderer.removeFollowersByTile(num, animate);

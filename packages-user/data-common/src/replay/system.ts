@@ -1,9 +1,4 @@
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     IReplayArray,
     IReplayCommand,
@@ -17,6 +12,7 @@ import {
 } from './types';
 import { ReplayArray } from './array';
 import { ReplaySandbox } from './sandbox';
+import { dataCommonLogger } from '../logger';
 
 export class ReplaySystem
     extends Hookable<IReplaySystemHooks>
@@ -64,7 +60,7 @@ export class ReplaySystem
 
     registerCommand(code: number, command: IReplayCommand): void {
         if (this.commands.has(code)) {
-            logger.warn(163);
+            dataCommonLogger.warn(17);
             return;
         }
         this.commands.set(code, command);

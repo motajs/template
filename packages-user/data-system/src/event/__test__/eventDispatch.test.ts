@@ -18,6 +18,7 @@ import {
 import { AnonTokyoInterpreter } from '@motajs/anon-tokyo';
 import { logger } from '@motajs/common';
 import { IStateBase } from '@user/data-base';
+import { dataSystemLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -543,20 +544,20 @@ describe('event execute modes and reductions', () => {
     // 验证事件 id 不在事件存储时告警码 171 并跳过该事件
     it('warns code 171 for an event id missing from the store', async () => {
         const fixture = createFixture();
-        const warn = vi.spyOn(logger, 'warn');
+        const warn = vi.spyOn(dataSystemLogger, 'warn');
 
         await fixture.executor.execute(
             [invocation('missing', modules.EventTrigger.OnEnter)],
             { custom: {} }
         );
 
-        expect(warn).toHaveBeenCalledWith(171, 'missing');
+        expect(warn).toHaveBeenCalledWith(16, 'missing');
     });
 
     // 验证折叠时事件返回非布尔值告警码 172 并按短路语义继续
     it('warns code 172 for a non-boolean event result during reduction', async () => {
         const fixture = createFixture();
-        const warn = vi.spyOn(logger, 'warn');
+        const warn = vi.spyOn(dataSystemLogger, 'warn');
         fixture.events.set('non-bool', {
             trigger: modules.EventTrigger.OnEnter,
             execute: async () => 5
@@ -568,7 +569,7 @@ describe('event execute modes and reductions', () => {
             { custom: {} }
         );
 
-        expect(warn).toHaveBeenCalledWith(172, '5');
+        expect(warn).toHaveBeenCalledWith(17, '5');
     });
 });
 

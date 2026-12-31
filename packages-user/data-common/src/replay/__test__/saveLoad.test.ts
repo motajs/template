@@ -94,7 +94,7 @@ describe('ReplaySystem save and load round trips', () => {
 
         const { info } = logger.catch(() => sandbox.play());
 
-        expect(info.map(v => v.code)).toContain(156);
+        expect(info.map(v => v.code)).toContain(11);
     });
 
     // 验证 saveState 按实际已用长度裁切缓冲区，且空录像与紧凑快照读回后仍可正常续录扩容

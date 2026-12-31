@@ -1,6 +1,7 @@
-import { logger, SelectKey } from '@motajs/common';
+import { SelectKey } from '@motajs/common';
 import { SaveCompression } from '@user/data-common';
 import { IEnemy, IEnemySaveState, IReadonlyEnemy, ISpecial } from './types';
+import { dataBaseLogger } from '../logger';
 
 export class Enemy<TAttr> implements IEnemy<TAttr> {
     /** 怪物身上的特殊属性列表 */
@@ -24,7 +25,7 @@ export class Enemy<TAttr> implements IEnemy<TAttr> {
 
     addSpecial(special: ISpecial<any>): void {
         if (this.specialMap.has(special.code)) {
-            logger.warn(96, this.id, special.code.toString());
+            dataBaseLogger.warn(5, this.id, special.code.toString());
             return;
         }
         this.specials.add(special);
@@ -98,7 +99,7 @@ export class Enemy<TAttr> implements IEnemy<TAttr> {
         this.attributes = structuredClone(state.attrs);
         for (const special of this.specials) {
             if (!state.specials.has(special.code)) {
-                logger.warn(120, special.code.toString(), this.id);
+                dataBaseLogger.warn(13, special.code.toString(), this.id);
                 continue;
             }
             const saved = state.specials.get(special.code);

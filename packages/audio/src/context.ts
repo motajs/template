@@ -10,7 +10,6 @@ import {
     StereoEffect,
     VolumeEffect
 } from './effect';
-import { logger } from '@motajs/common';
 import { VanillaDecoder } from './decoder';
 import {
     AudioDecoderCreateFunc,
@@ -46,6 +45,7 @@ import { createVorbisDecodeSession } from './vorbisSession';
 import { AudioDecoderRegistry } from './decoderRegistry';
 import { SoundPlayer } from './sound';
 import { AudioRoute } from './route';
+import { audioLogger } from './logger';
 
 const fileSignatures: [AudioType, number[]][] = [
     [AudioType.Mp3, [0x49, 0x44, 0x33]],
@@ -309,7 +309,7 @@ export class MotaAudioContext implements IMotaAudioContext {
      */
     addRoute(id: string, route: IAudioRoute): void {
         if (this.audioRoutes.has(id)) {
-            logger.warn(45, id);
+            audioLogger.warn(2, id);
         }
         this.audioRoutes.set(id, route);
     }
@@ -342,7 +342,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     play(id: string, when: number = 0): void {
         const route = this.getRoute(id);
         if (!route) {
-            logger.warn(53, 'play', id);
+            audioLogger.warn(7, 'play', id);
             return;
         }
         route.play(when);
@@ -356,7 +356,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     pause(id: string): Promise<void> {
         const route = this.getRoute(id);
         if (!route) {
-            logger.warn(53, 'pause', id);
+            audioLogger.warn(7, 'pause', id);
             return Promise.resolve();
         }
         return route.pause();
@@ -370,7 +370,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     stop(id: string): Promise<void> {
         const route = this.getRoute(id);
         if (!route) {
-            logger.warn(53, 'stop', id);
+            audioLogger.warn(7, 'stop', id);
             return Promise.resolve();
         }
         return route.stop();
@@ -383,7 +383,7 @@ export class MotaAudioContext implements IMotaAudioContext {
     resume(id: string): void {
         const route = this.getRoute(id);
         if (!route) {
-            logger.warn(53, 'resume', id);
+            audioLogger.warn(7, 'resume', id);
             return;
         }
         route.resume();
@@ -582,12 +582,12 @@ export class MotaAudioContext implements IMotaAudioContext {
     ): Promise<IAudioDecodeData | null> {
         const type = this.getAudioTypeFromData(data);
         if (type === AudioType.Unknown) {
-            logger.error(25, this.getErrorHeaderInfo(data));
+            audioLogger.error(1, this.getErrorHeaderInfo(data));
             return null;
         }
         const decoder = this.createDecoder(type);
         if (!decoder) {
-            logger.error(25, this.getErrorHeaderInfo(data));
+            audioLogger.error(1, this.getErrorHeaderInfo(data));
             return null;
         }
         await decoder.create();
@@ -636,7 +636,7 @@ export class MotaAudioContext implements IMotaAudioContext {
             if (session) {
                 const decoded = await this.decodeSession(session);
                 if (!decoded || decoded.errors.length > 0) {
-                    logger.error(25, this.getErrorHeaderInfo(data));
+                    audioLogger.error(1, this.getErrorHeaderInfo(data));
                     return null;
                 }
                 return decoded;
@@ -666,7 +666,7 @@ export class MotaAudioContext implements IMotaAudioContext {
             if (session) {
                 const decoded = await this.decodeSession(session);
                 if (!decoded || decoded.errors.length > 0) {
-                    logger.error(25, this.getErrorHeaderInfo(data));
+                    audioLogger.error(1, this.getErrorHeaderInfo(data));
                     return null;
                 }
                 return this.toAudioBuffer(decoded);
@@ -674,7 +674,7 @@ export class MotaAudioContext implements IMotaAudioContext {
         }
         const type = this.getAudioTypeFromData(data);
         if (type === AudioType.Unknown) {
-            logger.error(53, this.getErrorHeaderInfo(data));
+            audioLogger.error(1, this.getErrorHeaderInfo(data));
             return null;
         }
         if (this.isAudioVanillaSupport(type)) return this.decodeNative(data);

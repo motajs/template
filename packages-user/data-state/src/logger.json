@@ -1,0 +1,18 @@
+{
+    "error": {
+        "1": "Failed to load '$1': expected exactly one prefix separator '$2' in prefixed JSONC response.",
+        "2": "Failed to parse JSON body from '$1' after stripping prefix: $2",
+        "3": "Conflicting extra config identifier '$1': multiple configs share this ID, causing non-deterministic load results.",
+        "4": "Circular plugin dependency detected: $1. Affected plugins will not be initialized.",
+        "5": "Plugin '$1' depends on missing plugin '$2'. Dependent plugins will not be initialized.",
+        "6": "Duplicate plugin ID '$1': the duplicate registration will be ignored.",
+        "7": "Plugin '$1' failed to advance lifecycle due to unexpected status: expected '$2', got '$3'.",
+        "8": "Plugin '$1' did not reach the loaded state after startup. Check earlier errors or report an internal bug."
+    },
+    "warn": {
+        "1": "Cannot register saveable content: ID '$1' is already in use.",
+        "2": "Cannot bind saveable executor: target saveable content has not been registered.",
+        "3": "Missing save data for saveable content '$1' (possibly from an older save version). Remaining entries will still be loaded.",
+        "4": "Save keys '$1' were present in the save file but not consumed by any registered saveable content."
+    }
+}

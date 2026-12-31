@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     AudioCodec,
     AudioInputSource,
@@ -7,6 +6,7 @@ import {
     IAudioDecodeSession,
     IAudioFormatInfo
 } from './types';
+import { audioLogger } from './logger';
 
 interface IVorbisDecodedAudio {
     /** 每个声道的 PCM 数据 */
@@ -138,12 +138,12 @@ export async function createVorbisDecodeSession(
     } catch {
         // 解码库对损坏数据可能直接拒绝，按会话创建失败处理
         decoder.free();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     if (decoded.samplesDecoded === 0) {
         decoder.free();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     const chunk: IAudioDecodedChunk = {

@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     IRect,
     ITexture,
@@ -8,6 +7,7 @@ import {
 } from './types';
 import { clamp } from 'lodash-es';
 import { SizedCanvasImageSource } from '../types';
+import { renderLogger } from '../logger';
 
 export class Texture implements ITexture {
     source: SizedCanvasImageSource;
@@ -41,13 +41,13 @@ export class Texture implements ITexture {
         const right = clamp(this.cl + x + w, this.cl, this.cr);
         const bottom = clamp(this.ct + y + h, this.ct, this.cb);
         if (left === right || top === bottom) {
-            logger.warn(69);
+            renderLogger.warn(14);
             return new Texture(this.source);
         }
         const width = right - left;
         const height = bottom - top;
         if (width <= 0 || height <= 0) {
-            logger.warn(77);
+            renderLogger.warn(16);
             return new Texture(this.source);
         }
         const newTexture = new Texture(this.source);

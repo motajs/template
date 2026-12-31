@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     AnimationBlendMode,
     IAnimationBitmap,
@@ -7,6 +6,7 @@ import {
     IAnimationParsedData
 } from './types';
 import { Texture } from '@motajs/render';
+import { renderAnimLogger } from './logger';
 
 //#region 常量与内部类型
 
@@ -131,18 +131,18 @@ function isInteger(value: unknown): value is number {
  */
 function readHeader(data: DataView): IAnimationHeader | null {
     if (data.byteLength < ANIMATION_HEADER_SIZE) {
-        logger.error(82, 'buffer-too-short');
+        renderAnimLogger.error(1, 'buffer-too-short');
         return null;
     }
     // 偏移 0 签名（大端）、偏移 4 版本（小端）、偏移 8 / 12 两段长度（小端）
     const signature = data.getUint32(0);
     if (signature !== ANIMATION_SIGNATURE) {
-        logger.error(83);
+        renderAnimLogger.error(2);
         return null;
     }
     const version = data.getUint32(4, true);
     if (version !== ANIMATION_VERSION) {
-        logger.error(84);
+        renderAnimLogger.error(3);
         return null;
     }
     const imageDataSize = data.getUint32(8, true);
@@ -153,7 +153,7 @@ function readHeader(data: DataView): IAnimationHeader | null {
         ANIMATION_HEADER_SIZE + imageDataSize + metaDataSize !== data.byteLength
     ) {
         // 三段长度之和必须与总长度严格相等，多一字节或少一字节都视为损坏
-        logger.error(82, 'length-mismatch');
+        renderAnimLogger.error(1, 'length-mismatch');
         return null;
     }
     return { imageDataSize, metaDataSize };
@@ -177,7 +177,7 @@ function readSpriteDimensions(
         const height = data.getUint32(offset + 4, true);
         if (width < 1 || height < 1) {
             // 宽高至少为 1，否则后续按位图裁剪会得到空区域
-            logger.error(86, i.toString());
+            renderAnimLogger.error(5, i.toString());
             return null;
         }
         dimensions.push({ width, height });
@@ -204,12 +204,12 @@ function readRawMeta(
     try {
         meta = JSON.parse(text);
     } catch {
-        logger.error(95, 'invalid-json');
+        renderAnimLogger.error(14, 'invalid-json');
         return null;
     }
     // JSON 允许 primitive（42 / null / false 等），必须先确认是普通对象再交给后续校验
     if (!isRecord(meta)) {
-        logger.error(95, 'not-object');
+        renderAnimLogger.error(14, 'not-object');
         return null;
     }
     return meta;
@@ -223,64 +223,68 @@ function readRawMeta(
  */
 function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
     if (!isRecord(meta)) {
-        logger.error(95, 'not-object');
+        renderAnimLogger.error(14, 'not-object');
         return false;
     }
     // 先校验全局字段（ratio / blend / 位图列表），再逐项校验位图与帧，保证后续索引与包围盒计算不会越界
     if (!isNumber(meta.ratio) || meta.ratio <= 0) {
-        logger.error(93, 'invalid-ratio');
+        renderAnimLogger.error(12, 'invalid-ratio');
         return false;
     }
     // blend 目前只接受 0（普通）与 1（加算）
     if (!isNumber(meta.blend) || (meta.blend !== 0 && meta.blend !== 1)) {
-        logger.error(93, 'invalid-blend');
+        renderAnimLogger.error(12, 'invalid-blend');
         return false;
     }
     if (!Array.isArray(meta.bitmaps)) {
-        logger.error(87, 'not-array');
+        renderAnimLogger.error(6, 'not-array');
         return false;
     }
     if (meta.bitmaps.length !== spriteCount) {
-        logger.error(87, 'count-mismatch');
+        renderAnimLogger.error(6, 'count-mismatch');
         return false;
     }
     for (let i = 0; i < meta.bitmaps.length; i++) {
         const bitmap = meta.bitmaps[i];
         if (!isRecord(bitmap)) {
-            logger.error(88, i.toString(), 'not-object');
+            renderAnimLogger.error(7, i.toString(), 'not-object');
             return false;
         }
         if (!isNumber(bitmap.x) || bitmap.x < 0) {
-            logger.error(88, i.toString(), 'invalid-x');
+            renderAnimLogger.error(7, i.toString(), 'invalid-x');
             return false;
         }
         if (!isNumber(bitmap.y) || bitmap.y < 0) {
-            logger.error(88, i.toString(), 'invalid-y');
+            renderAnimLogger.error(7, i.toString(), 'invalid-y');
             return false;
         }
         if (!isNumber(bitmap.width) || bitmap.width < 1) {
-            logger.error(88, i.toString(), 'invalid-width');
+            renderAnimLogger.error(7, i.toString(), 'invalid-width');
             return false;
         }
         if (!isNumber(bitmap.height) || bitmap.height < 1) {
-            logger.error(88, i.toString(), 'invalid-height');
+            renderAnimLogger.error(7, i.toString(), 'invalid-height');
             return false;
         }
     }
     if (!Array.isArray(meta.frame)) {
-        logger.error(90);
+        renderAnimLogger.error(9);
         return false;
     }
     for (let frameIndex = 0; frameIndex < meta.frame.length; frameIndex++) {
         const frame = meta.frame[frameIndex];
         if (!isRecord(frame)) {
-            logger.error(91, frameIndex.toString(), 'not-object');
+            renderAnimLogger.error(10, frameIndex.toString(), 'not-object');
             return false;
         }
         const objects = frame.objects;
         if (objects !== undefined) {
             if (!Array.isArray(objects)) {
-                logger.error(91, frameIndex.toString(), 'objects-not-array');
+                renderAnimLogger.error(
+                    10,
+                    frameIndex.toString(),
+                    'objects-not-array'
+                );
                 return false;
             }
             for (
@@ -290,8 +294,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
             ) {
                 const object = objects[objectIndex];
                 if (!Array.isArray(object)) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'not-tuple'
@@ -299,8 +303,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (object.length < 5 || object.length > 7) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-field-count'
@@ -313,8 +317,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     index < 0 ||
                     index >= meta.bitmaps.length
                 ) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-index'
@@ -322,8 +326,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (!isNumber(object[1])) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-x'
@@ -331,8 +335,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (!isNumber(object[2])) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-y'
@@ -340,8 +344,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (!isNumber(object[3]) || object[3] <= 0) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-scale'
@@ -349,8 +353,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (!isNumber(object[4]) || object[4] < 0 || object[4] > 255) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-opacity'
@@ -358,8 +362,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (object[5] !== undefined && !isNumber(object[5])) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-mirror'
@@ -367,8 +371,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (object[6] !== undefined && !isNumber(object[6])) {
-                    logger.error(
-                        92,
+                    renderAnimLogger.error(
+                        11,
                         frameIndex.toString(),
                         objectIndex.toString(),
                         'invalid-rotate'
@@ -380,14 +384,18 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
         const sound = frame.sound;
         if (sound !== undefined) {
             if (!Array.isArray(sound)) {
-                logger.error(91, frameIndex.toString(), 'sound-not-array');
+                renderAnimLogger.error(
+                    10,
+                    frameIndex.toString(),
+                    'sound-not-array'
+                );
                 return false;
             }
             for (let i = 0; i < sound.length; i++) {
                 const item = sound[i];
                 if (!isRecord(item)) {
-                    logger.error(
-                        94,
+                    renderAnimLogger.error(
+                        13,
                         frameIndex.toString(),
                         i.toString(),
                         'not-object'
@@ -396,8 +404,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                 }
                 // 音效名称可能来自不可信文件，日志只记录其类型而不是原值
                 if (typeof item.name !== 'string' || item.name.length === 0) {
-                    logger.error(
-                        94,
+                    renderAnimLogger.error(
+                        13,
                         frameIndex.toString(),
                         i.toString(),
                         'invalid-name'
@@ -405,8 +413,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (item.volume !== undefined && !isNumber(item.volume)) {
-                    logger.error(
-                        94,
+                    renderAnimLogger.error(
+                        13,
                         frameIndex.toString(),
                         i.toString(),
                         'invalid-volume'
@@ -414,8 +422,8 @@ function validateMeta(meta: IRawAnimationMeta, spriteCount: number): boolean {
                     return false;
                 }
                 if (item.pitch !== undefined && !isNumber(item.pitch)) {
-                    logger.error(
-                        94,
+                    renderAnimLogger.error(
+                        13,
                         frameIndex.toString(),
                         i.toString(),
                         'invalid-pitch'
@@ -453,7 +461,7 @@ function validateBitmapBounds(
         ) {
             // 先关闭位图再记录日志，确保即使日志实现抛错也不会泄漏解码资源
             image.close();
-            logger.error(89, i.toString());
+            renderAnimLogger.error(8, i.toString());
             return false;
         }
     }
@@ -593,12 +601,12 @@ export async function parseRenderAnimation(
     if (!header) return null;
     const spriteCount = data.getUint32(ANIMATION_HEADER_SIZE, true);
     if (spriteCount < 1) {
-        logger.error(85, 'invalid-count');
+        renderAnimLogger.error(4, 'invalid-count');
         return null;
     }
     // sprite 数量与尺寸表都位于图像段最前面，先把整段长度校验掉再读取 WebP
     if (spriteCount * 8 + 4 >= header.imageDataSize) {
-        logger.error(85, 'table-overflow');
+        renderAnimLogger.error(4, 'table-overflow');
         return null;
     }
     const sprites = readSpriteDimensions(data, spriteCount);
@@ -618,7 +626,7 @@ export async function parseRenderAnimation(
     try {
         image = await createImageBitmap(webpBlob);
     } catch {
-        logger.error(96, 'decode-failed');
+        renderAnimLogger.error(15, 'decode-failed');
         return null;
     }
     if (!validateBitmapBounds(meta.bitmaps, image)) return null;
@@ -628,7 +636,7 @@ export async function parseRenderAnimation(
     } catch {
         // 纹理创建失败时先关闭图像再记录日志，避免解码资源泄漏
         image.close();
-        logger.error(96, 'texture-failed');
+        renderAnimLogger.error(15, 'texture-failed');
         return null;
     }
     const bitmaps: IAnimationBitmap[] = meta.bitmaps.map(bitmap => ({

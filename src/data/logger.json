@@ -1,0 +1,25 @@
+{
+    "error": {
+        "1": "Core config '$1' has not been loaded for the next loading phase.",
+        "2": "Failed to initialize $1 side: core config is not loaded.",
+        "3": "Plugin '$1' failed to advance lifecycle due to unexpected status: expected '$2', got '$3'.",
+        "4": "Replay($1): parameter count mismatch (expected $2, got $3).",
+        "5": "Replay($1): parameter type mismatch at index $2 (expected $3, got $4).",
+        "6": "Replay(move): hero must be stopped before executing a move step.",
+        "7": "Replay(move): missing move controller while executing move step.",
+        "8": "Replay(teleport): no path found to target position ($1, $2).",
+        "9": "Replay(use-item): failed to use item number $1.",
+        "10": "Replay(equip): failed to equip item UID $1 into slot $2.",
+        "11": "Replay(unequip): failed to unequip slot $1."
+    },
+    "warn": {
+        "1": "Event ID '$1' was not found in the event store and will be skipped.",
+        "2": "Cannot update item '$1' in shop: item does not exist in this shop.",
+        "3": "Cannot load shop state: shop ID mismatch ('$1' vs '$2').",
+        "4": "Duplicate shop ID '$1': the existing shop will be overwritten.",
+        "5": "Both shop state and hero state must be bound before buying or selling items.",
+        "6": "Cannot buy or sell item '$1': item does not exist.",
+        "7": "Event(setBlock): unknown tile '$1'.",
+        "8": "Role face conflict: tile $1 binds direction $3 to $2, while tile $4 binds the same direction to $5."
+    }
+}

@@ -11,12 +11,8 @@ import {
     LoadDataType,
     RequestMethod
 } from './types';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
+import { loaderLogger } from './logger';
 
 /** 文字解码 */
 const loadTextDecoder = new TextDecoder();
@@ -235,7 +231,7 @@ export class LoadTask<T extends LoadDataType, R>
         if (this.loadedData) return;
 
         if (!this.starter) {
-            logger.error(30);
+            loaderLogger.error(2);
             return;
         }
         const response = await this.starter.start(this);
