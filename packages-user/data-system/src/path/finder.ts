@@ -138,8 +138,8 @@ export class PathFinder implements IPathFinder {
         target: ITileLocator
     ): IPathfindingStep[] {
         const indexer = this.graph.indexer;
-        const startIndex = indexer.locaterToIndex(start);
-        const targetIndex = indexer.locaterToIndex(target);
+        const startIndex = indexer.locatorToIndex(start);
+        const targetIndex = indexer.locatorToIndex(target);
         if (startIndex === targetIndex) return [];
         if (!graph.nodes.has(startIndex) || !graph.nodes.has(targetIndex)) {
             return [];
@@ -164,7 +164,8 @@ export class PathFinder implements IPathFinder {
             if (currIndex === targetIndex) break;
             visited.add(currIndex);
             const node = graph.nodes.get(currIndex);
-            if (!node || node.terminal) continue;
+            // 起始节点即使位于楼梯等终端格上也必须允许离开，其余终端节点不可作为中间节点继续扩展
+            if (!node || (node.terminal && currIndex !== startIndex)) continue;
             for (const edge of node.edges) {
                 if (visited.has(edge.to)) continue;
                 const next = graph.nodes.get(edge.to);
@@ -190,7 +191,7 @@ export class PathFinder implements IPathFinder {
             const step = prev.get(curr);
             if (!step) return [];
             steps.push(step);
-            curr = indexer.locaterToIndex(step.from);
+            curr = indexer.locatorToIndex(step.from);
         }
         steps.reverse();
         return steps;

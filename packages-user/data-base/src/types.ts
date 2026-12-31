@@ -1,4 +1,4 @@
-import { IHeroFollower, IHeroState } from './hero';
+import { IHeroState } from './hero';
 import { IEnemyManager } from './enemy';
 import { IFlagSystem } from './flag';
 import { IMapState } from './map';
@@ -8,11 +8,6 @@ import {
     IHeroAttr,
     ISaveableContent
 } from '@user/data-common';
-
-export interface IStateSaveData {
-    /** 跟随者列表 */
-    readonly followers: readonly IHeroFollower[];
-}
 
 export interface IStateBase extends IDataCommon {
     /** 地图状态 */

@@ -1,27 +1,47 @@
 ---
-# https://vitepress.dev/reference/default-theme-home-page
 layout: home
 
 hero:
-    name: 'mota-js'
-    text: 'HTML5魔塔样板V2.B'
-    tagline: HTML5魔塔样板从 2.x 到 3.0 的过渡版本
+    name: HTML5 魔塔样板 3.0
+    text: 双端分离架构的现代魔塔创作引擎
+    tagline: 配合 MotaJS Toolkit 零代码可视化造塔，兼具强类型插件扩展、无头录像验证与 WebGL2 地图渲染
     actions:
         - theme: brand
-          text: 深度指南
-          link: /guide/quick-start
+          text: 快速开始（零代码）
+          link: /beginner/getting-started
         - theme: alt
-          text: API列表
-          link: /api/index
+          text: 文档总览
+          link: /overview/
         - theme: alt
-          text: 旧样板文档
-          link: https://h5mota.com/games/template/_docs/#/
+          text: 中级教程
+          link: /intermediate/data-vs-render
+        - theme: alt
+          text: Agent 参考
+          link: /agent/architecture-quickref
 
 features:
-    - title: 高适配性
-      details: 不论你是在电脑上，还是手机上，甚至是电视上，游戏机上，只要有一个浏览器，就能游玩HTML5魔塔！不论你使用触屏，还是键盘，不论是鼠标，还是手柄，都能流畅地操作！
-    - title: 高扩展性
-      details: HTML5魔塔样板提供了非常丰富的API，借助于插件API，你可以做出任何你想要的东西！
-    - title: 上手难度低
-      details: 哪怕你不会代码，你也可以轻松地造出一个HTML5魔塔！借助于样板的事件系统与网站插件库，你也可以让你的魔塔更有个性！
+    - title: 零代码可视化造塔
+      details: 借助 MotaJS Toolkit 与内建编辑器，无需命令行即可完成地图绘制、素材管理、怪物道具商店、积木事件与 LGPL 源码包构建。
+      link: /beginner/getting-started
+      linkText: 进入初级教程
+    - title: 数据端与渲染端单向隔离
+      details: 纯数据端 L0–L3 脱离浏览器独立运行，支持高速无头录像校验、分层快照回退与可追踪的录像一致性检查。
+      link: /intermediate/data-vs-render
+      linkText: 了解双端架构
+    - title: 插件化分层扩展
+      details: 数据端与渲染端共享拓扑依赖调度与三阶段生命周期，新玩法、后处理与存档迁移优先通过插件接入，降低升级成本。
+      link: /advanced/
+      linkText: 进入高级教程
+    - title: WebGL2 地图与 TSX 画布 UI
+      details: 实例化 WebGL2 地图渲染支持高图块、自动元件与 Ping-Pong FBO 后处理，复杂自定义 UI 可通过 Vue 3 画布渲染器编写。
+      link: /render-guide/
+      linkText: 查阅渲染指南
+    - title: 15 个运行时包 API 参考
+      details: 覆盖 @user/* 游戏业务层与 @motajs/* 核心与基础设施包，按层级速查导出类、接口、枚举与关联教程。
+      link: /api/
+      linkText: 浏览 API 参考
+    - title: AI Agent 协作参考
+      details: 面向 AI 编程助手的架构红线、任务路由表、内容契约与 ginka-mota-generator 造塔 Skill 协作指引。
+      link: /agent/architecture-quickref
+      linkText: 查看 Agent 参考
 ---

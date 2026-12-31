@@ -1,0 +1,1031 @@
+// Type: packages-user/data-common/src/event/types.ts GameEventGroupRaw
+// --- SYSTEM PREFIX END --- //
+{
+  "allBlocksShowcase": {
+    "trigger": "None",
+    "statements": [
+      {
+        "type": 3,
+        "branches": [
+          {
+            "condition": {
+              "$expr": "useLifeWand:hasMultiple"
+            },
+            "body": [
+              {
+                "type": 1,
+                "functionName": "tip",
+                "builtIn": true,
+                "parameters": {
+                  "text": "条件成立示例"
+                }
+              }
+            ]
+          }
+        ],
+        "otherwise": [
+          {
+            "type": 1,
+            "functionName": "tip",
+            "builtIn": true,
+            "parameters": {
+              "text": "条件不成立示例"
+            }
+          }
+        ]
+      },
+      {
+        "type": 5,
+        "condition": {
+          "$expr": "useLifeWand:isValidCount"
+        },
+        "body": [
+          {
+            "type": 7
+          },
+          {
+            "type": 6,
+            "label": "outer"
+          }
+        ]
+      },
+      {
+        "type": 4,
+        "pattern": {
+          "$expr": "useLifeWand:count"
+        },
+        "branches": [
+          {
+            "condition": 1,
+            "body": [
+              {
+                "type": 1,
+                "functionName": "tip",
+                "builtIn": true,
+                "parameters": {
+                  "text": "分支 1"
+                }
+              }
+            ]
+          }
+        ],
+        "otherwise": [
+          {
+            "type": 1,
+            "functionName": "tip",
+            "builtIn": true,
+            "parameters": {
+              "text": "默认分支"
+            }
+          }
+        ]
+      },
+      {
+        "type": 0,
+        "expression": {
+          "$expr": "useLifeWand:usedTip"
+        }
+      },
+      {
+        "type": 2,
+        "value": {
+          "$expr": "useLifeWand:count"
+        }
+      },
+      {
+        "type": 9
+      },
+      {
+        "type": 1,
+        "functionName": "customCommandDemo",
+        "builtIn": false,
+        "async": true,
+        "parameters": {
+          "demo": true
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "text",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "title": "示例标题",
+          "loc": [
+            8,
+            8,
+            400,
+            120
+          ],
+          "anc": [
+            0.5,
+            0.5
+          ],
+          "text": "示例正文内容（显示对话）"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "autoText",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "title": "示例标题",
+          "loc": [
+            8,
+            8,
+            400,
+            120
+          ],
+          "anc": [
+            0.5,
+            0.5
+          ],
+          "text": "示例正文内容（自动关闭对话）"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "tip",
+        "builtIn": true,
+        "parameters": {
+          "text": "tip_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setText",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "moveTextBox",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "code": 0,
+          "loc": [
+            8,
+            8,
+            400,
+            120
+          ],
+          "anc": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "clearTextBox",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "scrollText",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "text": "示例正文内容（滚动字幕）"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "choices",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "title": "示例标题",
+          "choices": [
+            [
+              "a",
+              "选项一"
+            ],
+            [
+              "b",
+              "选项二"
+            ]
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "confirm",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "text": "confirm_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "input",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "text": "input_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "input2",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "text": "input2_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "wait",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setBlock",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "tile": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "animateSetBlock",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "tile": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setBgFgBlock",
+        "builtIn": true,
+        "parameters": {
+          "layer": "bg",
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "tile": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "moveBlock",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "steps": [
+            {
+              "type": 0,
+              "move": 2
+            },
+            {
+              "type": 0,
+              "move": 6
+            },
+            {
+              "type": 0,
+              "move": 6
+            },
+            {
+              "type": 3,
+              "value": 4
+            }
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "jumpBlock",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "toX": 6,
+          "toY": 8
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "removeBlock",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "replaceBlock",
+        "builtIn": true,
+        "parameters": {
+          "from": "yellowDoor",
+          "to": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "turnBlock",
+        "builtIn": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "direction": "down"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "openDoor",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "closeDoor",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "tile": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setBlockOpacity",
+        "builtIn": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0",
+          "opacity": 1
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "show",
+        "builtIn": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "hide",
+        "builtIn": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "showBgFgMap",
+        "builtIn": true,
+        "parameters": {
+          "layer": "bg"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "hideBgFgMap",
+        "builtIn": true,
+        "parameters": {
+          "layer": "bg"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "showFloorImg",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "hideFloorImg",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setFloorActive",
+        "builtIn": true,
+        "parameters": {
+          "floorId": "setFloorActive_sample",
+          "active": true
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setAreaActive",
+        "builtIn": true,
+        "parameters": {
+          "floorId": "setAreaActive_sample",
+          "active": true
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "changeFloor",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "floorId": "sample1",
+          "x": 6,
+          "y": 10
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "changePos",
+        "builtIn": true,
+        "parameters": {
+          "x": 6,
+          "y": 8
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "moveHero",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "steps": [
+            {
+              "type": 0,
+              "move": 2
+            },
+            {
+              "type": 0,
+              "move": 6
+            },
+            {
+              "type": 0,
+              "move": 6
+            },
+            {
+              "type": 3,
+              "value": 4
+            },
+            {
+              "type": 0,
+              "move": 4
+            },
+            {
+              "type": 0,
+              "move": 4
+            },
+            {
+              "type": 0,
+              "move": 4
+            },
+            {
+              "type": 6,
+              "x": 4,
+              "y": 4,
+              "rel": true
+            }
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "stepHero",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "jumpHero",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 8
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "useItem",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "item": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "loadEquip",
+        "builtIn": true,
+        "parameters": {
+          "slot": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "unloadEquip",
+        "builtIn": true,
+        "parameters": {
+          "slot": 0
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "follow",
+        "builtIn": true,
+        "parameters": {
+          "tile": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "unfollow",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "showHero",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "hideHero",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setHeroOpacity",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "opacity": 1
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setHeroIcon",
+        "builtIn": true,
+        "parameters": {
+          "icon": "setHeroIcon_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setValue",
+        "builtIn": true,
+        "parameters": {
+          "name": "status:hp",
+          "operator": "=",
+          "value": {
+            "$expr": "useLifeWand:healAmount"
+          }
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setGlobalValue",
+        "builtIn": true,
+        "parameters": {
+          "key": "setGlobalValue_sample",
+          "value": 100
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setGlobalFlag",
+        "builtIn": true,
+        "parameters": {
+          "key": "setGlobalFlag_sample",
+          "value": true
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setEnemy",
+        "builtIn": true,
+        "parameters": {
+          "enemy": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setFloor",
+        "builtIn": true,
+        "parameters": {
+          "name": "setFloor_sample",
+          "value": 100
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "battle",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 8
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "disableShop",
+        "builtIn": true,
+        "parameters": {
+          "id": "disableShop_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "showStatusBar",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "hideStatusBar",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "forbidSave",
+        "builtIn": true,
+        "parameters": {
+          "forbid": true
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "rand",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "playBgm",
+        "builtIn": true,
+        "parameters": {
+          "name": "playBgm_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "pauseBgm",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "resumeBgm",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "loadBgm",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "name": "loadBgm_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "freeBgm",
+        "builtIn": true,
+        "parameters": {
+          "name": "freeBgm_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setBgmSpeed",
+        "builtIn": true,
+        "parameters": {
+          "speed": 1
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "playSound",
+        "builtIn": true,
+        "parameters": {
+          "name": "playSound_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "stopSound",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setVolume",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "volume": 1
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setCurtain",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "color": "setCurtain_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "screenFlash",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "vibrate",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setViewport",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "setWeather",
+        "builtIn": true,
+        "parameters": {
+          "name": "rain"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "showImage",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "code": "yellowDoor",
+          "image": "showImage_sample",
+          "x": 0,
+          "y": 0,
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "hideImage",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "moveImage",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "code": "yellowDoor"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "rotateImage",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "code": "yellowDoor",
+          "angle": 0,
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "scaleImage",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "code": "yellowDoor",
+          "scaleX": 1,
+          "anchor": [
+            0.5,
+            0.5
+          ]
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "animate",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "name": "animate_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "stopAnimate",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "setLightAmbient",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "addLight",
+        "builtIn": true,
+        "parameters": {
+          "id": "addLight_sample",
+          "radius": 4
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "modifyLight",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "id": "modifyLight_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "removeLight",
+        "builtIn": true,
+        "parameters": {
+          "id": "removeLight_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "clearLights",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "sleep",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "time": 500
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "waitAsync",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "stopAsync",
+        "builtIn": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "insertEvents",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "ids": []
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "insertEvent",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "statements": []
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "trigger",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "x": 6,
+          "y": 6,
+          "floorId": "sample0"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "openShop",
+        "builtIn": true,
+        "async": true,
+        "parameters": {
+          "id": "openShop_sample"
+        }
+      },
+      {
+        "type": 1,
+        "functionName": "callBook",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "callSave",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "callLoad",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "autoSave",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "win",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "lose",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      },
+      {
+        "type": 1,
+        "functionName": "restart",
+        "builtIn": true,
+        "async": true,
+        "parameters": {}
+      }
+    ]
+  }
+}

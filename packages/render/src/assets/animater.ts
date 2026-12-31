@@ -13,7 +13,7 @@ export class TextureRowAnimater implements ITextureAnimater<number> {
         for (let i = 0; i < frames; i++) {
             const renderable: ITextureRenderable = {
                 source: texture.source,
-                rect: texture.clampRect({ x: i * w + ox, y: oy, w, h })
+                rect: texture.clampRect({ x: ox, y: i * h + oy, w, h })
             };
             yield renderable;
         }
@@ -29,7 +29,7 @@ export class TextureRowAnimater implements ITextureAnimater<number> {
         while (true) {
             const renderable: ITextureRenderable = {
                 source: texture.source,
-                rect: texture.clampRect({ x: i * w + ox, y: oy, w, h })
+                rect: texture.clampRect({ x: ox, y: i * h + oy, w, h })
             };
             yield renderable;
             i++;
@@ -87,9 +87,7 @@ export interface IScanAnimaterData {
 /**
  * 扫描动画控制器，会按照先从左到右，再从上到下的顺序依次输出，可以用于动画精灵图等
  */
-export class TextureScanAnimater
-    implements ITextureAnimater<IScanAnimaterData>
-{
+export class TextureScanAnimater implements ITextureAnimater<IScanAnimaterData> {
     *once(
         texture: ITexture,
         data: IScanAnimaterData

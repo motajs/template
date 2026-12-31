@@ -18,6 +18,17 @@ export class GameEventStore implements IGameEventStore {
         this.store.set(id, event);
     }
 
+    setEvent(
+        id: string,
+        event: IReadonlyGameEvent<Record<string, any>, Record<string, any>, any>
+    ): void {
+        this.store.set(id, event);
+    }
+
+    deleteEvent(id: string): void {
+        this.store.delete(id);
+    }
+
     getEvent<
         P extends Record<string, any>,
         E extends Record<string, any>,

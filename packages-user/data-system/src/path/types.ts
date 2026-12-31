@@ -1,4 +1,9 @@
-import { ITileLocator, IFaceHandler } from '@motajs/common';
+import {
+    ITileLocator,
+    IFaceHandler,
+    IHookBase,
+    IHookable
+} from '@motajs/common';
 import {
     IDataBaseExtended,
     ILayerLocation,
@@ -156,9 +161,32 @@ export interface IPathFinder extends IDataBaseExtended {
  */
 export type PathFallbackPolicy = (path: readonly IPathfindingStep[]) => boolean;
 
-export interface IPathfindingSystem extends IDataBaseExtended {
+export interface IPathfindingSystemHooks extends IHookBase {
+    /**
+     * 在瞬移自动寻路前触发
+     * @param path 瞬移的寻路路径
+     */
+    onBeforeTeleportTo?(
+        path: IPathfindingResult,
+        system: IPathfindingSystem
+    ): void;
+
+    /**
+     * 在自动寻路之后触发
+     * @param path 瞬移的寻路路径
+     */
+    onAfterTeleportTo?(
+        path: IPathfindingResult,
+        system: IPathfindingSystem
+    ): void;
+}
+
+export interface IPathfindingSystem
+    extends IDataBaseExtended, IHookable<IPathfindingSystemHooks> {
     /** 寻路求解器 */
     readonly finder: IPathFinder;
+    /** 当前正在使用的移动寻路器 */
+    readonly mover: IObjectMover<IObjectMovable> | null;
 
     /**
      * 绑定寻路移动器，可绑定勇士或任意 `IObjectMover`，如动态图块移动器
@@ -186,11 +214,27 @@ export interface IPathfindingSystem extends IDataBaseExtended {
     moveTo(target: ITileLocator): IPathfindingController | null;
 
     /**
+     * 先自动寻路至指定起点（若已在起点则直接跳过前缀），再按给定的后缀步骤序列逐步行走，供拖拽寻路使用
+     * @param target 拖拽路径的起点坐标
+     * @param postfix 紧接在起点之后的逐步移动序列
+     * @returns 移动控制器；起点不可达、无有效步骤或已有移动进行中时返回 `null`
+     */
+    moveToWithPostfix(
+        target: ITileLocator,
+        postfix: readonly IPathfindingStep[]
+    ): IPathfindingController | null;
+
+    /**
      * 瞬移至目标位置。瞬移前经回退策略判定，判定需要回退则自动退为逐步寻路
      * @param target 目标坐标
      * @returns 移动控制器；无法寻路、无路径或已有移动进行中时返回 `null`
      */
     teleportTo(target: ITileLocator): IPathfindingController | null;
+
+    /**
+     * 获取当前正在执行的寻路移动终点坐标；当前无进行中的寻路移动时返回 `null`
+     */
+    getCurrentTarget(): Readonly<ITileLocator> | null;
 
     /**
      * 打断当前自动寻路。新的方向输入或新的寻路调用可随时打断并接管

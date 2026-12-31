@@ -1,87 +1,119 @@
-import { RenderItem } from '@motajs/render';
+import { IMapRendererPostEffect, ITextureManager } from '@user/client-base';
+import { ISaveableContent } from '@user/data-common';
 
-export interface IWeather<T extends RenderItem = RenderItem> {
-    /** 天气的等级，-1 表示未创建 */
+export interface IWeather extends IMapRendererPostEffect {
+    /** 当前天气强度等级（1 到 10） */
     readonly level: number;
 
     /**
-     * 创建天气
-     * @param level 天气等级
-     * @returns 天气的渲染元素
+     * 设置天气强度等级
+     * @param level 天气等级（自动裁剪至 1 到 10）
      */
-    create(level: number): T;
+    setLevel(level: number): void;
 
     /**
-     * 摧毁这个天气
-     */
-    destroy(): void;
-
-    /**
-     * 每帧执行一次的函数
-     * @param timestamp 当前时间戳
+     * 推进天气时间状态
+     * @param timestamp 当前激励时间戳（毫秒）
      */
     tick(timestamp: number): void;
+
+    /**
+     * 释放天气所占用的 WebGL 资源
+     * @param gl WebGL2 渲染上下文
+     */
+    destroy(gl: WebGL2RenderingContext): void;
 }
 
-export interface IWeatherInstance<
-    R extends RenderItem = RenderItem,
-    T extends IWeather<R> = IWeather<R>
-> {
-    /** 天气对象 */
-    readonly weather: T;
-    /** 天气的渲染元素 */
-    readonly element: R;
+export type WeatherFactory = (materials: ITextureManager) => IWeather;
 
-    /**
-     * 设置这个天气的纵深
-     * @param zIndex 纵深
-     */
-    setZIndex(zIndex: number): void;
+export interface IWeatherState {
+    /** 天气名称 */
+    readonly name: string;
+    /** 天气强度等级（1 到 10） */
+    readonly level: number;
+    /** 切换楼层时是否保持该层天气 */
+    readonly keep: boolean;
+    /** 在地图后处理链中的执行优先级（数值越大越先执行） */
+    readonly priority: number;
 }
 
-export interface IWeatherController {
-    /** 天气控制器绑定到的渲染元素 */
-    readonly container: RenderItem | null;
-    /** 所有已激活的天气 */
-    readonly active: Set<IWeatherInstance>;
+export interface IWeatherControllerSave {
+    /** 当前全部活跃天气层列表 */
+    readonly weathers: readonly IWeatherState[];
+}
+
+export interface IWeatherController extends ISaveableContent<IWeatherControllerSave> {
+    /** 当前天气后处理是否启用 */
+    readonly enabled: boolean;
 
     /**
-     * 绑定控制器到渲染元素
-     * @param container 绑定的渲染元素，需要能够添加子元素，一般绑定到 `container`
+     * 启用或禁用天气后处理渲染（禁用时保留活跃天气状态，重新启用后立即恢复显示）
+     * @param enabled 是否启用
      */
-    bind(container: RenderItem): void;
+    setEnabled(enabled: boolean): void;
 
     /**
-     * 使用天气名称添加天气
-     * @param weather 天气的名称
-     * @param level 天气的等级
-     * @returns 天气实例
+     * 设置单一天气（会清空其余已激活的天气层）；传入空字符串、`'none'` 或 `null` 清空全部天气
+     * @param name 天气名称
+     * @param level 天气强度等级（1 到 10），默认 5
+     * @param keep 切换楼层时是否保持，默认 false
+     * @param priority 后处理执行优先级，缺省使用预设默认值
      */
-    activate(weather: string, level?: number): IWeatherInstance | null;
-    /**
-     * 使用天气对象添加天气
-     * @param weather 天气对象
-     * @param level 天气的等级
-     * @returns 天气实例
-     */
-    activate<R extends RenderItem, T extends IWeather<R>>(
-        weather: T,
-        level?: number
-    ): IWeatherInstance<R, T> | null;
+    setWeather(
+        name: string | null,
+        level?: number,
+        keep?: boolean,
+        priority?: number
+    ): void;
 
     /**
-     * 取消天气
-     * @param instance 天气实例
+     * 叠加一层天气而不移除其他活跃天气；若同名天气已在运行则原地更新等级、保持标记与优先级
+     * @param name 天气名称
+     * @param level 天气强度等级（1 到 10），默认 5
+     * @param keep 切换楼层时是否保持，默认 false
+     * @param priority 后处理执行优先级，缺省使用预设默认值
      */
-    deactivate(instance: IWeatherInstance): void;
+    addWeather(
+        name: string,
+        level?: number,
+        keep?: boolean,
+        priority?: number
+    ): void;
 
     /**
-     * 清空天气
+     * 移除指定名称的天气层，不影响其他叠加中的天气
+     * @param name 天气名称
+     */
+    removeWeather(name: string): void;
+
+    /**
+     * 判断指定名称的天气当前是否处于激活状态
+     * @param name 天气名称
+     */
+    hasWeather(name: string): boolean;
+
+    /**
+     * 获取当前首层活跃天气的只读状态，无天气时返回 null
+     */
+    getActiveWeather(): Readonly<IWeatherState> | null;
+
+    /**
+     * 获取当前全部活跃天气层的只读快照列表
+     */
+    getActiveWeathers(): readonly IWeatherState[];
+
+    /**
+     * 清空全部天气层并从地图渲染器移除对应后处理效果
      */
     clearWeather(): void;
 
     /**
-     * 摧毁这个控制器
+     * 切层时调用：仅清空未开启 `keep` 的天气层，保留 `keep: true` 的层
+     */
+    onFloorChange(): void;
+
+    /**
+     * 销毁天气控制器，释放全部 WebGL 资源并解绑激励源
      */
     destroy(): void;
 }

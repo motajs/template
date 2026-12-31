@@ -1,53 +1,63 @@
 import { isNil } from 'lodash-es';
 import {
     IDataCommon,
+    IItemRawData,
     ItemCategory,
     ReplayCode,
-    SaveCompression
+    SaveCompression,
+    shouldReplay
 } from '@user/data-common';
 import { HeroEquipsStore } from './equipStore';
 import {
     IHeroItems,
     IHeroItemSave,
+    IHeroItemsHooks,
     IHeroItemsSave,
-    IHeroItemState
+    IHeroItemState,
+    IHeroState
 } from './types';
+import {
+    Hookable,
+    HookController,
+    IHookController,
+    logger
+} from '@motajs/common';
 
-export class HeroItems<THero> implements IHeroItems<THero> {
-    /** 永久道具 */
-    private readonly constants: Map<number, IHeroItemState<THero>> = new Map();
-    /** 消耗道具 */
-    private readonly consumables: Map<number, IHeroItemState<THero>> =
-        new Map();
+export class HeroItems<THero>
+    extends Hookable<IHeroItemsHooks>
+    implements IHeroItems<THero>
+{
+    /** 当前勇士拥有的所有道具 */
+    private readonly items: Map<number, IHeroItemState<THero>> = new Map();
 
     readonly equipment: HeroEquipsStore<THero>;
 
-    constructor(readonly state: IDataCommon) {
+    constructor(
+        readonly state: IDataCommon,
+        private readonly hero?: IHeroState<THero>
+    ) {
+        super();
         this.equipment = new HeroEquipsStore<THero>(state);
     }
 
     /**
-     * 将 item 参数解析为 num，字符串 id 通过 tileStore 转换为 num
-     * @param item 道具图块数字或 id
+     * 执行道具的纯属性修改效果
      */
-    private resolveNum(item: number | string): number | undefined {
-        if (typeof item === 'number') return item;
-        return this.state.tileStore.idToNumber(item);
+    private applyAttrEffect(raw: IItemRawData<THero>): void {
+        if (!this.hero || !this.hero.attribute) return;
+        const floor = this.hero.location ? this.hero.location.map : null;
+        const ratio = floor ? floor.ratio : 1;
+        raw.effect?.attrEffect?.(
+            this.hero.getModifiableAttribute(),
+            ratio,
+            raw
+        );
     }
 
-    /**
-     * 根据道具分类获取对应的分表
-     * @param category 道具分类枚举
-     */
-    private getMap(category: ItemCategory): Map<number, IHeroItemState<THero>> {
-        switch (category) {
-            case ItemCategory.Constant:
-                return this.constants;
-            case ItemCategory.Consumable:
-                return this.consumables;
-            default:
-                return this.constants;
-        }
+    protected createController(
+        hook: Partial<IHeroItemsHooks>
+    ): IHookController<IHeroItemsHooks> {
+        return new HookController(this, hook);
     }
 
     /**
@@ -57,12 +67,9 @@ export class HeroItems<THero> implements IHeroItems<THero> {
     private internalGetItemState(
         item: number | string
     ): IHeroItemState<THero> | null {
-        const num = this.resolveNum(item);
+        const num = this.state.tileStore.num(item);
         if (isNil(num)) return null;
-
-        const category = this.state.itemStore.getCategory(num);
-        const map = this.getMap(category);
-        return map.get(num) ?? null;
+        return this.items.get(num) ?? null;
     }
 
     getItemState(
@@ -71,48 +78,65 @@ export class HeroItems<THero> implements IHeroItems<THero> {
         return this.internalGetItemState(item);
     }
 
+    iterateItems(): Iterable<[num: number, item: IHeroItemState<THero>]> {
+        return this.items;
+    }
+
     itemCount(item: number | string): number {
         return this.getItemState(item)?.count ?? 0;
     }
 
+    @shouldReplay('Adding item to hero should be replayed.')
     addItem(item: number | string, count: number = 1): void {
-        const num = this.resolveNum(item);
-        if (isNil(num)) return;
+        const [num, id] = this.state.tileStore.identity(item);
+        if (isNil(num) || isNil(id)) return;
 
         const raw = this.state.itemStore.getData(num);
         if (!raw) return;
 
         if (raw.category === ItemCategory.Pick) {
+            if (count <= 0) return;
             for (let i = 0; i < count; i++) {
-                raw.effect.useEffect(raw);
+                this.applyAttrEffect(raw);
+                raw.effect?.useEffect?.(raw, this.state);
             }
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
             return;
         }
 
         if (raw.category === ItemCategory.Equipment) {
+            if (count <= 0) return;
             for (let i = 0; i < count; i++) {
                 this.equipment.add(item);
             }
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
             return;
         }
 
-        const map = this.getMap(raw.category);
-        const existing = map.get(num);
+        const existing = this.items.get(num);
         if (existing) {
+            const before = existing.count;
             existing.count += count;
+            const curr = existing.count > 0 ? existing.count : 0;
             if (existing.count <= 0) {
-                map.delete(num);
+                this.items.delete(num);
+            }
+            this.forEachHook(hook =>
+                hook.onItemCountChange?.(num, curr, before)
+            );
+            if (count > 0) {
+                this.forEachHook(hook => hook.onAddItem?.(num, count));
             }
         } else if (count > 0) {
-            map.set(num, { id: raw.id, num: raw.num, raw, count });
+            const consumable = raw.category === ItemCategory.Consumable;
+            this.items.set(num, { id, num, raw, count, consumable });
+            this.forEachHook(hook => hook.onItemCountChange?.(num, count, 0));
+            this.forEachHook(hook => hook.onAddItem?.(num, count));
         }
     }
 
-    getItem(item: number | string): void {
-        this.addItem(item, 1);
-    }
-
-    useItem(item: number | string): boolean {
+    @shouldReplay('Using item should be replayed.')
+    useItem(item: number | string, noRoute: boolean = false): boolean {
         const state = this.internalGetItemState(item);
         if (!state) return false;
 
@@ -124,19 +148,32 @@ export class HeroItems<THero> implements IHeroItems<THero> {
             return false;
         }
 
-        if (!raw.effect.canUse(raw)) return false;
+        if (state.count <= 0) {
+            this.items.delete(raw.num);
+            return false;
+        }
 
-        const replay = this.state.replaySystem;
-        replay.array.add(ReplayCode.UseItem, [raw.num]);
+        const can = raw.effect?.canUse?.(raw, this.state) ?? true;
+        if (!can) return false;
 
-        raw.effect.useEffect(raw);
+        if (!noRoute) {
+            this.state.replaySystem.record(ReplayCode.UseItem, raw.num);
+        }
 
-        if (raw.category === ItemCategory.Consumable) {
+        this.applyAttrEffect(raw);
+        raw.effect?.useEffect?.(raw, this.state);
+
+        if (state.consumable && !raw.effect?.manualConsume) {
             state.count--;
             if (state.count <= 0) {
-                this.consumables.delete(raw.num);
+                this.items.delete(raw.num);
             }
+            this.forEachHook(hook =>
+                hook.onItemCountChange?.(raw.num, state.count, state.count + 1)
+            );
         }
+
+        this.forEachHook(hook => hook.onUseItem?.(raw.num));
 
         return true;
     }
@@ -167,19 +204,25 @@ export class HeroItems<THero> implements IHeroItems<THero> {
         for (const save of saves) {
             const raw = this.state.itemStore.getData(save.num);
             if (!raw) continue;
+            const store = this.state.tileStore;
+            const id = store.id(raw.num);
+            if (isNil(id)) {
+                logger.warn(193, raw.num.toString());
+                continue;
+            }
             map.set(save.num, {
-                id: raw.id,
+                id,
                 num: raw.num,
                 raw,
-                count: save.count
+                count: save.count,
+                consumable: raw.category === ItemCategory.Consumable
             });
         }
     }
 
     saveState(compression: SaveCompression): IHeroItemsSave<THero> {
         return {
-            constants: this.mapToSave(this.constants),
-            consumables: this.mapToSave(this.consumables),
+            items: this.mapToSave(this.items),
             equipStore: this.equipment.saveState(compression)
         };
     }
@@ -188,10 +231,24 @@ export class HeroItems<THero> implements IHeroItems<THero> {
         state: IHeroItemsSave<THero>,
         compression: SaveCompression
     ): void {
-        this.constants.clear();
-        this.consumables.clear();
-        this.loadMap(this.constants, state.constants);
-        this.loadMap(this.consumables, state.consumables);
+        const prevCounts = new Map<number, number>();
+        for (const [num, item] of this.items) {
+            prevCounts.set(num, item.count);
+        }
+
+        this.items.clear();
+        this.loadMap(this.items, state.items);
         this.equipment.loadState(state.equipStore, compression);
+
+        const affected = new Set<number>(prevCounts.keys());
+        for (const num of this.items.keys()) {
+            affected.add(num);
+        }
+        for (const num of affected) {
+            const prev = prevCounts.get(num) ?? 0;
+            const curr = this.items.get(num)?.count ?? 0;
+            if (curr === prev) continue;
+            this.forEachHook(hook => hook.onItemCountChange?.(num, curr, prev));
+        }
     }
 }

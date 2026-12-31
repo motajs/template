@@ -1,0 +1,96 @@
+// Schema for single item entry in public/content/item.jsonc (IItemRawData)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "num": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "道具对应的图块数字编号"
+        },
+        "category": {
+            "type": "integer",
+            "enum": [0, 1, 2, 3, 4],
+            "x-enum-titles": {
+                "0": "未知 (Unknown)",
+                "1": "永久道具 (Constant)",
+                "2": "消耗道具 (Consumable)",
+                "3": "即捡即用 (Pick)",
+                "4": "装备 (Equipment)"
+            },
+            "description": "道具分类"
+        },
+        "name": {
+            "type": "string",
+            "description": "道具显示名称"
+        },
+        "text": {
+            "type": "string",
+            "description": "道具说明文本"
+        },
+        "hideInToolbox": {
+            "type": "boolean",
+            "description": "是否在道具栏中隐藏"
+        },
+        "effect": {
+            "type": "object",
+            "description": "道具使用/拾取效果（非装备类）",
+            "properties": {
+                "useEvent": {
+                    "type": ["string", "null"],
+                    "x-widget": "event",
+                    "description": "使用或拾取时触发的事件 id"
+                },
+                "manualConsume": {
+                    "type": "boolean",
+                    "description": "消耗类道具是否由事件或脚本自行扣减数量"
+                }
+            },
+            "x-order": ["useEvent", "manualConsume"]
+        },
+        "equip": {
+            "type": "object",
+            "description": "装备属性配置（装备类道具）",
+            "properties": {
+                "slots": {
+                    "type": "array",
+                    "x-widget": "equipSlots",
+                    "description": "可装备到的槽位索引或名称列表",
+                    "items": {
+                        "type": ["integer", "string"]
+                    }
+                },
+                "animate": {
+                    "type": ["string", "null"],
+                    "x-widget": "animation",
+                    "description": "攻击动画 id（武器等）"
+                },
+                "value": {
+                    "type": "object",
+                    "x-widget": "heroAttrRecord",
+                    "description": "装备固定数值加成（如 atk / def / mdef）",
+                    "additionalProperties": { "type": "number" }
+                },
+                "percentage": {
+                    "type": "object",
+                    "x-widget": "heroAttrRecord",
+                    "description": "装备百分比加成（如 atk / def / mdef）",
+                    "additionalProperties": { "type": "number" }
+                },
+                "loadEvent": {
+                    "type": ["string", "null"],
+                    "x-widget": "event",
+                    "description": "穿上装备时触发的事件 id（可选）"
+                },
+                "unloadEvent": {
+                    "type": ["string", "null"],
+                    "x-widget": "event",
+                    "description": "脱下装备时触发的事件 id（可选）"
+                }
+            },
+            "x-order": ["slots", "animate", "value", "percentage", "loadEvent", "unloadEvent"]
+        }
+    },
+    "required": ["num", "category", "name", "text", "hideInToolbox"],
+    "x-order": ["num", "name", "category", "text", "hideInToolbox", "effect", "equip"]
+}

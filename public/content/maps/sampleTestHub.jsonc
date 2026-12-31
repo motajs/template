@@ -1,0 +1,50 @@
+// Type: packages-user/data-common/src/store/types IMapRawData
+// --- SYSTEM PREFIX END --- //
+{
+    "floorId": "sampleTestHub",
+    "title": "测试大厅",
+    "canFlyTo": true,
+    "canFlyFrom": true,
+    "canUseQuickShop": true,
+    "cannotViewMap": false,
+    "defaultGround": "ground",
+    "ratio": 1,
+    "bgm": "bgm.opus",
+    "firstArrive": "sampleTest:hubFirstArrive",
+    "images": [],
+    "width": 13,
+    "map": {
+        "0": [
+            36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0, 54,  0,  0, 54,  0,  0, 54,  0, 55,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0,211,  0,217,  0,212,  0,209,  0,208,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0, 89, 90,110,  0,  0,  0, 71, 75, 79,  0, 36,
+            36,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 36,
+            36,  0,  0,  0,  0,  0,  6,  0,  0,  0,  0,  0, 36,
+            36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36
+        ]
+    },
+    "layerAlias": {
+        "0": "event"
+    },
+    "events": {
+        "0": {
+            "28": { "0": "sampleTest:toCombat" },
+            "31": { "0": "sampleTest:toItems" },
+            "34": { "0": "sampleTest:toEvents" },
+            "36": { "0": "sampleTest:toUnder" },
+            "80": { "0": "sampleTest:hubSupplyNpc" },
+            "82": { "0": "sampleTest:hubShopNpc" },
+            "84": { "0": "sampleTest:hubRandNpc" },
+            "86": { "0": "sampleTest:hubSaveEndNpc" },
+            "88": { "0": "sampleTest:hubStatusNpc" },
+            "149": { "0": "sampleTest:backToSample0" }
+        }
+    }
+}

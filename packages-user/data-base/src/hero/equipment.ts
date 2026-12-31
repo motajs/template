@@ -1,14 +1,20 @@
 import { isNil } from 'lodash-es';
-import { IDataCommon, ReplayCode } from '@user/data-common';
+import {
+    IDataCommon,
+    ignoreCurrentReplaySafety,
+    ReplayCode,
+    shouldReplay
+} from '@user/data-common';
 import {
     EquipStatus,
     IEquipmentState,
     IHeroAttribute,
     IHeroEquipment,
     IHeroEquipmentSave,
-    IHeroEquipsStore
+    IHeroEquipsStore,
+    IHeroModifier
 } from './types';
-import { logger } from '@motajs/common';
+import { logger, SelectKey } from '@motajs/common';
 
 export class HeroEquipment<THero> implements IHeroEquipment<THero> {
     /** 当前已装备的装备，键表示装备槽索引，值表示装备至这个装备槽的装备 uid */
@@ -25,6 +31,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         this.state = this.store.state;
     }
 
+    @shouldReplay('Setting equipment slots should be replayed.')
     setSlots(slots: string[]): void {
         this.slots = slots;
     }
@@ -33,14 +40,18 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const state = this.store.get(uid);
         if (!state) return EquipStatus.CannotEquip;
         const raw = state.item;
-        const slots = raw.equip.slots;
+        const slots = raw.equip?.slots;
 
-        // 如果装备压根不支持这个槽位
-        if (!slots.includes(slot)) {
-            return EquipStatus.CannotEquip;
-        }
+        if (!slots) return EquipStatus.CannotEquip;
 
         if (typeof slot === 'number') {
+            if (slot < 0 || slot >= this.slots.length) {
+                return EquipStatus.CannotEquip;
+            }
+            const slotName = this.slots[slot];
+            if (!slots.includes(slot) && !slots.includes(slotName)) {
+                return EquipStatus.CannotEquip;
+            }
             // 如果传入的 slot 是指定索引
             if (!this.equips.has(slot)) {
                 return EquipStatus.CanEquip;
@@ -48,15 +59,18 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
                 return EquipStatus.NeedReplace;
             }
         } else {
+            // 如果装备压根不支持这个槽位
+            if (!slots.includes(slot)) {
+                return EquipStatus.CannotEquip;
+            }
             // 如果传入的 slot 是槽位名称，那么要对每个槽位都判断
             let hasEmpty = false;
             let hasSlot = false;
             this.slots.forEach((name, index) => {
-                if (slots.includes(name) && !this.equips.has(index)) {
+                if (name !== slot) return;
+                hasSlot = true;
+                if (!this.equips.has(index)) {
                     hasEmpty = true;
-                }
-                if (name === slot) {
-                    hasSlot = true;
                 }
             });
             if (hasSlot) {
@@ -150,18 +164,21 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         }
     }
 
+    @shouldReplay('Equiping equipment should be replayed.')
     equip(
         uid: number,
         slot: number | string,
         autoUnload: boolean = true
     ): number | undefined {
         if (this.canEquipTo(uid, slot) === EquipStatus.CannotEquip) {
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
         const state = this.store.get(uid);
         if (!state) {
             logger.warn(146, uid.toString());
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -173,6 +190,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const next = this.checkEuipped(uid, slot, autoUnload);
         if (!next) {
             replay.revert();
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -181,6 +199,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         if (available === -1) {
             logger.warn(147, uid.toString());
             replay.revert();
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
@@ -190,26 +209,31 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         this.equips.set(available, uid);
         this.loadEquipEffect(state);
 
-        // 最后恢复录像记录并记录录像
+        // 最后恢复录像记录并记录录像（参数格式与 ReplayEquip 对齐：[uid, slot, autoUnload]）
         replay.revert();
-        replay.array.add(ReplayCode.Equip, [uid]);
+        replay.record(ReplayCode.Equip, uid, available, autoUnload);
 
         return curr;
     }
 
+    @shouldReplay('Unequiping equipment should be replayed.')
     unequip(slot: number): number | undefined {
         const uid = this.equips.get(slot);
-        if (isNil(uid)) return void 0;
+        if (isNil(uid)) {
+            ignoreCurrentReplaySafety();
+            return void 0;
+        }
 
         const state = this.store.get(uid);
         if (!state) {
             logger.warn(146, uid.toString());
+            ignoreCurrentReplaySafety();
             return void 0;
         }
 
         // 记录录像
         const replay = this.state.replaySystem;
-        replay.array.add(ReplayCode.Unequip, [slot]);
+        replay.record(ReplayCode.Unequip, slot);
 
         this.unloadEquipEffect(state);
         this.equips.delete(slot);
@@ -259,12 +283,8 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
     ): Readonly<Partial<THero>> {
         const stateA = this.store.get(equipA);
         const stateB = this.store.get(equipB);
-        if (!stateA) {
-            logger.warn(146, equipA.toString());
-            return {} as Partial<THero>;
-        }
-        if (!stateB) {
-            logger.warn(146, equipB.toString());
+        if (!stateA && !stateB) {
+            logger.warn(195, equipA.toString(), equipB.toString());
             return {} as Partial<THero>;
         }
 
@@ -294,39 +314,44 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const attrB: Partial<THero> = {};
         const keys = new Set<SelectKey<THero, number>>();
 
-        const modifiersA = [...stateA.getModifiers()];
-        const addedA: typeof modifiersA = [];
+        const modifiersA = stateA ? [...stateA.getModifiers()] : [];
+        const clonedA: [SelectKey<THero, number>, IHeroModifier<number>][] = [];
         for (const [name, modifier] of modifiersA) {
             const copy = modifier.clone();
+            clonedA.push([name, copy]);
             // @ts-expect-error 泛型无法推导
             clone.addModifier(name, copy);
-            addedA.push([name, copy]);
         }
-        for (const [name] of stateA.getModifiers()) {
+        for (const [name] of modifiersA) {
             attrA[name] = clone.getFinalAttribute(name);
             keys.add(name);
         }
-        for (const [name, copy] of addedA) {
+        for (const [name, copy] of clonedA) {
             // @ts-expect-error 泛型无法推导
             clone.deleteModifier(name, copy);
         }
 
-        for (const [name, modifier] of stateB.getModifiers()) {
+        const modifiersB = stateB ? [...stateB.getModifiers()] : [];
+        const clonedB: [SelectKey<THero, number>, IHeroModifier<number>][] = [];
+        for (const [name, modifier] of modifiersB) {
             const copy = modifier.clone();
+            clonedB.push([name, copy]);
             // @ts-expect-error 泛型无法推导
             clone.addModifier(name, copy);
         }
-        for (const [name] of stateB.getModifiers()) {
+        for (const [name] of modifiersB) {
             attrB[name] = clone.getFinalAttribute(name);
             keys.add(name);
         }
-
-        // 第二次没必要再删除了，因为这个 clone 对象不会再被使用到
+        for (const [name, copy] of clonedB) {
+            // @ts-expect-error 泛型无法推导
+            clone.deleteModifier(name, copy);
+        }
 
         // 然后收集键名并对比
         const diff: Partial<THero> = {};
         for (const key of keys) {
-            const final = this.attribute.getFinalAttribute(key);
+            const final = clone.getFinalAttribute(key);
             const valueA = (attrA[key] as number) ?? final;
             const valueB = (attrB[key] as number) ?? final;
             diff[key] = (valueA - valueB) as THero[SelectKey<THero, number>];
@@ -351,8 +376,12 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         });
         // 由于装备修饰器不进存档，所以此时的勇士处于没有任何装备修饰器的状态，故可以安全清除
         this.equips.clear();
+
+        const replay = this.state.replaySystem;
+        replay.disable();
         for (const [index, uid] of state.equipped) {
             this.equip(uid, index);
         }
+        replay.revert();
     }
 }

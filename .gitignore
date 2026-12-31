@@ -19,6 +19,7 @@ dist-ssr
 .vscode/*
 !.vscode/extensions.json
 .idea
+.editor
 .DS_Store
 *.suo
 *.ntvs*
@@ -54,5 +55,12 @@ docs/.vitepress/dist
 docs/.vitepress/apiSidebar.ts
 _docs
 template
+template-*.zip
+packages/create-template/dist
+packages/create-template/template
+packages/create-template/LICENSE
+*.tgz
 graphify-out
 .gsd/
+
+.planning/images

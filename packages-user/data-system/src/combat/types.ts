@@ -36,6 +36,20 @@ export interface IReadonlyEnemyHandler<
     readonly hero: IReadonlyHeroAttribute<THero>;
 }
 
+export interface IReadonlyDamageHandler<
+    TEnemy,
+    THero
+> extends IDataBaseExtended {
+    /** 怪物属性信息 */
+    readonly enemy: IReadonlyEnemy<TEnemy>;
+    /** 怪物上下文 */
+    readonly context: IReadonlyEnemyContext<TEnemy, THero>;
+    /** 怪物定位符 */
+    readonly locator: ITileLocator | null;
+    /** 勇士属性信息 */
+    readonly hero: IReadonlyHeroAttribute<THero>;
+}
+
 //#endregion
 
 //#region 怪物对象
@@ -71,6 +85,13 @@ export interface IEnemyView<TEnemy> {
     markDirty(): void;
 }
 
+export interface IComputingEnemyView<TEnemy> extends IEnemyView<TEnemy> {
+    /**
+     * 获取正在计算过程中的怪物对象，此方法理应只用于内部上下文的属性计算，外部不应调用
+     */
+    getComputingEnemy(): IEnemy<TEnemy>;
+}
+
 //#endregion
 
 //#region 光环与查询
@@ -78,19 +99,19 @@ export interface IEnemyView<TEnemy> {
 export interface IEnemySpecialModifier<TEnemy> {
     /**
      * 获取要添加到指定怪物身上的特殊属性
-     * @param handler 信息对象
+     * @param handler 目标怪物信息对象
      */
     add(handler: IReadonlyEnemyHandler<TEnemy, any>): ISpecial<any>[];
 
     /**
      * 获取制定怪物身上要删除的特殊属性
-     * @param handler 信息对象
+     * @param handler 目标怪物信息对象
      */
     delete(handler: IReadonlyEnemyHandler<TEnemy, any>): ISpecial<any>[];
 
     /**
      * 修改一个怪物的特殊属性，如果真正进行了修改则返回 true，否则返回 false
-     * @param handler 信息对象
+     * @param handler 目标怪物信息对象
      * @param special 要修改的怪物特殊属性
      */
     modify(
@@ -117,7 +138,7 @@ export interface IAuraView<TEnemy, TRange = any> {
 
     /**
      * 对指定怪物对象施加修饰器
-     * @param handler 信息对象
+     * @param handler 目标怪物信息对象
      * @param baseEnemy 原始怪物对象，即未进行任何修改的怪物对象
      */
     apply(
@@ -127,7 +148,7 @@ export interface IAuraView<TEnemy, TRange = any> {
 
     /**
      * 对指定怪物对象添加特殊属性修饰器
-     * @param handler 信息对象
+     * @param handler 目标怪物信息对象
      * @param baseEnemy 原始怪物对象，即未进行任何修改的怪物对象
      */
     applySpecial(
@@ -220,9 +241,9 @@ export interface IEnemyFinalEffect<TEnemy, THero> {
 //#region 地图伤害
 
 export interface IMapDamageInfoExtra {
-    /** 捕捉怪物信息 */
+    /** 捕捉怪物信息，每一项为怪物所在绝对位置而非相对位置 */
     catch: Set<ITileLocator>;
-    /** 阻击怪物信息 */
+    /** 阻击怪物信息，每一项为怪物所在绝对位置而非相对位置 */
     repulse: Set<ITileLocator>;
 }
 
@@ -281,7 +302,36 @@ export interface IMapDamageReducer {
     ): Readonly<IMapDamageInfo>;
 }
 
-export interface IMapDamage<TEnemy, THero> extends IDataBaseExtended {
+export interface IMapDamageHooks<TEnemy, THero> extends IHookBase {
+    /**
+     * 当全量刷新地图伤害后触发
+     * @param damage 地图伤害管理器
+     */
+    onRefreshAll?(damage: IMapDamage<TEnemy, THero>): void;
+
+    /**
+     * 当指定位置的地图伤害发生变更或被标脏时触发
+     * @param locator 地图定位符
+     * @param damage 地图伤害管理器
+     */
+    onUpdateIndex?(
+        locator: Readonly<ITileLocator>,
+        damage: IMapDamage<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当指定怪物产生的地图伤害发生变更或被移除时触发
+     * @param view 怪物视图
+     * @param damage 地图伤害管理器
+     */
+    onUpdateEnemy?(
+        view: IEnemyView<TEnemy>,
+        damage: IMapDamage<TEnemy, THero>
+    ): void;
+}
+
+export interface IMapDamage<TEnemy, THero>
+    extends IDataBaseExtended, IHookable<IMapDamageHooks<TEnemy, THero>> {
     /** 当前绑定的怪物上下文 */
     readonly context: IEnemyContext<TEnemy, THero>;
 
@@ -347,6 +397,11 @@ export interface IMapDamage<TEnemy, THero> extends IDataBaseExtended {
     getSeparatedDamage(
         locator: ITileLocator
     ): Iterable<Readonly<IMapDamageInfo>>;
+
+    /**
+     * 迭代当前存在地图伤害（有来源或无来源）的所有坐标点
+     */
+    iterateDamagedLocations(): Iterable<Readonly<ITileLocator>>;
 }
 
 //#endregion
@@ -362,7 +417,7 @@ export interface IEnemyDamageInfoBase {
 
 export interface IEnemyDamageInfo<TEnemy, THero> extends IEnemyDamageInfoBase {
     /** 信息对象 */
-    readonly handler: IReadonlyEnemyHandler<TEnemy, THero>;
+    readonly handler: IReadonlyDamageHandler<TEnemy, THero>;
 }
 
 export interface IEnemyCritical {
@@ -390,7 +445,7 @@ export interface IDamageCalculator<TEnemy, THero> {
      * @param handler 信息对象
      */
     calculate(
-        handler: IReadonlyEnemyHandler<TEnemy, THero>
+        handler: IReadonlyDamageHandler<TEnemy, THero>
     ): IEnemyDamageInfoBase;
 
     /**
@@ -399,14 +454,14 @@ export interface IDamageCalculator<TEnemy, THero> {
      * @param attribute 勇士的临界属性
      */
     getCriticalLimit(
-        handler: IReadonlyEnemyHandler<TEnemy, THero>,
+        handler: IReadonlyDamageHandler<TEnemy, THero>,
         attribute: CriticalableHeroStatus<THero>
     ): number;
 }
 
 export interface IDamageContext<TEnemy, THero> extends IDataBaseExtended {
     /**
-     * 获取战斗伤害信息
+     * 获取战斗伤害信息，会使用怪物的计算后属性计算伤害，等价于 `getDamageInfoByComputed(view.getComputedEnemy)`
      * @param enemy 怪物视图
      */
     getDamageInfo(
@@ -435,9 +490,23 @@ export interface IDamageContext<TEnemy, THero> extends IDataBaseExtended {
      * @param attribute 计算临界的目标勇士属性，比如计算攻击临界、自定义属性的临界等等
      * @param precision 临界计算精度，表示会进行多少次二分计算，一般填写 `12-16` 之间的数即可，默认是 12
      */
-    calculateCritical(
+    calculateViewCritical(
         enemy: IEnemyView<TEnemy>,
         attribute: CriticalableHeroStatus<THero>,
+        precision?: number
+    ): Generator<IEnemyCritical, void, void>;
+
+    /**
+     * 计算怪物在指定勇士属性下的临界
+     * @param enemy 怪物只读对象
+     * @param attribute 计算临界的目标勇士属性，比如计算攻击临界、自定义属性的临界等等
+     * @param locator 怪物所在位置
+     * @param precision 临界计算精度，表示会进行多少次二分计算，一般填写 `12-16` 之间的数即可，默认是 12
+     */
+    calculateEnemyCritical(
+        enemy: IReadonlyEnemy<TEnemy>,
+        attribute: CriticalableHeroStatus<THero>,
+        locator: ITileLocator | null,
         precision?: number
     ): Generator<IEnemyCritical, void, void>;
 }
@@ -494,14 +563,62 @@ export interface IDamageSystem<TEnemy, THero> extends IDamageContext<
 
 //#region 上下文
 
-export interface IReadonlyEnemyContext<
-    TEnemy,
-    THero
-> extends IDataBaseExtended {
+export interface IEnemyContextHooks<TEnemy, THero> extends IHookBase {
+    /**
+     * 当上下文完成一次全量构建（buildup）后触发
+     * @param context 怪物上下文
+     */
+    onBuildup?(context: IEnemyContext<TEnemy, THero>): void;
+
+    /**
+     * 当上下文完成局部怪物刷新后触发
+     * @param view 被刷新的怪物视图
+     * @param context 怪物上下文
+     */
+    onRefreshEnemy?(
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当在指定位置放置怪物后触发
+     * @param locator 怪物定位符
+     * @param view 新创建的怪物视图
+     * @param context 怪物上下文
+     */
+    onSetEnemy?(
+        locator: Readonly<ITileLocator>,
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当删除指定位置的怪物后触发
+     * @param locator 怪物定位符
+     * @param view 被删除的怪物视图
+     * @param context 怪物上下文
+     */
+    onDeleteEnemy?(
+        locator: Readonly<ITileLocator>,
+        view: IEnemyView<TEnemy>,
+        context: IEnemyContext<TEnemy, THero>
+    ): void;
+
+    /**
+     * 当清空整个上下文后触发
+     * @param context 怪物上下文
+     */
+    onClear?(context: IEnemyContext<TEnemy, THero>): void;
+}
+
+export interface IReadonlyEnemyContext<TEnemy, THero>
+    extends IDataBaseExtended, IHookable<IEnemyContextHooks<TEnemy, THero>> {
     /** 怪物上下文宽度 */
     readonly width: number;
     /** 怪物上下文高度 */
     readonly height: number;
+    /** 怪物上下文对应的楼层 */
+    readonly floor: string | undefined;
     /** 此上下文使用的索引对象 */
     readonly indexer: ILocationHelper;
 
@@ -577,8 +694,15 @@ export interface IEnemyContext<TEnemy, THero> extends IReadonlyEnemyContext<
     readonly width: number;
     /** 怪物上下文高度 */
     readonly height: number;
+
     /** 此上下文使用的索引对象 */
     readonly indexer: ILocationHelper;
+
+    /**
+     * 设置怪物上下文对应的楼层
+     * @param floor 上下文对应的楼层
+     */
+    setFloor(floor: string | undefined): void;
 
     /**
      * 调整上下文尺寸，并清空当前上下文中的所有怪物与状态
@@ -740,10 +864,12 @@ export interface IEnemyContext<TEnemy, THero> extends IReadonlyEnemyContext<
 export interface ICombatFlowHandler<TEnemy, THero> extends IDataBaseExtended {
     /** 战斗的怪物是否在地图上 */
     readonly onMap: boolean;
+    /** 是否为强制战斗 */
+    readonly force: boolean;
     /** 可修改勇士对象 */
     readonly hero: IHeroAttribute<THero>;
     /** 可修改怪物对象 */
-    readonly enemy: IEnemy<TEnemy>;
+    readonly enemy: IReadonlyEnemy<TEnemy>;
     /** 怪物上下文 */
     readonly context: IEnemyContext<TEnemy, THero>;
     /** 怪物位置 */
@@ -754,14 +880,22 @@ export interface ICombatFlowHooks<TEnemy, THero> extends IHookBase {
     /**
      * 战前脚本
      * @param info 战斗伤害信息
+     * @param handler 战斗流程上下文
      */
-    onBeforeCombat?(info: IEnemyDamageInfo<TEnemy, THero>): Promise<void>;
+    onBeforeCombat?(
+        info: IEnemyDamageInfo<TEnemy, THero>,
+        handler?: ICombatFlowHandler<TEnemy, THero>
+    ): Promise<void>;
 
     /**
      * 战后脚本
      * @param info 战斗伤害信息
+     * @param handler 战斗流程上下文
      */
-    onAfterCombat?(info: IEnemyDamageInfo<TEnemy, THero>): Promise<void>;
+    onAfterCombat?(
+        info: IEnemyDamageInfo<TEnemy, THero>,
+        handler?: ICombatFlowHandler<TEnemy, THero>
+    ): Promise<void>;
 }
 
 export interface ICombatScript<TEnemy, THero> {
@@ -828,24 +962,32 @@ export interface ICombatFlow<TEnemy, THero>
     /**
      * 与指定怪物战斗
      * @param enemy 怪物视图对象
+     * @param force 是否为强制战斗，默认为 `false`。强制战斗下，不再有战败保护
      */
     battle(
-        enemy: IEnemyView<TEnemy>
+        enemy: IEnemyView<TEnemy>,
+        force?: boolean
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null>;
 
     /**
      * 与指定怪物战斗
      * @param enemy 计算后怪物对象
+     * @param force 是否为强制战斗，默认为 `false`。强制战斗下，不再有战败保护
      */
     battleComputed(
-        enemy: IReadonlyEnemy<TEnemy>
+        enemy: IReadonlyEnemy<TEnemy>,
+        force?: boolean
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null>;
 
     /**
      * 添加战前战后脚本
      * @param script 战前战后脚本
+     * @param force 是否为强制战斗，默认为 `false`。强制战斗下，不再有战败保护
      */
-    addCombatScript(script: ICombatScript<TEnemy, THero>): void;
+    addCombatScript(
+        script: ICombatScript<TEnemy, THero>,
+        force?: boolean
+    ): void;
 }
 
 //#endregion

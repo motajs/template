@@ -1,10 +1,12 @@
-import { CloudLike } from './cloudLike';
-import { SizedCanvasImageSource } from '@motajs/render';
+import cloudFs from '../shader/cloud.frag?raw';
+import { WeatherPostEffect } from '../weather';
 
-export class CloudWeather extends CloudLike {
-    getImage(): SizedCanvasImageSource | null {
-        return core.material.images.images['cloud.png'] ?? null;
+export class CloudWeather extends WeatherPostEffect {
+    protected getFragmentShader(): string {
+        return cloudFs;
     }
 
-    onDestroy(): void {}
+    protected getOverlayAlias(): string {
+        return 'cloud.png';
+    }
 }

@@ -123,9 +123,18 @@ export class VolumeEffect extends AudioEffect {
     /**
      * 设置音量大小
      * @param volume 音量大小
+     * @param time 可选渐变时长（毫秒）
      */
-    setVolume(volume: number) {
-        this.output.gain.value = volume;
+    setVolume(volume: number, time?: number) {
+        const gain = this.output.gain;
+        const now = this.ac.currentTime;
+        gain.cancelScheduledValues(now);
+        if (time && time > 0) {
+            gain.setValueAtTime(gain.value, now);
+            gain.linearRampToValueAtTime(volume, now + time / 1000);
+        } else {
+            gain.value = volume;
+        }
     }
 
     /**

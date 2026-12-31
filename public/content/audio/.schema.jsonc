@@ -1,0 +1,22 @@
+// Schema for single audio entry in public/content/audio/.list.jsonc (IClientAudioListConfig)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "source": {
+            "type": "string",
+            "description": "音频文件名"
+        },
+        "type": {
+            "type": "integer",
+            "enum": [0, 1],
+            "x-enum-titles": {
+                "0": "背景音乐 (BGM)",
+                "1": "音效 (SE)"
+            },
+            "description": "音频类型"
+        }
+    },
+    "required": ["source", "type"],
+    "x-order": ["source", "type"]
+}

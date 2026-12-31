@@ -1,6 +1,17 @@
 import { logger } from '@motajs/common';
 import { IReplaySystem } from './types';
 
+/** 标记隔离/临时克隆对象豁免 `@shouldReplay` 录像安全性检查的实例符号 */
+export const REPLAY_SAFETY_IGNORED = Symbol('motajs.replaySafetyIgnored');
+
+/**
+ * 判断方法调用宿主实例是否标记为豁免录像安全性检查
+ */
+function isReplaySafetyIgnored(target: unknown): boolean {
+    if (typeof target !== 'object' || target === null) return false;
+    return Boolean((target as Record<symbol, unknown>)[REPLAY_SAFETY_IGNORED]);
+}
+
 interface IReplaySafetyCollection {
     /** 这个安全对象（由 `@shouldReplay()` 触发）的名称，即传入给 `@shouldReplay` 的参数 */
     readonly name: string;
@@ -18,7 +29,7 @@ interface IReplaySafetyDetailQueue {
 type ReplayMethod<This, Args extends unknown[], Return> = (
     this: This,
     ...args: Args
-) => Return;
+) => Return | any;
 
 type ReplayDecorator = <This, Args extends unknown[], Return>(
     method: ReplayMethod<This, Args, Return>,
@@ -91,7 +102,7 @@ export function endReplaySafetyCollection(): void {
             name: `detail#${code}`,
             messages: collection.messages.slice()
         };
-        const command = `Mota.require('@user/data-common').logReplaySafetyDetail(${code});`;
+        const command = `logReplaySafetyDetail(${code});`;
         const simplified = [...collection.messages]
             .sort((a, b) => b.messages.length - a.messages.length)
             .map(v => v.name)
@@ -157,11 +168,14 @@ export function shouldReplay(message: string): ReplayDecorator {
     ): ReplayMethod<This, Args, Return> {
         return function (this: This, ...args: Args): Return {
             const before = currentCollection;
-            if (!before) return method.apply(this, args);
+            if (!before || isReplaySafetyIgnored(this)) {
+                return method.apply(this, args);
+            }
 
-            const exist = before.messages.find(v => v.name === message);
+            const name = `${String(context.name)}: ${message}`;
+            const exist = before.messages.find(v => v.name === name);
             const newCollection: IReplaySafetyCollection = exist ?? {
-                name: `${String(context.name)}: ${message}`,
+                name,
                 messages: []
             };
             if (!exist) {
@@ -174,6 +188,15 @@ export function shouldReplay(message: string): ReplayDecorator {
             return result;
         };
     };
+}
+
+/**
+ * 在当前活跃的录像安全检查区间内标记忽略本次检查，供显式不计入录像的界面偏好写入等非类方法入口使用
+ */
+export function ignoreCurrentReplaySafety(): void {
+    if (collecting) {
+        shouldIgnore = true;
+    }
 }
 
 /**

@@ -1,0 +1,401 @@
+// Schema for public/content/core.jsonc (ICoreStateCoreConfig)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "游戏的唯一标识符（用于存档命名空间等）"
+        },
+        "title": {
+            "type": "string",
+            "description": "呈现给玩家的游戏名称"
+        },
+        "version": {
+            "type": "string",
+            "description": "游戏版本号（仅作展示）"
+        },
+        "levelChoose": {
+            "type": "array",
+            "x-widget": "levelChooseSummary",
+            "description": "标题界面可选的难度列表（请在「配置」面板中可视化编辑）",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "显示在标题界面的难度名称"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "难度的唯一标识符"
+                    },
+                    "hard": {
+                        "type": "integer",
+                        "description": "难度编号"
+                    },
+                    "color": {
+                        "type": "string",
+                        "x-control": 5,
+                        "description": "标题按钮高亮颜色（CSS 颜色字符串，如 rgb(0, 255, 0)）"
+                    },
+                    "event": {
+                        "type": ["string", "null"],
+                        "x-widget": "event",
+                        "description": "选择该难度时触发的事件 id（可选）"
+                    }
+                },
+                "required": ["title", "name", "hard", "color"],
+                "x-order": ["title", "name", "hard", "color", "event"]
+            }
+        },
+        "levelUp": {
+            "type": "array",
+            "x-widget": "levelUpSummary",
+            "description": "经验升级配置表（请在「配置」面板中可视化编辑）",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "need": {
+                        "type": "number",
+                        "description": "达到该等级所需的经验值"
+                    },
+                    "title": {
+                        "type": ["string", "null"],
+                        "description": "该等级对应的称号文本（可选）"
+                    },
+                    "add": {
+                        "type": "object",
+                        "description": "升级时自动增加的勇士数值属性",
+                        "properties": {
+                            "level": { "type": "number", "description": "等级增量" },
+                            "hp": { "type": "number", "description": "生命值增量" },
+                            "hpmax": { "type": "number", "description": "生命上限增量" },
+                            "atk": { "type": "number", "description": "攻击力增量" },
+                            "def": { "type": "number", "description": "防御力增量" },
+                            "mdef": { "type": "number", "description": "护盾增量" },
+                            "mana": { "type": "number", "description": "魔法值增量" },
+                            "manamax": { "type": "number", "description": "魔法上限增量" },
+                            "money": { "type": "number", "description": "金币增量" },
+                            "exp": { "type": "number", "description": "经验增量" }
+                        }
+                    },
+                    "event": {
+                        "type": ["string", "null"],
+                        "x-widget": "event",
+                        "description": "升级时触发的事件 id（可选）"
+                    },
+                    "clear": {
+                        "type": "boolean",
+                        "description": "升级时是否扣除对应经验值"
+                    }
+                },
+                "required": ["need"],
+                "x-order": ["need", "title", "add", "event", "clear"]
+            }
+        },
+        "floorAreas": {
+            "type": "array",
+            "x-widget": "floorAreasSummary",
+            "description": "地图分区配置（请在地图编辑器的地图列表「分区」模式中可视化编辑）"
+        },
+        "content": {
+            "type": "object",
+            "description": "游戏数据文件路径配置",
+            "properties": {
+                "mapsDir": { "type": "string", "description": "地图文件夹路径" },
+                "mapListDir": { "type": "string", "description": "地图列表文件路径" },
+                "eventsDir": { "type": "string", "description": "事件分组文件夹路径" },
+                "eventListDir": { "type": "string", "description": "事件分组列表文件路径" },
+                "enemyDir": { "type": "string", "description": "怪物数据文件路径" },
+                "itemDir": { "type": "string", "description": "道具数据文件路径" },
+                "itemEffectDir": { "type": "string", "description": "道具效果脚本路径" },
+                "tileDir": { "type": "string", "description": "图块数据文件路径" },
+                "defaults": {
+                    "type": "object",
+                    "description": "数据默认对象配置路径",
+                    "properties": {
+                        "enemyDefault": { "type": "string", "description": "怪物默认对象路径" },
+                        "itemDefault": { "type": "string", "description": "道具默认对象路径" },
+                        "mapDefault": { "type": "string", "description": "地图默认对象路径" },
+                        "tileDefault": { "type": "string", "description": "图块默认对象路径" }
+                    },
+                    "required": ["enemyDefault", "itemDefault", "mapDefault", "tileDefault"],
+                    "x-order": ["enemyDefault", "itemDefault", "mapDefault", "tileDefault"]
+                }
+            },
+            "required": [
+                "mapsDir",
+                "mapListDir",
+                "enemyDir",
+                "itemDir",
+                "itemEffectDir",
+                "tileDir",
+                "defaults"
+            ],
+            "x-order": [
+                "mapsDir",
+                "mapListDir",
+                "eventsDir",
+                "eventListDir",
+                "enemyDir",
+                "itemDir",
+                "itemEffectDir",
+                "tileDir",
+                "defaults"
+            ]
+        },
+        "init": {
+            "type": "object",
+            "description": "游戏初始状态配置",
+            "properties": {
+                "startEvent": {
+                    "type": "string",
+                    "x-widget": "event",
+                    "description": "游戏开始时首先执行的初始事件 id"
+                },
+                "seed": {
+                    "type": ["integer", "null"],
+                    "description": "确定性随机数初始种子（可选）"
+                },
+                "hero": {
+                    "type": "object",
+                    "description": "勇士初始位置、装备栏与属性",
+                    "properties": {
+                        "x": { "type": "integer", "description": "勇士初始横坐标" },
+                        "y": { "type": "integer", "description": "勇士初始纵坐标" },
+                        "direction": {
+                            "type": "integer",
+                            "default": 4,
+                            "enum": [1, 2, 3, 4],
+                            "x-enum-titles": {
+                                "1": "左",
+                                "2": "上",
+                                "3": "右",
+                                "4": "下"
+                            },
+                            "description": "勇士初始朝向（默认朝下）"
+                        },
+                        "floorId": {
+                            "type": "string",
+                            "x-widget": "floor",
+                            "description": "勇士初始所在楼层 id"
+                        },
+                        "equipSlots": {
+                            "type": "array",
+                            "description": "勇士初始装备槽名称列表",
+                            "items": { "type": "string", "description": "装备槽名称" }
+                        },
+                        "attribute": {
+                            "type": "object",
+                            "description": "勇士初始属性",
+                            "properties": {
+                                "name": { "type": "string", "description": "勇士名称" },
+                                "level": { "type": "number", "description": "初始等级" },
+                                "hp": { "type": "number", "description": "初始生命值" },
+                                "hpmax": { "type": "number", "description": "初始生命上限（0 表示不限）" },
+                                "atk": { "type": "number", "description": "初始攻击力" },
+                                "def": { "type": "number", "description": "初始防御力" },
+                                "mdef": { "type": "number", "description": "初始护盾" },
+                                "mana": { "type": "number", "description": "初始魔法值" },
+                                "manamax": { "type": "number", "description": "初始魔法上限" },
+                                "money": { "type": "number", "description": "初始金币" },
+                                "exp": { "type": "number", "description": "初始经验" }
+                            },
+                            "required": [
+                                "name",
+                                "level",
+                                "hp",
+                                "hpmax",
+                                "atk",
+                                "def",
+                                "mdef",
+                                "mana",
+                                "manamax",
+                                "money",
+                                "exp"
+                            ],
+                            "x-order": [
+                                "name",
+                                "level",
+                                "hp",
+                                "hpmax",
+                                "atk",
+                                "def",
+                                "mdef",
+                                "mana",
+                                "manamax",
+                                "money",
+                                "exp"
+                            ]
+                        }
+                    },
+                    "required": ["x", "y", "floorId", "equipSlots", "attribute"],
+                    "x-order": ["floorId", "x", "y", "direction", "equipSlots", "attribute"]
+                },
+                "shop": {
+                    "type": "array",
+                    "x-widget": "shopSummary",
+                    "description": "道具买卖商店初始配置列表（建议使用商店编辑器可视化编辑）",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": { "type": "string", "description": "商店唯一 id" },
+                            "name": { "type": ["string", "null"], "description": "商店显示名称" },
+                            "enabled": { "type": "boolean", "description": "初始是否启用" },
+                            "currency": {
+                                "type": "string",
+                                "enum": ["money", "exp"],
+                                "x-enum-titles": {
+                                    "money": "金币 (money)",
+                                    "exp": "经验 (exp)"
+                                },
+                                "description": "结算货币类型（默认金币）"
+                            },
+                            "items": {
+                                "type": "array",
+                                "description": "初始库存列表，每项为 [道具图块编号, 数量]",
+                                "items": {
+                                    "type": "array",
+                                    "items": { "type": "integer" },
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                }
+                            },
+                            "prices": {
+                                "type": "array",
+                                "description": "初始价格表，每项为 [道具图块编号, 买入价, 卖出价]",
+                                "items": {
+                                    "type": "array",
+                                    "items": { "type": "number" },
+                                    "minItems": 3,
+                                    "maxItems": 3
+                                }
+                            }
+                        },
+                        "required": ["id", "enabled", "items"],
+                        "x-order": ["id", "name", "enabled", "currency", "items", "prices"]
+                    }
+                },
+                "quickShops": {
+                    "type": "array",
+                    "x-widget": "quickShopSummary",
+                    "description": "快捷商店初始列表（建议使用商店编辑器可视化编辑）",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": { "type": "string", "description": "快捷商店条目 id" },
+                            "title": { "type": "string", "description": "列表中显示的标题" },
+                            "type": {
+                                "type": "integer",
+                                "enum": [0, 1],
+                                "x-enum-titles": {
+                                    "0": "道具商店",
+                                    "1": "公共事件商店"
+                                },
+                                "description": "快捷商店类型"
+                            },
+                            "target": {
+                                "type": "string",
+                                "description": "目标 id（道具商店为商店 id，事件商店为事件 id）"
+                            },
+                            "enabled": { "type": "boolean", "description": "初始是否启用" }
+                        },
+                        "required": ["id", "title", "type", "target", "enabled"],
+                        "x-order": ["id", "title", "type", "target", "enabled"]
+                    }
+                }
+            },
+            "required": ["startEvent", "hero", "shop"],
+            "x-order": ["startEvent", "seed", "hero", "shop", "quickShops"]
+        },
+        "flag": {
+            "type": "object",
+            "description": "游戏全局机制开关",
+            "properties": {
+                "flyNearStair": {
+                    "type": "boolean",
+                    "description": "楼层传送是否要求在楼梯边才能使用"
+                },
+                "flyRecordLocation": {
+                    "type": "boolean",
+                    "description": "平面塔模式：楼传落点记录上次离开位置而非楼梯口"
+                },
+                "itemHint": {
+                    "type": "boolean",
+                    "description": "首次拾取道具时是否显示说明提示"
+                },
+                "enableNegativeDamage": {
+                    "type": "boolean",
+                    "description": "是否启用负伤机制（允许怪物伤害为负）"
+                },
+                "betweenDamageMax": {
+                    "type": "boolean",
+                    "description": "夹击伤害是否受限于两侧怪物的最高单项伤害"
+                },
+                "enablePick": {
+                    "type": "boolean",
+                    "description": "是否启用轻按机制（按空格拾取四周物品）"
+                },
+                "ignoreChangeFLoor": {
+                    "type": "boolean",
+                    "description": "寻路时是否允许直接穿过楼梯"
+                },
+                "allowDeadZone": {
+                    "type": "boolean",
+                    "description": "是否允许走入会导致地图伤害死亡的格子"
+                },
+                "enableTeleport": {
+                    "type": "boolean",
+                    "description": "是否允许点击瞬移"
+                },
+                "enableRouteFolding": {
+                    "type": "boolean",
+                    "description": "是否开启录像行走路径折叠"
+                },
+                "enableTeleportMerge": {
+                    "type": "boolean",
+                    "description": "是否开启连续瞬移录像合并"
+                }
+            },
+            "required": [
+                "flyNearStair",
+                "flyRecordLocation",
+                "itemHint",
+                "enableNegativeDamage",
+                "betweenDamageMax",
+                "enablePick",
+                "ignoreChangeFLoor",
+                "allowDeadZone",
+                "enableTeleport",
+                "enableRouteFolding",
+                "enableTeleportMerge"
+            ],
+            "x-order": [
+                "flyNearStair",
+                "flyRecordLocation",
+                "itemHint",
+                "enableNegativeDamage",
+                "betweenDamageMax",
+                "enablePick",
+                "ignoreChangeFLoor",
+                "allowDeadZone",
+                "enableTeleport",
+                "enableRouteFolding",
+                "enableTeleportMerge"
+            ]
+        }
+    },
+    "required": ["name", "title", "version", "levelChoose", "floorAreas", "content", "init", "flag"],
+    "x-order": [
+        "title",
+        "name",
+        "version",
+        "levelChoose",
+        "levelUp",
+        "floorAreas",
+        "init",
+        "flag",
+        "content"
+    ]
+}

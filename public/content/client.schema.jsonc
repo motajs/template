@@ -1,0 +1,137 @@
+// Schema for public/content/client.jsonc (IClientConfig)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "titleImage": {
+            "type": "string",
+            "x-widget": "texture",
+            "description": "标题界面背景图片文件名（位于 texture 目录）"
+        },
+        "titleBGM": {
+            "type": "string",
+            "x-widget": "audio",
+            "description": "标题界面背景音乐文件名（位于 audio 目录）"
+        },
+        "heroImage": {
+            "type": "string",
+            "x-widget": "texture",
+            "description": "初始状态下勇士使用的默认贴图文件名"
+        },
+        "heroImages": {
+            "type": "array",
+            "x-widget": "textureMulti",
+            "description": "所有可能用于勇士切换的贴图文件名列表（初始化时打包进地图图集）",
+            "items": {
+                "type": "string",
+                "x-widget": "texture",
+                "description": "勇士贴图文件名"
+            }
+        },
+        "statusBarItems": {
+            "type": "array",
+            "x-control": 4,
+            "description": "状态栏启用的显示项（勾选即显示）",
+            "x-enum-titles": {
+                "enableFloor": "楼层名",
+                "enableName": "勇士名称",
+                "enableLv": "等级",
+                "enableHP": "生命",
+                "enableHPMax": "生命上限",
+                "enableMana": "魔力",
+                "enableAtk": "攻击",
+                "enableDef": "防御",
+                "enableMdef": "护盾",
+                "enableMoney": "金币",
+                "enableExp": "经验",
+                "enableLevelUp": "升级所需经验",
+                "enableAddPoint": "加点",
+                "enableSkill": "技能",
+                "enableKeys": "红蓝黄钥匙",
+                "enableGreenKey": "绿钥匙",
+                "enablePZF": "破炸飞数量",
+                "enableDebuff": "异常状态"
+            },
+            "items": {
+                "type": "string",
+                "enum": [
+                    "enableFloor",
+                    "enableName",
+                    "enableLv",
+                    "enableHP",
+                    "enableHPMax",
+                    "enableMana",
+                    "enableAtk",
+                    "enableDef",
+                    "enableMdef",
+                    "enableMoney",
+                    "enableExp",
+                    "enableLevelUp",
+                    "enableAddPoint",
+                    "enableSkill",
+                    "enableKeys",
+                    "enableGreenKey",
+                    "enablePZF",
+                    "enableDebuff"
+                ]
+            }
+        },
+        "content": {
+            "type": "object",
+            "description": "渲染端素材目录与列表文件路径配置",
+            "properties": {
+                "textureDir": { "type": "string", "description": "贴图文件夹路径" },
+                "textureListDir": { "type": "string", "description": "贴图列表文件路径" },
+                "audioDir": { "type": "string", "description": "音频文件夹路径" },
+                "audioListDir": { "type": "string", "description": "音频列表文件路径" },
+                "animationDir": { "type": "string", "description": "动画文件夹路径" },
+                "animationListDir": { "type": "string", "description": "动画列表文件路径" },
+                "fontDir": { "type": "string", "description": "字体文件夹路径" },
+                "fontListDir": { "type": "string", "description": "字体列表文件路径" },
+                "defaults": {
+                    "type": "object",
+                    "description": "渲染端默认对象配置路径",
+                    "properties": {
+                        "textureDefault": { "type": "string", "description": "贴图默认对象路径" },
+                        "audioDefault": { "type": "string", "description": "音频默认对象路径" },
+                        "animationDefault": { "type": "string", "description": "动画默认对象路径" },
+                        "fontDefault": { "type": "string", "description": "字体默认对象路径" }
+                    },
+                    "required": ["textureDefault", "audioDefault", "animationDefault", "fontDefault"],
+                    "x-order": ["textureDefault", "audioDefault", "animationDefault", "fontDefault"]
+                }
+            },
+            "required": [
+                "textureDir",
+                "textureListDir",
+                "audioDir",
+                "audioListDir",
+                "animationDir",
+                "animationListDir",
+                "fontDir",
+                "fontListDir",
+                "defaults"
+            ],
+            "x-order": [
+                "textureDir",
+                "textureListDir",
+                "audioDir",
+                "audioListDir",
+                "animationDir",
+                "animationListDir",
+                "fontDir",
+                "fontListDir",
+                "defaults"
+            ]
+        }
+    },
+    "required": ["titleImage", "titleBGM", "heroImage", "statusBarItems", "content"],
+    "x-order": [
+        "titleImage",
+        "titleBGM",
+        "heroImage",
+        "heroImages",
+        "statusBarItems",
+        "content"
+    ]
+}

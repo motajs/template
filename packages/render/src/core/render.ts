@@ -2,6 +2,7 @@ import { logger } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Container, CustomContainer } from './container';
 import {
+    ActionEventMap,
     ActionType,
     IActionEvent,
     IActionEventBase,
@@ -11,17 +12,15 @@ import {
 } from './event';
 import {
     IMotaRendererConfig,
-    RenderItemTags,
     IRenderItem,
-    IRenderItemInstanceMap,
-    IRenderItemParameterMap,
+    IRenderTagMap,
     IRenderTreeRoot,
     RenderItemConstructor,
     ExcitableDelegation
 } from './types';
 import { IExcitable, IExcitation, RafExcitation } from '@motajs/animate';
 import { CustomRenderItem } from './custom';
-import { Comment, Image, Text } from './misc';
+import { Animated } from './animated';
 import { Shader } from './shader';
 import {
     BezierCurve,
@@ -33,6 +32,9 @@ import {
     Rect,
     RectR
 } from './graphics';
+import { RenderText } from './text';
+import { RenderImage } from './image';
+import { Comment } from './comment';
 
 interface TouchInfo {
     /** 这次触摸在渲染系统的标识符 */
@@ -74,6 +76,8 @@ export class MotaRenderer
 
     /** 最后一次按下的鼠标按键，用于处理鼠标移动 */
     private lastMouse: MouseType = MouseType.None;
+    /** 当前鼠标按下是否起始于画布本身（用于避免从原生输入框拖出后在画布松开时误触发 Click） */
+    private mouseDownOnCanvas: boolean = false;
     /** 每个触点的信息 */
     private touchInfo: Map<number, TouchInfo> = new Map();
     /** 触点列表 */
@@ -117,11 +121,13 @@ export class MotaRenderer
     private readonly toDeleteExcitables: Set<number> = new Set();
 
     /** 标签注册信息 */
-    private readonly tagRegistry: Map<string, RenderItemConstructor> =
-        new Map();
+    private readonly tagRegistry: Map<
+        string,
+        RenderItemConstructor<IRenderItem>
+    > = new Map();
 
     constructor(config: IMotaRendererConfig) {
-        super(false);
+        super();
 
         const canvas = this.getMountCanvas(config.canvas);
         if (!canvas) {
@@ -131,8 +137,8 @@ export class MotaRenderer
         this.target = new MotaOffscreenCanvas2D(config.alpha ?? true, canvas);
         this.size(config.width, config.height);
         this.target.setAntiAliasing(false);
-        if (config.excitaion) {
-            this.excitation = config.excitaion;
+        if (config.excitation) {
+            this.excitation = config.excitation;
         } else {
             this.excitation = new RafExcitation();
         }
@@ -143,6 +149,12 @@ export class MotaRenderer
         this.excited = this.excited.bind(this);
         this.excitation.add(this);
         this.registerIntrinsicTags();
+
+        this.root = this;
+    }
+
+    protected getDefaultCache(): boolean {
+        return true;
     }
 
     //#region 渲染相关
@@ -150,10 +162,8 @@ export class MotaRenderer
     excited(payload: number): void {
         this.beforeFrame.forEach(v => v());
         this.beforeFrame.clear();
-        this.refresh();
-        this.afterFrame.forEach(v => v());
-        this.afterFrame.clear();
 
+        // 先驱动委托激励对象更新渲染状态与脏标记，再执行本帧 refresh，避免隔帧漏绘
         this.excitables.forEach((ex, key) => {
             if (!ex.forever && payload - ex.startTime >= ex.time) {
                 this.toDeleteExcitables.add(key);
@@ -163,6 +173,10 @@ export class MotaRenderer
             }
         });
         this.toDeleteExcitables.forEach(key => this.excitables.delete(key));
+
+        this.refresh();
+        this.afterFrame.forEach(v => v());
+        this.afterFrame.clear();
     }
 
     private getMountCanvas(
@@ -193,32 +207,29 @@ export class MotaRenderer
 
     //#region 标签元素
 
-    createElement<K extends RenderItemTags>(
-        tag: K,
-        ...params: IRenderItemParameterMap[K]
-    ): IRenderItemInstanceMap[K];
-    createElement<P extends any[], I extends IRenderItem>(
-        ele: new (...params: P) => I,
-        ...params: P
-    ): I;
+    createElement<K extends keyof IRenderTagMap>(tag: K): IRenderTagMap[K];
+    createElement<T extends IRenderItem>(tag: string): T | null;
+    createElement<T extends IRenderItem>(cons: RenderItemConstructor<T>): T;
     createElement(
-        ele: RenderItemTags | RenderItemConstructor,
-        ...params: any[]
-    ): IRenderItem {
+        ele: keyof IRenderTagMap | string | RenderItemConstructor<IRenderItem>
+    ): IRenderItem | null {
         if (typeof ele === 'string') {
-            const Cons = this.tagRegistry.get(ele);
-            if (!Cons) {
+            const cons = this.tagRegistry.get(ele);
+            if (!cons) {
                 logger.error(15, ele);
-                return new Container(false);
+                return null;
             } else {
-                return new Cons(...params);
+                return cons();
             }
         } else {
-            return new ele(...params);
+            return ele();
         }
     }
 
-    registerElement(tag: string, cons: RenderItemConstructor): void {
+    registerElement(
+        tag: string,
+        cons: RenderItemConstructor<IRenderItem>
+    ): void {
         if (this.tagRegistry.has(tag)) {
             logger.error(14);
             return;
@@ -235,22 +246,23 @@ export class MotaRenderer
      * 注册内置渲染标签
      */
     private registerIntrinsicTags() {
-        this.registerElement('container', Container);
-        this.registerElement('custom', CustomRenderItem);
-        this.registerElement('text', Text);
-        this.registerElement('image', Image);
-        this.registerElement('shader', Shader);
-        this.registerElement('comment', Comment);
-        this.registerElement('template', Container);
-        this.registerElement('custom-container', CustomContainer);
-        this.registerElement('g-rect', Rect);
-        this.registerElement('g-circle', Circle);
-        this.registerElement('g-ellipse', Ellipse);
-        this.registerElement('g-line', Line);
-        this.registerElement('g-bezier', BezierCurve);
-        this.registerElement('g-quad', QuadraticCurve);
-        this.registerElement('g-path', Path);
-        this.registerElement('g-rectr', RectR);
+        this.registerElement('container', () => new Container());
+        this.registerElement('custom', () => new CustomRenderItem());
+        this.registerElement('text', () => new RenderText());
+        this.registerElement('image', () => new RenderImage());
+        this.registerElement('animated', () => new Animated<any>());
+        this.registerElement('shader', () => new Shader());
+        this.registerElement('comment', () => new Comment());
+        this.registerElement('template', () => new Container());
+        this.registerElement('container-custom', () => new CustomContainer());
+        this.registerElement('g-rect', () => new Rect());
+        this.registerElement('g-circle', () => new Circle());
+        this.registerElement('g-ellipse', () => new Ellipse());
+        this.registerElement('g-line', () => new Line());
+        this.registerElement('g-bezier', () => new BezierCurve());
+        this.registerElement('g-quad', () => new QuadraticCurve());
+        this.registerElement('g-path', () => new Path());
+        this.registerElement('g-rectr', () => new RectR());
     }
 
     //#endregion
@@ -271,8 +283,9 @@ export class MotaRenderer
 
     onResize(scale: number): void {
         this.target.setScale(scale);
-        const width = this.target.width * scale;
-        const height = this.target.height * scale;
+        const baseRatio = this.target.highResolution ? devicePixelRatio : 1;
+        const width = this.target.canvas.width / baseRatio;
+        const height = this.target.canvas.height / baseRatio;
         this.target.canvas.style.width = `${width}px`;
         this.target.canvas.style.height = `${height}px`;
         super.onResize(scale);
@@ -288,24 +301,73 @@ export class MotaRenderer
 
     //#region 事件处理
 
+    override captureEvent<T extends ActionType>(
+        type: T,
+        event: ActionEventMap[T]
+    ): ActionEventMap[T] | null {
+        this.forEachHook(hook => hook.onBeforeDispatchAction?.(type));
+        const result = super.captureEvent(type, event);
+        this.forEachHook(hook => hook.onAfterDispatchAction?.(type));
+        return result;
+    }
+
     private listen() {
         // 画布监听
         const canvas = this.target.canvas;
 
+        const isNativeInputFocused = (): boolean => {
+            const active = document.activeElement;
+            return (
+                active instanceof HTMLInputElement ||
+                active instanceof HTMLTextAreaElement
+            );
+        };
+
         canvas.addEventListener('mousedown', ev => {
+            this.mouseDownOnCanvas = true;
+            // 画布主动拦截了 mousedown 默认行为，真正点击画布时需显式令原生输入框失焦
+            const active = document.activeElement;
+            if (
+                active instanceof HTMLInputElement ||
+                active instanceof HTMLTextAreaElement
+            ) {
+                active.blur();
+            }
             const mouse = this.getMouseType(ev);
             this.lastMouse = mouse;
             this.captureEvent(
                 ActionType.Down,
                 this.createMouseAction(ev, ActionType.Down, mouse)
             );
+            ev.stopPropagation();
+            ev.preventDefault();
         });
         canvas.addEventListener('mouseup', ev => {
+            const fromCanvas = this.mouseDownOnCanvas;
+            this.mouseDownOnCanvas = false;
+            // 若按下起始于画布外部（例如在原生输入框内左键拖选文字并拖出到画布上方松开），
+            // 不拦截默认行为且不合成伪造的画布 Click，避免输入框失焦或误触下方按钮
+            if (!fromCanvas) {
+                if (isNativeInputFocused()) return;
+                const event = this.createMouseAction(ev, ActionType.Up);
+                this.captureEvent(ActionType.Up, event);
+                return;
+            }
             const event = this.createMouseAction(ev, ActionType.Up);
             this.captureEvent(ActionType.Up, event);
             this.captureEvent(ActionType.Click, event);
+            ev.stopPropagation();
+            ev.preventDefault();
         });
         canvas.addEventListener('mousemove', ev => {
+            // 原生输入框拖选文字越过输入框边界进入画布时，不拦截默认行为，保证拖拽选区连贯且不失焦
+            if (
+                !this.mouseDownOnCanvas &&
+                (ev.buttons & 1) !== 0 &&
+                isNativeInputFocused()
+            ) {
+                return;
+            }
             const event = this.createMouseAction(
                 ev,
                 ActionType.Move,
@@ -326,6 +388,8 @@ export class MotaRenderer
                 this.beforeHovered,
                 this.hoveredElement
             );
+            ev.stopPropagation();
+            ev.preventDefault();
         });
         canvas.addEventListener('mouseleave', ev => {
             const id = this.getMouseIdentifier(
@@ -333,16 +397,21 @@ export class MotaRenderer
                 this.getMouseType(ev)
             );
             this.hoveredElement.forEach(v => {
-                v.emit('leave', this.createMouseActionBase(ev, id, v));
+                const base = this.createMouseActionBase(ev, id, v);
+                v.forEachHook(hook => hook.onLeave?.(base));
             });
             this.hoveredElement.clear();
             this.beforeHovered.clear();
+            ev.stopPropagation();
+            ev.preventDefault();
         });
         canvas.addEventListener('wheel', ev => {
             this.captureEvent(
                 ActionType.Wheel,
                 this.createWheelAction(ev, ActionType.Wheel)
             );
+            ev.stopPropagation();
+            ev.preventDefault();
         });
         // 文档监听
         const abort = new AbortController();
@@ -360,6 +429,13 @@ export class MotaRenderer
         document.addEventListener('mouseenter', clear, { signal });
         document.addEventListener('mouseleave', clear, { signal });
         window.addEventListener(
+            'mouseup',
+            () => {
+                this.mouseDownOnCanvas = false;
+            },
+            { signal }
+        );
+        window.addEventListener(
             'resize',
             () => {
                 this.requestAfterFrame(() => this.refreshAllChildren());
@@ -372,8 +448,10 @@ export class MotaRenderer
                 this.createTouchAction(ev, ActionType.Down).forEach(v => {
                     this.captureEvent(ActionType.Down, v);
                 });
+                ev.stopPropagation();
+                ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchend',
@@ -382,11 +460,13 @@ export class MotaRenderer
                     this.captureEvent(ActionType.Up, v);
                     this.captureEvent(ActionType.Click, v);
                 });
-                [...ev.touches].forEach(v => {
+                [...ev.changedTouches].forEach(v => {
                     this.touchInfo.delete(v.identifier);
                 });
+                ev.stopPropagation();
+                ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchcancel',
@@ -394,11 +474,13 @@ export class MotaRenderer
                 this.createTouchAction(ev, ActionType.Up).forEach(v => {
                     this.captureEvent(ActionType.Up, v);
                 });
-                [...ev.touches].forEach(v => {
+                [...ev.changedTouches].forEach(v => {
                     this.touchInfo.delete(v.identifier);
                 });
+                ev.stopPropagation();
+                ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
         document.addEventListener(
             'touchmove',
@@ -420,8 +502,10 @@ export class MotaRenderer
                         this.hoveredElement
                     );
                 });
+                ev.stopPropagation();
+                ev.preventDefault();
             },
-            { signal }
+            { signal, passive: false }
         );
     }
 
@@ -519,7 +603,7 @@ export class MotaRenderer
         return {
             identifier: id,
             target: target,
-            touch: false,
+            touch: true,
             type: MouseType.Left,
             buttons: MouseType.Left,
             altKey: event.altKey,
@@ -677,18 +761,14 @@ export class MotaRenderer
         // 先 leave，再 enter
         before.forEach(v => {
             if (!now.has(v)) {
-                v.emit(
-                    'leave',
-                    this.createMouseActionBase(event, ev.identifier, v)
-                );
+                const e = this.createMouseActionBase(event, ev.identifier, v);
+                v.forEachHook(hook => hook.onLeave?.(e));
             }
         });
         now.forEach(v => {
             if (!before.has(v)) {
-                v.emit(
-                    'enter',
-                    this.createMouseActionBase(event, ev.identifier, v)
-                );
+                const e = this.createMouseActionBase(event, ev.identifier, v);
+                v.forEachHook(hook => hook.onEnter?.(e));
             }
         });
     }
@@ -702,18 +782,14 @@ export class MotaRenderer
         // 先 leave，再 enter
         before.forEach(v => {
             if (!now.has(v)) {
-                v.emit(
-                    'leave',
-                    this.createTouchActionBase(event, ev.identifier, v)
-                );
+                const e = this.createTouchActionBase(event, ev.identifier, v);
+                v.forEachHook(hook => hook.onLeave?.(e));
             }
         });
         now.forEach(v => {
             if (!before.has(v)) {
-                v.emit(
-                    'enter',
-                    this.createTouchActionBase(event, ev.identifier, v)
-                );
+                const e = this.createTouchActionBase(event, ev.identifier, v);
+                v.forEachHook(hook => hook.onEnter?.(e));
             }
         });
     }
@@ -805,11 +881,14 @@ export class MotaRenderer
         const info: DelegatedExcitable = {
             id: index,
             obj: fn,
-            excited: typeof fn === 'function' ? fn : fn.excited,
+            excited:
+                typeof fn === 'function'
+                    ? (t: number) => fn(t)
+                    : (t: number) => fn.excited(t),
             startTime: this.excitation.payload(),
             time: time ?? 0,
             forever: time === void 0,
-            end
+            end: () => end?.()
         };
         this.excitables.set(index, info);
         this.excitablesMap.set(fn, info);
@@ -866,15 +945,15 @@ export class MotaRenderer
     ): string {
         if (item.isComment) return '';
         const name = item.constructor.name;
-        if (item.children.size === 0) {
+        if (item.children.length === 0) {
             return `${' '.repeat(deep * space)}<${name} ${
                 item.id ? `id="${item.id}" ` : ''
             }uid="${item.uid}"${item.hidden ? ' hidden' : ''} />\n`;
         } else {
             return (
                 `${' '.repeat(deep * space)}<${name} ${
-                    item.id ? `${item.id} ` : ''
-                }uid="${item.uid}" ${item.hidden ? 'hidden' : ''}>\n` +
+                    item.id ? `id="${item.id}" ` : ''
+                }uid="${item.uid}"${item.hidden ? ' hidden' : ''}>\n` +
                 `${[...item.children]
                     .filter(v => !v.isComment)
                     .map(v => this.toTagString(v, space, deep + 1))

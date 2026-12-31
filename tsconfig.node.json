@@ -10,6 +10,7 @@
     "include": [
         "./vite.config.ts",
         "./script/**/*.ts",
+        "./packages/create-template/src/**/*.ts",
         "./docs/**/*.ts",
         "./docs/.vitepress/api.ts",
         "./docs/.vitepress/config.ts",

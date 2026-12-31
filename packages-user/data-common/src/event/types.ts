@@ -29,6 +29,38 @@ export const enum EventTrigger {
     OnAfterChangeFloor
 }
 
+/** 事件触发器的字符串名称形式，便于 JSONC 配置文件可读编写 */
+export type EventTriggerName =
+    | 'None'
+    | 'OnTouch'
+    | 'OnEnter'
+    | 'OnLeave'
+    | 'OnBeforeBattle'
+    | 'OnAfterBattle'
+    | 'OnBeforeOpenDoor'
+    | 'OnAfterOpenDoor'
+    | 'OnAfterGetItem'
+    | 'OnBeforeChangeFloor'
+    | 'OnAfterChangeFloor';
+
+/** 磁盘 JSONC 中的单条原始事件配置 */
+export interface IRawGameEvent {
+    /** 事件触发器类型，可填枚举值或枚举名称，缺省为 None */
+    readonly trigger?: EventTrigger | EventTriggerName;
+    /** anon-tokyo 语句列表 */
+    readonly statements: Statement[];
+}
+
+/** 单个事件分组文件（`events/*.jsonc`）的原始字典结构 */
+export type GameEventGroupRaw = Record<string, IRawGameEvent>;
+
+/** 函数型事件的执行回调类型 */
+export type GameEventFunction<
+    P extends Record<string, any>,
+    E extends Record<string, any>,
+    R = void
+> = (param: P, env: E) => R | Promise<R>;
+
 export interface IReadonlyGameEvent<
     P extends Record<string, any>,
     E extends Record<string, any>,
@@ -71,4 +103,22 @@ export interface IGameEvent<
      * @param raw 事件原始数据
      */
     setRaw(raw: Statement[]): void;
+}
+
+export interface IFunctionGameEvent<
+    P extends Record<string, any>,
+    E extends Record<string, any>,
+    R = void
+> extends IReadonlyGameEvent<P, E, R> {
+    /**
+     * 设置此事件的触发器
+     * @param trigger 触发器类型
+     */
+    setTrigger(trigger: EventTrigger): void;
+
+    /**
+     * 替换此函数型事件的执行回调
+     * @param handler 新的事件函数
+     */
+    setHandler(handler: GameEventFunction<P, E, R>): void;
 }

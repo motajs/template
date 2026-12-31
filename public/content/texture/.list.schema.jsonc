@@ -1,0 +1,89 @@
+// Schema for public/content/texture/.list.jsonc (IClientTextureListConfig)
+// --- SYSTEM PREFIX END --- //
+{
+    "type": "object",
+    "properties": {
+        "textures": {
+            "type": "array",
+            "description": "贴图素材清单",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "source": { "type": "string", "description": "素材图片文件名" },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "image",
+                            "grid",
+                            "rowAnimate",
+                            "columnAnimate",
+                            "scanAnimate",
+                            "autotile",
+                            "tileset"
+                        ],
+                        "x-enum-titles": {
+                            "image": "普通图片 (image)",
+                            "grid": "网格图块 (grid)",
+                            "rowAnimate": "横向动画 (rowAnimate)",
+                            "columnAnimate": "纵向动画 (columnAnimate)",
+                            "scanAnimate": "扫描动画 (scanAnimate)",
+                            "autotile": "自动元件 (autotile)",
+                            "tileset": "图块集 (tileset)"
+                        },
+                        "description": "贴图读取与使用方式"
+                    },
+                    "width": { "type": "integer", "minimum": 1, "description": "单格宽度（像素）" },
+                    "height": { "type": "integer", "minimum": 1, "description": "单格高度（像素）" },
+                    "map": {
+                        "type": "array",
+                        "description": "图块数字编号列表",
+                        "items": { "type": "integer", "minimum": 1 }
+                    },
+                    "identifier": {
+                        "type": ["integer", "object"],
+                        "description": "自动元件编号或图块集标识"
+                    },
+                    "autotileType": {
+                        "type": "integer",
+                        "enum": [0, 1],
+                        "x-enum-titles": {
+                            "0": "2x3 小型自动元件",
+                            "1": "3x4 标准自动元件"
+                        },
+                        "description": "自动元件切分类型"
+                    },
+                    "connections": {
+                        "type": "array",
+                        "description": "自动元件跨图块连接目标",
+                        "items": { "type": ["integer", "string"] }
+                    },
+                    "cellWidth": { "type": "integer", "minimum": 1, "description": "Tileset 单元宽度" },
+                    "cellHeight": { "type": "integer", "minimum": 1, "description": "Tileset 单元高度" }
+                },
+                "required": ["source", "type"],
+                "x-order": [
+                    "source",
+                    "type",
+                    "width",
+                    "height",
+                    "map",
+                    "identifier",
+                    "autotileType",
+                    "connections",
+                    "cellWidth",
+                    "cellHeight"
+                ]
+            }
+        },
+        "defaultFrames": {
+            "type": "object",
+            "description": "图块默认固定帧映射（键为图块编号，值为 0 起始帧索引）",
+            "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+            }
+        }
+    },
+    "required": ["textures"],
+    "x-order": ["textures", "defaultFrames"]
+}

@@ -1,226 +1,155 @@
-# 错误代码一览及其解决方案 1-50
+# 错误码 1–49
 
-## ERROR CODE 1
+本页收录错误码 `1` 至 `49`（主要涵盖弹幕与 CSS、画布渲染器与着色器、音频流解码、WebGL2 地图渲染与图集、以及激励源基础错误）。
 
-```txt
-Unexpected error when posting danmaku. Error info: $1
-```
+### 错误码 9 {#error-code-9}
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+- **原文**：`Failed to initialize shader program: $1`
+- **说明**：WebGL 着色器程序链接或初始化失败，详细日志见 `$1`。检查顶点/片段着色器接口变量是否匹配。
 
-- 报错原因：发送弹幕时发生报错。
-- 解决方案：查看后面的 Error info，检查报错信息内容，按照报错信息修复问题。
+### 错误码 10 {#error-code-10}
 
-## ERROR CODE 2
+- **原文**：`Failed to compile $1 shader: $2`
+- **说明**：编译 `$1`（顶点或片段）着色器失败，GLSL 编译报错见 `$2`。
 
-```txt
-Unexpected loading error in loading resource '$1/$2'. Error info: $3
-```
+### 错误码 13 {#error-code-13}
 
-- 报错原因：加载资源时发生报错，可能是资源不存在，或者是网络问题。
-- 解决方案：查看后面的 Error info，检查报错信息内容，按照报错信息修复问题。
+- **原文**：`Failed to compile $1 shader: $2`
+- **说明**：GL2 元素编译 `$1` 着色器失败，编译信息见 `$2`。
 
-## ERROR CODE 3
+### 错误码 14 {#error-code-14}
 
-```txt
-Syntax error in parsing CSS: Unexpected ':'. Col: $1. CSS string: '$2
-```
+- **原文**：`Cannot register render tag because the tag name is already in use.`
+- **说明**：尝试注册已存在的自定义渲染标签名。更换唯一标签名或避免重复注册。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 15 {#error-code-15}
 
-- 报错原因：解析 CSS 时报错，一般是在发送弹幕时引起。
-- 解决方案：检查弹幕 CSS 语法是否正确。
+- **原文**：`Render tag '$1' is not registered.`
+- **说明**：渲染标签 `$1` 未注册。检查拼写，或确认已通过 `renderer.registerElement` 完成注册。
 
-## ERROR CODE 4
+### 错误码 16 {#error-code-16}
 
-```txt
-Syntax error in parsing CSS: Unexpected ';'. Col: $1. CSS string: '$2'
-```
+- **原文**：`No log message is defined for $1 code $2.`
+- **说明**：`logger.$1($2)` 引用了未在 `packages/common/src/logger.json` 中登记的日志编号。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 17 {#error-code-17}
 
-- 报错原因：解析 CSS 时报错，一般是在发送弹幕时引起。
-- 解决方案：检查弹幕 CSS 语法是否正确。
+- **原文**：`Cannot use a shader program that does not belong to this shader element.`
+- **说明**：传入的 `ShaderProgram` 并非由当前 `Shader` 元素创建，无法跨元素混用。
 
-## ERROR CODE 5
+### 错误码 18 {#error-code-18}
 
-```txt
-Syntax error in parsing CSS: Missing property name after '-'. Col: $1. CSS string: '$2'
-```
+- **原文**：`Cannot delete a shader program that does not belong to this shader element.`
+- **说明**：尝试从当前 `Shader` 元素删除不属于它的 `ShaderProgram`。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 19 {#error-code-19}
 
-- 报错原因：解析 CSS 时报错，一般是在发送弹幕时引起。
-- 解决方案：检查弹幕 CSS 语法是否正确。
+- **原文**：`Cannot create MotaRenderer: target canvas does not exist.`
+- **说明**：传入 `MotaRenderer` 的画布选择器未匹配到任何 `<canvas>` 元素。检查 HTML 中是否存在对应 ID（默认 `#render-main`）。
 
-## ERROR CODE 6
+### 错误码 21 {#error-code-21}
 
-```txt
-Syntax error in parsing CSS: Unexpected end of css, expecting ':'. Col: $1. CSS string: '$2'
-```
+- **原文**：`Invalid render prop type for key '$1': expected '$2', got '$3'.`
+- **说明**：渲染元素属性 `$1` 类型错误，期望 `$2`，实际收到 `$3`。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 23 {#error-code-23}
 
-- 报错原因：解析 CSS 时报错，一般是在发送弹幕时引起。
-- 解决方案：检查弹幕 CSS 语法是否正确。
+- **原文**：`Failed to acquire stream reader while fetching '$1'.`
+- **说明**：请求 `$1` 时无法从响应体获取流式 `ReadableStreamDefaultReader`。检查服务器响应或浏览器环境。
 
-## ERROR CODE 7
+### 错误码 25 {#error-code-25}
 
-```txt
-Syntax error in parsing CSS: Unexpected end of css, expecting property value. Col: $1. CSS string: '$2'
-```
+- **原文**：`Failed to decode audio binary: format may be unsupported (file header: '$1').`
+- **说明**：无法解码音频二进制数据（文件头 `$1`），文件可能已损坏或格式不受支持。建议转码为 `.ogg` / `.opus` / `.mp3`。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 28 {#error-code-28}
 
-- 报错原因：解析 CSS 时报错，一般是在发送弹幕时引起。
-- 解决方案：检查弹幕 CSS 语法是否正确。
+- **原文**：`Failed to compile map renderer shader.`
+- **说明**：WebGL2 地图渲染器内置着色器编译失败。检查设备是否支持 WebGL2 及驱动状态。
 
-## ERROR CODE 8
+### 错误码 29 {#error-code-29}
 
-```txt
-Post danmaku with not allowed css. Info: $1
-```
+- **原文**：`Failed to retrieve uniform location for map renderer shader.`
+- **说明**：无法获取地图渲染器着色器的 uniform 变量地址，通常由着色器编译异常或变量被优化剔除引起。
 
-> 应该不会遇到这个报错，因为样板并不内置弹幕系统。
+### 错误码 30 {#error-code-30}
 
-- 报错原因：弹幕 CSS 中使用了不允许的 css 属性类型。
-- 解决方案：目前仅支持 `color` `background-color` `font-size: x%` 属性。
+- **原文**：`Load task requires a bound load starter before starting.`
+- **说明**：启动 `LoadTask` 前未绑定 `ILoadTaskStarter`（例如 `new WebLoadStarter()`）。
 
-## ERROR CODE 9
+### 错误码 31 {#error-code-31}
 
-```txt
-Cannot initialize shader program. Error info: $1
-```
+- **原文**：`No texture asset data is bound when rendering the map.`
+- **说明**：渲染地图时尚未通过 `renderer.useAsset(materials.trackedAsset)` 绑定图集数据。
 
-- 报错原因：不能够初始化着色器脚本，可能是着色器代码中有语法错误，或者是定义了不存在的变量等。
-- 解决方案：查看报错内容，根据报错内容解决。
+### 错误码 34 {#error-code-34}
 
-## ERROR CODE 10
+- **原文**：`Overlay block texture must be part of a built texture atlas.`
+- **说明**：覆盖层图块（`IOverlayBlock`）使用的纹理必须已经打包在当前图集中，不能传入未入图集的孤立贴图。
 
-```txt
-Cannot compile $1 shader. Error info: $2
-```
+### 错误码 35 {#error-code-35}
 
-- 报错原因：不能编译着色器脚本，可能是语法错误，设备不支持 OpenGL 等原因。
-- 解决方案：查看报错内容，根据报错内容解决。
+- **原文**：`Tile background passed to map renderer does not exist.`
+- **说明**：`setTileBackground(tile)` 指定的图块编号在素材管理器中不存在。
 
-## ERROR CODE 11
+### 错误码 36 {#error-code-36}
 
-```txt
-Cache depth cannot larger than 31.
-```
+- **原文**：`Tile background passed to map renderer has no frame data.`
+- **说明**：用作地图背景的图块缺少帧数据，无法绘制。
 
-- 报错原因：`BlockCache` 最大允许 31 层深度缓存。
-- 解决方案：降低缓存深度。
+### 错误码 37 {#error-code-37}
 
-## ERROR CODE 12
+- **原文**：`All frames of a tile background passed to map renderer must have the same dimensions.`
+- **说明**：用作动态图块背景的所有动画帧必须尺寸一致。
 
-```txt
-Cannot move while status is not 'moving'. Call 'readyMove' first.
-```
+### 错误码 38 {#error-code-38}
 
-- 报错原因：调用移动时没有调用 `readyMove` 准备移动。
-- 解决方案：在移动前先调用 `readyMove`。
+- **原文**：`Failed to convert cached texture to atlas asset. This is likely an internal engine bug; please report it.`
+- **说明**：缓存纹理转成图集资产时失败，通常属于引擎内部异常，建议保留复现步骤并反馈。
 
-## ERROR CODE 13
+### 错误码 39 {#error-code-39}
 
-见 [CODE 10](#error-code-10)
+- **原文**：`Offset pool size exceeds the WebGL2 limit; keep the number of distinct large-image sizes below $1.`
+- **说明**：大图偏移池大小超出了 WebGL2 uniform 上限。请减少不同尺寸大图/超高图块的种类数量（需小于 `$1`）。
 
-## ERROR CODE 16
+### 错误码 40 {#error-code-40}
 
-```txt
-Cannot find log message for $1 code $2.
-```
+- **原文**：`Material used by map block $1 was not found in the built atlas. Pack it into the asset before rendering.`
+- **说明**：地图图块 `$1` 引用的贴图未打进当前图集。确认素材已在 `buildAssets` 前完成注册。
 
-- 报错原因：不能找到错误代码 $2 的消息。
-- 解决方案：避免使用 `logger` 输出不存在的错误代码。
+### 错误码 41 {#error-code-41}
 
-## ERROR CODE 17
+- **原文**：`Overlay block texture offset is missing from the offset pool. Build it into the asset after loading.`
+- **说明**：覆盖层图块贴图的尺寸偏移未录入偏移池，请确保在资源加载阶段一并打包进图集。
 
-```txt
-Cannot use shader program for shader element that does not belong to it.
-```
+### 错误码 43 {#error-code-43}
 
-- 报错原因：在一个着色器上使用了不属于这个着色器的着色器程序。
-- 解决方案：确保使用的着色器程序是由着色器对象自身创建的。
+- **原文**：`Cannot bind face direction to main block $1: allocate the block first with 'malloc'.`
+- **说明**：在 `RoleFaceBinder` 中向主图块 `$1` 绑定朝向之前，必须先调用 `malloc` 分配槽位。
 
-## ERROR CODE 18
+### 错误码 44 {#error-code-44}
 
-```txt
-Cannot delete shader program for shader element that does not belong to it.
-```
+- **原文**：`Cannot bind face direction to main block $1: the main direction cannot be overridden.`
+- **说明**：尝试覆盖主图块 `$1` 的默认主朝向绑定，主朝向不可覆写。
 
-- 报错原因：在一个着色器上删除了不属于这个着色器的着色器程序。
-- 解决方案：确保删除的着色器程序是由着色器对象自身创建的。
+### 错误码 46 {#error-code-46}
 
-## ERROR CODE 19
+- **原文**：`Cannot close door at ($1, $2): target position is not empty.`
+- **说明**：在坐标 `($1, $2)` 执行关门动作时目标格子并非空地，无法关闭。
 
-```txt
-Cannot create MotaRenderer instance for nonexistent canvas.
-```
+### 错误码 47 {#error-code-47}
 
-- 报错原因：在一个不存在的画布上创建了渲染器对象。
-- 解决方案：确保目标画布存在。
+- **原文**：`Cannot request a text area outside the bounds of the target map.`
+- **说明**：调用 `IMapTextManager.requireBlockArea(x, y)` 传入的坐标超出了当前地图边界。
 
-## ERROR CODE 20
+### 错误码 48 {#error-code-48}
 
-```txt
-Cannot create render element for tag '$1', since there's no registration for it.
-```
+- **原文**：`Cannot $1 excitable on a destroyed excitation.`
+- **说明**：激励源已经销毁，无法再对其执行 `$1`（`add` / `remove`）受激励对象操作。
 
-- 报错原因：不能创建 $1 标签，因为没有注册这个标签。
-- 解决方案：确保你已经在 `tagMap` 注册了这个标签。
+### 错误码 49 {#error-code-49}
 
-## ERROR CODE 21
+- **原文**：`Cannot $1 on a variator without a bound excitation.`
+- **说明**：变速器 `ExcitationVariator` 尚未绑定上游激励源，无法执行 `$1`（如 `set speed` / `curve speed`）。
 
-```txt
-Incorrect render prop type is delivered. key: '$1', expected type: '$2', delivered type: '$3'
-```
-
-- 报错原因：向元素中传入了错误类型的参数（props）。
-- 解决方案：确保传入元素的 $1 参数的类型是 $2。
-
-## ERROR CODE 22
-
-```txt
-Incorrect props for custom tag. Please ensure you have delivered 'item' prop and other required props.
-```
-
-- 报错原因：没有向 `cutsom` 标签传入 `item` 参数。
-- 解决方案：确保传入了 `item` 参数和需要的所有参数。
-
-## ERROR CODE 23
-
-```txt
-Cannot get reader when fetching '$1'.
-```
-
-- 报错原因：流式加载 URL $1 时不能获取 `StreamReader`。
-- 解决方案：检查加载的 URL 是否合法，检查浏览器版本是否过老。
-
-## ERROR CODE 24
-
-```txt
-Cannot decode source type of '$1', since there is no registered decoder for that type.
-```
-
-- 报错原因：音频系统中的流式音频源不能解析 $1 格式的音频，因为没有对应的解码器。
-- 解决方案：如果不是 `opus` `ogg` 格式的音频，请使用 `ElementSource`。
-
-## ERROR CODE 25
-
-```txt
-Unknown audio type. Header: '$1'
-```
-
-- 报错原因：未知的音频类型。
-- 解决方案：目前仅支持 `mp3` `wav` `flac` `opus` `ogg` `aac` 格式的音频。
-
-## ERROR CODE 26
-
-```txt
-Uncaught error when fetching stream data from '$1'. Error info: $2.
-```
-
-- 报错原因：流式加载时报错。
-- 解决方案：查看报错内容，根据报错内容解决问题。
+返回[错误码与警告码参考](../index.md)。

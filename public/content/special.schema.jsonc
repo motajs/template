@@ -1,0 +1,359 @@
+// Schema definition for monster special attributes (1-27 + custom extensions)
+// --- SYSTEM PREFIX END --- //
+{
+    "specials": [
+        {
+            "code": 1,
+            "name": "先攻",
+            "color": "#FC3",
+            "desc": "怪物首先攻击。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 2,
+            "name": "魔攻",
+            "color": "#BBB0FF",
+            "desc": "怪物攻击无视勇士的防御。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 3,
+            "name": "坚固",
+            "color": "#C0B088",
+            "desc": "怪物防御不小于勇士攻击-1。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 4,
+            "name": "连击",
+            "color": "#FE7",
+            "desc": "怪物每回合连续攻击指定次数。",
+            "paramKind": "number",
+            "defaultValue": 2,
+            "paramLabel": "连击次数",
+            "paramDesc": "怪物每回合攻击次数（整数，通常 >= 2）"
+        },
+        {
+            "code": 5,
+            "name": "破甲",
+            "color": "#88C0FF",
+            "desc": "战斗前，附加角色防御的一定百分比作为伤害。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "破甲比例 (%)",
+            "paramDesc": "附加勇士防御的百分比数值（如 50 表示 50%）"
+        },
+        {
+            "code": 6,
+            "name": "反击",
+            "color": "#FA4",
+            "desc": "战斗时，怪物每回合附加角色攻击的一定百分比作为伤害，无视防御。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "反击比例 (%)",
+            "paramDesc": "每回合附加勇士攻击的百分比数值（如 10 表示 10%）"
+        },
+        {
+            "code": 7,
+            "name": "净化",
+            "color": "#80EED6",
+            "desc": "战斗前，怪物附加角色护盾的指定倍数作为伤害。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "净化倍率",
+            "paramDesc": "附加勇士护盾的倍数（如 2 表示 2 倍护盾伤害）"
+        },
+        {
+            "code": 8,
+            "name": "模仿",
+            "color": "#B0C0DD",
+            "desc": "怪物的攻防与勇士相同。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 9,
+            "name": "吸血",
+            "color": "#DD4448",
+            "desc": "战斗前吸取勇士一定比例的生命作为伤害，可选加到自身生命上。",
+            "paramKind": "object",
+            "defaultValue": { "vampire": 0, "add": false },
+            "paramSchema": {
+                "type": "object",
+                "properties": {
+                    "vampire": {
+                        "type": "number",
+                        "description": "吸血比例（%，如 30 表示吸取 30% 生命）"
+                    },
+                    "add": {
+                        "type": "boolean",
+                        "description": "是否把吸取的伤害数值加到怪物自身生命上"
+                    }
+                },
+                "required": ["vampire", "add"],
+                "x-order": ["vampire", "add"]
+            }
+        },
+        {
+            "code": 10,
+            "name": "中毒",
+            "color": "#9E8",
+            "desc": "战斗后角色陷入中毒状态，每一步损失指定生命值。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "每步毒伤",
+            "paramDesc": "中毒后每走一步损失的生命值"
+        },
+        {
+            "code": 11,
+            "name": "衰弱",
+            "color": "#F0BBCC",
+            "desc": "战斗后角色陷入衰弱状态，攻防暂时按比例下降。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "衰弱比例",
+            "paramDesc": "攻防下降的小数比例（如 0.2 表示下降 20%）"
+        },
+        {
+            "code": 12,
+            "name": "诅咒",
+            "color": "#BBEEF0",
+            "desc": "战斗后角色陷入诅咒状态，战斗无法获得金币和经验。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 13,
+            "name": "领域",
+            "color": "#C677DD",
+            "desc": "经过怪物周围十字或九宫格范围时自动扣除生命值。",
+            "paramKind": "object",
+            "defaultValue": { "zone": 0, "square": false, "range": 1 },
+            "paramSchema": {
+                "type": "object",
+                "properties": {
+                    "zone": {
+                        "type": "number",
+                        "description": "领域伤害值"
+                    },
+                    "square": {
+                        "type": "boolean",
+                        "description": "true 为九宫格/矩形范围，false 为十字/曼哈顿距离范围"
+                    },
+                    "range": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "领域作用半径（格数）"
+                    }
+                },
+                "required": ["zone", "square", "range"],
+                "x-order": ["zone", "range", "square"]
+            }
+        },
+        {
+            "code": 14,
+            "name": "夹击",
+            "color": "#B9E",
+            "desc": "经过两只相同怪物中间时，角色生命值减半。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 15,
+            "name": "仇恨",
+            "color": "#B0B666",
+            "desc": "战斗前附加积累的仇恨值作为伤害，战后释放一半仇恨。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 16,
+            "name": "阻击",
+            "color": "#8888E6",
+            "desc": "经过怪物十字范围内时怪物后退一格，同时对勇士造成伤害。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "阻击伤害",
+            "paramDesc": "触发阻击时对勇士造成的生命伤害"
+        },
+        {
+            "code": 17,
+            "name": "自爆",
+            "color": "#F66",
+            "desc": "战斗后角色的生命值变为 1。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 18,
+            "name": "无敌",
+            "color": "#AAA",
+            "desc": "角色无法打败怪物，除非拥有十字架。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 19,
+            "name": "退化",
+            "color": "#DDD",
+            "desc": "战斗后角色永久下降指定攻击与防御。",
+            "paramKind": "object",
+            "defaultValue": { "atkValue": 0, "defValue": 0 },
+            "paramSchema": {
+                "type": "object",
+                "properties": {
+                    "atkValue": {
+                        "type": "number",
+                        "description": "战后永久下降的攻击力"
+                    },
+                    "defValue": {
+                        "type": "number",
+                        "description": "战后永久下降的防御力"
+                    }
+                },
+                "required": ["atkValue", "defValue"],
+                "x-order": ["atkValue", "defValue"]
+            }
+        },
+        {
+            "code": 20,
+            "name": "固伤",
+            "color": "#F97",
+            "desc": "战斗前对角色造成固定伤害（未开负伤时无视护盾）。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "固定伤害",
+            "paramDesc": "战斗前造成的固定伤害值"
+        },
+        {
+            "code": 21,
+            "name": "重生",
+            "color": "#A0E0FF",
+            "desc": "怪物被击败后，角色切换楼层则怪物再次出现。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 22,
+            "name": "激光",
+            "color": "#D0A0DD",
+            "desc": "经过怪物同行或同列时自动扣除生命值。",
+            "paramKind": "number",
+            "defaultValue": 0,
+            "paramLabel": "激光伤害",
+            "paramDesc": "经过同行或同列时扣除的生命值"
+        },
+        {
+            "code": 23,
+            "name": "光环",
+            "color": "#E6E099",
+            "desc": "为同层或指定范围内的怪物提供生命、攻击、防御百分比加成。",
+            "paramKind": "object",
+            "defaultValue": {
+                "range": 0,
+                "square": false,
+                "hpBuff": 0,
+                "atkBuff": 0,
+                "defBuff": 0,
+                "add": true
+            },
+            "paramSchema": {
+                "type": "object",
+                "properties": {
+                    "range": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "光环范围（0 表示全层有效，正整数表示周围格数）"
+                    },
+                    "square": {
+                        "type": "boolean",
+                        "description": "true 为矩形/九宫格范围，false 为十字/曼哈顿距离范围"
+                    },
+                    "hpBuff": {
+                        "type": "number",
+                        "description": "生命值提升百分比（%）"
+                    },
+                    "atkBuff": {
+                        "type": "number",
+                        "description": "攻击力提升百分比（%）"
+                    },
+                    "defBuff": {
+                        "type": "number",
+                        "description": "防御力提升百分比（%）"
+                    },
+                    "add": {
+                        "type": "boolean",
+                        "description": "多个同类光环是否叠加（默认 true，false 仅取最高值）"
+                    }
+                },
+                "required": ["range", "square", "hpBuff", "atkBuff", "defBuff"],
+                "x-order": ["range", "square", "hpBuff", "atkBuff", "defBuff", "add"]
+            }
+        },
+        {
+            "code": 24,
+            "name": "支援",
+            "color": "#77C0B6",
+            "desc": "周围一圈的怪物受攻击时将上前支援组成小队战斗。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 25,
+            "name": "捕捉",
+            "color": "#C0DDBB",
+            "desc": "走到怪物十字范围内时会强制进入战斗。",
+            "paramKind": "none",
+            "defaultValue": null
+        },
+        {
+            "code": 26,
+            "name": "特殊光环",
+            "color": "#e945ff",
+            "desc": "为周围范围内的怪物附加指定的特殊属性列表。",
+            "paramKind": "object",
+            "defaultValue": {
+                "range": 0,
+                "square": false,
+                "mulAdd": false,
+                "specials": []
+            },
+            "paramSchema": {
+                "type": "object",
+                "properties": {
+                    "range": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "光环作用范围（0 表示全层，正整数表示周围格数）"
+                    },
+                    "square": {
+                        "type": "boolean",
+                        "description": "true 为正方形范围，false 为十字范围"
+                    },
+                    "mulAdd": {
+                        "type": "boolean",
+                        "description": "多个特殊光环叠加方式（true 乘算，false 加算）"
+                    },
+                    "specials": {
+                        "type": "array",
+                        "x-widget": "nestedSpecials",
+                        "description": "附加给范围内怪物的特殊属性列表（[属性编号, 参数]）"
+                    }
+                },
+                "required": ["range", "square", "mulAdd", "specials"],
+                "x-order": ["range", "square", "mulAdd", "specials"]
+            }
+        },
+        {
+            "code": 27,
+            "name": "不可轰炸",
+            "color": "#DDD",
+            "desc": "无法被炸弹或圣锤等道具直接消灭。",
+            "paramKind": "none",
+            "defaultValue": null
+        }
+    ]
+}
