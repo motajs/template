@@ -1,6 +1,6 @@
 {
     "name": "@motajs/create-template",
-    "version": "3.0.0-prerelease.2",
+    "version": "3.0.0-prerelease.3",
     "type": "module",
     "description": "Create a new MotaJS 3.0 HTML5 magic tower project",
     "license": "LGPL-3.0-or-later",

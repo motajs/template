@@ -307,6 +307,9 @@ pnpm run check:type
 # 打包发布游戏到 dist/
 pnpm run build:game
 
+# 命令行无头验证本地录像（支持 .h5route 或 --base64）
+pnpm run verify:replay <file.h5route>
+
 # 预览打包后的 dist/
 pnpm preview
 
