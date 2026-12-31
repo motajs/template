@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress';
 import { MermaidMarkdown, MermaidPlugin } from 'vitepress-plugin-mermaid';
 import vuejsx from '@vitejs/plugin-vue-jsx';
 import { join } from 'path';
+import apiSidebar from './apiSidebar';
 
 /** 文档站内的自定义渲染标签，与主站 vite.config.ts 保持一致 */
 const custom = [
@@ -46,7 +47,9 @@ export default defineConfig({
             { text: '初级教程', link: '/beginner/getting-started' },
             { text: '中级教程', link: '/intermediate/data-vs-render' },
             { text: '高级教程', link: '/advanced/' },
-            { text: '渲染指南', link: '/render-guide/' }
+            { text: '渲染指南', link: '/render-guide/' },
+            { text: 'API 参考', link: '/api/' },
+            { text: 'Agent 参考', link: '/agent/architecture-quickref' }
         ],
         sidebar: {
             '/beginner/': [
@@ -541,6 +544,31 @@ export default defineConfig({
                         {
                             text: '渐变执行器',
                             link: '/render-guide/internals/animation-transition'
+                        }
+                    ]
+                }
+            ],
+            '/api/': apiSidebar,
+            '/agent/': [
+                {
+                    text: 'AI Agent 参考',
+                    collapsed: false,
+                    items: [
+                        {
+                            text: '架构速查与红线约束',
+                            link: '/agent/architecture-quickref'
+                        },
+                        {
+                            text: '任务路由表',
+                            link: '/agent/task-routing'
+                        },
+                        {
+                            text: '内容文件与目录契约',
+                            link: '/agent/content-conventions'
+                        },
+                        {
+                            text: '魔塔地图与数值设计参考',
+                            link: '/agent/game-design-reference'
                         }
                     ]
                 }
