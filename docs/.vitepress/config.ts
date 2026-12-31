@@ -50,6 +50,7 @@ export default defineConfig({
             { text: '高级教程', link: '/advanced/' },
             { text: '渲染指南', link: '/render-guide/' },
             { text: 'API 参考', link: '/api/' },
+            { text: '错误码', link: '/logger/' },
             { text: 'Agent 参考', link: '/agent/architecture-quickref' }
         ],
         sidebar: {
@@ -573,6 +574,36 @@ export default defineConfig({
                 }
             ],
             '/api/': apiSidebar,
+            '/logger/': [
+                { text: '错误码与警告码参考', link: '/logger/' },
+                {
+                    text: '错误码（Error）',
+                    collapsed: false,
+                    items: [
+                        { text: '错误码 1–49', link: '/logger/error/error1' },
+                        { text: '错误码 50–97', link: '/logger/error/error2' },
+                        {
+                            text: '错误码 2001–2008',
+                            link: '/logger/error/error41'
+                        }
+                    ]
+                },
+                {
+                    text: '警告码（Warning）',
+                    collapsed: false,
+                    items: [
+                        { text: '警告码 1–49', link: '/logger/warn/warn1' },
+                        { text: '警告码 50–99', link: '/logger/warn/warn2' },
+                        { text: '警告码 100–149', link: '/logger/warn/warn3' },
+                        { text: '警告码 150–199', link: '/logger/warn/warn4' },
+                        { text: '警告码 200–218', link: '/logger/warn/warn5' },
+                        {
+                            text: '警告码 1001–1002',
+                            link: '/logger/warn/warn21'
+                        }
+                    ]
+                }
+            ],
             '/agent/': [
                 {
                     text: 'AI Agent 参考',
