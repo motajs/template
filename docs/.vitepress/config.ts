@@ -43,11 +43,52 @@ export default defineConfig({
         // https://vitepress.dev/reference/default-theme-config
         outline: [2, 3],
         nav: [
+            { text: '初级教程', link: '/beginner/getting-started' },
             { text: '中级教程', link: '/intermediate/data-vs-render' },
             { text: '高级教程', link: '/advanced/' },
             { text: '渲染指南', link: '/render-guide/' }
         ],
         sidebar: {
+            '/beginner/': [
+                {
+                    text: '初级教程（零代码造塔）',
+                    collapsed: false,
+                    items: [
+                        {
+                            text: '快速开始',
+                            link: '/beginner/getting-started'
+                        },
+                        {
+                            text: '编辑器导览',
+                            link: '/beginner/editor-overview'
+                        },
+                        {
+                            text: '地图绘制与楼层管理',
+                            link: '/beginner/map-editing'
+                        },
+                        {
+                            text: '图块与素材管理',
+                            link: '/beginner/tiles-and-assets'
+                        },
+                        {
+                            text: '怪物、道具与商店配置',
+                            link: '/beginner/enemies-and-items'
+                        },
+                        {
+                            text: '可视化事件积木',
+                            link: '/beginner/visual-events'
+                        },
+                        {
+                            text: '全局与玩法配置',
+                            link: '/beginner/game-config'
+                        },
+                        {
+                            text: '打包发布、源码包与录像校验',
+                            link: '/beginner/build-and-publish'
+                        }
+                    ]
+                }
+            ],
             '/intermediate/': [
                 {
                     text: '中级教程',
