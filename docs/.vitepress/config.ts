@@ -14,6 +14,7 @@ const custom = [
     'custom-container',
     'container-custom',
     'map-render',
+    'animated',
     'animate',
     'damage',
     'graphics',
@@ -369,8 +370,16 @@ export default defineConfig({
                             link: '/render-guide/advanced/builtin-layout'
                         },
                         {
+                            text: '内置组件：地图缩略图',
+                            link: '/render-guide/advanced/builtin-thumbnail'
+                        },
+                        {
                             text: '内置组件：文本',
                             link: '/render-guide/advanced/builtin-text'
+                        },
+                        {
+                            text: '内置对话',
+                            link: '/render-guide/advanced/builtin-dialogue'
                         },
                         {
                             text: '自定义组件',
@@ -481,6 +490,11 @@ export default defineConfig({
     vite: {
         // @ts-expect-error 类型错误
         plugins: [MermaidPlugin(), vuejsx({ isCustomElement })],
+        esbuild: {
+            supported: {
+                decorators: false
+            }
+        },
         resolve: {
             alias: [
                 {

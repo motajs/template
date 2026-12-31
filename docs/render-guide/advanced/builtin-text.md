@@ -1,6 +1,6 @@
 # 内置组件：文本
 
-文字元素只画一行，不会自动换行，也没有行高与对齐。要让长文字按宽度折行、逐字显示，或者在一块固定区域里自动向上滚动，就用内置的文本组件。这一篇讲 `TextContent` 与 `ScrollText`：先说它们解决什么问题，再给能直接运行的最小写法，并在每个知识点旁边配上 live。
+文字元素只画一行，不会自动换行，也没有行高与对齐。要让长文字按宽度折行、逐字显示，在一块固定区域里自动向上滚动，或者给剧情对话套一层带背景和标题的框，就用内置的文本组件。这一篇讲 `TextContent`、`ScrollText` 与 `Textbox`：先说它们解决什么问题，再给能直接运行的最小写法，并在每个知识点旁边配上 live。
 
 ## 前置知识
 
@@ -518,6 +518,70 @@ live 的四个按钮分别暂停、继续、在 70 与 140 像素每秒之间切
 | `materials`   | 图标素材管理器，可省略         | 默认素材管理器            |
 | `onScrollEnd` | 滚动到底时触发一次             | 无                        |
 
+## Textbox
+
+`Textbox` 是剧情 / 对话用的文本框：在 `TextContent` 外面铺一层背景，可选标题、图标和内边距，正文仍然按 `TextContent` 的规则折行和逐字显示。普通说明文字、公告和长文本继续用 `TextContent` 或 `ScrollText`。
+
+剧情里的对话框由主状态上的管理器统一创建和推进，常规写法在事件系统与事件编辑器里完成，见[内置对话](./builtin-dialogue.md)。这一节只说明 `Textbox` 的外观；直接写 `<Textbox>` 只适合做静态预览。
+
+### 定位与组成
+
+`Textbox` 由三部分组成：底层的背景、可选的标题，以及放在内边距里的正文。标题、图标和背景边框都只是可见外观，正文排版仍然交给内部的 `TextContent`。
+
+```mermaid
+flowchart TB
+    B[背景] --> TB[Textbox]
+    T[可选标题] --> TB
+    I[可选图标] --> TB
+    TB --> C[正文 TextContent]
+```
+
+所有参数都可选，不写时使用组件自己的默认值；`materials` 不写时使用默认素材管理器。
+
+### 外观参数
+
+`backColor` 铺背景色，`strokeColor` 画背景边框；`winskin` 换成现成背景素材，这时 `backColor` 与 `strokeColor` 不再生效。`padding` 控制边框与正文的距离，默认 `8`。`icon` 接受图块编号或别名，在框内显示一个图标；图标外侧的矩形描边是图标边框（组件内部的 `g-rect`），不是缺图占位符。
+
+标题由 `title` 打开，`titleFont`、`titleFill`、`titleStroke` 与 `titlePadding` 控制标题的字体、填充、描边和留白；`titlePadding` 默认 `4`，`titleFont` 默认 24 号字体。
+
+`Textbox` 还支持 `anc` 控制锚点（例如底部居中定位）。`text`、`fill`、`stroke` 与 `typer` 沿用 `TextContent` 的文字参数，本篇不再重复。`Textbox` 实例还暴露 `retype()` 与 `showAll()`，并在打字开始与结束时触发 `typeStart`、`typeEnd`；剧情里通常用管理器返回的打字机，而不是直接操作组件实例。
+
+下面只写外观参数，做一份静态预览：
+
+```tsx
+import { Textbox } from '@user/client-base';
+
+// 组件内容
+<Textbox
+    loc={[40, 40, 400, 160]}
+    text="这是对话框里的正文。"
+    title="剧情"
+    titleFill="#f2b84b"
+    backColor="#101820"
+    strokeColor="#f2b84b"
+    icon={1}
+    padding={16}
+    materials={props.state.materials}
+/>;
+```
+
+这段示例把标题、背景、边框颜色、图标与内边距放进同一个文本框，只用于确认外观。`materials` 给图标提供素材；实际接入时通常不需要自己传，省略就走默认素材管理器。
+
+<ClientOnly>
+  <RenderDemo :loader="textboxAppearanceLoader" :width="480" :height="320" />
+  <template #fallback>
+    渲染示例需要浏览器环境。
+  </template>
+</ClientOnly>
+
+live 中的文本框直接渲染 `Textbox`，展示标题、背景、边框颜色、图标与内边距。
+
+### 适用范围
+
+直接写 `<Textbox>` 只适合静态预览或确认外观。剧情对话不要自己保存 `<Textbox>` 的引用，也不要自己管理显示和隐藏：常规入口是事件系统与事件编辑器，需要在特殊代码里直接操作时，从主状态的 `mainTextboxManager` 取值，见[内置对话](./builtin-dialogue.md)。
+
+完整边界集中放在页末「边界与注意」。
+
 ## 边界与注意
 
 - `loc` 统一写四个值。折行宽度和高度分别来自第三、四项；把 `loc` 写成三项会少掉高度。
@@ -528,6 +592,11 @@ live 的四个按钮分别暂停、继续、在 70 与 140 像素每秒之间切
 - `ScrollText` 的 `width` 是文字折行宽度，通常与 `loc` 第三项写成一样。`pad` 是垂直方向的预留空白，不影响折行宽度。
 - `ScrollText` 滚到末尾后会暂停；需要重播时先 `rescroll()` 再 `resume()`，只调用其中一个不会从头开始。
 - `TextContentTyper` 是大对象，传给 `typer` 时用 `markRaw` 包一层，避免 Vue 建立响应式代理。
+- `Textbox` 的所有参数都可选，未传时走组件自身的省略分支；`materials` 不写时使用默认素材管理器。
+- `Textbox` 没有 `autoHeight` 开关，`loc` 第四项作为最小高度；当标题、内边距与折行后的正文总高度超出该值时，对话框会自动向下增高，避免正文被削底。
+- 剧情对话的创建、显示、隐藏与逐字推进由主状态上的管理器负责，见[内置对话](./builtin-dialogue.md)。
+
+下一篇[内置对话](./builtin-dialogue.md)接着讲剧情对话在渲染端由谁承载，以及特殊代码从哪里取得管理器。
 
 <script setup>
 import RenderDemo from '../../.vitepress/components/renderDemo.vue';
@@ -554,4 +623,6 @@ const scrollTextStyleLoader = () =>
     import('../../.vitepress/components/demos/ui/builtin-scrolltext-style-demo.tsx');
 const scrollTextMethodsLoader = () =>
     import('../../.vitepress/components/demos/ui/builtin-scrolltext-methods-demo.tsx');
+const textboxAppearanceLoader = () =>
+    import('../../.vitepress/components/demos/ui/builtin-textbox-appearance-demo.tsx');
 </script>

@@ -59,6 +59,32 @@ let disposed = false;
 let dispose: (() => void) | null = null;
 
 onMounted(async () => {
+    // 文档站独立构建不经 legacy polyfill，为 transitioned / Transition 幂等补齐 ES 草案方法
+    Map.prototype.getOrInsertComputed ??= function <K, V>(
+        this: Map<K, V>,
+        key: K,
+        callbackfn: (key: K) => V
+    ): V {
+        if (this.has(key)) {
+            return this.get(key) as V;
+        }
+        const value = callbackfn(key);
+        this.set(key, value);
+        return value;
+    };
+    WeakMap.prototype.getOrInsertComputed ??= function <K extends WeakKey, V>(
+        this: WeakMap<K, V>,
+        key: K,
+        callbackfn: (key: K) => V
+    ): V {
+        if (this.has(key)) {
+            return this.get(key) as V;
+        }
+        const value = callbackfn(key);
+        this.set(key, value);
+        return value;
+    };
+
     const { MotaRenderer } = await import('@motajs/render');
     const { createRendererFor } = await import('@motajs/render-vue');
     const demo = await props.loader();
