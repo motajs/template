@@ -27,7 +27,7 @@ export interface IItemEquipData<THero> {
 
 `category` 为 `Equipment` 的道具才会走装备系统。`equip.value` 与 `equip.percentage` 只是新实例的初始值。
 
-`loadEvent` 与 `unloadEvent` **尚未实现**，详见下文「装备事件」。`animate` 是渲染端读取的动画 id，动画如何播放属于 `渲染端教程 · 装备动画`。 <!-- TODO(renderer): 装备动画 -->
+`loadEvent` 与 `unloadEvent` **尚未实现**，详见下文「装备事件」。`animate` 是渲染端读取的动画 id，动画播放机制见[客户端事件与画面特效](../../intermediate/client-events-and-effects.md)。
 
 装备需要实例，是因为「定义」与「持有」不是一回事：两把同样的剑可以分别强化到不同数值，卸下再穿上也要记住各自的状态。实例用自增的 `uid` 区分，装备槽只保存 `uid`。
 
@@ -347,6 +347,6 @@ function verifyEquipment(state: ICoreState): void {
 - **排序器不影响装备槽**：它只决定 `instances()` 与 `instancesOf()` 的展示顺序；`getEquipped` 与 `getEquips` 永远按槽位顺序。
 - **`getModifiers()` 返回实时迭代器**：不要把它保存到回调之外；需要留存时先转成数组。
 
-编辑器与状态栏的展示不在本篇范围内。 <!-- TODO(editor): 装备栏与状态栏展示 -->
+编辑器中配置装备属性的方法见[怪物、道具与商店配置](../../beginner/enemies-and-items.md)；状态栏与界面改造见[系统设置与界面改造](../../intermediate/settings-and-ui-customization.md)。
 
 返回[高级 II 导览](./index.md)。

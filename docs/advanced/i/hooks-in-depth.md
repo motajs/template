@@ -181,14 +181,11 @@ export function removeGroundBlockHooks(
 
 其余常用钩子，例如 `IMapLayerHooks.onUpdateBlock`、`IHeroLocationHooks.onSetPos`、`IGameEventExecutorHooks` 的事件前后钩子，都是同步的。
 
-`Promise.all` 只保证「本次触发的所有异步钩子都完成」，不保证谁先完成。注册顺序与 `forEachHook` 的遍历顺序，都不能决定异步完成顺序。确实需要顺序时，把有依赖的步骤写进<strong>同一个钩子</strong>按 `await` 串行；战斗场景改用带 `priority` 的战斗脚本（细节见 `高级教程 II · 战斗脚本与优先级`）。不要试图在多个独立钩子之间约定顺序，钩子没有跨实例的优先级接口。
+`Promise.all` 只保证「本次触发的所有异步钩子都完成」，不保证谁先完成。注册顺序与 `forEachHook` 的遍历顺序，都不能决定异步完成顺序。确实需要顺序时，把有依赖的步骤写进<strong>同一个钩子</strong>按 `await` 串行；战斗场景改用带 `priority` 的战斗脚本（见[战斗脚本](../../intermediate/enemy-combat-script.md)与[怪物上下文与战斗深入](../ii/enemy-context-and-combat.md)）。不要试图在多个独立钩子之间约定顺序，钩子没有跨实例的优先级接口。
 
 `onDeleteDynamic` 只在 `deleteDynamic` 这条异步删除路径上被 `Promise.all` 等待；`toStatic` 是同步转换，那里触发的 `onDeleteDynamic` 不会等待返回值。
 
-> 钩子在系统级流程中如何被消费、跨系统如何安排优先级，属于 `高级教程 II · 系统级实现`；钩子调度的底层原理属于 `高级教程 III · 架构原理`。本篇只写你能直接使用的那一层。
-
-<!-- TODO(advanced-II): 钩子的系统级消费与优先级 -->
-<!-- TODO(advanced-III): 钩子调度原理 -->
+> 战斗、事件与寻路等具体系统如何消费钩子，可参阅[怪物上下文与战斗深入](../ii/enemy-context-and-combat.md)与[事件系统](../iii/event-system.md)；`Hookable` 接口清单见 [`@motajs/common`](../../api/common/)。
 
 ## 边界与注意
 

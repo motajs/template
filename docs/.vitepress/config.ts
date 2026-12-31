@@ -30,8 +30,8 @@ function isCustomElement(tag: string): boolean {
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-    title: 'HTML5 魔塔样板 V2.B',
-    description: 'HTML5 魔塔样板 V2.B 帮助文档',
+    title: 'HTML5 魔塔样板 3.0',
+    description: 'HTML5 魔塔样板 3.0 帮助文档',
     base: '/_docs/',
     markdown: {
         math: true,
@@ -44,6 +44,7 @@ export default defineConfig({
         // https://vitepress.dev/reference/default-theme-config
         outline: [2, 3],
         nav: [
+            { text: '总览', link: '/overview/' },
             { text: '初级教程', link: '/beginner/getting-started' },
             { text: '中级教程', link: '/intermediate/data-vs-render' },
             { text: '高级教程', link: '/advanced/' },
@@ -52,6 +53,29 @@ export default defineConfig({
             { text: 'Agent 参考', link: '/agent/architecture-quickref' }
         ],
         sidebar: {
+            '/overview/': [
+                {
+                    text: '文档总览',
+                    items: [
+                        { text: '总览与阅读路径', link: '/overview/' },
+                        {
+                            text: '初级教程（零代码）',
+                            link: '/beginner/getting-started'
+                        },
+                        {
+                            text: '中级教程',
+                            link: '/intermediate/data-vs-render'
+                        },
+                        { text: '高级教程', link: '/advanced/' },
+                        { text: '渲染指南', link: '/render-guide/' },
+                        { text: 'API 参考', link: '/api/' },
+                        {
+                            text: 'Agent 参考',
+                            link: '/agent/architecture-quickref'
+                        }
+                    ]
+                }
+            ],
             '/beginner/': [
                 {
                     text: '初级教程（零代码造塔）',

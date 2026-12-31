@@ -235,15 +235,13 @@ export async function runStoredEvent(
 
 ## 边界与注意
 
-- <strong>需要自己补充 Store 定义的情况非常少见</strong>。`add*` 是数据端自用的登记接口：内容加载还没有写完，写完后由数据端统一登记。绝大多数情况下你只需要读，不需要自己补定义。确实需要补时，属于后续高级教程的内容（`高级 II · 加载与插件生命周期`，待编写），并且要把调用集中放在插件的一个时机方法里（见[插件系统](./plugin-system.md)），只在启动流程里执行一次。
+- <strong>需要自己补充 Store 定义的情况非常少见</strong>。`add*` 是数据端在加载阶段使用的登记接口，正常内容由加载器统一登记。绝大多数情况下你只需要读，不需要自己补定义。确实需要在启动期补充自定义内容时，参见[加载系统](../iii/loading-system.md)，并把调用集中在插件的对应时机方法里（见[插件系统](./plugin-system.md)），只在启动流程里执行一次。
 - <strong>道具定义的两个效果字段都是必填</strong>。`effect` 与 `equip` 不是二选一：非装备类也要给出一个 `equip`，装备类也要提供 `effect`（可以是空实现）。
 - <strong>返回值不是副本</strong>。`getData` / `getMap` / `getEvent` 返回的多是 Store 里存着的那个实例；需要不同的定义就登记新的，不要改旧的。
 - <strong>`tileStore.getEvent` 是例外</strong>。它每次新建一个 `Map`，改它不会影响 Store，但也不要在上面做缓存并当成快照。
 - <strong>读档不会恢复 Store</strong>。改过的定义不会随存档保存，读档也不会把它退回去。
 - <strong>`eventStore.getEvent` 给的是实例本身</strong>，不要在上面做缓存并当成快照。
 - <strong>查询前先判空</strong>。定义可能返回 `null`，换算可能返回 `undefined`，类型可能是 `Unknown`，事件表可能是空 `Map`。
-
-<!-- TODO(advanced-II): 在初始化阶段补充 Store 定义 -->
 
 ## 小结
 
