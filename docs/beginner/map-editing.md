@@ -2,7 +2,7 @@
 
 地图编辑器是造塔时停留时间最长的面板。打开「地图」标签页后，选择列表中的任意楼层（或点击「新建地图」），就能进入左中右三栏的完整画图工作区。
 
-![地图编辑器三栏布局](/images/beginner/editor-overview.png)
+![地图编辑器三栏布局](/images/beginner/editor-overview.webp)
 
 ## 三栏工作区结构
 

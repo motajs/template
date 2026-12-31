@@ -47,7 +47,13 @@ const LOCAL_EDITOR_PACK_PATTERN =
     /file:\.\.\/motajs-monorepo\/\.local-packs\/([^'"\s(),]+?\.tgz)/g;
 
 /** 样板包需要原样复制的目录（packages 单独按子包复制以支持输出到 packages/create-template/template） */
-const TEMPLATE_DIRS = ['.vscode', 'packages-user', 'public/content', 'src'];
+const TEMPLATE_DIRS = [
+    '.vscode',
+    'docs',
+    'packages-user',
+    'public/content',
+    'src'
+];
 
 /** 复制目录时需跳过的路径片段与测试文件后缀 */
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', '__test__']);
@@ -88,7 +94,10 @@ function shouldCopyPath(src: string): boolean {
 
     if (
         rel === 'packages/create-template' ||
-        rel.startsWith('packages/create-template/')
+        rel.startsWith('packages/create-template/') ||
+        rel === 'docs/.vitepress/cache' ||
+        rel.startsWith('docs/.vitepress/cache/') ||
+        rel === 'docs/.vitepress/apiSidebar.ts'
     ) {
         return false;
     }
@@ -171,6 +180,9 @@ async function writeTemplatePackageJson(
             preview: 'vite preview',
             lint: 'eslint',
             'build:game': 'vue-tsc --noEmit && tsx script/build-game.ts',
+            'docs:dev': 'tsx docs/.vitepress/init.ts && vitepress dev docs',
+            'docs:build': 'tsx docs/.vitepress/init.ts && vitepress build docs',
+            'docs:preview': 'vitepress preview docs',
             'check:type': 'vue-tsc --noEmit',
             'check:circular': 'madge --circular src/bootstrap.ts'
         }
@@ -295,10 +307,15 @@ pnpm run build:game
 
 # 预览打包后的 dist/
 pnpm preview
+
+# 启动本地文档站 / 构建本地文档到 public/_docs/
+pnpm run docs:dev
+pnpm run docs:build
 \`\`\`
 
 ## 目录说明
 
+- \`docs/\`：离线文档源码（初级/中级/高级教程、渲染指南、API 参考、错误码与 AI Agent 参考；可运行 \`pnpm run docs:dev\` 浏览或直接供 AI Agent 读取）
 - \`public/content/\`：地图、怪物、道具、图块、贴图、音频、动画与字体等游戏资源
 - \`src/content/\`：自定义事件与道具效果脚本
 - \`src/data/\`：数据端逻辑（战斗、寻路、移动、钩子与插件）

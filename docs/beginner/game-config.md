@@ -9,7 +9,7 @@
 - **核心配置 (`public/content/core.jsonc`)**：决定游戏标题、唯一标识、初始状态、开局事件、难度、升级与地图分区。
 - **渲染配置 (`public/content/client.jsonc`)**：决定状态栏启用项、界面文字、勇士可用贴图等表现层参数。
 
-![表格面板打开核心配置](/images/beginner/editor-table.png)
+![表格面板打开核心配置](/images/beginner/editor-table.webp)
 
 在「核心配置」中，最常修改的条目都在顶部几行与 `init` 分组下：
 
@@ -32,7 +32,7 @@
 
 对于结构较复杂的数组类配置（商店、难度、升级表），在表格里直接展开编辑容易眼花。在 `core.jsonc` 表格里点击对应行的蓝色跳转按钮（如「编辑难度选择」「编辑经验升级」「在地图列表中编辑分区」），或直接点击顶部菜单「配置」，即可进入专用的可视化表单面板：
 
-![玩法配置面板顶部页签](/images/beginner/editor-config.png)
+![玩法配置面板顶部页签](/images/beginner/editor-config.webp)
 
 「玩法配置」面板顶部有四个标签页：
 

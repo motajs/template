@@ -2,7 +2,7 @@
 
 想给魔塔换上自己的怪物立绘、新地形、自动元件墙壁、原创 BGM 或特效字体，统一通过顶部的「素材」面板完成。素材面板会自动维护 `public/content/` 下的文件与 `.list.jsonc` 清单，避免手动拷文件后漏登记导致打包丢失。
 
-![素材管理面板](/images/beginner/editor-asset.png)
+![素材管理面板](/images/beginner/editor-asset.webp)
 
 ## 四类标准素材目录
 

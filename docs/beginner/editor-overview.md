@@ -2,7 +2,7 @@
 
 在 MotaJS Toolkit 的「运行」面板点击「打开编辑器」（或用命令行启动后访问 `http://localhost:5173/editor.html`），就会看到 MotaJS 3.0 内置的可视化造塔编辑器。所有造塔工作——画地图、管素材、配怪物与道具、搭积木事件、调商店与难度、实时预览——都在同一个多标签页工作台中完成。
 
-![编辑器主界面与地图面板](/images/beginner/editor-overview.png)
+![编辑器主界面与地图面板](/images/beginner/editor-overview.webp)
 
 ## 顶部菜单与工作面板
 
