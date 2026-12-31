@@ -1,10 +1,11 @@
-import { IHookController, logger } from '@motajs/common';
+import { IHookController } from '@motajs/common';
 import {
     IAudioSourceHooks,
     IAudioVolumeEffect,
     IMotaAudioContext,
     ISoundPlayer
 } from './types';
+import { audioLogger } from './logger';
 
 type LocationArray = [number, number, number];
 
@@ -71,7 +72,7 @@ export class SoundPlayer implements ISoundPlayer {
         if (data instanceof Uint8Array) {
             const buffer = await this.ac.decodeToAudioBuffer(data);
             if (!buffer) {
-                logger.warn(51, id);
+                audioLogger.warn(5, id);
                 return;
             }
             this.buffer.set(id, buffer);
@@ -95,7 +96,7 @@ export class SoundPlayer implements ISoundPlayer {
         if (!this.enabled) return -1;
         const buffer = this.buffer.get(id);
         if (!buffer) {
-            logger.warn(52, id);
+            audioLogger.warn(6, id);
             return -1;
         }
         const soundNum = this.num++;

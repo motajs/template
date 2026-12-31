@@ -196,7 +196,7 @@ describe('HeroAttribute modifier management', () => {
         const other = createAttribute();
         const result = logger.catch(() => other.addModifier('hp', modifier));
 
-        expect(result.info.map(info => info.code)).toContain(108);
+        expect(result.info.map(info => info.code)).toContain(6);
         expect([...other.getModifiers('hp')]).toEqual([]);
         expect(other.getFinalAttribute('hp')).toBe(100);
     });
@@ -243,7 +243,7 @@ describe('HeroAttribute modifier management', () => {
         expect(attribute.deleteModifierByIndex('hp', 0)).toBe(first);
 
         const result = logger.catch(() => attribute.addModifier('hp', first));
-        expect(result.info.map(info => info.code)).not.toContain(108);
+        expect(result.info.map(info => info.code)).not.toContain(6);
         expect(attribute.getModifierIndex(first)).toBe(0);
         expect(attribute.getFinalAttribute('hp')).toBe(105);
     });
@@ -392,7 +392,7 @@ describe('HeroAttribute cloning and progress', () => {
             attribute.addModifier('tag', new SameRefModifier())
         );
 
-        expect(result.info.map(info => info.code)).toContain(109);
+        expect(result.info.map(info => info.code)).toContain(7);
         expect(attribute.getFinalAttribute('tag')).toEqual({ id: 'base' });
     });
 });
@@ -497,13 +497,13 @@ describe('HeroAttribute same-reference save and load', () => {
             isolated.set('hp', 200);
             endReplaySafetyCollection();
         });
-        expect(isolatedLog.info.map(v => v.code)).not.toContain(161);
+        expect(isolatedLog.info.map(v => v.code)).not.toContain(15);
 
         const liveLog = logger.catch(() => {
             beginReplaySafetyCollection(system);
             live.add('atk', 10);
             endReplaySafetyCollection();
         });
-        expect(liveLog.info.map(v => v.code)).toContain(161);
+        expect(liveLog.info.map(v => v.code)).toContain(15);
     });
 });

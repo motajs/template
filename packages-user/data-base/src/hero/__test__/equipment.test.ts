@@ -408,7 +408,7 @@ describe('HeroEquipment equip and unequip', () => {
 
         const result = logger.catch(() => env.equipment.equip(uid, 'weapon'));
 
-        expect(result.info.map(info => info.code)).toContain(147);
+        expect(result.info.map(info => info.code)).toContain(27);
     });
 });
 
@@ -502,7 +502,7 @@ describe('HeroEquipment compare and guards', () => {
         expect(ret[0].atk).toBe(-7);
         expect(ret[1].atk).toBe(7);
         expect(Object.keys(ret[0])).toEqual(['atk']);
-        expect(info.map(v => v.code)).not.toContain(108);
+        expect(info.map(v => v.code)).not.toContain(6);
         expect(
             env.attribute.getModifierIndex(swordModifier)
         ).toBeGreaterThanOrEqual(0);
@@ -556,7 +556,7 @@ describe('HeroEquipment compare and guards', () => {
         const result = logger.catch(() => env.equipment.unequip(0));
 
         expect(result.ret).toBeUndefined();
-        expect(result.info.map(info => info.code)).toContain(146);
+        expect(result.info.map(info => info.code)).toContain(26);
     });
 
     // 验证比较的两个 uid 均未知时告警 195 并返回空差异对象
@@ -568,6 +568,6 @@ describe('HeroEquipment compare and guards', () => {
         );
 
         expect(result.ret).toEqual({});
-        expect(result.info.map(info => info.code)).toContain(195);
+        expect(result.info.map(info => info.code)).toContain(31);
     });
 });

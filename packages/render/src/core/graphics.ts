@@ -1,6 +1,5 @@
 import { RenderItem, RenderItemDefaultHooks } from './item';
 import { CanvasStyle } from '../types';
-import { logger } from '@motajs/common';
 import { clamp, isEqual, isNil } from 'lodash-es';
 import {
     ILineProperty,
@@ -21,6 +20,7 @@ import {
     IRenderItemBaseHooks
 } from './types';
 import { MotaOffscreenCanvas2D } from './canvas2d';
+import { renderLogger } from '../logger';
 
 // 所有的图形元素都考虑了描边粗细的影响，为防止因为描边导致内容溢出，在有描边存在时，会将图形路径向内收缩以避免溢出，
 // 图形路径会向内收缩描边宽度的一半，不能保证在 `miter` 线接方式下，连接处不会溢出，不能保证线头不会溢出
@@ -1020,7 +1020,7 @@ export class RectR extends GraphicItemBase implements IGraphicRectR {
                 break;
             }
             default: {
-                logger.warn(58, ellipse.length.toString());
+                renderLogger.warn(8, ellipse.length.toString());
             }
         }
     }

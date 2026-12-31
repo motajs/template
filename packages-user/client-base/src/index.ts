@@ -11,3 +11,4 @@ export * from './use';
 export * from './shared';
 export * from './types';
 export * from './utils';
+export * from './logger';

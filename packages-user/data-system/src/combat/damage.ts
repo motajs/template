@@ -1,5 +1,5 @@
 import { clamp } from 'lodash-es';
-import { ITileLocator, logger } from '@motajs/common';
+import { ITileLocator } from '@motajs/common';
 import {
     CriticalableHeroStatus,
     IDamageCalculator,
@@ -19,6 +19,7 @@ import {
     IReadonlyEnemy,
     IStateBase
 } from '@user/data-base';
+import { dataSystemLogger } from '../logger';
 
 interface ICriticalSearchResult {
     /** 此临界点的属性值 */
@@ -72,11 +73,11 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         enemy: IEnemyView<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
         if (!this.heroStatus) {
-            logger.warn(107);
+            dataSystemLogger.warn(10);
             return null;
         }
         if (!this.calculator) {
-            logger.warn(106);
+            dataSystemLogger.warn(9);
             return null;
         }
         const hero = this.heroStatus;
@@ -96,11 +97,11 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         enemy: IReadonlyEnemy<TEnemy>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
         if (!this.heroStatus) {
-            logger.warn(107);
+            dataSystemLogger.warn(10);
             return null;
         }
         if (!this.calculator) {
-            logger.warn(106);
+            dataSystemLogger.warn(9);
             return null;
         }
 
@@ -121,7 +122,7 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         handler: IReadonlyEnemyHandler<TEnemy, THero>
     ): IEnemyDamageInfo<TEnemy, THero> | null {
         if (!this.calculator) {
-            logger.warn(106);
+            dataSystemLogger.warn(9);
             return null;
         }
 
@@ -185,11 +186,11 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         precision: number = 12
     ): Generator<IEnemyCritical, void, void> {
         if (!this.heroStatus) {
-            logger.warn(107);
+            dataSystemLogger.warn(10);
             return;
         }
         if (!this.calculator) {
-            logger.warn(106);
+            dataSystemLogger.warn(9);
             return;
         }
 
@@ -211,11 +212,11 @@ export class DamageContext<TEnemy, THero> implements IDamageContext<
         precision: number = 12
     ): Generator<IEnemyCritical, void, void> {
         if (!this.heroStatus) {
-            logger.warn(107);
+            dataSystemLogger.warn(10);
             return;
         }
         if (!this.calculator) {
-            logger.warn(106);
+            dataSystemLogger.warn(9);
             return;
         }
 

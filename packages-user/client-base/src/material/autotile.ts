@@ -12,7 +12,7 @@ import {
 } from './types';
 import { ICoreState } from '@user/data-state';
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
+import { clientBaseLogger } from '../logger';
 
 // 3x4 自动元件索引图
 //
@@ -244,13 +244,21 @@ export class AutotileProcessor implements IAutotileProcessor {
     ): [width: number, height: number] {
         if (type === AutotileType.Big3x4) {
             if (frameWidth % 3 !== 0 || height % 4 !== 0) {
-                logger.warn(190, frameWidth.toString(), height.toString());
+                clientBaseLogger.warn(
+                    23,
+                    frameWidth.toString(),
+                    height.toString()
+                );
                 return [0, 0];
             }
             return [frameWidth / 3, height / 4];
         } else {
             if (frameWidth % 2 !== 0 || height % 3 !== 0) {
-                logger.warn(190, frameWidth.toString(), height.toString());
+                clientBaseLogger.warn(
+                    23,
+                    frameWidth.toString(),
+                    height.toString()
+                );
                 return [0, 0];
             }
             return [frameWidth / 2, height / 3];
@@ -263,7 +271,11 @@ export class AutotileProcessor implements IAutotileProcessor {
         frames: number
     ): SizedCanvasImageSource | null {
         if (source.width % frames !== 0) {
-            logger.warn(189, source.width.toString(), frames.toString());
+            clientBaseLogger.warn(
+                22,
+                source.width.toString(),
+                frames.toString()
+            );
             return null;
         }
         const { width, height } = source;
@@ -272,7 +284,7 @@ export class AutotileProcessor implements IAutotileProcessor {
         // cell width, cell height
         const [cw, ch] = this.getAutotileCellSize(fw, height, type);
         if (cw % 2 !== 0 || ch % 2 !== 0) {
-            logger.warn(190, fw.toString(), height.toString());
+            clientBaseLogger.warn(23, fw.toString(), height.toString());
             return null;
         }
         // 画到画布上

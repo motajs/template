@@ -72,7 +72,7 @@ describe('ReplaySystem registration and recording', () => {
 
         const { info } = logger.catch(() => system.registerCommand(1, second));
 
-        expect(info.map(v => v.code)).toContain(163);
+        expect(info.map(v => v.code)).toContain(17);
         expect(system.getCommand(1)).toBe(first);
     });
 

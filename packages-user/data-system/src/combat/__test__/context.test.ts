@@ -1063,7 +1063,7 @@ describe('EnemyContext aura pipeline', () => {
 
         const result = modules.logger.catch(() => fixture.context.buildup());
 
-        expect(result.info.map(v => v.code)).toContain(99);
+        expect(result.info.map(v => v.code)).toContain(3);
         expect(
             fixture.context
                 .getEnemyByLoc(0, 0)!
@@ -1103,7 +1103,7 @@ describe('EnemyContext aura pipeline', () => {
 
         const result = modules.logger.catch(() => fixture.context.buildup());
 
-        expect(result.info.map(v => v.code)).toContain(98);
+        expect(result.info.map(v => v.code)).toContain(2);
     });
 
     // 验证修改同级已生效光环时走 modify 分支告警 98
@@ -1137,7 +1137,7 @@ describe('EnemyContext aura pipeline', () => {
 
         const result = modules.logger.catch(() => fixture.context.buildup());
 
-        expect(result.info.map(v => v.code)).toContain(98);
+        expect(result.info.map(v => v.code)).toContain(2);
     });
 });
 
@@ -1416,7 +1416,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
 
         const result = modules.logger.catch(() => fixture.context.buildup());
 
-        expect(result.info.map(v => v.code)).toContain(97);
+        expect(result.info.map(v => v.code)).toContain(1);
         expect(
             fixture.context
                 .getEnemyByLoc(0, 0)!
@@ -1453,7 +1453,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
         const buildupResult = modules.logger.catch(() =>
             fixture.context.buildup()
         );
-        expect(buildupResult.info.map(v => v.code)).toContain(100);
+        expect(buildupResult.info.map(v => v.code)).toContain(4);
 
         const view = fixture.context.getEnemyByLoc(0, 0)!;
         fixture.context.markDirty(view);
@@ -1461,7 +1461,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
             fixture.context.requestRefresh(view)
         );
 
-        expect(refreshResult.info.map(v => v.code)).toContain(100);
+        expect(refreshResult.info.map(v => v.code)).toContain(4);
     });
 
     // 验证局部刷新期间删除可转换特殊属性时告警 101
@@ -1497,7 +1497,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
             fixture.context.requestRefresh(view)
         );
 
-        expect(result.info.map(v => v.code)).toContain(101);
+        expect(result.info.map(v => v.code)).toContain(5);
     });
 
     // 验证局部刷新期间新增可转换特殊属性时告警 101
@@ -1533,7 +1533,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
             fixture.context.requestRefresh(view)
         );
 
-        expect(result.info.map(v => v.code)).toContain(101);
+        expect(result.info.map(v => v.code)).toContain(5);
     });
 
     // 验证未绑定勇士时构建告警 110 且不刷新
@@ -1543,7 +1543,7 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
 
         const result = modules.logger.catch(() => fixture.context.buildup());
 
-        expect(result.info.map(v => v.code)).toContain(110);
+        expect(result.info.map(v => v.code)).toContain(11);
 
         fixture.context.bindHero(fixture.hero);
         fixture.context.buildup();

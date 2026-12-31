@@ -1,0 +1,10 @@
+{
+    "error": {
+        "1": "Failed to acquire stream reader while fetching '$1'.",
+        "2": "Load task requires a bound load starter before starting."
+    },
+    "warn": {
+        "1": "Cannot pipe a new StreamReader while the stream is actively loading.",
+        "2": "Add at least one load task before starting the loader."
+    }
+}

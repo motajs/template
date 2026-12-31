@@ -183,7 +183,7 @@ function expectArrayUnchanged(array: ReplayArray, run: () => void): number[] {
         Array.from({ length: array.length }, (_, i) => array.get(i))
     ).toEqual(steps);
 
-    return info.map(v => v.code!);
+    return info.map(v => v.code as number);
 }
 
 describe('ReplayArray single operations', () => {
@@ -410,7 +410,7 @@ describe('ReplayArray index bounds', () => {
             const codes = expectArrayUnchanged(array, () =>
                 array.insert(index, 9, [true, 5])
             );
-            expect(codes).toContain(179);
+            expect(codes).toContain(19);
         }
     });
 
@@ -422,7 +422,7 @@ describe('ReplayArray index bounds', () => {
             const codes = expectArrayUnchanged(array, () =>
                 array.delete(index)
             );
-            expect(codes).toContain(179);
+            expect(codes).toContain(19);
         }
     });
 
@@ -434,7 +434,7 @@ describe('ReplayArray index bounds', () => {
             const codes = expectArrayUnchanged(array, () =>
                 array.set(index, 9, [true, 5])
             );
-            expect(codes).toContain(179);
+            expect(codes).toContain(19);
         }
     });
 
@@ -445,11 +445,11 @@ describe('ReplayArray index bounds', () => {
         for (const index of [0, -1]) {
             expect(
                 expectArrayUnchanged(array, () => array.delete(index))
-            ).toContain(179);
+            ).toContain(19);
         }
         expect(
             expectArrayUnchanged(array, () => array.set(0, 1, [10]))
-        ).toContain(179);
+        ).toContain(19);
         expect(array.length).toBe(0);
     });
 });
@@ -632,7 +632,7 @@ describe('ReplayArray param codec', () => {
         const array = createArray();
         const { info } = logger.catch(() => array.add(1, [undefined!]));
 
-        expect(info.map(v => v.code)).toContain(148);
+        expect(info.map(v => v.code)).toContain(3);
         expect(array.length).toBe(1);
     });
 
@@ -651,7 +651,7 @@ describe('ReplayArray param codec', () => {
             return array.get(0);
         });
 
-        expect(info.map(v => v.code)).toContain(151);
+        expect(info.map(v => v.code)).toContain(6);
         expect(ret.params).toEqual([false]);
     });
 
@@ -660,7 +660,7 @@ describe('ReplayArray param codec', () => {
         const array = createArray();
         const { info } = logger.catch(() => array.add(0, [2n ** 2048n]));
 
-        expect(info.map(v => v.code)).toContain(152);
+        expect(info.map(v => v.code)).toContain(7);
     });
 
     // 验证 bigint 的长度字节边界值（2^2040 - 1）仍可完整读写且后续参数不错位
@@ -694,7 +694,7 @@ describe('ReplayArray param codec', () => {
             });
             const { info } = logger.catch(() => array.add(0, [value, 7, 'x']));
 
-            expect(info.map(v => v.code)).toContain(152);
+            expect(info.map(v => v.code)).toContain(7);
             expect(array.length).toBe(1);
             expect(array.get(0).command).toBe(0);
             expect(array.get(0).params).toEqual([7, 'x']);
@@ -725,7 +725,7 @@ describe('ReplayArray param codec', () => {
         const { info } = logger.catch(() => array.add(1, [undefined!]));
         array.add(2, [20]);
 
-        expect(info.map(v => v.code)).toContain(148);
+        expect(info.map(v => v.code)).toContain(3);
         expect(new Uint8Array(array.getCommandArray())[0]).toBe(0);
         expect(array.get(0)).toEqual({ command: 1, params: [], index: 0 });
         expect(array.get(1)).toEqual({ command: 2, params: [20], index: 1 });
@@ -747,7 +747,7 @@ describe('ReplayArray param codec', () => {
 
         const { info } = logger.catch(() => array.add(0, params));
 
-        expect(info.map(v => v.code)).toContain(153);
+        expect(info.map(v => v.code)).toContain(8);
     });
 
     // 验证 256 个参数的命令只写入截断后的计数 255，且后续命令仍能被读流正确读回
@@ -1099,7 +1099,7 @@ describe('ReplayArray expand and width warnings', () => {
             })
         );
 
-        expect(info.map(v => v.code)).toEqual([149, 149]);
+        expect(info.map(v => v.code)).toEqual([4, 4]);
     });
 
     // 验证扩容乘数恰为 1 时按码 149 拒绝两个乘数并回退倍率，扩容仍能终止且全部步骤读回
@@ -1114,7 +1114,7 @@ describe('ReplayArray expand and width warnings', () => {
         );
         const array = ret;
 
-        expect(info.map(v => v.code)).toEqual([149, 149]);
+        expect(info.map(v => v.code)).toEqual([4, 4]);
 
         for (let i = 0; i < 15; i++) {
             array.add(i, [i]);
@@ -1142,7 +1142,7 @@ describe('ReplayArray expand and width warnings', () => {
             array.add(3, []);
         });
 
-        expect(info.map(v => v.code)).toContain(150);
+        expect(info.map(v => v.code)).toContain(5);
     });
 
     // 验证从 uint16 缩回 uint8 时超出 255 的指令触发告警码 154
@@ -1156,7 +1156,7 @@ describe('ReplayArray expand and width warnings', () => {
             array.setCommandWidth(ReplayCommandWidth.Uint8)
         );
 
-        expect(info.map(v => v.code)).toContain(154);
+        expect(info.map(v => v.code)).toContain(9);
         expect(array.commandWidth).toBe(ReplayCommandWidth.Uint8);
     });
 
@@ -1170,7 +1170,7 @@ describe('ReplayArray expand and width warnings', () => {
         const { info } = logger.catch(() => stream.read());
 
         expect(stream.expired).toBe(true);
-        expect(info.map(v => v.code)).toContain(155);
+        expect(info.map(v => v.code)).toContain(10);
     });
 
     // 验证复杂序列 add 变更后既有读流过期并告警 155，新建读流按新次序逐条类型化读回 7 步
@@ -1184,7 +1184,7 @@ describe('ReplayArray expand and width warnings', () => {
 
         expect(stream.expired).toBe(true);
         const { info } = logger.catch(() => stream.read());
-        expect(info.map(v => v.code)).toContain(155);
+        expect(info.map(v => v.code)).toContain(10);
 
         const expectedSteps: ReadonlyArray<
             readonly [number, ReplayParamValue[]]

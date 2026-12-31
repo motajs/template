@@ -1,4 +1,4 @@
-import { ITileLocator, logger, IFaceHandler } from '@motajs/common';
+import { ITileLocator, IFaceHandler } from '@motajs/common';
 import { IMapLayer, IPassPredicate, IStateBase } from '@user/data-base';
 import { isNil } from 'lodash-es';
 import { MapGraphBuilder } from './graph';
@@ -11,6 +11,7 @@ import {
     IPathfindingResult,
     PathfindingStatus
 } from './types';
+import { dataSystemLogger } from '../logger';
 
 interface IDistanceHeapEntry {
     /** 条目的键值，堆中键值最小的条目最先取出 */
@@ -107,7 +108,7 @@ export class PathFinder implements IPathFinder {
     useMapLayer(layer: IMapLayer | null): void {
         if (layer) {
             if (layer.state !== this.state) {
-                logger.warn(182, 'IMapLayer', 'IPathFinder');
+                dataSystemLogger.warn(20, 'IMapLayer', 'IPathFinder');
                 return;
             }
         }

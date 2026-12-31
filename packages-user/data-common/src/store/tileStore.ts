@@ -1,6 +1,6 @@
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
 import { ITileRawData, ITileStore, TileType } from './types';
+import { dataCommonLogger } from '../logger';
 
 export class TileStore implements ITileStore {
     /** 以图块数字为键的原始图块定义表 */
@@ -33,13 +33,13 @@ export class TileStore implements ITileStore {
         const oldNum = this.idMap.get(data.id);
         if (oldData) {
             if (warnOnConflict) {
-                logger.warn(133, data.num.toString(), oldData.id);
+                dataCommonLogger.warn(1, data.num.toString(), oldData.id);
             }
             this.deleteBy(oldData.num, oldData.id);
         }
         if (!isNil(oldNum) && oldNum !== data.num) {
             if (warnOnConflict) {
-                logger.warn(134, data.id, oldNum.toString());
+                dataCommonLogger.warn(2, data.id, oldNum.toString());
             }
             const oldIdData = this.dataMap.get(oldNum);
             if (oldIdData) {

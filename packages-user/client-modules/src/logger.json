@@ -1,0 +1,13 @@
+{
+    "error": {
+        "1": "Core config '$1' has not been loaded for the next loading phase.",
+        "2": "Circular plugin dependency detected: $1. Affected plugins will not be initialized.",
+        "3": "Plugin '$1' depends on missing plugin '$2'. Dependent plugins will not be initialized.",
+        "4": "Duplicate plugin ID '$1': the duplicate registration will be ignored.",
+        "5": "Plugin '$1' did not reach the loaded state after startup. Check earlier errors or report an internal bug."
+    },
+    "warn": {
+        "1": "Cannot activate weather: no weather preset named '$1' is registered.",
+        "2": "Event built-in function '$1' is not registered and will be skipped."
+    }
+}

@@ -1,0 +1,20 @@
+{
+    "error": {
+        "1": "Failed to parse animation: invalid header ($1).",
+        "2": "Failed to parse animation: invalid file signature.",
+        "3": "Failed to parse animation: unsupported format version.",
+        "4": "Failed to parse animation: invalid sprite table ($1).",
+        "5": "Failed to parse animation: invalid sprite at index $1.",
+        "6": "Failed to parse animation: invalid bitmap table ($1).",
+        "7": "Failed to parse animation: invalid bitmap at index $1 ($2).",
+        "8": "Failed to parse animation: bitmap at index $1 exceeds decoded image bounds.",
+        "9": "Failed to parse animation: invalid frame list.",
+        "10": "Failed to parse animation: invalid frame at index $1 ($2).",
+        "11": "Failed to parse animation: invalid object $2 in frame $1 ($3).",
+        "12": "Failed to parse animation: invalid scalar field ($1).",
+        "13": "Failed to parse animation: invalid sound $2 in frame $1 ($3).",
+        "14": "Failed to parse animation: invalid metadata ($1).",
+        "15": "Failed to parse animation: failed to decode image ($1)."
+    },
+    "warn": {}
+}

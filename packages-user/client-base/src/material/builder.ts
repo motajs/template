@@ -8,7 +8,8 @@ import {
 } from '@motajs/render';
 import { IAssetBuilder, ITextureGetter, ITrackedAssetData } from './types';
 import { ICoreState } from '@user/data-state';
-import { logger, PrivateListDirtyTracker } from '@motajs/common';
+import { PrivateListDirtyTracker } from '@motajs/common';
+import { clientBaseLogger } from '../logger';
 
 export class AssetBuilder implements IAssetBuilder {
     readonly composer: ITextureStreamComposer<void> =
@@ -34,7 +35,7 @@ export class AssetBuilder implements IAssetBuilder {
 
     pipe(store: ITextureStore): void {
         if (this.started) {
-            logger.warn(76);
+            clientBaseLogger.warn(5);
             return;
         }
         this.output = store;

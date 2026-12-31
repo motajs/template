@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     IReplayArray,
     IReplayArrayConfig,
@@ -8,6 +7,7 @@ import {
     ReplayCommandWidth,
     ReplayParamValue
 } from './types';
+import { dataCommonLogger } from '../logger';
 
 interface INormalizedParam {
     /**
@@ -110,7 +110,7 @@ export class ReplayArray implements IReplayArray {
 
         if (config.commandExpandMultiplier <= 1) {
             const str = config.commandExpandMultiplier.toString();
-            logger.warn(149, 'command', str);
+            dataCommonLogger.warn(4, 'command', str);
             this.commandExpand = 2;
         } else {
             this.commandExpand = config.commandExpandMultiplier;
@@ -118,7 +118,7 @@ export class ReplayArray implements IReplayArray {
 
         if (config.paramExpandMultiplier <= 1) {
             const str = config.paramExpandMultiplier.toString();
-            logger.warn(149, 'param', str);
+            dataCommonLogger.warn(4, 'param', str);
             this.paramExpand = 2;
         } else {
             this.paramExpand = config.paramExpandMultiplier;
@@ -163,7 +163,7 @@ export class ReplayArray implements IReplayArray {
 
         if (commandLength - this.length < 10) {
             if (commandLength >= this.commandMax) {
-                logger.warn(150, 'command', this.commandMax.toString());
+                dataCommonLogger.warn(5, 'command', this.commandMax.toString());
             } else {
                 const nextSize = Math.min(
                     Math.max(
@@ -193,7 +193,7 @@ export class ReplayArray implements IReplayArray {
 
         if (this.paramBuffer.byteLength - this.paramUsed < paramLength + 10) {
             if (this.paramBuffer.byteLength >= this.paramMax) {
-                logger.warn(150, 'param', this.paramMax.toString());
+                dataCommonLogger.warn(5, 'param', this.paramMax.toString());
             } else {
                 const nextSize = Math.min(
                     Math.max(
@@ -287,7 +287,7 @@ export class ReplayArray implements IReplayArray {
             // 幅值长度只有一个字节，故幅值必须小于 2 ^ 2040（即 255 字节），否则长度字节会溢出
             const magnitude = param < 0n ? -param : param;
             if (magnitude >= 2n ** 2040n) {
-                logger.warn(152);
+                dataCommonLogger.warn(7);
                 return null;
             }
             const bit = magnitude.toString(2);
@@ -320,7 +320,7 @@ export class ReplayArray implements IReplayArray {
                 };
             }
         }
-        logger.warn(148, typeof param, String(param));
+        dataCommonLogger.warn(3, typeof param, String(param));
         return null;
     }
 
@@ -331,7 +331,7 @@ export class ReplayArray implements IReplayArray {
     private normalizeParamList(params: ReplayParamValue[]): INormalizedParam[] {
         let arr = params;
         if (params.length > 255) {
-            logger.warn(153, params.length.toString());
+            dataCommonLogger.warn(8, params.length.toString());
             arr = params.slice(0, 255);
         }
         // 丢弃的项不保留占位，保证命令参数计数与实际写入的参数个数一致
@@ -417,7 +417,7 @@ export class ReplayArray implements IReplayArray {
                 // 32 ~ 255 - string
                 this.paramArray.set(arr, index + 1);
             } else {
-                logger.error(70, 'encode', param.paramType.toString());
+                dataCommonLogger.error(3, 'encode', param.paramType.toString());
             }
             index += param.byteLength;
         });
@@ -460,8 +460,8 @@ export class ReplayArray implements IReplayArray {
     insert(index: number, command: number, params: ReplayParamValue[]): void {
         if (this.disabled > 0) return;
         if (index < 0 || index > this.length) {
-            logger.warn(
-                179,
+            dataCommonLogger.warn(
+                19,
                 'insert',
                 index.toString(),
                 this.length.toString()
@@ -512,8 +512,8 @@ export class ReplayArray implements IReplayArray {
     delete(index: number): void {
         if (this.disabled > 0) return;
         if (index < 0 || index >= this.length) {
-            logger.warn(
-                179,
+            dataCommonLogger.warn(
+                19,
                 'delete',
                 index.toString(),
                 this.length.toString()
@@ -556,7 +556,12 @@ export class ReplayArray implements IReplayArray {
     set(index: number, command: number, params: ReplayParamValue[]): void {
         if (this.disabled > 0) return;
         if (index < 0 || index >= this.length) {
-            logger.warn(179, 'set', index.toString(), this.length.toString());
+            dataCommonLogger.warn(
+                19,
+                'set',
+                index.toString(),
+                this.length.toString()
+            );
             return;
         }
         const normalized = this.normalizeParamList(params);
@@ -626,7 +631,7 @@ export class ReplayArray implements IReplayArray {
             newView.setUint8(newStart, count);
             if (width === ReplayCommandWidth.Uint8) {
                 if (oldCommand > 255) {
-                    logger.warn(154, oldCommand.toString());
+                    dataCommonLogger.warn(9, oldCommand.toString());
                 }
                 newView.setUint8(newStart + 1, oldCommand);
             } else {
@@ -684,7 +689,7 @@ export class ReplayArray implements IReplayArray {
             } else if (next === 0) {
                 value = false;
             } else {
-                logger.warn(151, next.toString());
+                dataCommonLogger.warn(6, next.toString());
                 value = false;
             }
         } else if (type === 1) {
@@ -740,7 +745,7 @@ export class ReplayArray implements IReplayArray {
             byte = length + 1;
             value = this.textDecoder.decode(arr);
         } else {
-            logger.error(70, 'decode', type.toString());
+            dataCommonLogger.error(3, 'decode', type.toString());
         }
 
         return {
@@ -865,7 +870,7 @@ export class ReplayArray implements IReplayArray {
 
             read: () => {
                 if (stream.expired) {
-                    logger.warn(155);
+                    dataCommonLogger.warn(10);
                 }
                 if (stream.index >= this.length) return null;
                 const { command, paramCount } = this.decodeCommand(currCommand);

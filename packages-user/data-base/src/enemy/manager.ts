@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     IEnemy,
     IEnemyComparer,
@@ -10,6 +9,7 @@ import {
 } from './types';
 import { ITileStore, SaveCompression, shouldReplay } from '@user/data-common';
 import { isNil } from 'lodash-es';
+import { dataBaseLogger } from '../logger';
 
 export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
     /** 特殊属性注册表，code -> 创建函数 */
@@ -131,7 +131,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
     compareWith(reference: ReadonlyMap<number, IReadonlyEnemy<TEnemy>>): void {
         const isSubsequentCall = this.hasReference;
         if (isSubsequentCall) {
-            logger.warn(117);
+            dataBaseLogger.warn(10);
         }
         this.applyReference(reference, isSubsequentCall);
     }
@@ -197,7 +197,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
         for (const [code, enemyState] of state.modified) {
             const prefab = this.prefabByCode.get(code);
             if (!prefab) {
-                logger.warn(119, code.toString());
+                dataBaseLogger.warn(12, code.toString());
                 continue;
             }
             // 先按存档中的特殊属性集合增删模板特技，使 setEnemy 动态增删的特技也能完整读档还原
@@ -227,7 +227,7 @@ export class EnemyManager<TEnemy> implements IEnemyManager<TEnemy> {
     private updateDirty(code: number, current: IEnemy<TEnemy>): void {
         if (!this.hasReference) return;
         if (!this.comparer) {
-            logger.warn(118);
+            dataBaseLogger.warn(11);
             this.dirtySet.add(code);
             return;
         }

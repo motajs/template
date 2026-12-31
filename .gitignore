@@ -53,6 +53,7 @@ graph.svg
 docs/.vitepress/cache
 docs/.vitepress/dist
 docs/.vitepress/apiSidebar.ts
+docs/.vitepress/loggerSidebar.ts
 _docs
 template
 template-*.zip

@@ -4,11 +4,11 @@ import {
     IShopSystem,
     ShopTradeResult
 } from './types';
-import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
 import { IHeroAttr, ReplayCode, shouldReplay } from '@user/data-common';
 import { ICoreState } from '@user/data-state';
 import { IHeroState } from '@user/data-base';
+import { dataLogger } from '../../logger';
 
 export class ShopSystem implements IShopSystem {
     manager: IShopManager | null = null;
@@ -46,7 +46,7 @@ export class ShopSystem implements IShopSystem {
         if (count === 0) return ShopTradeResult.Success;
         if (!Number.isInteger(count)) return ShopTradeResult.Invalid;
         if (!this.current || !this.hero) {
-            logger.warn(199);
+            dataLogger.warn(5);
             return ShopTradeResult.Invalid;
         }
         if (!this.current.enabled) {
@@ -54,7 +54,7 @@ export class ShopSystem implements IShopSystem {
         }
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
-            logger.warn(200, item.toString());
+            dataLogger.warn(6, item.toString());
             return ShopTradeResult.Invalid;
         }
 
@@ -88,7 +88,7 @@ export class ShopSystem implements IShopSystem {
         if (count === 0) return ShopTradeResult.Success;
         if (!Number.isInteger(count)) return ShopTradeResult.Invalid;
         if (!this.current || !this.hero) {
-            logger.warn(199);
+            dataLogger.warn(5);
             return ShopTradeResult.Invalid;
         }
         if (!this.current.enabled) {
@@ -96,7 +96,7 @@ export class ShopSystem implements IShopSystem {
         }
         const num = this.state.tileStore.num(item);
         if (isNil(num)) {
-            logger.warn(200, item.toString());
+            dataLogger.warn(6, item.toString());
             return ShopTradeResult.Invalid;
         }
 

@@ -1,6 +1,6 @@
 import { isNil } from 'lodash-es';
 import { IItemRawData, IItemStore, ItemCategory, ITileStore } from './types';
-import { logger } from '@motajs/common';
+import { dataCommonLogger } from '../logger';
 
 export class ItemStore<THero> implements IItemStore<THero> {
     /** 以道具图块数字为键的原始道具定义表 */
@@ -10,7 +10,7 @@ export class ItemStore<THero> implements IItemStore<THero> {
 
     addItem(data: IItemRawData<THero>): void {
         if (this.dataMap.has(data.num)) {
-            logger.warn(181, data.num.toString(), 'item');
+            dataCommonLogger.warn(20, data.num.toString(), 'item');
         }
         this.dataMap.set(data.num, data);
     }

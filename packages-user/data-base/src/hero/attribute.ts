@@ -2,7 +2,6 @@ import {
     Hookable,
     HookController,
     IHookController,
-    logger,
     SelectKey
 } from '@motajs/common';
 import {
@@ -20,6 +19,7 @@ import {
     IModifierStateSave
 } from './types';
 import { isNil } from 'lodash-es';
+import { dataBaseLogger } from '../logger';
 
 export class HeroAttribute<THero>
     extends Hookable<IHeroAttributeHooks<THero>>
@@ -92,7 +92,7 @@ export class HeroAttribute<THero>
             ) {
                 // 对于对象属性，如果返回值和原始值的引用相同，那么应该抛出警告
                 const modiferName = modifier.constructor.name;
-                logger.warn(109, modiferName, String(name));
+                dataBaseLogger.warn(7, modiferName, String(name));
             }
             value = nextValue;
         }
@@ -116,7 +116,7 @@ export class HeroAttribute<THero>
             ) {
                 // 对于对象属性，如果返回值和原始值的引用相同，那么应该抛出警告
                 const modiferName = modifier.constructor.name;
-                logger.warn(109, modiferName, String(name));
+                dataBaseLogger.warn(7, modiferName, String(name));
             }
             value = nextValue;
             yield [modifier, value] as [IHeroModifier<THero[K]>, THero[K]];
@@ -192,7 +192,7 @@ export class HeroAttribute<THero>
     ): void {
         if (modifier.owner) {
             const modiferName = modifier.constructor.name;
-            logger.warn(108, modiferName, String(name));
+            dataBaseLogger.warn(6, modiferName, String(name));
             return;
         }
 
@@ -272,7 +272,7 @@ export class HeroAttribute<THero>
     createModifier<T, V>(type: string): IHeroModifier<T, V> | null {
         const cons = this.registry.get(type);
         if (!cons) {
-            logger.warn(116, type);
+            dataBaseLogger.warn(9, type);
             return null;
         }
         return cons() as IHeroModifier<T, V>;

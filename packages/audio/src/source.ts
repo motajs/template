@@ -1,10 +1,5 @@
 import { IStreamController, IStreamReader } from '@motajs/loader';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     AudioCodec,
     IAudioBufferSource,
@@ -17,6 +12,7 @@ import {
 } from './types';
 import { AudioStreamDecoder } from './streamDecoder';
 import { AudioPcmScheduler } from './pcmScheduler';
+import { audioLogger } from './logger';
 
 export class AudioStreamSource
     extends Hookable<IAudioSourceHooks>
@@ -141,7 +137,7 @@ export class AudioStreamSource
 
     end(done: boolean, reason?: string): void {
         if (!done) {
-            logger.warn(44, reason ?? '');
+            audioLogger.warn(1, reason ?? '');
             this.teardownDecoder();
             return;
         }
@@ -213,7 +209,7 @@ export class AudioStreamSource
         if (this.sampleRate === 0) {
             this.sampleRate = chunk.sampleRate;
         } else if (this.sampleRate !== chunk.sampleRate) {
-            logger.warn(48);
+            audioLogger.warn(3);
         }
         this.scheduler.append(chunk);
         this.bufferedSamples = this.scheduler.bufferedSamples;

@@ -136,7 +136,7 @@ describe('HeroState modifier registry', () => {
             hero.createAndInsertModifier('@missing/type', 'hp')
         );
         expect(unknown.ret).toBeNull();
-        expect(unknown.info.map(info => info.code)).toContain(116);
+        expect(unknown.info.map(info => info.code)).toContain(9);
     });
 });
 

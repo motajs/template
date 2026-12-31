@@ -8,7 +8,6 @@ import {
     ReplayCommandType
 } from '@user/data-common';
 import { IStateSystem } from '@user/data-system';
-import { logger } from '@motajs/common';
 import {
     equipWithEvents,
     flyToFloor,
@@ -24,6 +23,7 @@ import {
     triggerQuickShopEvent
 } from '../plugin/shop';
 import { ICoreState } from '@user/data-state';
+import { dataLogger } from '../logger';
 
 //#region 指令基类
 
@@ -59,7 +59,7 @@ export abstract class BaseReplayCommand implements IReplayCommand {
         if (parameter.length !== expect.length) {
             const e = expect.length.toString();
             const p = parameter.length.toString();
-            logger.error(2001, command, e, p);
+            dataLogger.error(4, command, e, p);
             return false;
         }
 
@@ -68,7 +68,7 @@ export abstract class BaseReplayCommand implements IReplayCommand {
             if (type === expect[i]) {
                 return true;
             } else {
-                logger.error(2002, command, i.toString(), expect[i], type);
+                dataLogger.error(5, command, i.toString(), expect[i], type);
                 return false;
             }
         });
@@ -86,7 +86,7 @@ export abstract class BaseReplayCommand implements IReplayCommand {
         const loc = this.state.hero.location;
         const pos = `${loc.floorId ?? 'unknown'}(${loc.x},${loc.y})`;
         const params = JSON.stringify(step.params);
-        logger.log(
+        dataLogger.log(
             `[Replay(${this.name})] step #${step.index} (code=${step.command}, params=${params}) failed at ${pos}: ${detail}`
         );
     }
@@ -127,7 +127,7 @@ export class ReplayMove extends BaseReplayCommand implements IReplayCommand {
         // Parameter: []
         const mover = this.state.hero.location.mover;
         if (mover.moving) {
-            logger.error(2003);
+            dataLogger.error(6);
             return ReplayCommandResult.Failed;
         }
         let firstCode: number | null = null;
@@ -142,7 +142,7 @@ export class ReplayMove extends BaseReplayCommand implements IReplayCommand {
         const controller = mover.start();
         if (!controller) {
             stepHook.unload();
-            logger.error(2004);
+            dataLogger.error(7);
             return ReplayCommandResult.Failed;
         }
         await controller.onEnd;
@@ -187,7 +187,7 @@ export class ReplayTeleport
         }
         const result = this.state.pathfinding.teleportTo({ x, y });
         if (!result) {
-            logger.error(2005, x.toString(), y.toString());
+            dataLogger.error(8, x.toString(), y.toString());
             return ReplayCommandResult.Failed;
         }
         await result.controller.onEnd;
@@ -211,7 +211,7 @@ export class ReplayUseItem extends BaseReplayCommand implements IReplayCommand {
         // Parameter: [number item]
         const item = step.params[0] as number;
         if (!this.state.hero.items.useItem(item)) {
-            logger.error(2006, item.toString());
+            dataLogger.error(9, item.toString());
             return ReplayCommandResult.Failed;
         }
         await waitLastItemUseEvent(this.state as ICoreState);
@@ -250,7 +250,7 @@ export class ReplayEquip extends BaseReplayCommand implements IReplayCommand {
             false
         );
         if (!res.equipped) {
-            logger.error(2007, uid.toString(), slot.toString());
+            dataLogger.error(10, uid.toString(), slot.toString());
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;
@@ -274,7 +274,7 @@ export class ReplayUnequip extends BaseReplayCommand implements IReplayCommand {
         const slot = step.params[0] as number;
         await unequipWithEvents(this.state, slot, false);
         if (this.state.hero.equip.getEquipped(slot) !== void 0) {
-            logger.error(2008, slot.toString());
+            dataLogger.error(11, slot.toString());
             return ReplayCommandResult.Failed;
         }
         return ReplayCommandResult.Success;

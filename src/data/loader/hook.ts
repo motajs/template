@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import { LoadDataType } from '@motajs/loader';
 import { GameEventGroupRaw, IMapRawData } from '@user/data-common';
 import {
@@ -7,6 +6,7 @@ import {
     IMotaDataLoaderHooks,
     PrefixedJSONCProcessor
 } from '@user/data-state';
+import { dataLogger } from '../logger';
 
 /**
  * 判断值是否为可递归合并的普通对象（排除数组与 null）
@@ -90,7 +90,7 @@ export class DefaultDataLoaderHook implements IDefaultDataLoaderHook {
     onCoreConfigLoaded(loader: IMotaDataLoader): Promise<void> {
         const coreConfig = loader.getConfig<ICoreStateCoreConfig>('core');
         if (!coreConfig) {
-            logger.error(69, 'Data');
+            dataLogger.error(1, 'Data');
             return Promise.resolve();
         }
         const content = coreConfig.content;

@@ -81,7 +81,7 @@ describe('PrefixedJSONCProcessor', () => {
             )
         );
 
-        expect(result.info.map(info => info.code)).toContain(66);
+        expect(result.info.map(info => info.code)).toContain(1);
     });
 
     // 验证前缀后的 JSON 无法解析时告警码 67 并返回空对象
@@ -94,7 +94,7 @@ describe('PrefixedJSONCProcessor', () => {
             )
         );
 
-        expect(result.info.map(info => info.code)).toContain(67);
+        expect(result.info.map(info => info.code)).toContain(2);
     });
 });
 
@@ -106,7 +106,7 @@ describe('DefaultDataLoaderHook', () => {
         const result = logger.catch(() => hook.onCoreConfigLoaded(loader));
 
         await expect(result.ret).resolves.toBeUndefined();
-        expect(result.info.map(info => info.code)).toContain(69);
+        expect(result.info.map(info => info.code)).toContain(1);
     });
 
     // 验证核心配置存在时按目录与默认值追加全部额外配置

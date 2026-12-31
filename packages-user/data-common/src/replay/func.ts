@@ -1,5 +1,5 @@
-import { logger } from '@motajs/common';
 import { IReplaySystem } from './types';
+import { dataCommonLogger } from '../logger';
 
 /** 标记隔离/临时克隆对象豁免 `@shouldReplay` 录像安全性检查的实例符号 */
 export const REPLAY_SAFETY_IGNORED = Symbol('motajs.replaySafetyIgnored');
@@ -72,7 +72,7 @@ function resetReplaySafetyCollection(): void {
  */
 export function beginReplaySafetyCollection(system: IReplaySystem): void {
     if (collecting || replaySystem) {
-        logger.warn(159);
+        dataCommonLogger.warn(13);
         return;
     }
     replaySystem = system;
@@ -88,7 +88,7 @@ export function beginReplaySafetyCollection(system: IReplaySystem): void {
  */
 export function endReplaySafetyCollection(): void {
     if (!collecting || !replaySystem) {
-        logger.warn(160);
+        dataCommonLogger.warn(14);
         return;
     }
     try {
@@ -107,7 +107,7 @@ export function endReplaySafetyCollection(): void {
             .sort((a, b) => b.messages.length - a.messages.length)
             .map(v => v.name)
             .join('\n');
-        logger.warn(161, command, simplified);
+        dataCommonLogger.warn(15, command, simplified);
 
         while (detailQueue.length > 50) {
             detailQueue.shift();
@@ -147,7 +147,7 @@ function logCollection(collection: IReplaySafetyCollection): void {
 export function logReplaySafetyDetail(code: number): void {
     const root = detailQueue.find(v => v.code === code);
     if (!root) {
-        logger.warn(162, code.toString());
+        dataCommonLogger.warn(16, code.toString());
         return;
     }
     logCollection(root.collection);

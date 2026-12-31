@@ -147,7 +147,7 @@ describe('FlagSystem value accessors', () => {
             system.addFieldValue('name', 1)
         );
 
-        expect(result.info.map(info => info.code)).toContain(111);
+        expect(result.info.map(info => info.code)).toContain(8);
         expect(system.getFieldValue<string>('name')).toBe('hero');
     });
 

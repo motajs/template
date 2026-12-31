@@ -2,8 +2,7 @@ import {
     Hookable,
     HookController,
     IHookController,
-    ITileLocator,
-    logger
+    ITileLocator
 } from '@motajs/common';
 import {
     FaceDirection,
@@ -24,6 +23,7 @@ import {
     PathFallbackPolicy,
     PathfindingStatus
 } from './types';
+import { dataSystemLogger } from '../logger';
 
 export class PathfindingSystem
     extends Hookable<IPathfindingSystemHooks>
@@ -61,7 +61,7 @@ export class PathfindingSystem
     getPath(target: ITileLocator): IPathfindingResult {
         const mover = this.mover;
         if (!mover) {
-            logger.warn(173);
+            dataSystemLogger.warn(18);
             return {
                 status: PathfindingStatus.InvalidInput,
                 path: []

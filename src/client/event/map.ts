@@ -1,5 +1,4 @@
 import { BuiltInFunction } from '@motajs/anon-tokyo';
-import { logger } from '@motajs/common';
 import { IClientCore } from '@user/client-modules';
 import { IBlockEventEnv } from '@user/data-system';
 import { isNil } from 'lodash-es';
@@ -9,6 +8,7 @@ import {
     runEventTask
 } from '@/data/event';
 import { IBlockTransitionController } from '../effect';
+import { clientLogger } from '../logger';
 
 /**
  * 渲染端图块渐变过渡事件（覆写数据端无头 `animateSetBlock`）：
@@ -34,7 +34,7 @@ export class ClientEventAnimateSetBlock implements BuiltInFunction<
                 ? 0
                 : env.state.tileStore.num(param.tile);
         if (isNil(num)) {
-            logger.warn(1001, String(param.tile));
+            clientLogger.warn(2, String(param.tile));
             return;
         }
 

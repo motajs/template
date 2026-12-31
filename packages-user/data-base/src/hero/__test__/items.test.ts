@@ -13,6 +13,7 @@ import {
 } from '@user/data-common';
 import { logger } from '@motajs/common';
 import { HeroItems } from '../items';
+import { dataBaseLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -195,7 +196,7 @@ describe('HeroItems counting', () => {
     // 验证读档时道具无图块 id 注册告警码 193 并跳过该道具
     it('warns code 193 when a saved item has no tile id registration', () => {
         const env = createEnv();
-        const warn = vi.spyOn(logger, 'warn');
+        const warn = vi.spyOn(dataBaseLogger, 'warn');
         // 仅向道具存储注册定义，不向图块存储注册 id
         env.itemStore.addItem(
             createItem(50, 'orphan', ItemCategory.Constant).item
@@ -207,7 +208,7 @@ describe('HeroItems counting', () => {
             SaveCompression.NoCompression
         );
 
-        expect(warn).toHaveBeenCalledWith(193, '50');
+        expect(warn).toHaveBeenCalledWith(30, '50');
         expect(env.items.itemCount(50)).toBe(0);
     });
 });

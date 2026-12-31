@@ -32,6 +32,7 @@ const TEMPLATE_ROOT_FILES = [
     'eslint.config.js',
     'index.html',
     'LICENSE',
+    'public/main.js',
     'tsconfig.json',
     'vite.config.ts'
 ];
@@ -98,7 +99,8 @@ function shouldCopyPath(src: string): boolean {
         rel.startsWith('packages/create-template/') ||
         rel === 'docs/.vitepress/cache' ||
         rel.startsWith('docs/.vitepress/cache/') ||
-        rel === 'docs/.vitepress/apiSidebar.ts'
+        rel === 'docs/.vitepress/apiSidebar.ts' ||
+        rel === 'docs/.vitepress/loggerSidebar.ts'
     ) {
         return false;
     }

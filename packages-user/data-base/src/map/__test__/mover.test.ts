@@ -16,6 +16,7 @@ import { type IResizableMapLayer } from '../types';
 import { MapState } from '../mapState';
 import { DynamicTile } from '../dynamicTile';
 import { DynamicTileMover } from '../mover';
+import { dataBaseLogger } from '../../logger';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -159,13 +160,13 @@ describe('DynamicTileMover movement', () => {
     // 验证非成功移动码告警 126 且图块停在原地
     it('warns code 126 for an unexpected move code and keeps the position', async () => {
         const { tile } = createMoverFixture();
-        const warn = vi.spyOn(logger, 'warn');
+        const warn = vi.spyOn(dataBaseLogger, 'warn');
         const mover = new NonSuccessMover(tile);
 
         mover.step(FaceDirection.Right);
         await mover.start()!.onEnd;
 
-        expect(warn.mock.calls.some(call => call[0] === 126)).toBe(true);
+        expect(warn.mock.calls.some(call => call[0] === 18)).toBe(true);
         expect(tile.x).toBe(0);
         expect(tile.y).toBe(0);
     });
@@ -173,12 +174,12 @@ describe('DynamicTileMover movement', () => {
     // 验证缺失 Dir8 朝向处理器时移动结束告警码 192 且图块停在原地
     it('warns code 192 when the Dir8 face handler is missing', async () => {
         const { tile } = createMoverFixture(false);
-        const warn = vi.spyOn(logger, 'warn');
+        const warn = vi.spyOn(dataBaseLogger, 'warn');
 
         tile.mover.step(FaceDirection.Right);
         await tile.mover.start()!.onEnd;
 
-        expect(warn).toHaveBeenCalledWith(192);
+        expect(warn).toHaveBeenCalledWith(29);
         expect(tile.x).toBe(0);
         expect(tile.y).toBe(0);
     });

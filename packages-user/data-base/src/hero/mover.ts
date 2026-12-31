@@ -1,4 +1,4 @@
-import { ITileLocator, logger, IFaceHandler } from '@motajs/common';
+import { ITileLocator, IFaceHandler } from '@motajs/common';
 import {
     FaceDirection,
     IMoverController,
@@ -20,6 +20,7 @@ import {
 } from './types';
 import { isNil } from 'lodash-es';
 import { IPassCheckHandler } from '../map';
+import { dataBaseLogger } from '../logger';
 
 export class HeroMover<T extends IHeroLocation>
     extends ObjectMover<T>
@@ -162,7 +163,7 @@ export class HeroMover<T extends IHeroLocation>
 
     protected async onMoveStart(): Promise<void> {
         if (!this.topImpl) {
-            logger.warn(144);
+            dataBaseLogger.warn(25);
         }
     }
 
@@ -220,7 +221,7 @@ export class HeroMover<T extends IHeroLocation>
                 handler.direction === FaceDirection.Left ||
                 handler.direction === FaceDirection.Down;
             if (!isValidDir) {
-                logger.warn(176);
+                dataBaseLogger.warn(28);
             } else if (
                 !skipReplay &&
                 (code === HeroMoveCode.Step || code === HeroMoveCode.Hit)

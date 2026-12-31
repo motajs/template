@@ -21,9 +21,9 @@ import {
     SelectKey,
     SelectType,
     HookController,
-    IHookController,
-    logger
+    IHookController
 } from '@motajs/common';
+import { dataBaseLogger } from '../logger';
 
 // TODO: equip 就应该是必选参数，不应该改成可选参数
 
@@ -365,7 +365,7 @@ export class HeroEquipsStore<THero> implements IHeroEquipsStore<THero> {
         for (const save of state.equipments) {
             const raw = this.state.itemStore.getData(save.num);
             if (!raw) {
-                logger.error(59, save.num.toString());
+                dataBaseLogger.error(4, save.num.toString());
                 continue;
             }
             const ins = new EquipmentState<THero>(save.uid, raw);
@@ -377,7 +377,7 @@ export class HeroEquipsStore<THero> implements IHeroEquipsStore<THero> {
         } else {
             const maxUid = maxBy(state.equipments, 'uid');
             if (!maxUid) {
-                logger.error(58);
+                dataBaseLogger.error(3);
                 this.nextUid = 0;
             } else {
                 this.nextUid = maxUid.uid + 1;

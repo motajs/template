@@ -13,6 +13,7 @@ const SOURCE_ROOT_FILES = [
     'eslint.config.js',
     'index.html',
     'LICENSE',
+    'public/main.js',
     'tsconfig.json',
     'vite.config.ts'
 ];

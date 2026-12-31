@@ -286,6 +286,7 @@ describe('P0 shop plugin and trade system', () => {
         expect(plugin.manager.hasShop('missing')).toBe(false);
 
         const shop = plugin.createShopState('shop1');
+        shop.enable();
         shop.addItem('yellowKey', 5);
         shop.setPrice('yellowKey', 20, 10);
         plugin.manager.addShop(shop);

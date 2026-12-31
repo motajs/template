@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Container, CustomContainer } from './container';
 import {
@@ -35,6 +34,7 @@ import {
 import { RenderText } from './text';
 import { RenderImage } from './image';
 import { Comment } from './comment';
+import { renderLogger } from '../logger';
 
 interface TouchInfo {
     /** 这次触摸在渲染系统的标识符 */
@@ -131,7 +131,7 @@ export class MotaRenderer
 
         const canvas = this.getMountCanvas(config.canvas);
         if (!canvas) {
-            logger.error(19);
+            renderLogger.error(8);
             return;
         }
         this.target = new MotaOffscreenCanvas2D(config.alpha ?? true, canvas);
@@ -216,7 +216,7 @@ export class MotaRenderer
         if (typeof ele === 'string') {
             const cons = this.tagRegistry.get(ele);
             if (!cons) {
-                logger.error(15, ele);
+                renderLogger.error(5, ele);
                 return null;
             } else {
                 return cons();
@@ -231,7 +231,7 @@ export class MotaRenderer
         cons: RenderItemConstructor<IRenderItem>
     ): void {
         if (this.tagRegistry.has(tag)) {
-            logger.error(14);
+            renderLogger.error(4);
             return;
         } else {
             this.tagRegistry.set(tag, cons);
@@ -832,7 +832,7 @@ export class MotaRenderer
         const existed = this.idMap.get(item.id);
         if (existed) {
             if (existed === item) return;
-            else logger.warn(23, item.id);
+            else renderLogger.warn(1, item.id);
         } else {
             this.idMap.set(item.id, item);
         }
@@ -846,7 +846,7 @@ export class MotaRenderer
         this.idMap.delete(previous);
         if (current.length !== 0) {
             if (this.idMap.has(item.id)) {
-                logger.warn(23, item.id);
+                renderLogger.warn(1, item.id);
             } else {
                 this.idMap.set(item.id, item);
             }

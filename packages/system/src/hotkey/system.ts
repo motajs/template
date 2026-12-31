@@ -1,10 +1,5 @@
 import { IExcitable, IExcitation } from '@motajs/animate';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
 import { HotkeyCommand } from './command';
 import { EVENT_KEY_CODE_MAP, KeyCode } from './keyCodes';
 import {
@@ -16,6 +11,7 @@ import {
     IHotkeySystem,
     IHotkeySystemHooks
 } from './types';
+import { systemLogger } from '../logger';
 
 interface IHotkeyScope {
     /** 作用域唯一标识符 */
@@ -210,7 +206,7 @@ export class HotkeySystem
     leaveScope(sym?: symbol): void {
         if (!sym) {
             if (this.scopes.length === 0) {
-                logger.warn(205);
+                systemLogger.warn(4);
                 return;
             }
             this.scopes.pop();
@@ -220,7 +216,7 @@ export class HotkeySystem
         }
         const index = this.scopes.findIndex(v => v.symbol === sym);
         if (index < 0) {
-            logger.warn(205);
+            systemLogger.warn(4);
             return;
         }
         this.scopes.splice(index + 1);
@@ -231,7 +227,7 @@ export class HotkeySystem
     when(func: () => boolean): this {
         const scope = this.getScope();
         if (!scope) {
-            logger.warn(201);
+            systemLogger.warn(1);
             return this;
         }
         scope.condition = func;
@@ -241,16 +237,16 @@ export class HotkeySystem
     implement(command: string, func: (ctx: IHotkeyEmitInfo) => void): this {
         const scope = this.getScope();
         if (!scope) {
-            logger.warn(201);
+            systemLogger.warn(1);
             return this;
         }
         const obj = this.commands.get(command);
         if (!obj) {
-            logger.warn(202, command);
+            systemLogger.warn(2, command);
             return this;
         }
         if (scope.implements.has(obj)) {
-            logger.warn(212, command);
+            systemLogger.warn(7, command);
         }
         scope.implements.set(obj, func);
         return this;
@@ -271,7 +267,7 @@ export class HotkeySystem
     ): IHotkeyCommand {
         const existing = this.commands.get(command);
         if (existing) {
-            logger.warn(204, command);
+            systemLogger.warn(3, command);
             return existing;
         }
         const instance = new HotkeyCommand(command, name, init);

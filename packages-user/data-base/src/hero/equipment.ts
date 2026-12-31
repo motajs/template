@@ -14,7 +14,8 @@ import {
     IHeroEquipsStore,
     IHeroModifier
 } from './types';
-import { logger, SelectKey } from '@motajs/common';
+import { SelectKey } from '@motajs/common';
+import { dataBaseLogger } from '../logger';
 
 export class HeroEquipment<THero> implements IHeroEquipment<THero> {
     /** 当前已装备的装备，键表示装备槽索引，值表示装备至这个装备槽的装备 uid */
@@ -177,7 +178,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
 
         const state = this.store.get(uid);
         if (!state) {
-            logger.warn(146, uid.toString());
+            dataBaseLogger.warn(26, uid.toString());
             ignoreCurrentReplaySafety();
             return void 0;
         }
@@ -197,7 +198,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         // 接下来获取可用装备槽
         const available = this.getCouldEquipSlot(slot);
         if (available === -1) {
-            logger.warn(147, uid.toString());
+            dataBaseLogger.warn(27, uid.toString());
             replay.revert();
             ignoreCurrentReplaySafety();
             return void 0;
@@ -226,7 +227,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
 
         const state = this.store.get(uid);
         if (!state) {
-            logger.warn(146, uid.toString());
+            dataBaseLogger.warn(26, uid.toString());
             ignoreCurrentReplaySafety();
             return void 0;
         }
@@ -262,7 +263,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
             } else {
                 const state = this.store.get(uid);
                 if (!state) {
-                    logger.warn(146, uid.toString());
+                    dataBaseLogger.warn(26, uid.toString());
                     result.push(null);
                 } else {
                     result.push(state);
@@ -284,7 +285,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         const stateA = this.store.get(equipA);
         const stateB = this.store.get(equipB);
         if (!stateA && !stateB) {
-            logger.warn(195, equipA.toString(), equipB.toString());
+            dataBaseLogger.warn(31, equipA.toString(), equipB.toString());
             return {} as Partial<THero>;
         }
 
@@ -295,7 +296,7 @@ export class HeroEquipment<THero> implements IHeroEquipment<THero> {
         if (!isNil(equipped)) {
             const state = this.store.get(equipped);
             if (!state) {
-                logger.warn(146, equipped.toString());
+                dataBaseLogger.warn(26, equipped.toString());
                 return {} as Partial<THero>;
             }
             for (const [name, modifier] of state.getModifiers()) {

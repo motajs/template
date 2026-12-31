@@ -1,5 +1,4 @@
 import { EncodedPacketSink, Input } from 'mediabunny';
-import { logger } from '@motajs/common';
 import {
     AudioCodec,
     AudioInputSource,
@@ -10,6 +9,7 @@ import {
     IAudioFormatInfo
 } from './types';
 import { createMediaInput } from './probe';
+import { audioLogger } from './logger';
 
 interface IOpusIdentificationHeader {
     /** OpusHead 中声明的起始预跳过采样数，解码后需要丢弃 */
@@ -277,24 +277,24 @@ export async function createOpusDecodeSession(
     const readable = await input.canRead();
     if (!readable) {
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     const track = await input.getPrimaryAudioTrack();
     if (!track) {
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     const config = await track.getDecoderConfig();
     if (!config || !(config.description instanceof Uint8Array)) {
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     if (!parseOpusIdentificationHeader(config.description)) {
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     await decoder.configure(info, config.description);

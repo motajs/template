@@ -3,8 +3,7 @@ import {
     HookController,
     IHookController,
     IRange,
-    ITileLocator,
-    logger
+    ITileLocator
 } from '@motajs/common';
 import {
     IAuraConverter,
@@ -33,6 +32,7 @@ import {
 import { EnemyView } from './enemy';
 import { ILocationIndexer, MapLocIndexer } from '@user/data-common';
 import { isNil } from 'lodash-es';
+import { dataSystemLogger } from '../logger';
 
 export class EnemyContext<TEnemy, THero>
     extends Hookable<IEnemyContextHooks<TEnemy, THero>>
@@ -420,7 +420,7 @@ export class EnemyContext<TEnemy, THero>
             if (converter.shouldConvert(special, handler)) {
                 // 一个特殊属性只能对应一个转换器
                 if (matched) {
-                    logger.warn(97, special.code.toString());
+                    dataSystemLogger.warn(1, special.code.toString());
                     return null;
                 }
                 matched = converter;
@@ -475,7 +475,7 @@ export class EnemyContext<TEnemy, THero>
         const toDelete = modifier.delete(handler);
 
         if (toAdd.length > 0 && toDelete.length > 0) {
-            logger.warn(100);
+            dataSystemLogger.warn(4);
             return affectedAuras;
         }
 
@@ -484,8 +484,8 @@ export class EnemyContext<TEnemy, THero>
             if (aura) {
                 // 新生成的光环只能影响之后的阶段，不能反过来影响当前优先级链
                 if (import.meta.env?.DEV && aura.priority > currentPriority) {
-                    logger.warn(
-                        99,
+                    dataSystemLogger.warn(
+                        3,
                         aura.priority.toString(),
                         currentPriority.toString()
                     );
@@ -504,8 +504,8 @@ export class EnemyContext<TEnemy, THero>
             if (aura) {
                 // 当前阶段不允许删除同优先级或更高优先级的已生效光环。
                 if (import.meta.env?.DEV && aura.priority >= currentPriority) {
-                    logger.warn(
-                        98,
+                    dataSystemLogger.warn(
+                        2,
                         aura.priority.toString(),
                         currentPriority.toString()
                     );
@@ -525,8 +525,8 @@ export class EnemyContext<TEnemy, THero>
             affectedAuras.add(aura);
 
             if (import.meta.env?.DEV && aura.priority >= currentPriority) {
-                logger.warn(
-                    98,
+                dataSystemLogger.warn(
+                    2,
                     aura.priority.toString(),
                     currentPriority.toString()
                 );
@@ -724,7 +724,7 @@ export class EnemyContext<TEnemy, THero>
     buildup(): void {
         if (!this.needUpdate) return;
         if (!this.bindedHero) {
-            logger.warn(110);
+            dataSystemLogger.warn(11);
             return;
         }
         this.needUpdate = false;
@@ -787,7 +787,7 @@ export class EnemyContext<TEnemy, THero>
         const toDelete = modifier.delete(handler);
 
         if (toAdd.length > 0 && toDelete.length > 0) {
-            logger.warn(100);
+            dataSystemLogger.warn(4);
             return;
         }
 
@@ -796,7 +796,7 @@ export class EnemyContext<TEnemy, THero>
             if (import.meta.env?.DEV) {
                 const aura = this.convertSpecial(adding, handler);
                 if (aura) {
-                    logger.warn(101, adding.code.toString());
+                    dataSystemLogger.warn(5, adding.code.toString());
                 }
             }
         }
@@ -806,7 +806,7 @@ export class EnemyContext<TEnemy, THero>
             if (import.meta.env?.DEV) {
                 const aura = this.convertSpecial(deleting, handler);
                 if (aura) {
-                    logger.warn(101, deleting.code.toString());
+                    dataSystemLogger.warn(5, deleting.code.toString());
                 }
             }
         }
@@ -816,7 +816,7 @@ export class EnemyContext<TEnemy, THero>
             if (import.meta.env?.DEV && success) {
                 const aura = this.convertedAura.get(special);
                 if (aura) {
-                    logger.warn(101, special.code.toString());
+                    dataSystemLogger.warn(5, special.code.toString());
                 }
             }
         }

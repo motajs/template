@@ -12,8 +12,8 @@ import {
     MapArea
 } from './types';
 import { GameMap } from './gameMap';
-import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
+import { dataBaseLogger } from '../logger';
 
 export class MapState implements IMapState {
     /** 楼层 id 到状态对象的映射 */
@@ -43,8 +43,8 @@ export class MapState implements IMapState {
         const entries = Object.entries(raw.map);
         for (const map of Object.values(raw.map)) {
             if (length > 0 && map.length !== length) {
-                logger.error(
-                    60,
+                dataBaseLogger.error(
+                    5,
                     map.length.toString(),
                     length.toString(),
                     raw.floorId
@@ -55,8 +55,8 @@ export class MapState implements IMapState {
             }
         }
         if (length % raw.width !== 0) {
-            logger.error(
-                61,
+            dataBaseLogger.error(
+                6,
                 length.toString(),
                 raw.width.toString(),
                 raw.floorId
@@ -122,7 +122,7 @@ export class MapState implements IMapState {
     @shouldReplay('Creating map should be replayed.')
     createMap(id: string, width: number, height: number): IGameMap {
         if (this.mapData.has(id)) {
-            logger.warn(121, id);
+            dataBaseLogger.warn(14, id);
         } else if (!this.maps.includes(id)) {
             this.maps.push(id);
         }
@@ -293,7 +293,7 @@ export class MapState implements IMapState {
 
     loadState(state: IMapStoreSave, compression: SaveCompression): void {
         if (compression !== SaveCompression.NoCompression && !this.compared) {
-            logger.error(55);
+            dataBaseLogger.error(2);
             return;
         }
         for (const [id, cur] of this.mapData) {
@@ -313,7 +313,7 @@ export class MapState implements IMapState {
         for (const [id, save] of state.floors) {
             const cur = this.mapData.get(id);
             if (!cur) {
-                logger.warn(122, id);
+                dataBaseLogger.warn(15, id);
                 continue;
             }
             cur.loadState(save, compression);

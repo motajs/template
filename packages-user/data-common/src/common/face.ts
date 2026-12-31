@@ -1,7 +1,7 @@
-import { logger } from '@motajs/common';
 import { IFaceData, IRoleFaceBinder } from './types';
 import { isNil } from 'lodash-es';
 import { FaceDirection } from './types';
+import { dataCommonLogger } from '../logger';
 
 interface IFaceInfo {
     /** 此图块的朝向 */
@@ -27,11 +27,11 @@ export class RoleFaceBinder implements IRoleFaceBinder {
     bind(identifier: number, main: number, face: FaceDirection): void {
         const mainFace = this.mainMap.get(main);
         if (isNil(mainFace)) {
-            logger.error(43, main.toString());
+            dataCommonLogger.error(1, main.toString());
             return;
         }
         if (mainFace === face) {
-            logger.error(44, main.toString());
+            dataCommonLogger.error(2, main.toString());
             return;
         }
         const { map } = this.faceMap.get(main)!;

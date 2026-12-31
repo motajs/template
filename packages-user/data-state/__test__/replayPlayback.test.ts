@@ -1,6 +1,7 @@
 // 测试录像完整播放与二次录制比对：小地图场景、逐条相等判定、176 与 error 2001-2008
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@motajs/common';
+import { dataBaseLogger } from '@user/data-base';
 import { WebLoadStarter } from '@motajs/loader';
 import {
     Dir4FaceHandler,
@@ -29,6 +30,7 @@ import {
     ReplayUseItem,
     initializeReplay
 } from '../../../src/data/replay';
+import { dataLogger } from '../../../src/data/logger';
 
 vi.hoisted(() => {
     Map.prototype.getOrInsert ??= function <K, V>(
@@ -357,18 +359,18 @@ describe('replay recording and route read-back', () => {
         });
     });
 
-    // 验证勇士移动方向不属于上右下左时记录告警 176
+    // 验证勇士移动方向不属于上右下左时记录告警 28
     it('warns 176 when the hero move direction is not orthogonal', async () => {
         const state = createCoreState();
         withReplayDisabled(state, () => createSmallMapScene(state));
-        const warning = vi.spyOn(logger, 'warn');
+        const warning = vi.spyOn(dataBaseLogger, 'warn');
 
         const controller = state.hero.location.mover
             .step(FaceDirection.Unknown)
             .start();
         if (controller) await controller.onEnd;
 
-        expect(warning).toHaveBeenCalledWith(176);
+        expect(warning).toHaveBeenCalledWith(28);
     });
 });
 
@@ -439,23 +441,23 @@ describe('small-map replay playback and second recording', () => {
 });
 
 describe('replay playback error codes 2001-2008', () => {
-    // 验证参数数量与参数类型不匹配分别记录错误码 2001 与 2002
+    // 验证参数数量与参数类型不匹配分别记录错误码 data:4 与 data:5
     it('warns 2001 and 2002 for parameter count and type mismatches', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         const move = new ReplayMove(state, FaceDirection.Up);
         const teleport = new ReplayTeleport(state);
 
         await expect(move.execute(step(ReplayCode.Up, [1]))).resolves.toBe(
             ReplayCommandResult.Failed
         );
-        expect(error).toHaveBeenCalledWith(2001, 'move', '0', '1');
+        expect(error).toHaveBeenCalledWith(4, 'move', '0', '1');
 
         await expect(
             teleport.execute(step(ReplayCode.Teleport, ['x', 1]))
         ).resolves.toBe(ReplayCommandResult.Failed);
         expect(error).toHaveBeenCalledWith(
-            2002,
+            5,
             'teleport',
             '0',
             'number',
@@ -463,10 +465,10 @@ describe('replay playback error codes 2001-2008', () => {
         );
     });
 
-    // 验证移动已在进行中与移动控制器缺失分别记录错误码 2003 与 2004
+    // 验证移动已在进行中与移动控制器缺失分别记录错误码 data:6 与 data:7
     it('warns 2003 and 2004 for a moving hero and a missing controller', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         const mover = state.hero.location.mover;
         const move = new ReplayMove(state, FaceDirection.Up);
         (mover as unknown as { moving: boolean }).moving = true;
@@ -474,46 +476,46 @@ describe('replay playback error codes 2001-2008', () => {
         await expect(move.execute(step(ReplayCode.Up, []))).resolves.toBe(
             ReplayCommandResult.Failed
         );
-        expect(error).toHaveBeenCalledWith(2003);
+        expect(error).toHaveBeenCalledWith(6);
 
         (mover as unknown as { moving: boolean }).moving = false;
         vi.spyOn(mover, 'start').mockReturnValueOnce(null);
         await expect(move.execute(step(ReplayCode.Up, []))).resolves.toBe(
             ReplayCommandResult.Failed
         );
-        expect(error).toHaveBeenCalledWith(2004);
+        expect(error).toHaveBeenCalledWith(7);
     });
 
-    // 验证瞬移无路径时记录错误码 2005
+    // 验证瞬移无路径时记录错误码 data:8
     it('warns 2005 when teleport finds no path', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         vi.spyOn(state.pathfinding, 'teleportTo').mockReturnValueOnce(null);
         const teleport = new ReplayTeleport(state);
 
         await expect(
             teleport.execute(step(ReplayCode.Teleport, [4, 5]))
         ).resolves.toBe(ReplayCommandResult.Failed);
-        expect(error).toHaveBeenCalledWith(2005, '4', '5');
+        expect(error).toHaveBeenCalledWith(8, '4', '5');
     });
 
-    // 验证使用物品失败时记录错误码 2006
+    // 验证使用物品失败时记录错误码 data:9
     it('warns 2006 when using an item fails', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         vi.spyOn(state.hero.items, 'useItem').mockReturnValueOnce(false);
         const useItem = new ReplayUseItem(state);
 
         await expect(
             useItem.execute(step(ReplayCode.UseItem, [34]))
         ).resolves.toBe(ReplayCommandResult.Failed);
-        expect(error).toHaveBeenCalledWith(2006, '34');
+        expect(error).toHaveBeenCalledWith(9, '34');
     });
 
-    // 验证装备未落到指定槽位时记录错误码 2007
+    // 验证装备未落到指定槽位时记录错误码 data:10
     it('warns 2007 when equip fails to occupy the slot', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         const equipment = state.hero.equip;
         vi.spyOn(equipment, 'equip').mockImplementation(() => undefined);
         vi.spyOn(equipment, 'getEquipped').mockReturnValueOnce(undefined);
@@ -522,13 +524,13 @@ describe('replay playback error codes 2001-2008', () => {
         await expect(
             equip.execute(step(ReplayCode.Equip, [99, 1, false]))
         ).resolves.toBe(ReplayCommandResult.Failed);
-        expect(error).toHaveBeenCalledWith(2007, '99', '1');
+        expect(error).toHaveBeenCalledWith(10, '99', '1');
     });
 
-    // 验证卸下后槽位仍有装备时记录错误码 2008
+    // 验证卸下后槽位仍有装备时记录错误码 data:11
     it('warns 2008 when unequip leaves the slot occupied', async () => {
         const state = createCoreState();
-        const error = vi.spyOn(logger, 'error');
+        const error = vi.spyOn(dataLogger, 'error');
         const equipment = state.hero.equip;
         vi.spyOn(equipment, 'unequip').mockImplementation(() => undefined);
         vi.spyOn(equipment, 'getEquipped').mockReturnValueOnce(88);
@@ -537,7 +539,7 @@ describe('replay playback error codes 2001-2008', () => {
         await expect(
             unequip.execute(step(ReplayCode.Unequip, [1]))
         ).resolves.toBe(ReplayCommandResult.Failed);
-        expect(error).toHaveBeenCalledWith(2008, '1');
+        expect(error).toHaveBeenCalledWith(11, '1');
     });
 
     // 验证录像不可存档属主为 ReplaySystem，ReplayArray 不再提供 saveState/loadState

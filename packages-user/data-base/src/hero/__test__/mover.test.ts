@@ -363,7 +363,7 @@ describe('HeroMover top implementation guard', () => {
         expect(controller).not.toBeNull();
         await controller!.onEnd;
 
-        expect(result.info.map(info => info.code)).toContain(144);
+        expect(result.info.map(info => info.code)).toContain(25);
         expect(mover.tile.x).toBe(0);
     });
 });

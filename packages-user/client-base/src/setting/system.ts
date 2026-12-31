@@ -6,7 +6,7 @@ import {
     ISettingSystemSave
 } from './types';
 import { isNil } from 'lodash-es';
-import { logger } from '@motajs/common';
+import { clientBaseLogger } from '../logger';
 
 export class SettingSystem implements ISettingSystem {
     /** 所有设置分组，键为分组 id */
@@ -33,7 +33,7 @@ export class SettingSystem implements ISettingSystem {
         const exist = this.groupMap.get(item.id);
         if (exist === group) return;
         if (!isNil(exist) && exist !== group) {
-            logger.warn(213, item.id, exist, group);
+            clientBaseLogger.warn(29, item.id, exist, group);
         }
         const obj = this.groups.getOrInsertComputed(group, () => ({
             name: group,

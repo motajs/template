@@ -1,0 +1,12 @@
+{
+    "error": {
+        "1": "Cannot $1 excitable on a destroyed excitation.",
+        "2": "Cannot $1 on a variator without a bound excitation.",
+        "3": "Expected a 'planEnd' call after starting an animation plan.",
+        "4": "An animatable object cannot be driven by multiple plans sharing the same start time.",
+        "5": "Cannot read divider payload without a bound excitation."
+    },
+    "warn": {
+        "1": "All sequence curve arrays must be non-empty and share the same length (seq: $1, duration: $2, scale: $3, move: $4)."
+    }
+}

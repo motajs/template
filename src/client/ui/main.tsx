@@ -29,7 +29,7 @@ import {
     IFlagCommonFieldHooks
 } from '@user/data-base';
 import { appendDragWaypoint, buildDragPostfixSteps } from '@user/data-system';
-import { IHookController, ITileLocator, logger } from '@motajs/common';
+import { IHookController, ITileLocator } from '@motajs/common';
 import {
     ElementAnchor,
     IActionEvent,
@@ -108,6 +108,7 @@ import {
 } from './pathFeedback';
 import { ImageOverlayLayer } from './imageOverlay';
 import { useItemInteractive, useSmartItemInteractive } from './itemInteract';
+import { clientLogger } from '../logger';
 
 /** 确认弹窗锚点 */
 const CONFIRM_ANC: ElementAnchor = [0.5, 0.5];
@@ -376,7 +377,7 @@ const MainScene = defineComponent<MainSceneProps>(props => {
                 const stepDesc = failed
                     ? `（指令码 ${failed.command}，参数 ${JSON.stringify(failed.params)}）`
                     : '';
-                logger.log(
+                clientLogger.log(
                     `[ReplayError] step ${result.replayed + 1}/${result.total}${stepDesc} at ${state.hero.location.floorId ?? 'unknown'}(${state.hero.location.x},${state.hero.location.y})`
                 );
                 void (async () => {

@@ -1,6 +1,6 @@
-import { logger } from '@motajs/common';
 import { IReadonlyGameEvent } from '../event';
 import { IGameEventStore } from './types';
+import { dataCommonLogger } from '../logger';
 
 export class GameEventStore implements IGameEventStore {
     private readonly store: Map<
@@ -13,7 +13,7 @@ export class GameEventStore implements IGameEventStore {
         event: IReadonlyGameEvent<Record<string, any>, Record<string, any>, any>
     ): void {
         if (this.store.has(id)) {
-            logger.warn(170, id);
+            dataCommonLogger.warn(18, id);
         }
         this.store.set(id, event);
     }

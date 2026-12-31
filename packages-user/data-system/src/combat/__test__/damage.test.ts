@@ -373,7 +373,7 @@ describe('DamageContext behaviour', () => {
         );
 
         expect(result.ret).toBeNull();
-        expect(result.info.map(v => v.code)).toContain(107);
+        expect(result.info.map(v => v.code)).toContain(10);
     });
 
     // 验证未绑定计算器时告警 106 并返回 null（视图、计算后怪物与 handler 三条路径）
@@ -396,11 +396,11 @@ describe('DamageContext behaviour', () => {
         );
 
         expect(byView.ret).toBeNull();
-        expect(byView.info.map(v => v.code)).toContain(106);
+        expect(byView.info.map(v => v.code)).toContain(9);
         expect(byComputed.ret).toBeNull();
-        expect(byComputed.info.map(v => v.code)).toContain(106);
+        expect(byComputed.info.map(v => v.code)).toContain(9);
         expect(byHandler.ret).toBeNull();
-        expect(byHandler.info.map(v => v.code)).toContain(106);
+        expect(byHandler.info.map(v => v.code)).toContain(9);
     });
 
     // 验证视图查不到定位符时按 null 返回且不产生告警
@@ -572,9 +572,9 @@ describe('DamageContext critical generation', () => {
         ]);
 
         expect(heroResult.ret).toEqual([]);
-        expect(heroResult.info.map(v => v.code)).toContain(107);
+        expect(heroResult.info.map(v => v.code)).toContain(10);
         expect(calculatorResult.ret).toEqual([]);
-        expect(calculatorResult.info.map(v => v.code)).toContain(106);
+        expect(calculatorResult.info.map(v => v.code)).toContain(9);
         expect(locatorResult.ret.length).toBeGreaterThan(0);
         expect(locatorResult.ret[0].nextValue).toBe(1);
         expect(locatorResult.info).toHaveLength(0);

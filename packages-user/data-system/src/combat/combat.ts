@@ -2,8 +2,7 @@ import {
     Hookable,
     HookController,
     IHookController,
-    ITileLocator,
-    logger
+    ITileLocator
 } from '@motajs/common';
 import {
     ICombatFlow,
@@ -23,6 +22,7 @@ import {
     IStateBase
 } from '@user/data-base';
 import { shouldReplay } from '@user/data-common';
+import { dataSystemLogger } from '../logger';
 
 export class CombatFlow<TEnemy, THero>
     extends Hookable<ICombatFlowHooks<TEnemy, THero>>
@@ -59,7 +59,7 @@ export class CombatFlow<TEnemy, THero>
             if (context.state === this.state) {
                 this.context = context;
             } else {
-                logger.warn(138, 'an enemy context object');
+                dataSystemLogger.warn(12, 'an enemy context object');
             }
         }
     }
@@ -72,7 +72,7 @@ export class CombatFlow<TEnemy, THero>
             if (damage.state === this.state) {
                 this.damage = damage;
             } else {
-                logger.warn(138, 'a damage context object');
+                dataSystemLogger.warn(12, 'a damage context object');
             }
         }
     }
@@ -118,7 +118,7 @@ export class CombatFlow<TEnemy, THero>
 
     addCombatScript(script: ICombatScript<TEnemy, THero>): void {
         if (this.scriptList.some(v => v.priority === script.priority)) {
-            logger.warn(140);
+            dataSystemLogger.warn(14);
             return;
         }
         this.scriptList.push(script);
@@ -178,12 +178,12 @@ export class CombatFlow<TEnemy, THero>
         eHandler: IReadonlyEnemyHandler<TEnemy, THero>
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null> {
         if (!this.damage) {
-            logger.warn(139, 'a damage context object');
+            dataSystemLogger.warn(13, 'a damage context object');
             return null;
         }
         const damage = this.damage.getDamageInfoByHandler(eHandler);
         if (!damage) {
-            logger.warn(141);
+            dataSystemLogger.warn(15);
             return null;
         }
 
@@ -211,11 +211,11 @@ export class CombatFlow<TEnemy, THero>
         force: boolean = false
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null> {
         if (!this.context) {
-            logger.warn(139, 'an enemy context object');
+            dataSystemLogger.warn(13, 'an enemy context object');
             return Promise.resolve(null);
         }
         if (!this.hero) {
-            logger.warn(139, 'a hero attribute object');
+            dataSystemLogger.warn(13, 'a hero attribute object');
             return Promise.resolve(null);
         }
 
@@ -234,11 +234,11 @@ export class CombatFlow<TEnemy, THero>
         force: boolean = false
     ): Promise<IEnemyDamageInfo<TEnemy, THero> | null> {
         if (!this.context) {
-            logger.warn(139, 'an enemy context object');
+            dataSystemLogger.warn(13, 'an enemy context object');
             return Promise.resolve(null);
         }
         if (!this.hero) {
-            logger.warn(139, 'a hero attribute object');
+            dataSystemLogger.warn(13, 'a hero attribute object');
             return Promise.resolve(null);
         }
 

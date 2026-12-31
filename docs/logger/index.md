@@ -1,47 +1,41 @@
 # 错误码与警告码参考
 
-MotaJS 3.0 的所有底层包通过 `@motajs/common` 导出的全局 `logger` 实例输出统一编号的错误（`logger.error(code, ...)`）和警告（`logger.warn(code, ...)`）。控制台打印的每一条日志末尾都会附带一个直达本参考对应条目的锚点链接。
+MotaJS 3.0 通过 `@motajs/common` 提供的命名空间日志机制（`createLogger(scope, messages)`）由各模块自持错误码与警告码，不再集中写入底层公共表。
 
-## 控制台日志与分段规则
+## 控制台格式与文档锚点
 
-`logger` 会把编号按每 50 个一组映射到对应文档页（分段序号 `n = Math.floor(code / 50) + 1`）：
+- **错误码**：`[ERROR <scope>:<code>] ... See /_docs/logger/<scope>.html#error-<code>`
+- **警告码**：`[WARNING <scope>:<code>] ... See /_docs/logger/<scope>.html#warn-<code>`
 
-- **错误码**：`/_docs/logger/error/error{n}.html#error-code-{code}`
-- **警告码**：`/_docs/logger/warn/warn{n}.html#warn-code-{code}`
-
-占位符 `$1`、`$2`、`$3`、`$4` 在运行期按顺序替换为传入的上下文参数（如资源路径、图块编号、插件 ID 或实际值）。列表中跳过的编号属于未启用或已废弃的预留槽位（在 `logger.json` 中保持留空 `""`），文档不再单独列出。
+占位符 `\$1`、`\$2` 等按参数顺序替换。自定义扩展或插件只需调用 `createLogger('my-plugin', { error: {...}, warn: {...} })` 即可侧载自己的日志空间，并自动纳入全局 `logger.catch()` 与 `logger.addSink()` 管线。
 
 ### 在测试与脚本中捕获日志
-
-通过 `logger.catch(fn)` 可以在不向控制台刷屏的情况下收集一段执行期间产生的错误与警告（常用于单元测试与校验脚本）：
 
 ```ts
 import { logger } from '@motajs/common';
 
 const { ret, info } = logger.catch(() => {
-    // 执行待检验逻辑
+    // 捕获期间所有子 Logger 产生的错误与警告（含 scope、code、level、message）
 });
 ```
 
-## 错误码分段导航
+## 各模块错误码导航
 
-错误（Error）表示当前操作因前置条件缺失、数据格式损坏或契约违规而**无法继续完成**：
-
-| 分段页                                 | 编号范围      | 主要涉及模块                                                              |
-| -------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| [错误码 1–49](./error/error1.md)       | `1`–`49`      | 弹幕/CSS、渲染树与着色器、音频解码、地图渲染与图集、激励源                |
-| [错误码 50–97](./error/error2.md)      | `50`–`97`     | 动画计划、地图/Store 解析、加载器、录像、UI 控制器、插件、`.animate` 特效 |
-| [错误码 2001–2008](./error/error41.md) | `2001`–`2008` | 录像指令执行期错误（参数校验、移动、寻路、道具与装备回放）                |
-
-## 警告码分段导航
-
-警告（Warning）表示引擎检测到了潜在配置冲突、越界裁剪、重复注册或性能隐患，通常会降级或忽略本次操作以尽量保持运行：
-
-| 分段页                               | 编号范围      | 主要涉及模块                                                     |
-| ------------------------------------ | ------------- | ---------------------------------------------------------------- |
-| [警告码 1–49](./warn/warn1.md)       | `1`–`49`      | 资源加载、弹幕、相机与着色器、渲染元素、文本组件与音频路由       |
-| [警告码 50–99](./warn/warn2.md)      | `50`–`99`     | 音频解码、富文本与组件、贴图与图集、地图渲染与跟随者、怪物光环   |
-| [警告码 100–149](./warn/warn3.md)    | `100`–`149`   | 光环/地图伤害、勇士修饰器与存档、地图/怪物恢复、触发器、战斗流程 |
-| [警告码 150–199](./warn/warn4.md)    | `150`–`199`   | 录像读写与安全检查、切层、事件、寻路、存档缺键、贴图切分、商店   |
-| [警告码 200–218](./warn/warn5.md)    | `200`–`218`   | 商店、快捷键作用域与绑定、系统设置、冻结渲染器、曲线与事件函数   |
-| [警告码 1001–1002](./warn/warn21.md) | `1001`–`1002` | 事件指令 `setBlock` 与角色朝向映射冲突                           |
+| 模块 | 命名空间 | 错误码数 | 警告码数 | 文档页 |
+| --- | --- | ---: | ---: | --- |
+| `src/client` | `client` | 1 | 2 | [查看](./client.md) |
+| `src/data` | `data` | 11 | 8 | [查看](./data.md) |
+| `@user/client-base` | `client-base` | 12 | 31 | [查看](./client-base.md) |
+| `@user/client-modules` | `client-modules` | 5 | 2 | [查看](./client-modules.md) |
+| `@user/data-base` | `data-base` | 6 | 31 | [查看](./data-base.md) |
+| `@user/data-common` | `data-common` | 5 | 21 | [查看](./data-common.md) |
+| `@user/data-state` | `data-state` | 8 | 4 | [查看](./data-state.md) |
+| `@user/data-system` | `data-system` | 0 | 21 | [查看](./data-system.md) |
+| `@motajs/animate` | `animate` | 5 | 1 | [查看](./animate.md) |
+| `@motajs/render` | `render` | 9 | 16 | [查看](./render.md) |
+| `@motajs/render-anim` | `render-anim` | 15 | 0 | [查看](./render-anim.md) |
+| `@motajs/render-vue` | `render-vue` | 0 | 2 | [查看](./render-vue.md) |
+| `@motajs/system` | `system` | 1 | 7 | [查看](./system.md) |
+| `@motajs/audio` | `audio` | 2 | 8 | [查看](./audio.md) |
+| `@motajs/common` | `common` | 1 | 0 | [查看](./common.md) |
+| `@motajs/loader` | `loader` | 2 | 2 | [查看](./loader.md) |

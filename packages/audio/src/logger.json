@@ -1,0 +1,16 @@
+{
+    "error": {
+        "1": "Failed to decode audio binary: format may be unsupported (file header: '$1').",
+        "2": "Cannot create audio decode session: missing audio track or decoder description."
+    },
+    "warn": {
+        "1": "Unexpected end of stream while loading audio: '$1'.",
+        "2": "Audio route '$1' already exists and will be overwritten.",
+        "3": "Sample rate must remain constant across an audio stream.",
+        "4": "Unknown audio file extension: '$1'.",
+        "5": "Failed to decode sound '$1': audio format may not be supported by this engine version.",
+        "6": "Cannot play sound '$1': no sound with that name has been registered.",
+        "7": "Cannot $1 audio route '$2': no route with that name has been registered.",
+        "8": "Unsupported audio input source type: '$1'."
+    }
+}

@@ -426,7 +426,7 @@ describe('pathfinding system', () => {
             fixture.system.finder.find({ x: 0, y: 1 }, { x: 2, y: 1 })
         );
 
-        expect(result.info.map(info => info.code)).toContain(174);
+        expect(result.info.map(info => info.code)).toContain(19);
         expect(result.ret.status).toBe(PathfindingStatus.Success);
         expect(result.ret.path).toHaveLength(2);
     });
@@ -445,7 +445,7 @@ describe('pathfinding system', () => {
             fixture.system.finder.find({ x: 0, y: 1 }, { x: 2, y: 1 })
         );
 
-        expect(result.info.map(info => info.code)).not.toContain(174);
+        expect(result.info.map(info => info.code)).not.toContain(19);
         expect(result.ret.status).toBe(PathfindingStatus.Success);
         expect(result.ret.path).toHaveLength(4);
         for (const step of result.ret.path) {
@@ -631,10 +631,10 @@ describe('pathfinding system', () => {
 
         expect(findResult.ret.status).toBe(PathfindingStatus.InvalidInput);
         expect(findResult.ret.path).toEqual([]);
-        expect(findResult.info.map(info => info.code)).toContain(173);
+        expect(findResult.info.map(info => info.code)).toContain(18);
         expect(pathResult.ret.status).toBe(PathfindingStatus.InvalidInput);
         expect(pathResult.ret.path).toEqual([]);
-        expect(pathResult.info.map(info => info.code)).toContain(173);
+        expect(pathResult.info.map(info => info.code)).toContain(18);
     });
 
     // 验证打断入口可安全调用并停止进行中的移动
@@ -658,7 +658,7 @@ describe('pathfinding system', () => {
             a.system.finder.useMapLayer(b.layer)
         );
 
-        expect(result.info.map(info => info.code)).toContain(182);
+        expect(result.info.map(info => info.code)).toContain(20);
     });
 
     // 验证起点本身为终端节点（如楼梯）时仍可向外寻路，同时非起点的终端节点仍不可穿越

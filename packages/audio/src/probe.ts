@@ -12,13 +12,13 @@ import {
     WAVE,
     WEBM
 } from 'mediabunny';
-import { logger } from '@motajs/common';
 import {
     AudioCodec,
     AudioContainer,
     AudioInputSource,
     IAudioFormatInfo
 } from './types';
+import { audioLogger } from './logger';
 
 // 声明本包支持的全部容器格式，原生支持的格式仍优先走浏览器解码
 const mediaFormats = [MP4, WEBM, OGG, WAVE, FLAC, MP3, ADTS];
@@ -34,7 +34,7 @@ function createMediaSource(
     if (source instanceof Uint8Array) return new BufferSource(source);
     if (source instanceof Blob) return new BlobSource(source);
     if (typeof source === 'string') return new UrlSource(source);
-    logger.warn(217, source.constructor.name);
+    audioLogger.warn(8, source.constructor.name);
     return null;
 }
 
@@ -135,13 +135,13 @@ export async function probeAudioSource(
     if (container === AudioContainer.Unknown) {
         // 已注册格式表覆盖全部支持的容器，走到这里说明探测结果异常
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     const track = await input.getPrimaryAudioTrack();
     if (!track) {
         input.dispose();
-        logger.error(97);
+        audioLogger.error(2);
         return null;
     }
     const codec = toAudioCodec(await track.getCodec());

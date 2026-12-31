@@ -1,11 +1,7 @@
 import { shouldReplay } from '@user/data-common';
 import { IFlagCommonField, IFlagCommonFieldHooks, IFlagSystem } from './types';
-import {
-    Hookable,
-    HookController,
-    IHookController,
-    logger
-} from '@motajs/common';
+import { Hookable, HookController, IHookController } from '@motajs/common';
+import { dataBaseLogger } from '../logger';
 
 export class FlagCommonField<T>
     extends Hookable<IFlagCommonFieldHooks<T>>
@@ -41,7 +37,7 @@ export class FlagCommonField<T>
     @shouldReplay('Flag field value set should be replayed.')
     add(value: number): void {
         if (typeof this.value !== 'number') {
-            logger.warn(111, String(this.key));
+            dataBaseLogger.warn(8, String(this.key));
             return;
         }
         // @ts-expect-error T 已通过运行时检查确认为 number

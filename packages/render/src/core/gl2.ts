@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { RenderItem, RenderItemDefaultHooks } from './item';
 import { Transform } from './transform';
@@ -29,6 +28,7 @@ import {
     UniformSetFn,
     UniformType
 } from './types';
+import { renderLogger } from '../logger';
 
 const GL2_PREFIX: IGL2ProgramPrefix = {
     VERTEX: /* glsl */ `#version 300 es
@@ -326,7 +326,7 @@ export abstract class GL2 extends RenderItem {
     useProgram(program: IGL2Program) {
         if (!this.gl) return;
         if (program.element !== this) {
-            logger.error(17);
+            renderLogger.error(6);
             return;
         }
         if (this.program !== program) {
@@ -358,7 +358,7 @@ export abstract class GL2 extends RenderItem {
      */
     deleteProgram(program: IGL2Program) {
         if (program.element !== this) {
-            logger.error(18);
+            renderLogger.error(7);
             return;
         }
         program.destroy();
@@ -512,7 +512,7 @@ class ShaderAttrib<T extends AttribType> implements IShaderAttrib<T> {
                 this.gl.vertexAttribI4uiv(this.location, x0);
                 break;
             default: {
-                logger.warn(26);
+                renderLogger.warn(2);
                 return;
             }
         }
@@ -772,7 +772,7 @@ class ShaderTexture2D implements IShaderTexture2D {
 
         // 进行边界检查，避免超出纹理边界
         if (x + width > this.width || y + height > this.height) {
-            logger.warn(32);
+            renderLogger.warn(7);
             width = Math.min(width, this.width - x);
             height = Math.min(height, this.height - y);
         }
@@ -975,7 +975,7 @@ export class GL2Program implements IGL2Program {
         if (typeof name === 'string') {
             const indices = this.getIndices(name);
             if (!indices) {
-                logger.warn(30, name);
+                renderLogger.warn(5, name);
                 return;
             }
             this.usingIndices = indices;
@@ -983,7 +983,7 @@ export class GL2Program implements IGL2Program {
             if ([...this.indices.values()].includes(name)) {
                 this.usingIndices = name;
             } else {
-                logger.warn(31);
+                renderLogger.warn(6);
             }
         }
     }
@@ -1108,7 +1108,7 @@ export class GL2Program implements IGL2Program {
         if (u) {
             if (u.type === type) return u;
             else {
-                logger.warn(28, 'uniform', uniform);
+                renderLogger.warn(3, 'uniform', uniform);
                 return null;
             }
         }
@@ -1136,7 +1136,7 @@ export class GL2Program implements IGL2Program {
         if (u) {
             if (u.type === type) return u;
             else {
-                logger.warn(28, 'uniform matrix', uniform);
+                renderLogger.warn(3, 'uniform matrix', uniform);
                 return null;
             }
         }
@@ -1164,7 +1164,7 @@ export class GL2Program implements IGL2Program {
         if (u) {
             if (u.type === type) return u;
             else {
-                logger.warn(28, 'attribute', attrib);
+                renderLogger.warn(3, 'attribute', attrib);
                 return null;
             }
         }
@@ -1235,7 +1235,7 @@ export class GL2Program implements IGL2Program {
         if (u) {
             if (u.size === size) return u;
             else {
-                logger.warn(28, 'uniform block', block);
+                renderLogger.warn(3, 'uniform block', block);
                 return null;
             }
         }
@@ -1276,12 +1276,12 @@ export class GL2Program implements IGL2Program {
         if (u) {
             if (u.index === index) return u;
             else {
-                logger.warn(28, 'texture', name);
+                renderLogger.warn(3, 'texture', name);
                 return null;
             }
         }
         if (index > this.element.MAX_TEXTURE_COUNT) {
-            logger.warn(29);
+            renderLogger.warn(4);
             return null;
         }
         const uni = this.defineUniform(name, UniformType.Uniform1i);
@@ -1383,8 +1383,8 @@ export class GL2Program implements IGL2Program {
         gl.compileShader(shader);
 
         if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-            logger.error(
-                13,
+            renderLogger.error(
+                3,
                 type === gl.VERTEX_SHADER ? 'vertex' : 'fragment',
                 gl.getShaderInfoLog(shader) ?? ''
             );

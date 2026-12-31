@@ -575,7 +575,7 @@ export function encodeCurrentReplay(
     state: IClientBase,
     compression: SaveCompression = SaveCompression.HighCompression
 ): Uint8Array {
-    const hard = state.flags?.getFieldValue<string>('hard');
+    const hard = state.flags?.getFieldValue?.<string>('hard');
     const saveable: ISaveableContent<IReplaySystemSave> = {
         saveState: comp => {
             const base = state.replaySystem.saveState(comp);

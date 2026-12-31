@@ -1,9 +1,9 @@
 import { SaveCompression, shouldReplay } from '@user/data-common';
 import { IShopManager, IShopManagerSave, IShopState } from './types';
-import { logger } from '@motajs/common';
 import { ShopState } from './state';
 import { isNil } from 'lodash-es';
 import { ICoreState } from '@user/data-state';
+import { dataLogger } from '../../logger';
 
 export class ShopManager implements IShopManager {
     /** 当前管理器包含的商店列表 */
@@ -38,7 +38,7 @@ export class ShopManager implements IShopManager {
     @shouldReplay('Adding shop to shop manager should be replayed.')
     addShop(shop: IShopState): void {
         if (this.shops.has(shop.id)) {
-            logger.warn(198, shop.id);
+            dataLogger.warn(4, shop.id);
             return;
         }
         this.shops.set(shop.id, shop);

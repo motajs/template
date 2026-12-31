@@ -21,11 +21,11 @@ import {
     AutotileType
 } from './types';
 import { ICoreState } from '@user/data-state';
-import { logger } from '@motajs/common';
 import { isNil } from 'lodash-es';
 import { AssetBuilder } from './builder';
 import { AutotileProcessor } from './autotile';
 import { ITileStore, TileType } from '@user/data-common';
+import { clientBaseLogger } from '../logger';
 
 interface ITilesetCache {
     /** 是否已经在贴图库中存在 */
@@ -119,7 +119,7 @@ export class TextureManager implements ITextureManager {
             const num = map[i];
             const id = this.tiles.id(num);
             if (isNil(id)) {
-                logger.warn(184, num.toString());
+                clientBaseLogger.warn(17, num.toString());
                 return {
                     store: this.tileStore,
                     texture: v,
@@ -154,7 +154,11 @@ export class TextureManager implements ITextureManager {
             textures.length < map.length ||
             textures.length - map.length >= cols
         ) {
-            logger.warn(75, textures.length.toString(), map.length.toString());
+            clientBaseLogger.warn(
+                4,
+                textures.length.toString(),
+                map.length.toString()
+            );
         }
         return this.addSplittedSource(textures, map, 1, width);
     }
@@ -166,13 +170,21 @@ export class TextureManager implements ITextureManager {
         height: number
     ): Iterable<IMaterialData> {
         if (source.width % width !== 0) {
-            logger.warn(185, source.width.toString(), width.toString());
+            clientBaseLogger.warn(
+                18,
+                source.width.toString(),
+                width.toString()
+            );
             return [];
         }
         const tex = new Texture(source);
         const textures = [...this.rowSplitter.split(tex, height)];
         if (textures.length !== map.length) {
-            logger.warn(75, textures.length.toString(), map.length.toString());
+            clientBaseLogger.warn(
+                4,
+                textures.length.toString(),
+                map.length.toString()
+            );
         }
         const frames = source.width / width;
         return this.addSplittedSource(textures, map, frames, width);
@@ -185,19 +197,27 @@ export class TextureManager implements ITextureManager {
     ): void {
         const id = this.tiles.id(num);
         if (isNil(id)) {
-            logger.warn(184, num.toString());
+            clientBaseLogger.warn(17, num.toString());
             return;
         }
         const cols = type === AutotileType.Big3x4 ? 3 : 2;
         const rows = type === AutotileType.Big3x4 ? 4 : 3;
         if (source.height % rows !== 0) {
-            logger.warn(190, source.width.toString(), source.height.toString());
+            clientBaseLogger.warn(
+                23,
+                source.width.toString(),
+                source.height.toString()
+            );
             return;
         }
         const cellSize = source.height / rows;
         const frameWidth = cellSize * cols;
         if (cellSize % 2 !== 0 || source.width % frameWidth !== 0) {
-            logger.warn(190, source.width.toString(), source.height.toString());
+            clientBaseLogger.warn(
+                23,
+                source.width.toString(),
+                source.height.toString()
+            );
             return;
         }
         const frames = source.width / frameWidth;
@@ -221,8 +241,8 @@ export class TextureManager implements ITextureManager {
             source.width % cellWidth !== 0 ||
             source.height % cellHeight !== 0
         ) {
-            logger.warn(
-                186,
+            clientBaseLogger.warn(
+                19,
                 source.width.toString(),
                 source.height.toString(),
                 cellWidth.toString(),
@@ -242,7 +262,7 @@ export class TextureManager implements ITextureManager {
         } else {
             // 不允许不按顺序追加，因为这会导致图块数字难以维护
             if (identifier.index - 1 !== this.nowTilesetIndex) {
-                logger.warn(78);
+                clientBaseLogger.warn(6);
                 return null;
             }
             // 这个 tileset 所包含的所有单位，都应该映射至当前 tileset，所以循环设置这期间的所有映射
@@ -305,7 +325,7 @@ export class TextureManager implements ITextureManager {
             const offset = this.tileOffsets.get(num);
 
             if (isNil(frames) || isNil(offset)) {
-                logger.warn(187);
+                clientBaseLogger.warn(20);
                 return null;
             }
 
@@ -384,7 +404,7 @@ export class TextureManager implements ITextureManager {
         const tileHeight = Math.floor(height / ch);
         // 如果图块位置超出了贴图范围
         if (unoffset > tileWidth * tileHeight) {
-            logger.warn(188, num.toString());
+            clientBaseLogger.warn(21, num.toString());
             return null;
         }
         // 裁剪 tileset，生成贴图
@@ -421,7 +441,7 @@ export class TextureManager implements ITextureManager {
         textures.forEach(tex => {
             const assetData = composedData.find(v => v.assetMap.has(tex));
             if (!assetData) {
-                logger.error(38);
+                clientBaseLogger.error(8);
                 return;
             }
             tex.toAsset(assetData);
@@ -477,7 +497,7 @@ export class TextureManager implements ITextureManager {
         const autotileType = this.autotileType.get(num);
         const frames = this.frames.get(num);
         if (isNil(autotileType) || isNil(frames)) {
-            logger.warn(191);
+            clientBaseLogger.warn(24);
             return null;
         }
         const flattened = this.autotile.flatten(source, autotileType, frames);
@@ -521,7 +541,7 @@ export class TextureManager implements ITextureManager {
 
     buildAssets(): Iterable<IMaterialAssetData> {
         if (this.built) {
-            logger.warn(79);
+            clientBaseLogger.warn(7);
             return [];
         }
         this.built = true;

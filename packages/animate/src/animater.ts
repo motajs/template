@@ -1,4 +1,3 @@
-import { logger } from '@motajs/common';
 import {
     ExcitationCurve,
     IAnimatable,
@@ -11,6 +10,7 @@ import {
 } from './types';
 import { linear } from './utils';
 import { clamp } from 'lodash-es';
+import { animateLogger } from './logger';
 
 interface IAnimaterTimedInfo extends IAnimatePlanIdentifier {
     /** 等待时长 */
@@ -356,7 +356,7 @@ export class Animater implements IAnimater {
     excited(payload: number): void {
         if (this.planning) {
             if (!this.planErrored) {
-                logger.error(50);
+                animateLogger.error(3);
                 this.planErrored = true;
             }
             return;
@@ -459,7 +459,7 @@ export class Animater implements IAnimater {
             const curr = this.executingMap.get(identifier.content)!;
             const now = this.excitation.payload();
             if (curr.startTime === now) {
-                logger.error(51);
+                animateLogger.error(4);
                 return;
             }
             // 终止前一个动画

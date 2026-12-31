@@ -1,0 +1,43 @@
+{
+    "error": {
+        "1": "Cannot close door at ($1, $2): target position is not empty.",
+        "2": "Cannot load MapStore state: reference data ('compareWith') has not been set.",
+        "3": "Failed to determine maximum equipment UID while loading the equipment store.",
+        "4": "Item raw data not found for tile number $1.",
+        "5": "Cannot create game map '$3' from raw data: layer areas do not match ($1 vs $2).",
+        "6": "Cannot create game map '$3' from raw data: map area ($1) is not evenly divisible by width ($2)."
+    },
+    "warn": {
+        "1": "Incomplete render data provided; missing entries will be left empty.",
+        "2": "Provided data is partially or completely out of bounds; overflow will be ignored.",
+        "3": "MapLayer.getMapData expects either 0 or 4 arguments.",
+        "4": "Requested map region is partially or completely out of bounds; out-of-range cells will be zero-filled.",
+        "5": "Enemy '$1' already has special attribute code $2.",
+        "6": "Hero modifier '$1' is already attached to attribute '$2'; duplicate addition ignored.",
+        "7": "Modifier '$1' for property '$2' returned the same object reference instead of a new value.",
+        "8": "Cannot add numeric delta to flag field '$1': current value is not a number.",
+        "9": "Cannot construct modifier of type '$1': no modifier constructor is registered for this type.",
+        "10": "EnemyManager.compareWith was called multiple times; the previous reference will be overwritten.",
+        "11": "No enemy comparer is attached to EnemyManager; all enemies will be treated as dirty.",
+        "12": "Enemy prefab code $1 was not found during loadState; entry skipped.",
+        "13": "Special code $1 was not found on enemy '$2' during loadState; entry skipped.",
+        "14": "MapStore.createLayerState: floor '$1' already exists and will be overwritten.",
+        "15": "MapStore.loadState: floor '$1' was not found in current map data; entry skipped.",
+        "16": "MapLayer.setMapRef: array length $1 does not match expected size $2; call ignored.",
+        "17": "MapStore.loadState: floor '$1' or its layers were not found in reference data; entry skipped.",
+        "18": "Expected move code '$1', got '$2'.",
+        "19": "Static block at ($1, $2) is 0; the created dynamic tile will have tile number 0.",
+        "20": "Cannot transfer $1 to $2: target position ($3, $4) is out of bounds.",
+        "21": "Target position ($1, $2) is not empty; converting the dynamic tile to static will overwrite the existing tile.",
+        "22": "Cannot set event layer: target layer does not belong to this GameMap instance.",
+        "23": "Duplicate trigger priority $1 detected, which may result in non-deterministic execution order.",
+        "24": "Cannot create dynamic tile for '$1': raw tile data not found.",
+        "25": "A hero movement top-level implementation must be bound before moving the hero.",
+        "26": "No equipment with UID $1 exists in the hero's inventory.",
+        "27": "No available equipment slot can hold item '$1'.",
+        "28": "Cannot record movement step: only 'up', 'right', 'down', and 'left' directions are supported.",
+        "29": "A 'FaceGroup.Dir8' face handler must be registered.",
+        "30": "Cannot load item state: no item ID is registered for item number $1.",
+        "31": "Cannot compare equipment: neither equipment instance exists (Equip A: $1, Equip B: $2)."
+    }
+}

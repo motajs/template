@@ -5,3 +5,4 @@ export * from './ui';
 export * from './client';
 export * from './common';
 export * from './types';
+export * from './logger';

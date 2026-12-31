@@ -13,3 +13,4 @@ export * from './constant';
 export * from './entry';
 export * from './initialize';
 export * from './types';
+export * from './logger';

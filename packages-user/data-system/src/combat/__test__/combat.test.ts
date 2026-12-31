@@ -268,8 +268,8 @@ describe('CombatFlow binding', () => {
 
         expect(fixture.flow.context).toBeNull();
         expect(fixture.flow.damage).toBeNull();
-        expect(contextResult.info.map(v => v.code)).toContain(138);
-        expect(damageResult.info.map(v => v.code)).toContain(138);
+        expect(contextResult.info.map(v => v.code)).toContain(12);
+        expect(damageResult.info.map(v => v.code)).toContain(12);
     });
 
     // 验证绑定与清空勇士对象会同步更新 hero 成员
@@ -299,7 +299,7 @@ describe('CombatFlow scripts and guards', () => {
             fixture.flow.addCombatScript(duplicate)
         );
 
-        expect(result.info.map(v => v.code)).toContain(140);
+        expect(result.info.map(v => v.code)).toContain(14);
 
         await fixture.flow.battle(fixture.view);
         expect(fixture.calls).toEqual([
@@ -316,7 +316,7 @@ describe('CombatFlow scripts and guards', () => {
         const contextResult = modules.logger.catch(() =>
             noContext.flow.battle(noContext.view)
         );
-        expect(contextResult.info.map(v => v.code)).toContain(139);
+        expect(contextResult.info.map(v => v.code)).toContain(13);
         await expect(contextResult.ret).resolves.toBeNull();
 
         const noHero = createFixture();
@@ -324,7 +324,7 @@ describe('CombatFlow scripts and guards', () => {
         const heroResult = modules.logger.catch(() =>
             noHero.flow.battle(noHero.view)
         );
-        expect(heroResult.info.map(v => v.code)).toContain(139);
+        expect(heroResult.info.map(v => v.code)).toContain(13);
         await expect(heroResult.ret).resolves.toBeNull();
 
         const noDamage = createFixture();
@@ -333,7 +333,7 @@ describe('CombatFlow scripts and guards', () => {
         const damageResult = modules.logger.catch(() =>
             noDamage.flow.battle(noDamage.view)
         );
-        expect(damageResult.info.map(v => v.code)).toContain(139);
+        expect(damageResult.info.map(v => v.code)).toContain(13);
         await expect(damageResult.ret).resolves.toBeNull();
     });
 
@@ -351,7 +351,7 @@ describe('CombatFlow scripts and guards', () => {
             fixture.flow.battle(fixture.view)
         );
 
-        expect(result.info.map(v => v.code)).toContain(141);
+        expect(result.info.map(v => v.code)).toContain(15);
         await expect(result.ret).resolves.toBeNull();
     });
 

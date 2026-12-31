@@ -1,0 +1,31 @@
+{
+    "error": {
+        "1": "Failed to initialize shader program: $1",
+        "2": "Failed to compile $1 shader: $2",
+        "3": "Failed to compile $1 shader: $2",
+        "4": "Cannot register render tag because the tag name is already in use.",
+        "5": "Render tag '$1' is not registered.",
+        "6": "Cannot use a shader program that does not belong to this shader element.",
+        "7": "Cannot delete a shader program that does not belong to this shader element.",
+        "8": "Cannot create MotaRenderer: target canvas does not exist.",
+        "9": "Invalid render prop type for key '$1': expected '$2', got '$3'."
+    },
+    "warn": {
+        "1": "Duplicate render item ID '$1'. Avoid duplicate IDs so 'getElementById' remains unambiguous.",
+        "2": "Cannot set attribute with only element count specified. Use 'pointer' or 'pointerI' instead.",
+        "3": "Redefinition of shader $1: '$2'.",
+        "4": "Cannot bind new texture: texture unit index exceeds the maximum texture count.",
+        "5": "Cannot use index buffer '$1': it has not been defined yet.",
+        "6": "Cannot use index buffer: it does not belong to this shader program.",
+        "7": "Sub-image exceeds texture bounds; clamping dimensions automatically.",
+        "8": "Invalid rounded-rect 'ellipse' length: expected 2, 4, 6, or 8, got $1.",
+        "9": "Unexpected recursive call to $1.update (uid: $2) inside a render function. Ignore if intentional.",
+        "10": "Circular fallback font reference detected in '$1'.",
+        "11": "Duplicate texture identifier: '$1'.",
+        "12": "Cannot assign alias '$1' to texture $2: it already has alias '$3'.",
+        "13": "Cannot assign alias '$1' to texture $2: '$1' is already assigned to $3.",
+        "14": "Clip rectangle lies completely outside texture bounds; no operation applied.",
+        "15": "All textures packed into a WebGL2 composer must have identical dimensions.",
+        "16": "Clipped texture area is zero. Ensure the clip rectangle intersects the texture with non-zero size."
+    }
+}

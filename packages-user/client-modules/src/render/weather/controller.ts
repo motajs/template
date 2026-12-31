@@ -1,5 +1,4 @@
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
-import { logger } from '@motajs/common';
 import { IMapRenderer, ITextureManager } from '@user/client-base';
 import { clamp, isNil } from 'lodash-es';
 import {
@@ -16,6 +15,7 @@ import {
     IWeatherState,
     WeatherFactory
 } from './types';
+import { clientModulesLogger } from '../../logger';
 
 interface IActiveWeatherEntry {
     /** 后处理天气实例 */
@@ -171,7 +171,7 @@ export class WeatherController
 
         const factory = WeatherController.registry.get(name);
         if (!factory) {
-            logger.warn(25, name);
+            clientModulesLogger.warn(1, name);
             return;
         }
 

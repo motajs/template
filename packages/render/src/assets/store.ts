@@ -1,6 +1,6 @@
 import { isNil } from 'lodash-es';
 import { ITexture, ITextureStore } from './types';
-import { logger } from '@motajs/common';
+import { renderLogger } from '../logger';
 
 export class TextureStore<
     T extends ITexture = ITexture
@@ -28,7 +28,7 @@ export class TextureStore<
 
     addTexture(identifier: number, texture: T): void {
         if (this.texMap.has(identifier)) {
-            logger.warn(66, identifier.toString());
+            renderLogger.warn(11, identifier.toString());
             return;
         }
         this.texMap.set(identifier, texture);
@@ -76,11 +76,11 @@ export class TextureStore<
         const id = this.aliasMap.get(alias);
         const al = this.aliasInvMap.get(identifier);
         if (!isNil(al)) {
-            logger.warn(67, alias, identifier.toString(), al);
+            renderLogger.warn(12, alias, identifier.toString(), al);
             return;
         }
         if (!isNil(id)) {
-            logger.warn(68, alias, identifier.toString(), id.toString());
+            renderLogger.warn(13, alias, identifier.toString(), id.toString());
             return;
         }
         this.aliasMap.set(alias, identifier);

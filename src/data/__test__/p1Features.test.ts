@@ -563,6 +563,7 @@ describe('P1 quick-shop registry and shop replay recording', () => {
         expect(plugin.quickShop.get('attr-shop-1')?.enabled).toBe(true);
 
         const shop = plugin.createShopState('item-shop');
+        shop.enable();
         shop.addItem('fly', 2);
         shop.setPrice('fly', 30, 15);
         plugin.manager.addShop(shop);

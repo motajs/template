@@ -2,7 +2,6 @@ import {
     Hookable,
     HookController,
     IHookController,
-    logger,
     ITileLocator
 } from '@motajs/common';
 import {
@@ -18,6 +17,7 @@ import {
 } from './types';
 import { IStateBase } from '@user/data-base';
 import { ILocationHelper } from '@user/data-common';
+import { dataSystemLogger } from '../logger';
 
 interface IPointInfo {
     /** 该点所有的地图伤害 */
@@ -172,7 +172,7 @@ export class MapDamage<TEnemy, THero>
         const locator = this.context.getEnemyLocatorByView(view);
         if (!store) {
             if (!locator) {
-                logger.warn(104);
+                dataSystemLogger.warn(8);
             } else {
                 this.refreshAll();
             }
@@ -221,7 +221,7 @@ export class MapDamage<TEnemy, THero>
             this.context.buildup();
         }
         if (!this.reducer) {
-            logger.warn(103);
+            dataSystemLogger.warn(7);
             return null;
         }
 
@@ -400,11 +400,11 @@ export class MapDamage<TEnemy, THero>
 
     refreshAll(): void {
         if (!this.converter) {
-            logger.warn(102);
+            dataSystemLogger.warn(6);
             return;
         }
         if (!this.reducer) {
-            logger.warn(103);
+            dataSystemLogger.warn(7);
             return;
         }
 

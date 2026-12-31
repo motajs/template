@@ -1,5 +1,5 @@
-import { logger } from '@motajs/common';
 import { ILoadTask, ILoadTaskProcessor, LoadDataType } from '@motajs/loader';
+import { dataStateLogger } from '../logger';
 
 export class PrefixedJSONCProcessor<T> implements ILoadTaskProcessor<
     LoadDataType.Text,
@@ -20,7 +20,7 @@ export class PrefixedJSONCProcessor<T> implements ILoadTaskProcessor<
             const obj = JSON.parse(str);
             return Promise.resolve(obj as T);
         } catch (e) {
-            logger.error(67, task.url, String(e));
+            dataStateLogger.error(2, task.url, String(e));
             return Promise.resolve({} as T);
         }
     }
@@ -35,7 +35,7 @@ export class PrefixedJSONCProcessor<T> implements ILoadTaskProcessor<
         }
 
         if (splitted.length !== 2) {
-            logger.error(66, task.url, this.prefixSplit);
+            dataStateLogger.error(1, task.url, this.prefixSplit);
             return Promise.resolve({} as T);
         }
 

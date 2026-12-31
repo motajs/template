@@ -1,5 +1,4 @@
 import { watch } from 'vue';
-import { logger } from '@motajs/common';
 import {
     IClientConfig,
     IClientCore,
@@ -39,6 +38,7 @@ import {
     GLOBAL_SETTINGS_KEY,
     initializeHotkey,
     initializeSettings,
+    installBrowserLoggerTipSink,
     isEventBgmKeep,
     resetEventAudioVolumes,
     setEventAudioVolume,
@@ -50,6 +50,7 @@ import { MainBackgroundUI } from './ui/background';
 import { MainSceneUI } from './ui/main';
 import { syncViewportFromWindow, viewport } from './viewport';
 import { clearTextboxQueue } from './ui/textbox';
+import { clientLogger } from './logger';
 
 export interface IMainClientPlugin extends IClientPluginDefine {
     /** 画面特效控制器（幕布、闪屏与震屏） */
@@ -76,6 +77,7 @@ export class MainClientPlugin implements IMainClientPlugin {
     private readonly loaderHook: IClientLoaderHook = new ClientLoaderHook();
 
     awake(state: IClientCore): void {
+        installBrowserLoggerTipSink();
         state.loader.addHook(new RenderLoaderHooks());
         state.loader.addHook(this.loaderHook);
         // 渲染调试配置
@@ -257,11 +259,11 @@ export class MainClientPlugin implements IMainClientPlugin {
         const core = state.loader.getConfig<ICoreStateCoreConfig>('core');
         const client = state.loader.getConfig<IClientConfig>('client');
         if (!core) {
-            logger.error(79, 'Data');
+            clientLogger.error(1, 'Data');
             return;
         }
         if (!client) {
-            logger.error(79, 'Client');
+            clientLogger.error(1, 'Client');
             return;
         }
 

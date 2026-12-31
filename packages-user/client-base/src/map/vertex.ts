@@ -19,12 +19,13 @@ import {
     IMapVertexConfig,
     StaticAlphaResolver
 } from './types';
-import { logger, PrivateBooleanDirtyTracker } from '@motajs/common';
+import { PrivateBooleanDirtyTracker } from '@motajs/common';
 import { BlockSplitter } from './chunk';
 import { clamp, isNil } from 'lodash-es';
 import { IMaterialFramedData } from '@user/client-base';
 import { IRect } from '@motajs/render';
 import { INSTANCED_COUNT, OVERLAY_RESERVE } from './constant';
+import { clientBaseLogger } from '../logger';
 
 export interface IMapDataGetter {
     /** 图块缩小行为，即图块比格子大时应该如何处理 */
@@ -303,7 +304,7 @@ export class MapVertexGenerator
 
     setChunkSize(width: number, height: number): void {
         if (this.renderer.canvasSizeFreezed) {
-            logger.warn(215);
+            clientBaseLogger.warn(31);
             return;
         }
         this.blockWidth = width;
@@ -813,7 +814,7 @@ export class MapVertexGenerator
         const assetIndex = this.renderer.getAssetSourceIndex(renderable.source);
         const offsetIndex = this.renderer.getOffsetIndex(tile.offset);
         if (assetIndex === -1 || offsetIndex === -1) {
-            logger.error(40, center.toString());
+            clientBaseLogger.error(10, center.toString());
             return;
         }
         this.updateTileVertex(
@@ -944,7 +945,7 @@ export class MapVertexGenerator
             );
             const offsetIndex = this.renderer.getOffsetIndex(tile.offset);
             if (assetIndex === -1 || offsetIndex === -1) {
-                logger.error(40, num.toString());
+                clientBaseLogger.error(10, num.toString());
                 return;
             }
             this.updateTileVertex(
@@ -1024,7 +1025,7 @@ export class MapVertexGenerator
             this.updateCallDebounceTime = now;
         }
         if (this.updateCallDebounceCount >= 50) {
-            logger.warn(83, method);
+            clientBaseLogger.warn(9, method);
             this.updateCallDebounceCount = 0;
             this.updateCallDebounceTime = now;
         }
@@ -1243,7 +1244,7 @@ export class MapVertexGenerator
         const assetIndex = this.renderer.getAssetSourceIndex(texture.source);
         const offsetIndex = this.renderer.getOffsetIndex(offset);
         if (assetIndex === -1 || offsetIndex === -1) {
-            logger.error(40, block.index.toString());
+            clientBaseLogger.error(10, block.index.toString());
             return;
         }
         const update = updateTexture
