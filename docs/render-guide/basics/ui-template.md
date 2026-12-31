@@ -36,6 +36,10 @@ export const MyPanelUI = new GameUI('my-panel', MyPanel);
 3. 在 `<container>` 里写 UI 内容。
 4. 在 `src/client/ui/index.ts` 中导出 `MyPanelUI`。
 
+:::tip 横竖屏自适应提示
+模板里的 `FULL_LOC` 是横屏主画面的固定尺寸；如果你的面板需要同时适配桌面横屏与移动端竖屏，改用 `computed(() => getViewportFullLoc())` 或 `getViewportModalLoc()`，详见[视口适配与双布局](../../advanced/ii/viewport-and-layout.md)。
+:::
+
 ## 后续阅读
 
 - 先读 [UI 入门](./ui-basics.md)

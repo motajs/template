@@ -197,11 +197,11 @@ const source = new IntervalExcitation(100);
 // 复用前面的 TimeRecorder
 const recorder = new TimeRecorder();
 
-// 约每 100ms 推进一次；接收方依次收到 0、100、200……
+// 约每 100ms 推进一次；接收方依次收到 0、100、200 ...
 source.add(recorder);
 ```
 
-它用内部计数当负载：触发时先把当前计数发出去，再把计数加一个 `interval`。所以接收方依次拿到 `0`、`interval`、`2 × interval`……；`payload()` 返回计数器的当前值，第一次触发后它已经变成 `interval`。
+它用内部计数当负载：触发时先把当前计数发出去，再把计数加一个 `interval`。所以接收方依次拿到 `0`、`interval`、`2 × interval` 等递增数值；`payload()` 返回计数器的当前值，第一次触发后它已经变成 `interval`。
 
 这个计数不跟随真实时间（墙钟时间），也不保证每一次都恰好落在整百毫秒上。需要和真实时间对齐时，使用帧激励源。
 

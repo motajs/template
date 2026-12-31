@@ -148,7 +148,7 @@ onUnmounted(() => {
 
         <text loc={[54, 52]} text="背包" fillStyle="#e8f0ff" />
         <container loc={[626, 50, 56, 32]} onClick={close}>
-            …
+            {/* 关闭按钮图形与文字，同示例（一） */}
         </container>
 
         <container loc={[54, 100, 400, 280]}>
