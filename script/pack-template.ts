@@ -17,6 +17,7 @@ const TEMPLATE_SCRIPTS = [
     'script/build-resource.ts',
     'script/build-plugin.ts',
     'script/build-source.ts',
+    'script/verify-replay.ts',
     'script/utils.ts',
     'script/vite-plugin-editor-fs.ts'
 ];
@@ -180,6 +181,7 @@ async function writeTemplatePackageJson(
             preview: 'vite preview',
             lint: 'eslint',
             'build:game': 'vue-tsc --noEmit && tsx script/build-game.ts',
+            'verify:replay': 'tsx script/verify-replay.ts',
             'docs:dev': 'tsx docs/.vitepress/init.ts && vitepress dev docs',
             'docs:build': 'tsx docs/.vitepress/init.ts && vitepress build docs',
             'docs:preview': 'vitepress preview docs',

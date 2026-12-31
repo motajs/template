@@ -15,6 +15,7 @@
         "test:ci": "vitest run",
         "test:perf": "vitest run --config vitest.perf.config.ts",
         "test:data-node": "tsx script/test-data-node.ts",
+        "verify:replay": "tsx script/verify-replay.ts",
         "preview": "vite preview",
         "lines": "tsx script/lines.ts packages packages-user",
         "lint:packages": "eslint packages/",
