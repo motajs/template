@@ -8,6 +8,7 @@ import { createEditorFsPlugin } from './script/vite-plugin-editor-fs';
 
 const custom = [
     'container', 'custom', 'text', 'image', 'shader', 'comment', 'container-custom',
+    'row', 'column', 'grid',
     'map-render', 'animated', 'animate', 'damage', 'graphics', 'icon', 'winskin',
 ];
 

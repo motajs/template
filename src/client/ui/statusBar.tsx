@@ -15,17 +15,8 @@ import { CanvasStyle, Font, ITexture } from '@motajs/render';
 import { MixedToolbar, TOOLBAR_HEIGHT } from './toolbar';
 import { openViewMap } from './viewmap';
 import { getLevelName, getNextLevelUpNeed } from '@/data/hero';
-import {
-    HALF_STATUS_WIDTH,
-    MAIN_HEIGHT,
-    STATUS_BAR_HEIGHT,
-    STATUS_BAR_WIDTH
-} from '../uiConstant';
-import {
-    getViewportFullLoc,
-    PORTRAIT_MAIN_WIDTH,
-    TOP_STATUS_BAR_HEIGHT
-} from '../viewport';
+import { STATUS_BAR_HEIGHT, STATUS_BAR_WIDTH } from '../uiConstant';
+import { getViewportFullLoc, TOP_STATUS_BAR_HEIGHT } from '../viewport';
 import { DefaultProps } from '@motajs/render-vue';
 import {
     IFlagCommonFieldHooks,
@@ -43,18 +34,10 @@ import {
 import { formatNumber } from '../misc';
 import { isNil } from 'lodash-es';
 
-/** 属性文字的横坐标 */
-const TEXT_X = 54;
-/** 图标的横坐标 */
+/** 状态区左右与上下内边距 */
 const STATUS_PAD = 8;
-/** 楼层名称的纵坐标 */
-const TITLE_Y = 18;
 /** 楼层名称的高度 */
 const TITLE_HEIGHT = 36;
-/** 状态属性的开始纵坐标 */
-const STATUS_Y = TITLE_HEIGHT + STATUS_PAD;
-/** 工具栏的纵坐标 */
-const TOOLBAR_Y = MAIN_HEIGHT - TOOLBAR_HEIGHT;
 /** 状态区域的高度 */
 const STATUS_HEIGHT =
     STATUS_BAR_HEIGHT - TOOLBAR_HEIGHT - TITLE_HEIGHT - STATUS_PAD * 2;
@@ -749,15 +732,10 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
 
     //#region 布局控制
 
-    /** 每一行的高度 */
+    /** 单行高度（用于约束图标最大尺寸） */
     const rowHeight = computed(() => {
         const length = statusInfo.length + keyLike.length;
         return length > 0 ? STATUS_HEIGHT / length : STATUS_HEIGHT;
-    });
-    /** 钥匙、破炸飞、毒衰咒开始显示的纵坐标 */
-    const keyStart = computed(() => {
-        const statusHeight = statusInfo.length * rowHeight.value;
-        return STATUS_Y + statusHeight;
     });
 
     //#endregion
@@ -774,28 +752,29 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
         openViewMap(p.state.mainUIController, getViewportFullLoc());
     };
 
-    return () => {
-        if (p.portrait) {
-            const headerHeight = 34;
-            const keyRows = keyLike.length;
-            const keyStripHeight = keyRows > 0 ? Math.min(48, keyRows * 34) : 0;
-            const gridTop = headerHeight + 2;
-            const gridHeight = TOP_STATUS_BAR_HEIGHT - gridTop - keyStripHeight;
-            const cols = statusInfo.length > 8 ? 3 : 2;
-            const rows = Math.max(1, Math.ceil(statusInfo.length / cols));
-            const cellW = PORTRAIT_MAIN_WIDTH / cols;
-            const rowH = gridHeight / rows;
-            const keyStripTop = TOP_STATUS_BAR_HEIGHT - keyStripHeight;
-            const keyRowH = keyRows > 0 ? keyStripHeight / keyRows : 0;
+    /** 渲染竖屏顶部横排状态栏 */
+    const renderPortrait = () => {
+        const headerHeight = 34;
+        const keyRows = keyLike.length;
+        const keyStripHeight = keyRows > 0 ? Math.min(48, keyRows * 34) : 0;
+        const cols = statusInfo.length > 8 ? 3 : 2;
+        const rows = Math.max(1, Math.ceil(statusInfo.length / cols));
+        const gridHeight =
+            TOP_STATUS_BAR_HEIGHT - headerHeight - 4 - keyStripHeight;
+        const iconSize = Math.min(22, (gridHeight / rows) * 0.76);
 
-            return (
-                <container>
+        return (
+            <column>
+                <row
+                    height={headerHeight}
+                    justify="between"
+                    align="center"
+                    padding={[0, 12]}
+                >
                     <text
                         id="floor-title"
                         text={floorName.value}
                         hidden={!showFloor}
-                        loc={[12, headerHeight / 2]}
-                        anc={[0, 0.5]}
                         font={portraitTitleFont}
                         cursor="pointer"
                         onClick={viewMap}
@@ -804,166 +783,146 @@ export const LeftStatusBar = defineComponent<StatusBarProps>(p => {
                         id="hard-title"
                         text={hardTitle.value}
                         hidden={!hardTitle.value}
-                        loc={[PORTRAIT_MAIN_WIDTH - 12, headerHeight / 2]}
-                        anc={[1, 0.5]}
                         font={portraitFont}
                         fillStyle={hardColor.value}
                         noevent
                     />
-                    <g-line
-                        lineWidth={1}
-                        strokeStyle="#666"
-                        line={[
-                            0,
-                            headerHeight,
-                            PORTRAIT_MAIN_WIDTH,
-                            headerHeight
-                        ]}
+                </row>
+                <g-rect fill fillStyle="#666" height={1} noevent />
+                <grid cols={cols} rows={rows} padding={[2, 0]} grow>
+                    {statusInfo.map((v, i) => (
+                        <row key={i} align="center" gap={8} padding={[0, 12]}>
+                            <image size={iconSize} image={v.icon} noanti />
+                            <text
+                                text={v.value.value}
+                                fillStyle={v.color}
+                                font={portraitFont}
+                            />
+                        </row>
+                    ))}
+                </grid>
+                {keyRows > 0 && (
+                    <g-rect
+                        fill
+                        fillStyle="#555"
+                        height={1}
+                        margin={[0, 12]}
+                        noevent
                     />
-                    {statusInfo
-                        .map((v, i) => {
-                            const col = i % cols;
-                            const row = Math.floor(i / cols);
-                            const x = col * cellW;
-                            const y = gridTop + row * rowH;
-                            const cy = y + rowH / 2;
-                            const iconSize = Math.min(22, rowH * 0.76);
-                            return [
-                                <image
-                                    loc={[
-                                        x + 12,
-                                        cy - iconSize / 2,
-                                        iconSize,
-                                        iconSize
-                                    ]}
-                                    image={v.icon}
-                                    noanti
-                                />,
-                                <text
-                                    loc={[x + 12 + iconSize + 8, cy]}
-                                    anc={[0, 0.5]}
-                                    text={v.value.value}
-                                    fillStyle={v.color}
-                                    font={portraitFont}
-                                />
-                            ];
-                        })
-                        .flat()}
-                    {keyRows > 0 && (
-                        <g-line
-                            lineWidth={1}
-                            strokeStyle="#555"
-                            line={[
-                                12,
-                                keyStripTop,
-                                PORTRAIT_MAIN_WIDTH - 12,
-                                keyStripTop
-                            ]}
-                        />
-                    )}
-                    {keyLike
-                        .map(({ items }, rowIdx) => {
-                            const cy = keyStripTop + (rowIdx + 0.5) * keyRowH;
-                            const step =
-                                PORTRAIT_MAIN_WIDTH / (items.length + 1);
-                            return items.map((itemInfo, idx) => (
-                                <text
-                                    loc={[step * (idx + 1), cy]}
-                                    anc={[0.5, 0.5]}
-                                    text={itemInfo.value.value}
-                                    font={portraitKeyFont}
-                                    fillStyle={itemInfo.color}
-                                    noevent
-                                />
-                            ));
-                        })
-                        .flat()}
-                </container>
-            );
-        }
-        return (
-            <container>
-                <text
-                    id="floor-title"
-                    text={floorName.value}
-                    hidden={!showFloor}
-                    loc={[HALF_STATUS_WIDTH, TITLE_Y]}
-                    anc={[0.5, 0.5]}
-                    font={font1}
-                    cursor="pointer"
-                    onClick={viewMap}
-                ></text>
-                <text
-                    id="hard-title"
-                    text={hardTitle.value}
-                    hidden={!hardTitle.value}
-                    loc={[STATUS_BAR_WIDTH - 6, TITLE_Y]}
-                    anc={[1, 0.5]}
-                    font={hardFont}
-                    fillStyle={hardColor.value}
-                    noevent
-                />
-                <g-line
-                    lineWidth={1}
-                    strokeStyle="#888"
-                    line={[0, TITLE_HEIGHT, STATUS_BAR_WIDTH, TITLE_HEIGHT]}
-                />
-                {statusInfo
-                    .map((v, i) => {
-                        const h = rowHeight.value;
-                        const y = STATUS_Y + i * h;
-                        const cy = y + h / 2;
-                        const iconSize = Math.min(32, h * 0.8);
-                        const pad = (h - iconSize) / 2;
-                        return [
-                            <image
-                                loc={[STATUS_PAD, y + pad, iconSize, iconSize]}
-                                image={v.icon}
-                                noanti // 取消抗锯齿
-                            />,
-                            <text
-                                loc={[TEXT_X, cy]}
-                                anc={[0, 0.5]}
-                                text={v.value.value}
-                                fillStyle={v.color}
-                                font={v.font}
-                            />
-                        ];
-                    })
-                    .flat()}
-                {keyLike
-                    .map(({ items }, i) => {
-                        const h = rowHeight.value;
-                        const y = keyStart.value + i * h;
-                        const cy = y + h / 2;
-                        const rw = STATUS_BAR_WIDTH / (items.length + 1);
-                        return items.map((v, i) => (
-                            <text
-                                loc={[rw * (i + 1), cy]}
-                                anc={[0.5, 0.5]}
-                                text={v.value.value}
-                                font={v.font}
-                                fillStyle={v.color}
-                            />
-                        ));
-                    })
-                    .flat()}
-                <g-line
-                    lineWidth={1}
-                    strokeStyle="#888"
-                    line={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_Y]}
-                    hidden={hideToolbox.value}
-                />
-                <MixedToolbar
-                    loc={[0, TOOLBAR_Y, STATUS_BAR_WIDTH, TOOLBAR_HEIGHT]}
-                    hidden={hideToolbox.value}
-                    state={p.state}
-                    sandbox={replaySandbox.value}
-                    replaySystem={markRaw(p.state.replaySystem)}
-                />
-            </container>
+                )}
+                {keyRows > 0 && (
+                    <column height={keyStripHeight}>
+                        {keyLike.map(({ items }, rowIdx) => (
+                            <row
+                                key={rowIdx}
+                                grow
+                                justify="evenly"
+                                align="center"
+                            >
+                                {items.map((itemInfo, idx) => (
+                                    <text
+                                        key={idx}
+                                        text={itemInfo.value.value}
+                                        font={portraitKeyFont}
+                                        fillStyle={itemInfo.color}
+                                        noevent
+                                    />
+                                ))}
+                            </row>
+                        ))}
+                    </column>
+                )}
+            </column>
         );
     };
+
+    /** 渲染横屏左侧状态栏 */
+    const renderLandscape = () => {
+        const iconSize = Math.min(32, rowHeight.value * 0.8);
+        return (
+            <column>
+                <row height={TITLE_HEIGHT} center>
+                    <text
+                        id="floor-title"
+                        text={floorName.value}
+                        hidden={!showFloor}
+                        font={font1}
+                        cursor="pointer"
+                        onClick={viewMap}
+                    />
+                    <row justify="end" align="center" inset={[0, 6]} noevent>
+                        <text
+                            id="hard-title"
+                            text={hardTitle.value}
+                            hidden={!hardTitle.value}
+                            font={hardFont}
+                            fillStyle={hardColor.value}
+                            noevent
+                        />
+                    </row>
+                </row>
+                <g-rect fill fillStyle="#888" height={1} noevent />
+                <column padding={[STATUS_PAD, 0]} grow>
+                    {statusInfo.map((v, i) => (
+                        <row
+                            key={i}
+                            grow
+                            align="center"
+                            gap={10}
+                            padding={[0, STATUS_PAD]}
+                        >
+                            <row width={36} center noevent>
+                                <image size={iconSize} image={v.icon} noanti />
+                            </row>
+                            <text
+                                text={v.value.value}
+                                fillStyle={v.color}
+                                font={v.font}
+                            />
+                        </row>
+                    ))}
+                    {keyLike.map(({ items }, rowIdx) => (
+                        <row
+                            key={`k-${rowIdx}`}
+                            grow
+                            justify="evenly"
+                            align="center"
+                        >
+                            {items.map((v, idx) => (
+                                <text
+                                    key={idx}
+                                    text={v.value.value}
+                                    font={v.font}
+                                    fillStyle={v.color}
+                                />
+                            ))}
+                        </row>
+                    ))}
+                </column>
+                <g-rect
+                    fill
+                    fillStyle="#888"
+                    height={1}
+                    hidden={hideToolbox.value}
+                    noevent
+                />
+                <container
+                    size={[STATUS_BAR_WIDTH, TOOLBAR_HEIGHT]}
+                    hidden={hideToolbox.value}
+                    nocache
+                >
+                    <MixedToolbar
+                        loc={[0, 0, STATUS_BAR_WIDTH, TOOLBAR_HEIGHT]}
+                        state={p.state}
+                        sandbox={replaySandbox.value}
+                        replaySystem={markRaw(p.state.replaySystem)}
+                    />
+                </container>
+            </column>
+        );
+    };
+
+    return () => (p.portrait ? renderPortrait() : renderLandscape());
 }, statusBarProps);
 
 /** 移动端竖屏顶部单状态栏（复用 LeftStatusBar 全部状态订阅与配置） */

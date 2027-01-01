@@ -44,6 +44,7 @@ export type ElementLocator = [
     height?: number
 ];
 
+export type ElementSize = number | readonly [width?: number, height?: number];
 export type ElementAnchor = [x: number, y: number];
 export type ElementScale = [x: number, y: number];
 
@@ -60,7 +61,18 @@ export interface ERenderItemEvent extends ERenderItemActionEvent {
     transform: [item: IRenderItem, transform: Transform];
 }
 
+export type RenderPropHandler = (
+    item: IRenderItem,
+    prevValue: unknown,
+    nextValue: unknown
+) => void;
+
 export interface IRenderItemBaseHooks extends IHookBase {
+    /**
+     * 当根渲染器即将执行本帧 `refresh()` 渲染前触发
+     */
+    onBeforeRefresh?(): void;
+
     /**
      * 当根渲染器即将向渲染树派发一次交互事件前触发
      * @param type 交互事件类型
@@ -151,6 +163,14 @@ export interface IRenderItemBaseHooks extends IHookBase {
      * @param height 元素高度
      */
     onResize?(item: IRenderItem, width: number, height: number): void;
+
+    /**
+     * 当元素的锚点发生变化时触发
+     * @param item 触发此钩子的渲染元素
+     * @param anchorX 横向锚点
+     * @param anchorY 纵向锚点
+     */
+    onAnchorChange?(item: IRenderItem, anchorX: number, anchorY: number): void;
 
     /**
      * 当元素的变换矩阵发生变化时触发

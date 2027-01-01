@@ -32,6 +32,7 @@ const { ret, info } = logger.catch(() => {
 | `@user/data-state` | `data-state` | 8 | 4 | [查看](./data-state.md) |
 | `@user/data-system` | `data-system` | 0 | 21 | [查看](./data-system.md) |
 | `@motajs/animate` | `animate` | 5 | 1 | [查看](./animate.md) |
+| `@motajs/layout` | `layout` | 0 | 2 | [查看](./layout.md) |
 | `@motajs/render` | `render` | 9 | 16 | [查看](./render.md) |
 | `@motajs/render-anim` | `render-anim` | 15 | 0 | [查看](./render-anim.md) |
 | `@motajs/render-vue` | `render-vue` | 0 | 2 | [查看](./render-vue.md) |

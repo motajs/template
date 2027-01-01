@@ -494,6 +494,10 @@ export default defineConfig({
                             link: '/render-guide/advanced/builtin-basic'
                         },
                         {
+                            text: '自动布局系统',
+                            link: '/render-guide/advanced/layout-system'
+                        },
+                        {
                             text: '内置组件：布局',
                             link: '/render-guide/advanced/builtin-layout'
                         },

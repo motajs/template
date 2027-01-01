@@ -36,6 +36,15 @@
 <g-rect x={40} y={40} width={120} height={80} fillStyle="#2f6fed" />
 ```
 
+在配合[自动布局系统](../advanced/layout-system.md)使用时，位置由父容器决定、只需要声明尺寸，可以用 `size` 简写代替同时写 `width` 和 `height`：
+
+```tsx
+// 分别指定宽高、正方形单值，或仅指定单轴（另一轴交由布局系统自动计算）
+<g-rect size={[120, 80]} fillStyle="#2f6fed" />
+<image size={32} image={icon} noanti />
+<row size={[undefined, 36]} />
+```
+
 锚点单独用 `anc` 写，值是两个比例 `[anchorX, anchorY]`：
 
 ```tsx

@@ -1,6 +1,6 @@
 # 任务路由表
 
-当 AI Agent 收到用户的改塔或开发需求时，先查下表快速定位**该读哪些文件、改哪里、调哪些接口、跑什么验证**，避免在 15 个包之间盲目翻找。
+当 AI Agent 收到用户的改塔或开发需求时，先查下表快速定位**该读哪些文件、改哪里、调哪些接口、跑什么验证**，避免在 16 个包之间盲目翻找。
 
 ## 玩法与内容需求路由
 
@@ -25,8 +25,8 @@
 | 新增可录像回放的玩家操作             | `packages-user/data-common/src/replay/types.ts`（追加 `ReplayCode`）+ `src/data/replay/commands.ts`  | [自定义录像指令](../advanced/ii/custom-replay-command.md)、[录像一致性](../advanced/i/replay-consistency.md)                      |
 | 修改自动寻路通行性、代价或瞬移       | `src/data/path/`                                                                                     | [自动寻路](../advanced/ii/pathfinding.md)、[通行性谓词与寻路原理](../advanced/iii/passability-and-pathfinding.md)                 |
 | 修改音频播放、BGM 切换或音量设置     | `src/client/misc/`、`src/client/event/`、`public/content/audio/`                                     | [音频与音效](../intermediate/audio.md)                                                                                            |
-| 新增系统设置项或微调内置 UI 布局     | `src/client/misc/setting.ts`、`src/client/ui/`、`src/client/viewport.ts`                             | [系统设置与界面改造](../intermediate/settings-and-ui-customization.md)、[视口适配与双布局](../advanced/ii/viewport-and-layout.md) |
-| 从零开发复杂自定义画布 UI 组件       | `src/client/ui/<name>.tsx` + 注册 `GameUI`                                                           | [渲染指南](../render-guide/)（TSX 画布组件、响应式与内置组件）                                                                    |
+| 新增系统设置项或微调内置 UI 布局     | `src/client/misc/setting.ts`、`src/client/ui/`、`src/client/viewport.ts`                             | [系统设置与界面改造](../intermediate/settings-and-ui-customization.md)、[自动布局系统](../render-guide/advanced/layout-system.md)、[视口适配与双布局](../advanced/ii/viewport-and-layout.md) |
+| 从零开发复杂自定义画布 UI 组件       | `src/client/ui/<name>.tsx` + 注册 `GameUI`                                                           | [自动布局系统](../render-guide/advanced/layout-system.md)（`<row>`/`<column>`/`<grid>`、`size` 简写、纯函数）、[渲染指南](../render-guide/) |
 | 调整图块缩放、覆盖层或 WebGL2 后处理 | `src/client/plugin/`、`state.mainMapRenderer`                                                        | [地图渲染器与扩展](../advanced/ii/map-renderer-and-extensions.md)                                                                 |
 | 修改存读档、全局存储或回放回退       | `state.save`、`src/client/misc/replayRewind.ts`、`src/client/ui/replayVerify.tsx`                    | [存读档与录像回放](../advanced/ii/save-and-replay-ui.md)                                                                          |
 | 调整开发期内容 HMR 或构建/源码包     | `src/dev/hotReload.ts`、`script/build-game.ts`、`script/build-resource.ts`、`script/build-source.ts` | [客户端架构与热重载](../advanced/iii/client-architecture.md)、[素材管理与自动元件](../advanced/ii/materials-and-autotile.md)      |

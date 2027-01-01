@@ -3,6 +3,7 @@ import {
     ElementAnchor,
     ElementLocator,
     ElementScale,
+    ElementSize,
     CanvasStyle,
     Font,
     RenderPosition,
@@ -70,6 +71,8 @@ export interface BaseProps {
      * 是 x, y, width, height 的简写属性
      */
     loc?: ElementLocator;
+    /** 尺寸属性，可填 `[宽度, 高度]` 或正方形单值 `n`，是 width, height 的简写属性 */
+    size?: ElementSize;
     /** 锚点属性，可以填 `[x锚点，y锚点]`，是 anchorX, anchorY 的简写属性 */
     anc?: ElementAnchor;
     /** 放缩属性，可以填 `[x比例，y比例]`，是 transform 的简写属性之一 */

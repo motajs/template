@@ -1,0 +1,7 @@
+{
+    "error": {},
+    "warn": {
+        "1": "Invalid layout track definition '$1'; falling back to 'auto'.",
+        "2": "Invalid repeat count $1 in grid track definition; ignoring repeat."
+    }
+}

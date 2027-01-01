@@ -174,6 +174,7 @@ export class MotaRenderer
         });
         this.toDeleteExcitables.forEach(key => this.excitables.delete(key));
 
+        this.forEachHook(hook => hook.onBeforeRefresh?.());
         this.refresh();
         this.afterFrame.forEach(v => v());
         this.afterFrame.clear();

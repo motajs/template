@@ -17,9 +17,9 @@ flowchart TD
     G --> H["@motajs/* 基础与渲染内核"]
 ```
 
-## 运行时包速查（15 个包）
+## 运行时包速查（16 个包）
 
-仓库内包含 15 个运行时工作区包（`packages/create-template` 为独立脚手架 CLI，不参与运行时）：
+仓库内包含 16 个运行时工作区包（`packages/create-template` 为独立脚手架 CLI，不参与运行时）：
 
 | 分层 | 包名                   | 核心职责                                                                                        |
 | ---- | ---------------------- | ----------------------------------------------------------------------------------------------- |
@@ -30,7 +30,8 @@ flowchart TD
 | L4   | `@user/client-base`    | WebGL2 地图渲染器、素材图集与自动元件、IndexedDB 存档、内置组件、按键与设置                     |
 | L5   | `@user/client-modules` | `ClientCore`（继承 `CoreState`）、渲染端插件调度、`WeatherController`、`RenderLoaderHooks`      |
 | 渲染 | `@motajs/render`       | `MotaRenderer` 画布渲染树、图形/文字/图片/Shader 元素、纹理切分与图集打包                       |
-| 渲染 | `@motajs/render-vue`   | Vue 3 自定义画布渲染器（`createRendererFor`）、TSX 标签类型与动画 Composables                   |
+| 渲染 | `@motajs/render-vue`   | Vue 3 自定义画布渲染器（`createRendererFor`）、TSX 标签类型与动画 Composables、`useBoxSize`     |
+| 渲染 | `@motajs/layout`       | 游戏 UI 极简双层布局：纯函数（`layoutRow`/`Col`/`Wrap`/`Grid`）与 `<row>`/`<column>`/`<grid>` |
 | 渲染 | `@motajs/render-anim`  | `.animate` 特效动画解析与帧播放器                                                               |
 | 动画 | `@motajs/animate`      | `RafExcitation`、`ExcitationVariator`、`ExcitationDivider`、`Animater`、`Transition` 与曲线函数 |
 | 系统 | `@motajs/system`       | `UIController` / `GameUI` 栈管理、`HotkeySystem` 快捷键作用域                                   |

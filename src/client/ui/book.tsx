@@ -180,7 +180,6 @@ export const Book = defineComponent<BookProps>(props => {
     /** 关闭当前怪物手册界面 */
     const exit = () => props.controller.close(props.instance);
 
-    const listWidth = computed(() => viewport.width.value);
     const listHeight = computed(() => viewport.height.value - FOOTER_HEIGHT);
 
     /** 确保键盘选中的怪物行处于滚动可视区域内 */
@@ -229,51 +228,48 @@ export const Book = defineComponent<BookProps>(props => {
             ensureSelectedVisible();
         });
 
-    return () => {
-        const w = listWidth.value;
-        const h = viewport.height.value;
-        const listH = listHeight.value;
-        return (
-            <container loc={viewport.fullLoc.value} nocache>
-                <text
-                    text="本层无怪物"
-                    hidden={enemies.value.length !== 0}
-                    loc={[w / 2, h / 2]}
-                    anc={[0.5, 0.5]}
-                    font={noEnemyFont}
-                />
-                <Scroll ref={scrollRef} loc={[0, 0, w, listH]}>
-                    {enemies.value.map((entry, i) => {
-                        const badge =
-                            entry.variants.length > 1
-                                ? `${entry.variants.length}种状态`
-                                : undefined;
-                        return (
-                            <EnemyOne
-                                loc={[0, i * ROW_HEIGHT, w, ROW_HEIGHT]}
-                                context={markRaw(ctx.value)}
-                                view={markRaw(entry.view)}
-                                badge={badge}
-                                selected={selected.value === i}
-                                materials={props.state.materials}
-                                onClick={() => showDetail(entry)}
-                                onEnter={() => void (selected.value = i)}
-                            />
-                        );
-                    })}
-                </Scroll>
+    return () => (
+        <column loc={viewport.fullLoc.value}>
+            <row center hidden={enemies.value.length !== 0} inset={0} noevent>
+                <text text="本层无怪物" font={noEnemyFont} noevent />
+            </row>
+            <Scroll ref={scrollRef} col grow>
+                {enemies.value.map((entry, i) => {
+                    const badge =
+                        entry.variants.length > 1
+                            ? `${entry.variants.length}种状态`
+                            : undefined;
+                    return (
+                        <EnemyOne
+                            key={entry.code}
+                            height={ROW_HEIGHT}
+                            context={markRaw(ctx.value)}
+                            view={markRaw(entry.view)}
+                            badge={badge}
+                            selected={selected.value === i}
+                            materials={props.state.materials}
+                            onClick={() => showDetail(entry)}
+                            onEnter={() => void (selected.value = i)}
+                        />
+                    );
+                })}
+            </Scroll>
+            <row
+                justify="end"
+                align="center"
+                height={FOOTER_HEIGHT}
+                padding={[0, 16]}
+            >
                 <text
                     text="退出"
-                    loc={[w - 16, h - 16]}
-                    anc={[1, 1]}
                     font={nameFont}
                     cursor="pointer"
                     fillStyle="#ffffff"
                     onClick={exit}
                 />
-            </container>
-        );
-    };
+            </row>
+        </column>
+    );
 }, bookProps);
 
 /** 怪物手册列表的 UI 控制器 */

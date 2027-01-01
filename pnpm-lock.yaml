@@ -354,6 +354,9 @@ importers:
       '@motajs/common':
         specifier: workspace:*
         version: link:../../packages/common
+      '@motajs/layout':
+        specifier: workspace:*
+        version: link:../../packages/layout
       '@motajs/render':
         specifier: workspace:*
         version: link:../../packages/render
@@ -483,6 +486,18 @@ importers:
 
   packages/create-template: {}
 
+  packages/layout:
+    dependencies:
+      '@motajs/common':
+        specifier: workspace:*
+        version: link:../common
+      '@motajs/render':
+        specifier: workspace:*
+        version: link:../render
+      '@motajs/render-vue':
+        specifier: workspace:*
+        version: link:../render-vue
+
   packages/loader:
     dependencies:
       '@motajs/common':
@@ -535,6 +550,9 @@ importers:
       '@motajs/common':
         specifier: workspace:*
         version: link:../packages/common
+      '@motajs/layout':
+        specifier: workspace:*
+        version: link:../packages/layout
       '@motajs/loader':
         specifier: workspace:*
         version: link:../packages/loader

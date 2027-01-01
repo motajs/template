@@ -7,6 +7,7 @@ import {
 } from '@motajs/system';
 import { ElementLocator, Font } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
+import { layoutCol } from '@motajs/layout';
 import { computed, defineComponent, ref } from 'vue';
 import {
     IGameUIPropsBase,
@@ -154,26 +155,35 @@ export const Help = defineComponent<HelpProps>(props => {
             contentWidth,
             contentHeight
         ];
+        const titleText =
+            selected.value === 'basic'
+                ? '常用鼠标与键盘操作'
+                : `${props.state.hotkey.getGroup(selected.value)?.name ?? ''}快捷键`;
+        // 纯函数竖排：零额外容器嵌套，直接算出标题与每行纵坐标
+        const listLayout = layoutCol(
+            [0, 0, contentWidth, 0],
+            [24, ...rows.value.map(() => ROW_HEIGHT)],
+            { gap: 4, padding: [4, 16, 12, 4] }
+        );
+        const titleLoc = listLayout.locs[0];
+        const rightEdge = contentWidth - 16;
         return (
             <Scroll ref={scrollRef} loc={contentLoc}>
                 <text
-                    text={
-                        selected.value === 'basic'
-                            ? '常用鼠标与键盘操作'
-                            : `${props.state.hotkey.getGroup(selected.value)?.name ?? ''}快捷键`
-                    }
-                    loc={[4, 12]}
+                    text={titleText}
+                    loc={[titleLoc[0], (titleLoc[1] ?? 0) + 12]}
                     anc={[0, 0.5]}
                     font={TITLE_FONT}
                     fillStyle="gold"
                     noevent
                 />
                 {rows.value.map(([label, detail], index) => {
-                    const y = 38 + index * ROW_HEIGHT;
+                    const rowLoc = listLayout.locs[index + 1];
+                    const midY = (rowLoc[1] ?? 0) + ROW_HEIGHT / 2;
                     return [
                         <text
                             text={label}
-                            loc={[4, y]}
+                            loc={[rowLoc[0], midY]}
                             anc={[0, 0.5]}
                             font={BODY_FONT}
                             fillStyle="#eeeeee"
@@ -181,7 +191,7 @@ export const Help = defineComponent<HelpProps>(props => {
                         />,
                         <text
                             text={detail}
-                            loc={[contentWidth - 8, y]}
+                            loc={[rightEdge, midY]}
                             anc={[1, 0.5]}
                             font={BODY_FONT}
                             fillStyle="#ffdd66"

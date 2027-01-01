@@ -7,6 +7,7 @@ import {
 } from '@user/client-modules';
 import { ICoreStateCoreConfig } from '@user/data-state';
 import { ExcitationVariator } from '@motajs/animate';
+import { registerLayoutElements } from '@motajs/layout';
 import {
     beginReplaySafetyCollection,
     endReplaySafetyCollection,
@@ -78,6 +79,7 @@ export class MainClientPlugin implements IMainClientPlugin {
 
     awake(state: IClientCore): void {
         installBrowserLoggerTipSink();
+        registerLayoutElements(state.renderer);
         state.loader.addHook(new RenderLoaderHooks());
         state.loader.addHook(this.loaderHook);
         // 渲染调试配置
