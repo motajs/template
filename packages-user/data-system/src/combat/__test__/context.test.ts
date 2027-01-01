@@ -1555,3 +1555,263 @@ describe('EnemyContext refresh paths and DEV warnings', () => {
         ).toBe(2);
     });
 });
+
+describe('EnemyContext engine issue regressions', () => {
+    // 验证存在调用 query() 的常规查询怪时，单怪 markDirty 后 requestRefresh 不会陷入 Set 迭代死循环（P0-1）
+    it('does not infinite loop in requestRefresh when requestedCommonContext re-adds queried views', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        const queryEnemy = createEnemy('query-enemy', { atk: 10 });
+        queryEnemy.addSpecial(createSpecial(501) as never);
+        const otherEnemy = createEnemy('other-enemy', { atk: 5 });
+
+        fixture.context.setEnemyAt({ x: 0, y: 0 }, queryEnemy);
+        fixture.context.setEnemyAt({ x: 1, y: 0 }, otherEnemy);
+
+        let queryCalls = 0;
+        fixture.context.registerCommonQueryEffect(501, {
+            priority: 1,
+            apply(handler, _special, query) {
+                queryCalls++;
+                const ctx = query();
+                const other = ctx
+                    .getEnemyByLoc(1, 0)!
+                    .getComputedEnemy()
+                    .getAttribute('atk');
+                handler.enemy.setAttribute(
+                    'atk',
+                    handler.enemy.getAttribute('atk') + other
+                );
+            }
+        });
+
+        fixture.context.buildup();
+        expect(
+            fixture.context
+                .getEnemyByLoc(0, 0)!
+                .getComputedEnemy()
+                .getAttribute('atk')
+        ).toBe(15);
+
+        otherEnemy.setAttribute('atk', 20);
+        const otherView = fixture.context.getEnemyByLoc(1, 0)!;
+        fixture.context.markDirty(otherView);
+        const callsBefore = queryCalls;
+        fixture.context.requestRefresh(otherView);
+
+        expect(queryCalls).toBe(callsBefore + 1);
+        expect(
+            fixture.context
+                .getEnemyByLoc(0, 0)!
+                .getComputedEnemy()
+                .getAttribute('atk')
+        ).toBe(30);
+    });
+
+    // 验证场上没有任何光环时 buildupSpecials 仍会执行已注册的特殊查询效果（P0-2）
+    it('runs specialQueryEffects even when no auras exist on the floor', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        const target = createEnemy('foreshadow');
+        fixture.context.setEnemyAt({ x: 0, y: 0 }, target);
+
+        fixture.context.registerSpecialQueryEffect({
+            priority: 10,
+            for: () => ({
+                shouldQuery: () => true,
+                add: () => [createSpecial(777) as never],
+                delete: () => [],
+                modify: () => false
+            })
+        });
+
+        fixture.context.buildup();
+        const computed = fixture.context
+            .getEnemyByLoc(0, 0)!
+            .getComputedEnemy();
+        expect(computed.hasSpecial(777)).toBe(true);
+    });
+
+    // 验证 processSpecialModifier 与 refreshSpecialModifier 不会对同趟 add 新增的特殊属性重复调用 modify（P0-3）
+    it('skips modify for specials newly added by the same modifier during buildup and refresh', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        const target = createEnemy('target');
+        const existing = createSpecial(802);
+        target.addSpecial(existing as never);
+        fixture.context.setEnemyAt({ x: 0, y: 0 }, target);
+
+        let modifyCallsOnAdded = 0;
+        let modifyCallsOnExisting = 0;
+        fixture.context.registerSpecialQueryEffect({
+            priority: 5,
+            for: () => ({
+                shouldQuery: () => true,
+                add: () => [createSpecial(801) as never],
+                delete: () => [],
+                modify(_handler, special) {
+                    if (special.code === 801) {
+                        modifyCallsOnAdded++;
+                        return true;
+                    }
+                    if (special.code === 802) {
+                        modifyCallsOnExisting++;
+                        return true;
+                    }
+                    return false;
+                }
+            })
+        });
+
+        fixture.context.buildup();
+        expect(modifyCallsOnAdded).toBe(0);
+        expect(modifyCallsOnExisting).toBe(1);
+
+        const view = fixture.context.getEnemyByLoc(0, 0)!;
+        fixture.context.markDirty(view);
+        fixture.context.requestRefresh(view);
+        expect(modifyCallsOnAdded).toBe(0);
+        expect(modifyCallsOnExisting).toBe(2);
+    });
+
+    // 验证未注册 auraConverter 与 specialQueryEffects 时，通过 addAura 添加的无来源全局光环仍正常生效（P1-1）
+    it('applies global auras added via addAura even without auraConverters or specialQueryEffects', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        fixture.context.setEnemyAt(
+            { x: 0, y: 0 },
+            createEnemy('e1', { atk: 10 })
+        );
+
+        fixture.context.addAura(
+            new FakeAura({
+                priority: 1,
+                range: new modules.FullRange(),
+                param: undefined,
+                couldApplyBase: true,
+                onApply(handler) {
+                    handler.enemy.setAttribute(
+                        'atk',
+                        handler.enemy.getAttribute('atk') + 7
+                    );
+                }
+            })
+        );
+
+        fixture.context.buildup();
+        expect(
+            fixture.context
+                .getEnemyByLoc(0, 0)!
+                .getComputedEnemy()
+                .getAttribute('atk')
+        ).toBe(17);
+    });
+
+    // 验证 couldApplyBase 为 false 的光环在 buildupBase 与局部 refreshEnemy 中不会触发范围计算与 apply（P1-2）
+    it('skips base range scan and apply for auras with couldApplyBase false', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        fixture.context.setEnemyAt({ x: 0, y: 0 }, createEnemy('e1'));
+
+        let rangeParamCalls = 0;
+        let baseApplyCalls = 0;
+        const specialOnlyAura = new FakeAura({
+            priority: 1,
+            range: new modules.FullRange(),
+            param: undefined,
+            couldApplySpecial: false,
+            couldApplyBase: false,
+            onApply() {
+                baseApplyCalls++;
+            }
+        });
+        specialOnlyAura.getRangeParam = () => {
+            rangeParamCalls++;
+            return undefined;
+        };
+
+        fixture.context.addAura(specialOnlyAura);
+        fixture.context.buildup();
+        expect(rangeParamCalls).toBe(0);
+        expect(baseApplyCalls).toBe(0);
+
+        const view = fixture.context.getEnemyByLoc(0, 0)!;
+        fixture.context.markDirty(view);
+        fixture.context.requestRefresh(view);
+        expect(rangeParamCalls).toBe(0);
+        expect(baseApplyCalls).toBe(0);
+    });
+
+    // 验证 onBeforeBuildup 触发时机、runtimeMeta/getEnemyMeta 自动重置及 markAllDirty 显式全量标脏（P2-1 / P2-2）
+    it('fires onBeforeBuildup, resets runtime meta on buildup/refresh/clear, and supports markAllDirty', () => {
+        const fixture = createContextFixture();
+        fixture.context.bindHero(fixture.hero);
+        const enemy = createEnemy('e1', { atk: 10 });
+        fixture.context.setEnemyAt({ x: 0, y: 0 }, enemy);
+
+        const order: string[] = [];
+        let markAllDirtyCount = 0;
+        fixture.context.attachDamageSystem({
+            bindHeroStatus: () => {},
+            markAllDirty: () => {
+                markAllDirtyCount++;
+            },
+            markDirty: () => {},
+            deleteEnemy: () => {}
+        } as never);
+
+        fixture.context.addHook({
+            onBeforeBuildup(ctx) {
+                order.push('before');
+                ctx.runtimeMeta.set('round', (order.length + 1) / 2);
+            },
+            onBuildup() {
+                order.push('after');
+            }
+        });
+        fixture.context.registerFinalEffect({
+            priority: 1,
+            apply(handler) {
+                order.push('final');
+                const view = handler.context.getViewByComputed(handler.enemy)!;
+                handler.context.getEnemyMeta(view).set('seen', true);
+            }
+        });
+
+        fixture.context.buildup();
+        const view = fixture.context.getEnemyByLoc(0, 0)!;
+        expect(order).toEqual(['before', 'final', 'after']);
+        expect(fixture.context.runtimeMeta.get('round')).toBe(1);
+        expect(fixture.context.getEnemyMeta(view).get('seen')).toBe(true);
+
+        // 未标脏时重复 buildup 早退
+        fixture.context.buildup();
+        expect(order).toEqual(['before', 'final', 'after']);
+
+        // markAllDirty 后同步标脏伤害系统且 buildup 可立即重新执行
+        const beforeDirty = markAllDirtyCount;
+        fixture.context.markAllDirty();
+        expect(markAllDirtyCount).toBe(beforeDirty + 1);
+
+        fixture.context.runtimeMeta.set('stale', true);
+        fixture.context.getEnemyMeta(view).set('staleEnemy', true);
+        fixture.context.buildup();
+        expect(fixture.context.runtimeMeta.has('stale')).toBe(false);
+        expect(fixture.context.getEnemyMeta(view).has('staleEnemy')).toBe(
+            false
+        );
+        expect(fixture.context.getEnemyMeta(view).get('seen')).toBe(true);
+
+        // 局部刷新自动清理该怪的 enemyMeta
+        fixture.context.getEnemyMeta(view).set('temp', 123);
+        fixture.context.markDirty(view);
+        fixture.context.requestRefresh(view);
+        expect(fixture.context.getEnemyMeta(view).has('temp')).toBe(false);
+        expect(fixture.context.getEnemyMeta(view).get('seen')).toBe(true);
+
+        // clear 清空两级元数据表
+        fixture.context.clear();
+        expect(fixture.context.runtimeMeta.size).toBe(0);
+        expect(fixture.context.getEnemyMeta(view).size).toBe(0);
+    });
+});

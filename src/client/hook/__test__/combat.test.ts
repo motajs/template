@@ -279,6 +279,72 @@ describe('ClientCombatHooks', () => {
             { command: 10, params: [true] }
         ]);
     });
+
+    // 验证 triggerAutosaveIfAllowed 开启排除在途步时同样支持通过 getPendingStepReplay 剥离普通迈步指令（P2-4）
+    it('strips in-flight Step replay command via getPendingStepReplay in triggerAutosaveIfAllowed', async () => {
+        const { triggerAutosaveIfAllowed } = await import('../autosave');
+        const commands: { command: number; params: unknown[] }[] = [
+            { command: 4, params: [] },
+            { command: 2, params: [] }
+        ];
+        let snapshotCommands: { command: number; params: unknown[] }[] = [];
+        const array = {
+            get length() {
+                return commands.length;
+            },
+            get: (idx: number) => ({
+                index: idx,
+                command: commands[idx].command,
+                params: commands[idx].params
+            }),
+            pop: () => {
+                const last = commands.pop();
+                if (!last) return null;
+                return {
+                    index: commands.length,
+                    command: last.command,
+                    params: last.params
+                };
+            },
+            add: (code: number, params: unknown[]) => {
+                commands.push({ command: code, params });
+            }
+        };
+        const state = {
+            replaySystem: { replaying: false, array },
+            verifyMode: false,
+            hero: {
+                location: {
+                    mover: {
+                        getPendingStepReplay: () => ({
+                            index: 1,
+                            code: 2,
+                            moveCode: 0
+                        }),
+                        getPendingHitReplay: () => null
+                    }
+                }
+            },
+            save: {
+                autosave: () => {
+                    snapshotCommands = commands.map(v => ({
+                        command: v.command,
+                        params: [...v.params]
+                    }));
+                },
+                saveAutosaveToDB: vi.fn().mockResolvedValue(undefined)
+            },
+            flags: { getFieldValueDefaults: () => false }
+        };
+
+        const ok = triggerAutosaveIfAllowed(state as never, false, true);
+        expect(ok).toBe(true);
+        expect(snapshotCommands).toEqual([{ command: 4, params: [] }]);
+        expect(commands).toEqual([
+            { command: 4, params: [] },
+            { command: 2, params: [] }
+        ]);
+    });
 });
 
 describe('ClientMapDamageHooks', () => {

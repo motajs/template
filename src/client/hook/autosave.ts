@@ -55,7 +55,9 @@ export function triggerAutosaveIfAllowed(
     if (isAutosaveForbidden(state)) return false;
 
     const pendingHit = excludePendingHit
-        ? (state.hero?.location?.mover?.getPendingHitReplay?.() ?? null)
+        ? (state.hero?.location?.mover?.getPendingStepReplay?.() ??
+          state.hero?.location?.mover?.getPendingHitReplay?.() ??
+          null)
         : null;
     const array = state.replaySystem?.array;
     const canStripHit = Boolean(

@@ -13,7 +13,11 @@ import {
 import { logger } from '@motajs/common';
 import { type IPassPredicate } from '../../map';
 import { HeroLocation } from '../location';
-import { type IHeroMoveTopHandler, type IHeroMoveTopImpl } from '../types';
+import {
+    HeroMoveCode,
+    type IHeroMoveTopHandler,
+    type IHeroMoveTopImpl
+} from '../types';
 
 vi.hoisted(() => {
     vi.stubGlobal('main', { replayChecking: true });
@@ -349,6 +353,58 @@ describe('HeroMover step codes', () => {
 
         expect(seenAfterPassive).toEqual({ index: 0, code: ReplayCode.Right });
         expect(mover.getPendingHitReplay()).toBeNull();
+    });
+
+    // 验证 getPendingStepReplay 同时覆盖普通迈步与撞击步，在 onStepStart 可见并在单步 onStepEnd 后清零（P2-4）
+    it('exposes pending step replay for both Step and Hit moves and clears after onStepEnd', async () => {
+        const replaySystem = new ReplaySystem();
+        const state = {
+            tileStore: new TileStore(),
+            itemStore: new ItemStore(new TileStore()),
+            replaySystem
+        } as unknown as IDataCommon;
+        const location = new HeroLocation(
+            state,
+            { x: 0, y: 0, direction: FaceDirection.Right },
+            new Dir8FaceHandler()
+        );
+        const mover = location.mover;
+        const top = new FakeTopImpl();
+        mover.useTopImplementation(top);
+
+        let seenInStepStart: ReturnType<typeof mover.getPendingStepReplay> =
+            null;
+        let hitSeenInStepStart: ReturnType<typeof mover.getPendingHitReplay> =
+            null;
+        let seenInEnter: ReturnType<typeof mover.getPendingStepReplay> = null;
+        let seenInStepEndHook: ReturnType<typeof mover.getPendingStepReplay> =
+            null;
+
+        mover.addHook({
+            async onStepStart() {
+                seenInStepStart = mover.getPendingStepReplay();
+                hitSeenInStepStart = mover.getPendingHitReplay();
+            },
+            async onStepEnd() {
+                seenInStepEndHook = mover.getPendingStepReplay();
+            }
+        });
+        top.enter = async () => {
+            seenInEnter = mover.getPendingStepReplay();
+        };
+
+        mover.step(FaceDirection.Right);
+        await mover.start()!.onEnd;
+
+        expect(seenInStepStart).toEqual({
+            index: 0,
+            code: ReplayCode.Right,
+            moveCode: HeroMoveCode.Step
+        });
+        expect(hitSeenInStepStart).toBeNull();
+        expect(seenInEnter).toBeNull();
+        expect(seenInStepEndHook).toBeNull();
+        expect(mover.getPendingStepReplay()).toBeNull();
     });
 });
 
