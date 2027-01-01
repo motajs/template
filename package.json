@@ -1,7 +1,7 @@
 {
     "name": "mota-ts",
     "private": true,
-    "version": "3.0.0-prerelease.4",
+    "version": "3.0.0-prerelease.5",
     "type": "module",
     "packageManager": "pnpm@12.5.1",
     "engines": {
