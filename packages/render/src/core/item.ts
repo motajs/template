@@ -16,7 +16,8 @@ import {
     IRenderItem,
     IRenderItemBaseHooks,
     IRenderTreeRoot,
-    RenderPosition
+    RenderPosition,
+    RenderPropHandler
 } from './types';
 import { transformCanvas } from './utils';
 import { renderLogger } from '../logger';
@@ -35,6 +36,32 @@ export abstract class RenderItem<
 
     /** 元素唯一标识符自增计数器 */
     private static uidCounter: number = 0;
+    /** 外部模块侧载注册的属性处理器表（键名 -> 处理器集合） */
+    private static readonly propHandlers: Map<string, Set<RenderPropHandler>> =
+        new Map();
+
+    /**
+     * 为指定属性键侧载注册外部处理器（例如布局模块注册 `layout`），返回取消注册函数
+     * @param key 属性键名
+     * @param handler 属性变更处理器
+     */
+    static registerPropHandler(
+        key: string,
+        handler: RenderPropHandler
+    ): () => void {
+        let set = RenderItem.propHandlers.get(key);
+        if (!set) {
+            set = new Set();
+            RenderItem.propHandlers.set(key, set);
+        }
+        set.add(handler);
+        return () => {
+            set!.delete(handler);
+            if (set!.size === 0) {
+                RenderItem.propHandlers.delete(key);
+            }
+        };
+    }
 
     /** 元素唯一标识符 */
     readonly uid: number = RenderItem.uidCounter++;
@@ -432,10 +459,12 @@ export abstract class RenderItem<
     }
 
     setAnchor(x: number, y: number): void {
+        if (x === this.anchorX && y === this.anchorY) return;
         this.anchorX = x;
         this.anchorY = y;
         // 设置锚点时，不需要更新自身的缓存，直接调用父元素的更新即可
         this.parent?.update();
+        this.forEachHook(hook => hook.onAnchorChange?.(this, x, y));
     }
 
     setCursor(cursor: string): void {
@@ -587,7 +616,7 @@ export abstract class RenderItem<
         el.parent = this;
         el.transform.bind(el);
         el.onResize(this.scale);
-        el.forEachHook(hook => hook.onResize?.(this, el.width, el.height));
+        el.forEachHook(hook => hook.onResize?.(el, el.width, el.height));
         // 还需要深度遍历每个元素，给每个元素都设置根元素
         el.setRoot(this.root);
         el.update();
@@ -985,7 +1014,19 @@ export abstract class RenderItem<
      */
     patchProp(key: string, prevValue: any, nextValue: any): void {
         if (isNil(prevValue) && isNil(nextValue)) return;
-        if (this.handleProps(key, prevValue, nextValue)) return;
+        const notifyExternal = () => {
+            if (RenderItem.propHandlers.size === 0) return;
+            const handlers = RenderItem.propHandlers.get(key);
+            if (!handlers) return;
+            for (const handler of handlers) {
+                handler(this, prevValue, nextValue);
+            }
+        };
+        if (this.handleProps(key, prevValue, nextValue)) {
+            notifyExternal();
+            return;
+        }
+        let handled = true;
         switch (key) {
             case 'cache': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
@@ -995,7 +1036,7 @@ export abstract class RenderItem<
                 } else {
                     this.setCacheEnabled(nextValue);
                 }
-                return;
+                break;
             }
             case 'nocache': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
@@ -1005,100 +1046,100 @@ export abstract class RenderItem<
                 } else {
                     this.setCacheEnabled(this.cacheProp);
                 }
-                return;
+                break;
             }
             case 'x': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.pos(nextValue, this.transform.y);
-                return;
+                break;
             }
             case 'y': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.pos(this.transform.x, nextValue);
-                return;
+                break;
             }
             case 'anchorX': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.setAnchor(nextValue, this.anchorY);
-                return;
+                break;
             }
             case 'anchorY': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.setAnchor(this.anchorX, nextValue);
-                return;
+                break;
             }
             case 'zIndex': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.setZIndex(nextValue);
-                return;
+                break;
             }
             case 'width': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.size(nextValue, this.height);
-                return;
+                break;
             }
             case 'height': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.size(this.width, nextValue);
-                return;
+                break;
             }
             case 'filter': {
                 if (!this.assertType(nextValue, 'string', key)) return;
                 this.setFilter(nextValue);
-                return;
+                break;
             }
             case 'hd': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 this.setHD(nextValue);
-                return;
+                break;
             }
             case 'anti': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 this.setAntiAliasing(nextValue);
-                return;
+                break;
             }
             case 'noanti': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 this.setAntiAliasing(!nextValue);
-                return;
+                break;
             }
             case 'hidden': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 if (nextValue) this.hide();
                 else this.show();
-                return;
+                break;
             }
             case 'transform': {
                 if (!this.assertType(nextValue, Transform, key)) return;
                 this.setTransform(nextValue);
-                return;
+                break;
             }
             case 'selfTransform': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 this.selfTransform = nextValue;
                 this.update();
-                return;
+                break;
             }
             case 'type': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.position = nextValue;
                 this.update();
-                return;
+                break;
             }
             case 'id': {
                 if (!this.assertType(nextValue, 'string', key)) return;
                 this.id = nextValue;
-                return;
+                break;
             }
             case 'alpha': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.setAlpha(nextValue);
-                return;
+                break;
             }
             case 'composite': {
                 if (!this.assertType(nextValue, 'string', key)) return;
                 this.setComposite(nextValue);
-                return;
+                break;
             }
             case 'loc': {
                 if (isEqual(nextValue, prevValue)) return;
@@ -1109,18 +1150,18 @@ export abstract class RenderItem<
                 if (!isNil(nextValue[2]) && !isNil(nextValue[3])) {
                     this.size(nextValue[2] as number, nextValue[3] as number);
                 }
-                return;
+                break;
             }
             case 'anc': {
                 if (isEqual(nextValue, prevValue)) return;
                 if (!this.assertType(nextValue, Array, key)) return;
                 this.setAnchor(nextValue[0] as number, nextValue[1] as number);
-                return;
+                break;
             }
             case 'cursor': {
                 if (!this.assertType(nextValue, 'string', key)) return;
                 this.setCursor(nextValue);
-                return;
+                break;
             }
             case 'scale': {
                 if (isEqual(nextValue, prevValue)) return;
@@ -1129,24 +1170,29 @@ export abstract class RenderItem<
                     nextValue[0] as number,
                     nextValue[1] as number
                 );
-                return;
+                break;
             }
             case 'rotate': {
                 if (!this.assertType(nextValue, 'number', key)) return;
                 this.transform.setRotate(nextValue);
-                return;
+                break;
             }
             case 'noevent': {
                 if (!this.assertType(nextValue, 'boolean', key)) return;
                 this.noEvent = nextValue;
-                return;
+                break;
+            }
+            default: {
+                handled = false;
+                break;
             }
         }
-        if (this.eventNames.has(key)) {
+        if (!handled && this.eventNames.has(key)) {
             // 事件参数
             if (!this.assertType(nextValue, Function, key)) return;
             this.events.set(key, nextValue);
         }
+        notifyExternal();
     }
 
     //#endregion
@@ -1224,6 +1270,10 @@ export class RenderItemDefaultHooks implements IRenderItemBaseHooks {
 
     onResize(item: IRenderItem, width: number, height: number): void {
         this.list.get('onResize')?.(item, width, height);
+    }
+
+    onAnchorChange(item: IRenderItem, anchorX: number, anchorY: number): void {
+        this.list.get('onAnchorChange')?.(item, anchorX, anchorY);
     }
 
     onTransform(item: IRenderItem, transform: Transform): void {

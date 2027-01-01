@@ -19,6 +19,7 @@
             "@motajs/anon-tokyo": ["./packages/anon-tokyo/src"],
             "@motajs/audio": ["./packages/audio/src"],
             "@motajs/common": ["./packages/common/src"],
+            "@motajs/layout": ["./packages/layout/src"],
             "@motajs/loader": ["./packages/loader/src"],
             "@motajs/render": ["./packages/render/src"],
             "@motajs/render-anim": ["./packages/render-anim/src"],

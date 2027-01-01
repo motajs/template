@@ -5,6 +5,7 @@
         "@motajs/anon-tokyo": "workspace:*",
         "@motajs/audio": "workspace:*",
         "@motajs/common": "workspace:*",
+        "@motajs/layout": "workspace:*",
         "@motajs/loader": "workspace:*",
         "@motajs/render": "workspace:*",
         "@motajs/render-vue": "workspace:*",

@@ -1,0 +1,8 @@
+{
+    "name": "@motajs/layout",
+    "dependencies": {
+        "@motajs/common": "workspace:*",
+        "@motajs/render": "workspace:*",
+        "@motajs/render-vue": "workspace:*"
+    }
+}

@@ -903,11 +903,31 @@ export class RectR extends GraphicItemBase implements IGraphicRectR {
         [0, 0]
     ];
 
+    size(width: number, height: number): void {
+        super.size(width, height);
+        this.pathDirty = true;
+    }
+
     getPath(stroke: boolean, lineWidth: number): Path2D {
         const pad = stroke ? lineWidth / 2 : 0;
         const path = new Path2D();
         const { width: w, height: h } = this;
-        const [[xtl, ytl], [xtr, ytr], [xbr, ybr], [xbl, ybl]] = this.corner;
+        const maxRx = Math.max(0, w / 2 - pad);
+        const maxRy = Math.max(0, h / 2 - pad);
+        const [
+            [rawXtl, rawYtl],
+            [rawXtr, rawYtr],
+            [rawXbr, rawYbr],
+            [rawXbl, rawYbl]
+        ] = this.corner;
+        const xtl = clamp(rawXtl, 0, maxRx);
+        const ytl = clamp(rawYtl, 0, maxRy);
+        const xtr = clamp(rawXtr, 0, maxRx);
+        const ytr = clamp(rawYtr, 0, maxRy);
+        const xbr = clamp(rawXbr, 0, maxRx);
+        const ybr = clamp(rawYbr, 0, maxRy);
+        const xbl = clamp(rawXbl, 0, maxRx);
+        const ybl = clamp(rawYbl, 0, maxRy);
         const pi = Math.PI;
         // 左上圆角终点
         path.moveTo(xtl + pad, pad);

@@ -1,5 +1,6 @@
 import {
     ElementLocator,
+    IRenderItem,
     IRenderItemBaseHooks,
     IRenderTreeRoot,
     MotaRenderer,
@@ -448,6 +449,77 @@ export function lxywh(
 export function squeeze(loc: ElementLocator, pad: number): ElementLocator {
     const [x = 0, y = 0, w = 200, h = 200] = loc;
     return [x + pad, y + pad, w - 2 * pad, h - 2 * pad];
+}
+
+/**
+ * 响应式读取组件根元素的真实渲染尺寸：
+ * - 若调用方显式传入了 `loc` / `width` / `height`，优先采用 props；
+ * - 若由外部布局容器（如 `<flex>` / `<grid>`）动态分配尺寸，则通过监听根元素的 `onResize` 自动同步宽高，
+ *   且 `explicitLoc` 仅透传调用方显式给定的定位字段，避免回写默认 `200x200` 覆盖布局结果。
+ * @param elRef 指向组件根渲染元素的 ref
+ * @param props 组件接收的定位 props
+ */
+export function useBoxSize(
+    elRef: Ref<IRenderItem | undefined | null>,
+    props: DefaultProps
+): {
+    readonly width: ComputedRef<number>;
+    readonly height: ComputedRef<number>;
+    readonly explicitLoc: ComputedRef<ElementLocator | undefined>;
+} {
+    const measuredW = ref<number>(200);
+    const measuredH = ref<number>(200);
+
+    const resizeHook: IRenderItemBaseHooks = {
+        onResize(_item, w, h) {
+            measuredW.value = w;
+            measuredH.value = h;
+        }
+    };
+
+    watch(
+        elRef,
+        (next, prev) => {
+            prev?.removeHook(resizeHook);
+            if (next) {
+                measuredW.value = next.width;
+                measuredH.value = next.height;
+                next.addHook(resizeHook);
+            }
+        },
+        { immediate: true }
+    );
+
+    const instance = getCurrentInstance();
+    if (instance && !instance.isUnmounted) {
+        onUnmounted(() => {
+            elRef.value?.removeHook(resizeHook);
+        });
+    }
+
+    const width = computed(
+        () => props.loc?.[2] ?? props.width ?? measuredW.value
+    );
+    const height = computed(
+        () => props.loc?.[3] ?? props.height ?? measuredH.value
+    );
+    const explicitLoc = computed<ElementLocator | undefined>(() => {
+        const x = props.loc?.[0] ?? props.x;
+        const y = props.loc?.[1] ?? props.y;
+        const w = props.loc?.[2] ?? props.width;
+        const h = props.loc?.[3] ?? props.height;
+        if (
+            x === undefined &&
+            y === undefined &&
+            w === undefined &&
+            h === undefined
+        ) {
+            return undefined;
+        }
+        return [x, y, w, h];
+    });
+
+    return { width, height, explicitLoc };
 }
 
 //#endregion

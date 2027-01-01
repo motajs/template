@@ -5,6 +5,7 @@
         "@motajs/render": "workspace:*",
         "@motajs/animate": "workspace:*",
         "@motajs/common": "workspace:*",
+        "@motajs/layout": "workspace:*",
         "@motajs/render-vue": "workspace:*",
         "@motajs/system": "workspace:*",
         "@user/data-common": "workspace:*",

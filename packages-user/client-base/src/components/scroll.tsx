@@ -32,10 +32,19 @@ import { clamp } from 'lodash-es';
 import { SetupComponentOptions } from '@motajs/system';
 import {
     DefaultProps,
-    lwh,
     transitioned,
+    useBoxSize,
     useRendererRoot
 } from '@motajs/render-vue';
+import {
+    attachFlex,
+    attachGrid,
+    FlexLayout,
+    GridLayout,
+    IFlexOptions,
+    IGridOptions,
+    isApplyingLayout
+} from '@motajs/layout';
 
 export const enum ScrollDirection {
     Horizontal,
@@ -62,7 +71,7 @@ export interface ScrollExpose {
 }
 
 export interface ScrollProps extends DefaultProps {
-    loc: ElementLocator;
+    loc?: ElementLocator;
     hor?: boolean;
     /** 是否不允许滚动 */
     noscroll?: boolean;
@@ -71,6 +80,10 @@ export interface ScrollProps extends DefaultProps {
      * 那么可以调整此参数来修复错误
      */
     padEnd?: number;
+    /** 直接为内部滚动内容区启用 Flex 排版，同时保持直接子元素的虚拟滚动裁剪 */
+    flex?: IFlexOptions;
+    /** 直接为内部滚动内容区启用 Grid 排版，同时保持直接子元素的虚拟滚动裁剪 */
+    grid?: IGridOptions;
 }
 
 export type ScrollSlots = SlotsType<{
@@ -78,7 +91,18 @@ export type ScrollSlots = SlotsType<{
 }>;
 
 const scrollProps = {
-    props: ['hor', 'noscroll', 'loc', 'x', 'y', 'width', 'height', 'padEnd']
+    props: [
+        'hor',
+        'noscroll',
+        'loc',
+        'x',
+        'y',
+        'width',
+        'height',
+        'padEnd',
+        'flex',
+        'grid'
+    ]
 } satisfies SetupComponentOptions<ScrollProps, {}, string, ScrollSlots>;
 
 /** 滚动条图示的最短长度 */
@@ -127,12 +151,15 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         const listenedChild: Set<IRenderItem> = new Set();
         const areaMap: Map<IRenderItem, [number, number]> = new Map();
+        const outer = shallowRef<Container>();
         const content = shallowRef<Container>();
         const scroll = shallowRef<CustomRenderItem>();
+        let layoutController: FlexLayout | GridLayout | null = null;
+        let layoutContentLength = 0;
 
         const scrollAlpha = transitioned(0.5, 100, linear())!;
 
-        const [loc, width, height] = lwh(props);
+        const { width, height, explicitLoc } = useBoxSize(outer, props);
         const direction = computed(() =>
             props.hor ? ScrollDirection.Horizontal : ScrollDirection.Vertical
         );
@@ -191,6 +218,11 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         watch(contentPos.ref, () => {
             checkAllItem();
+            content.value?.update();
+        });
+
+        watch(scrollPos.ref, () => {
+            scroll.value?.update();
         });
 
         /**
@@ -263,9 +295,11 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
          */
         const transformHook: IRenderItemBaseHooks = {
             onTransform(item: IRenderItem) {
+                if (layoutController && isApplyingLayout()) return;
                 updateElementStatus(item);
             },
             onResize(item: IRenderItem) {
+                if (layoutController && isApplyingLayout()) return;
                 updateElementStatus(item);
             }
         };
@@ -331,7 +365,11 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
                 }
                 checkItem(v);
             });
-            maxLength = Math.max(max + padEnd.value, 10);
+            maxLength = Math.max(
+                max + padEnd.value,
+                layoutContentLength + padEnd.value,
+                10
+            );
             updatePosition();
             // 内容高度变化（如切换分组）后立即钳位当前滚动位置，防止滚动条越界或停在空白区
             const viewLength = getViewLength();
@@ -354,10 +392,88 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             scroll.value?.update();
         };
 
+        const syncLayoutController = () => {
+            const target = content.value;
+            if (!target || (!props.flex && !props.grid)) {
+                layoutController?.destroy();
+                layoutController = null;
+                layoutContentLength = 0;
+                return;
+            }
+            const unboundedAxis =
+                direction.value === ScrollDirection.Horizontal
+                    ? 'width'
+                    : 'height';
+            const onLayout = (res: {
+                readonly contentWidth: number;
+                readonly contentHeight: number;
+            }) => {
+                layoutContentLength =
+                    direction.value === ScrollDirection.Horizontal
+                        ? res.contentWidth
+                        : res.contentHeight;
+                updating = false;
+                updateScroll();
+            };
+            if (props.flex) {
+                const defaultDir =
+                    direction.value === ScrollDirection.Horizontal
+                        ? 'row'
+                        : 'column';
+                layoutController = attachFlex(
+                    target,
+                    {
+                        direction: defaultDir,
+                        ...props.flex,
+                        unboundedAxis
+                    },
+                    onLayout
+                );
+            } else if (props.grid) {
+                layoutController = attachGrid(
+                    target,
+                    {
+                        ...props.grid,
+                        unboundedAxis
+                    },
+                    onLayout
+                );
+            }
+            layoutController?.flush();
+        };
+
+        watch(
+            [
+                content,
+                () => props.flex,
+                () => props.grid,
+                direction,
+                width,
+                height
+            ],
+            () => {
+                syncLayoutController();
+                updateScroll();
+            },
+            { flush: 'post' }
+        );
         watch(() => props.loc, updateScroll);
-        onUpdated(updateScroll);
-        onMounted(updateScroll);
+        onUpdated(() => {
+            if (layoutController) {
+                if (layoutController.dirty) {
+                    layoutController.flush();
+                }
+            } else {
+                updateScroll();
+            }
+        });
+        onMounted(() => {
+            syncLayoutController();
+            updateScroll();
+        });
         onUnmounted(() => {
+            layoutController?.destroy();
+            layoutController = null;
             listenedChild.forEach(v => v.removeHook(transformHook));
         });
 
@@ -637,7 +753,12 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         //#endregion
 
         return () => (
-            <container loc={loc.value} onWheel={wheel} nocache>
+            <container
+                ref={outer}
+                loc={explicitLoc.value}
+                onWheel={wheel}
+                nocache
+            >
                 <container-custom
                     loc={[0, 0, width.value, height.value]}
                     ref={content}
@@ -645,7 +766,6 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
                     render={renderContent}
                     propagate={customPropagate}
                     zIndex={0}
-                    bindings={[scrollPos.ref.value, contentPos.ref.value]}
                     onUpdateChildren={updateScroll}
                 >
                     {slots.default?.()}
