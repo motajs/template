@@ -11,8 +11,17 @@ import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { buildEnemyPrefabsFromConfig } from '../enemy';
 import { markFloorVisited } from '../hero/fly';
 import { attachMapData } from '../map';
-import { DEFAULT_RANDOM_SEED, resetRandom } from './random';
+import {
+    DEFAULT_RANDOM_SEED,
+    getInitialRandomSeed,
+    resetRandom
+} from './random';
 import { IShopPlugin } from '../plugin/shop';
+
+export interface IStateResetOptions {
+    /** 显式指定本局开局随机种子；省略时沿用 `core.init.seed ?? DEFAULT_RANDOM_SEED` */
+    readonly seed?: number;
+}
 
 export interface ICoreStateReseter extends IStateReseter {
     /**
@@ -30,7 +39,8 @@ export interface ICoreStateReseter extends IStateReseter {
      */
     reset(
         save?: ReadonlyMap<string, unknown>,
-        compression?: SaveCompression
+        compression?: SaveCompression,
+        options?: IStateResetOptions
     ): void;
 
     /**
@@ -153,7 +163,7 @@ export class CoreStateReseter implements ICoreStateReseter {
     /**
      * 直接依据已加载的核心配置与原始 Store 现算全部单局初始运行态
      */
-    private resetFromConfig(): void {
+    private resetFromConfig(options?: IStateResetOptions): void {
         const state = this.state;
         const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
         if (!coreConfig) return;
@@ -172,7 +182,11 @@ export class CoreStateReseter implements ICoreStateReseter {
             { fields: new Map(Object.entries(coreConfig.flag)) },
             SaveCompression.NoCompression
         );
-        resetRandom(state, coreConfig.init.seed ?? DEFAULT_RANDOM_SEED);
+        const initialSeed =
+            typeof options?.seed === 'number' && Number.isFinite(options.seed)
+                ? options.seed
+                : (coreConfig.init.seed ?? DEFAULT_RANDOM_SEED);
+        resetRandom(state, initialSeed);
 
         // 4. 重置商店状态
         rebuildShopsFromConfig(state, coreConfig);
@@ -205,13 +219,18 @@ export class CoreStateReseter implements ICoreStateReseter {
         state.hero.location.mover.setMoveDir(initDir);
         state.hero.location.setPos(heroInit.x, heroInit.y);
 
-        // 6. 清空录像记录（预留与 ReplaySystem 默认一致的初始容量，避免首次写入立即扩容）
+        // 6. 清空录像记录（预留与 ReplaySystem 默认一致的初始容量，避免首次写入立即扩容）并初始化开局确定性元信息
         state.replaySystem.loadState(
             {
                 length: 0,
                 commandWidth: ReplayCommandWidth.Uint8,
                 commandArray: new ArrayBuffer(1000 * 2),
-                paramArray: new ArrayBuffer(10000)
+                paramArray: new ArrayBuffer(10000),
+                meta: {
+                    name: coreConfig.name,
+                    version: coreConfig.version,
+                    seed: getInitialRandomSeed(state)
+                }
             },
             SaveCompression.NoCompression
         );
@@ -234,13 +253,14 @@ export class CoreStateReseter implements ICoreStateReseter {
     @ignoreReplay('Resetting game state does not record replay commands.')
     reset(
         save?: ReadonlyMap<string, unknown>,
-        compression: SaveCompression = SaveCompression.HighCompression
+        compression: SaveCompression = SaveCompression.HighCompression,
+        options?: IStateResetOptions
     ): void {
         if (save) {
             this.state.loadState(save, compression);
             return;
         }
-        this.resetFromConfig();
+        this.resetFromConfig(options);
     }
 
     resetFromSave(save?: ISaveRead<ReadonlyMap<string, unknown>> | null): void {

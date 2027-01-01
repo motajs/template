@@ -565,6 +565,12 @@ export interface IDamageSystem<TEnemy, THero> extends IDamageContext<
 
 export interface IEnemyContextHooks<TEnemy, THero> extends IHookBase {
     /**
+     * 当上下文在 `buildup()` 重置全部怪物视图后、进入光环与查询构建阶段前触发
+     * @param context 怪物上下文
+     */
+    onBeforeBuildup?(context: IEnemyContext<TEnemy, THero>): void;
+
+    /**
      * 当上下文完成一次全量构建（buildup）后触发
      * @param context 怪物上下文
      */
@@ -621,6 +627,14 @@ export interface IReadonlyEnemyContext<TEnemy, THero>
     readonly floor: string | undefined;
     /** 此上下文使用的索引对象 */
     readonly indexer: ILocationHelper;
+    /** 随每次全量构建（buildup）与清空（clear）自动重置的上下文级临时元数据表 */
+    readonly runtimeMeta: Map<string, unknown>;
+
+    /**
+     * 获取指定怪物视图的构建期临时元数据表（随 buildup、该怪 refreshEnemy、删除或 clear 自动重置）
+     * @param view 怪物视图
+     */
+    getEnemyMeta(view: IEnemyView<TEnemy>): Map<string, unknown>;
 
     /**
      * 获取当前绑定的勇士属性对象
@@ -839,6 +853,11 @@ export interface IEnemyContext<TEnemy, THero> extends IReadonlyEnemyContext<
      * @param view 怪物视图
      */
     markDirty(view: IEnemyView<TEnemy>): void;
+
+    /**
+     * 将整个上下文标记为需要全量重建，并同步标脏绑定的伤害系统
+     */
+    markAllDirty(): void;
 
     /**
      * 申请刷新指定怪物视图

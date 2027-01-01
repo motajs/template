@@ -416,4 +416,51 @@ describe('object mover public surface', () => {
         expect(tile.setPosCalls).toEqual([]);
         expect(controller!.done).toBe(true);
     });
+
+    // 验证 onStepEnd 透传当前移动批次 controller，可在单步结束后立即打断剩余寻路队列（P2-3）
+    it('passes the active controller to onStepEnd so remaining steps can be cleared', async () => {
+        const tile = new TestTile();
+        const mover = createMover(tile);
+        let receivedController: unknown = null;
+
+        mover.addHook({
+            async onStepEnd(_code, _step, _tile, _mover, controller) {
+                receivedController = controller;
+                controller?.clear();
+                void controller?.stop();
+            }
+        });
+
+        mover.step(FaceDirection.Right, 4);
+        const controller = mover.start();
+        await controller!.onEnd;
+
+        expect(receivedController).toBe(controller);
+        expect(tile.setPosCalls).toEqual([{ x: 1, y: 0 }]);
+        expect(controller!.done).toBe(true);
+    });
+
+    // 验证 stopActiveMove 可在不持有 controller 引用的外部钩子中清空并中止活跃移动队列与待入队步骤（P2-3）
+    it('interrupts active move queues and queued steps via stopActiveMove', async () => {
+        const tile = new TestTile();
+        const mover = createMover(tile);
+
+        mover.addHook({
+            async onStepEnd() {
+                mover.step(FaceDirection.Down, 2);
+                mover.stopActiveMove();
+            }
+        });
+
+        mover.step(FaceDirection.Right, 5);
+        const controller = mover.start();
+        await controller!.onEnd;
+
+        expect(tile.setPosCalls).toEqual([{ x: 1, y: 0 }]);
+        expect(mover.moving).toBe(false);
+
+        const next = mover.start();
+        await next!.onEnd;
+        expect(tile.setPosCalls).toEqual([{ x: 1, y: 0 }]);
+    });
 });

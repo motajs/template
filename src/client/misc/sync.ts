@@ -4,7 +4,7 @@ import {
     ISaveRead,
     SaveCompression
 } from '@user/data-common';
-import { ICoreStateCoreConfig } from '@user/data-state';
+import { ICoreStateCoreConfig, ICoreStateSaveMetadata } from '@user/data-state';
 
 /** 存档同步服务端接口地址 */
 const SYNC_SAVE_URL = '/games/sync.php';
@@ -226,8 +226,29 @@ export async function syncLoadFromServer(
     }
 
     const decoded = state.cbor.fromCBOR<unknown>(bytes);
+    const coreName =
+        state.loader?.getConfig<ICoreStateCoreConfig>('core')?.name;
+    const isValidSaveMap = (data: unknown): boolean => {
+        if (!(data instanceof Map)) return false;
+        const meta = data.get('@system/metadata') as
+            | ICoreStateSaveMetadata
+            | undefined;
+        if (coreName && meta?.name && meta.name !== coreName) {
+            return false;
+        }
+        return true;
+    };
     if (Array.isArray(decoded.data)) {
         const entries = decoded.data as SyncedSaveEntry[];
+        for (const entry of entries) {
+            if (
+                !Array.isArray(entry) ||
+                !entry[1] ||
+                !isValidSaveMap(entry[1].data)
+            ) {
+                return { status: SyncLoadStatus.ParseError, msg: '' };
+            }
+        }
         const records = entries.map(([slotId, save]) => ({
             id: slotId,
             compression: save.compression,
@@ -236,6 +257,9 @@ export async function syncLoadFromServer(
         await state.save.db.table('saves').bulkPut(records);
         return { status: SyncLoadStatus.All, msg: '' };
     } else {
+        if (!isValidSaveMap(decoded.data)) {
+            return { status: SyncLoadStatus.ParseError, msg: '' };
+        }
         state.loadState(
             decoded.data as ReadonlyMap<string, unknown>,
             decoded.compression

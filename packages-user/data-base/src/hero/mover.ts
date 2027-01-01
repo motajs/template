@@ -16,7 +16,8 @@ import {
     IHeroMoverConfig,
     IHeroMoveTopHandler,
     IHeroMoveTopImpl,
-    IPendingHitReplay
+    IPendingHitReplay,
+    IPendingStepReplay
 } from './types';
 import { isNil } from 'lodash-es';
 import { IPassCheckHandler } from '../map';
@@ -37,8 +38,8 @@ export class HeroMover<T extends IHeroLocation>
 
     /** 勇士移动顶层实现对象 */
     private topImpl: IHeroMoveTopImpl | null = null;
-    /** 当前在途撞击步刚刚写入录像末尾的指令信息，供战前/开门前自动存档排除该在途步 */
-    private pendingHitReplay: IPendingHitReplay | null = null;
+    /** 当前在途移动步（Step 或 Hit）刚刚写入录像末尾的指令信息，供移动前/战前/开门前自动存档排除该在途步 */
+    private pendingStepReplay: IPendingStepReplay | null = null;
 
     constructor(
         readonly tile: T,
@@ -73,14 +74,23 @@ export class HeroMover<T extends IHeroLocation>
         this.topImpl = impl;
     }
 
-    getPendingHitReplay(): IPendingHitReplay | null {
-        if (!this.pendingHitReplay) return null;
+    getPendingStepReplay(): IPendingStepReplay | null {
+        if (!this.pendingStepReplay) return null;
         const array = this.state.replaySystem.array;
-        const idx = this.pendingHitReplay.index;
+        const idx = this.pendingStepReplay.index;
         if (idx < 0 || idx >= array.length) return null;
         const step = array.get(idx);
-        if (step.command !== this.pendingHitReplay.code) return null;
-        return this.pendingHitReplay;
+        if (step.command !== this.pendingStepReplay.code) return null;
+        return this.pendingStepReplay;
+    }
+
+    getPendingHitReplay(): IPendingHitReplay | null {
+        const pending = this.getPendingStepReplay();
+        if (!pending || pending.moveCode !== HeroMoveCode.Hit) return null;
+        return {
+            index: pending.index,
+            code: pending.code
+        };
     }
 
     /**
@@ -167,14 +177,16 @@ export class HeroMover<T extends IHeroLocation>
         }
     }
 
-    protected async onMoveEnd(): Promise<void> {}
+    protected async onMoveEnd(): Promise<void> {
+        this.pendingStepReplay = null;
+    }
 
     @shouldReplay('Hero moving step should be replayed.')
     protected async onStepStart(
         step: Readonly<ObjectMoveStep>,
         tile: IHeroLocation
     ): Promise<number> {
-        this.pendingHitReplay = null;
+        this.pendingStepReplay = null;
         if (!this.topImpl) return HeroMoveCode.Stop;
 
         const type = step.type;
@@ -244,13 +256,11 @@ export class HeroMover<T extends IHeroLocation>
                 }
                 if (recordedCode !== null) {
                     replay.record(recordedCode);
-                    if (
-                        code === HeroMoveCode.Hit &&
-                        replay.array.length > prevLength
-                    ) {
-                        this.pendingHitReplay = {
+                    if (replay.array.length > prevLength) {
+                        this.pendingStepReplay = {
                             index: replay.array.length - 1,
-                            code: recordedCode
+                            code: recordedCode,
+                            moveCode: code
                         };
                     }
                 }
@@ -298,12 +308,14 @@ export class HeroMover<T extends IHeroLocation>
             if (trigger) {
                 await this.topImpl.cannotEnter(handler);
             }
+            this.pendingStepReplay = null;
             // 这里不能 await，因为其 Promise 会在当前步结束后兑现，如果 await 就会卡住
             controller.stop();
             return { x: tile.x, y: tile.y };
         }
 
         if (code === HeroMoveCode.Stop) {
+            this.pendingStepReplay = null;
             controller.stop();
             return { x: tile.x, y: tile.y };
         }
@@ -312,12 +324,12 @@ export class HeroMover<T extends IHeroLocation>
             if (trigger) {
                 await this.topImpl.hit(handler);
             }
-            this.pendingHitReplay = null;
+            this.pendingStepReplay = null;
             controller.stop();
             return { x: tile.x, y: tile.y };
         }
 
-        this.pendingHitReplay = null;
+        this.pendingStepReplay = null;
 
         if (code === HeroMoveCode.Step) {
             return handler.nextLoc;

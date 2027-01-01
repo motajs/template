@@ -103,6 +103,13 @@ export class EnemyContext<TEnemy, THero>
 
     /** 索引工具 */
     readonly indexer: ILocationIndexer = new MapLocIndexer();
+    /** 随每次全量构建与清空自动重置的上下文级临时元数据表 */
+    readonly runtimeMeta: Map<string, unknown> = new Map();
+    /** 按怪物视图隔离的构建期临时元数据表 */
+    private readonly enemyMetaMap: Map<
+        IEnemyView<TEnemy>,
+        Map<string, unknown>
+    > = new Map();
 
     /** 当前是否需要全量刷新 */
     private needUpdate: boolean = true;
@@ -120,6 +127,10 @@ export class EnemyContext<TEnemy, THero>
         hook: Partial<IEnemyContextHooks<TEnemy, THero>>
     ): IHookController<IEnemyContextHooks<TEnemy, THero>> {
         return new HookController(this, hook);
+    }
+
+    getEnemyMeta(view: IEnemyView<TEnemy>): Map<string, unknown> {
+        return this.enemyMetaMap.getOrInsertComputed(view, () => new Map());
     }
 
     setFloor(floor: string | undefined): void {
@@ -313,6 +324,7 @@ export class EnemyContext<TEnemy, THero>
         this.needTotallyRefresh.delete(view);
         this.dirtyEnemy.delete(view);
         this.requestedCommonContext.delete(view);
+        this.enemyMetaMap.delete(view);
 
         this.computedToView.delete(view.getComputingEnemy());
         this.enemyViewMap.delete(index);
@@ -517,7 +529,9 @@ export class EnemyContext<TEnemy, THero>
             }
         }
 
+        const addedSet = new Set(toAdd);
         for (const special of enemy.iterateSpecials()) {
+            if (addedSet.has(special)) continue;
             const success = modifier.modify(handler, special);
             if (!success) continue;
             const aura = this.convertedAura.get(special);
@@ -616,7 +630,9 @@ export class EnemyContext<TEnemy, THero>
         }
 
         // 其实大多数情况下并不存在光环，直接返回
-        if (this.sortedAura.size === 0) return;
+        if (this.sortedAura.size === 0 && this.specialQueryEffects.size === 0) {
+            return;
+        }
 
         const processedPriorities = new Set<number>();
 
@@ -669,6 +685,7 @@ export class EnemyContext<TEnemy, THero>
             const auras = this.sortedAura.get(p);
             if (!auras) continue;
             for (const aura of auras) {
+                if (!aura.couldApplyBase) continue;
                 const param = aura.getRangeParam();
                 const iter = this.internalScanRange(aura.range, param);
                 for (const [locator, view] of iter) {
@@ -733,11 +750,15 @@ export class EnemyContext<TEnemy, THero>
         this.dirtyEnemy.clear();
         this.needTotallyRefresh.clear();
         this.requestedCommonContext.clear();
+        this.runtimeMeta.clear();
+        this.enemyMetaMap.clear();
         // 全量重建前必须先把各视图退回原始怪物，否则重复构建会在上一轮数值上继续累加
         for (const view of this.enemyViewMap.values()) {
             view.reset();
         }
-        const hasAura = this.auraConverter.size > 0;
+        this.forEachHook(hook => hook.onBeforeBuildup?.(this));
+        const hasAura =
+            this.auraConverter.size > 0 || this.globalAuraList.size > 0;
         const hasSpecialQuery = this.specialQueryEffects.size > 0;
         if (hasAura || hasSpecialQuery) {
             this.buildupSpecials();
@@ -769,6 +790,13 @@ export class EnemyContext<TEnemy, THero>
         this.dirtyEnemy.add(view);
         if (this.damageSystem) {
             this.damageSystem.markDirty(view);
+        }
+    }
+
+    markAllDirty(): void {
+        this.needUpdate = true;
+        if (this.damageSystem) {
+            this.damageSystem.markAllDirty();
         }
     }
 
@@ -811,7 +839,9 @@ export class EnemyContext<TEnemy, THero>
             }
         }
 
+        const addedSet = new Set(toAdd);
         for (const special of enemy.iterateSpecials()) {
+            if (addedSet.has(special)) continue;
             const success = modifier.modify(handler, special);
             if (import.meta.env?.DEV && success) {
                 const aura = this.convertedAura.get(special);
@@ -831,6 +861,7 @@ export class EnemyContext<TEnemy, THero>
         if (!locator) return;
 
         view.reset();
+        this.enemyMetaMap.delete(view);
         const enemy = view.getComputingEnemy();
         const base = view.getBaseEnemy();
         const handler = this.createHandler(enemy, locator);
@@ -882,6 +913,7 @@ export class EnemyContext<TEnemy, THero>
             const auras = this.sortedAura.get(priority);
             if (!auras) continue;
             for (const aura of auras) {
+                if (!aura.couldApplyBase) continue;
                 const param = aura.getRangeParam();
                 aura.range.bindHost(this);
                 if (!aura.range.inRange(locator.x, locator.y, param)) continue;
@@ -940,7 +972,7 @@ export class EnemyContext<TEnemy, THero>
 
         this.refreshEnemy(view as EnemyView<TEnemy>);
 
-        for (const requestedView of this.requestedCommonContext) {
+        for (const requestedView of [...this.requestedCommonContext]) {
             if (requestedView === view) continue;
             this.refreshEnemy(requestedView as EnemyView<TEnemy>);
         }
@@ -959,6 +991,8 @@ export class EnemyContext<TEnemy, THero>
         this.needTotallyRefresh.clear();
         this.requestedCommonContext.clear();
         this.dirtyEnemy.clear();
+        this.runtimeMeta.clear();
+        this.enemyMetaMap.clear();
         if (this.damageSystem) {
             this.damageSystem.markAllDirty();
         }

@@ -1,7 +1,8 @@
-import { getSeededRandom } from '@/data/misc';
+import { getInitialRandomSeed } from '@/data/misc';
 import { IClientBase } from '@user/client-base';
 import {
     IReplaySystemSave,
+    IStateReseter,
     ReplayCode,
     SaveCompression
 } from '@user/data-common';
@@ -9,8 +10,10 @@ import { ICoreStateCoreConfig } from '@user/data-state';
 import {
     cloneReplayArray,
     encodeCurrentReplay,
+    extractReplayMeta,
     getStateReseter,
-    runReplayStartEvents
+    runReplayStartEvents,
+    validateReplaySnapshotForGame
 } from './func';
 import { base64ToUint8Array, uint8ArrayToBase64 } from './sync';
 
@@ -289,7 +292,9 @@ export async function uploadWinScore(
     const flagSeed = Number(
         state.flags?.getFieldValueDefaults?.('__seed__', 0) ?? 0
     );
-    const seed = flagSeed !== 0 ? flagSeed : getSeededRandom(state).getSeed();
+    const metaSeed = state.replaySystem?.getMeta?.()?.seed;
+    const seed =
+        flagSeed !== 0 ? flagSeed : (metaSeed ?? getInitialRandomSeed(state));
     const flagTotalTimeMs = Number(
         state.flags?.getFieldValueDefaults?.('__totalTime__', 0) ?? 0
     );
@@ -413,14 +418,24 @@ export async function startReplayFromSnapshot(
 ): Promise<boolean> {
     const reseter = getStateReseter(state);
     if (!reseter) return false;
+    const check = validateReplaySnapshotForGame(state, snapshot);
+    if (!check.ok) {
+        state.emitTip(check.reason);
+        return false;
+    }
+    const initMeta = extractReplayMeta(snapshot);
     const route = cloneReplayArray(snapshot);
+    const seededReseter: IStateReseter = {
+        reset: () =>
+            reseter.reset(undefined, undefined, { seed: initMeta.seed })
+    };
     state.replaySystem.createReplaySandbox({
         route,
-        reseter,
+        reseter: seededReseter,
         startIndex: 0,
         autoStopOnComplete: false
     });
-    await runReplayStartEvents(state, snapshot.hard ?? '');
+    await runReplayStartEvents(state, initMeta.hard ?? '', initMeta);
     state.emitTip('已从链接加载录像（暂停中）');
     return true;
 }

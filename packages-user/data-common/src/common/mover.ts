@@ -230,7 +230,8 @@ export interface IObjectMoverHooks<T extends IObjectMovable> extends IHookBase {
         code: number,
         step: Readonly<ObjectMoveStep>,
         tile: T,
-        mover: IObjectMover<T>
+        mover: IObjectMover<T>,
+        controller?: Readonly<IMoverController>
     ): Promise<void>;
 
     /**
@@ -371,6 +372,11 @@ export interface IObjectMover<T extends IObjectMovable> extends IHookable<
      * 清空尚未执行的步骤队列
      */
     clear(): this;
+
+    /**
+     * 清空待执行队列并停止所有正在执行的活跃移动批次，防止外层残余寻路步骤继续执行
+     */
+    stopActiveMove(): void;
 
     /**
      * 开始执行当前计划队列
@@ -652,9 +658,20 @@ export abstract class ObjectMover<T extends IObjectMovable>
         return this;
     }
 
+    /** 当前正在执行的移动批次控制器集合 */
+    private readonly activeControllers: Set<IMoverController> = new Set();
+
     clear(): this {
         this.moveQueue.length = 0;
         return this;
+    }
+
+    stopActiveMove(): void {
+        this.clear();
+        for (const controller of this.activeControllers) {
+            controller.clear();
+            void controller.stop();
+        }
     }
 
     /**
@@ -696,7 +713,7 @@ export abstract class ObjectMover<T extends IObjectMovable>
             }
             await this.onStepSettled(before, curr, this.tile, step, controller);
             const stepEndHooks = this.forEachHook(hook =>
-                hook.onStepEnd?.(code, step, this.tile, this)
+                hook.onStepEnd?.(code, step, this.tile, this, controller)
             );
             await Promise.all(stepEndHooks);
             if (!this.moving || isStopped()) break;
@@ -751,10 +768,12 @@ export abstract class ObjectMover<T extends IObjectMovable>
             }
         };
 
+        this.activeControllers.add(controller);
         this.activeMoveCount++;
         this.moving = true;
         const moving = this.moveProgress(queue, controller, () => stopped);
         moving.finally(() => {
+            this.activeControllers.delete(controller);
             this.activeMoveCount = Math.max(0, this.activeMoveCount - 1);
             this.moving = this.activeMoveCount > 0;
             controller.done = true;

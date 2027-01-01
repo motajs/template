@@ -47,8 +47,7 @@ import { adjustCover } from '@user/client-base';
 import { cosh, CurveMode, linear } from '@motajs/animate';
 import { sleep } from '@motajs/common';
 import { ICoreStateCoreConfig } from '@user/data-state';
-import { runCommonEvent } from '@/data/event';
-import { tryRunFirstArrive } from '@/data/hero';
+import { runStartGameEvents } from '@/data/hero';
 
 /** 标题图 */
 export const TITLE_BACKGROUND_IMAGE = 'bg.jpg';
@@ -281,38 +280,12 @@ export const GameTitle = defineComponent<GameTitleProps>(props => {
         if (reseter) {
             reseter.reset();
         }
-        if (hardName) {
-            props.state.flags.setFieldValue('hard', hardName);
-            const level = coreConfig?.levelChoose.find(
-                v => v.name === hardName
-            );
-            if (level) {
-                props.state.flags.setFieldValue('hardTitle', level.title);
-                props.state.flags.setFieldValue('hardColor', level.color);
-            }
-        }
         props.controller.close(props.instance);
         props.controller.open(MainSceneUI, {});
         void reportStartGame(props.state, hardName);
 
-        // 依次执行开局事件与所选难度的附加事件
-        const startEventId = coreConfig?.init.startEvent ?? '';
-        if (startEventId) {
-            await runCommonEvent(props.state, startEventId, { hard: hardName });
-        }
-        if (hardName && coreConfig) {
-            const level = coreConfig.levelChoose.find(v => v.name === hardName);
-            if (level?.event) {
-                await runCommonEvent(props.state, level.event, {
-                    hard: hardName
-                });
-            }
-        }
-        await tryRunFirstArrive(
-            props.state,
-            props.state.eventSystem,
-            props.state.hero.location.floorId
-        );
+        // 复用统一开局事件流程，确保手打与录像从头回放执行完全一致的初始化与种子/难度冻结
+        await runStartGameEvents(props.state, hardName);
     };
 
     /**

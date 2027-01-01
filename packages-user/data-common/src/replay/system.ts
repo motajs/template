@@ -2,6 +2,7 @@ import { Hookable, HookController, IHookController } from '@motajs/common';
 import {
     IReplayArray,
     IReplayCommand,
+    IReplayMetadata,
     IReplaySandbox,
     IReplaySandboxConfig,
     IReplaySystem,
@@ -25,6 +26,8 @@ export class ReplaySystem
     private readonly commands: Map<number, IReplayCommand> = new Map();
     /** 从回放中存档读取到的回放步索引 */
     private savedReplayIndex: number | undefined = void 0;
+    /** 本局录像的确定性开局元信息 */
+    private meta: IReplayMetadata = {};
 
     get replaying(): boolean {
         return Boolean(
@@ -56,6 +59,40 @@ export class ReplaySystem
         hook: Partial<IReplaySystemHooks>
     ): IHookController<IReplaySystemHooks> {
         return new HookController(this, hook);
+    }
+
+    private cloneMeta(meta: Readonly<IReplayMetadata>): IReplayMetadata {
+        const result: {
+            name?: string;
+            version?: string;
+            hard?: string;
+            seed?: number;
+            extra?: Record<string, unknown>;
+        } = {};
+        if (typeof meta.name === 'string' && meta.name.length > 0) {
+            result.name = meta.name;
+        }
+        if (typeof meta.version === 'string' && meta.version.length > 0) {
+            result.version = meta.version;
+        }
+        if (typeof meta.hard === 'string' && meta.hard.length > 0) {
+            result.hard = meta.hard;
+        }
+        if (typeof meta.seed === 'number' && Number.isFinite(meta.seed)) {
+            result.seed = meta.seed >>> 0;
+        }
+        if (meta.extra && typeof meta.extra === 'object') {
+            result.extra = { ...meta.extra };
+        }
+        return result;
+    }
+
+    getMeta(): Readonly<IReplayMetadata> {
+        return this.cloneMeta(this.meta);
+    }
+
+    setMeta(meta: Readonly<IReplayMetadata>): void {
+        this.meta = this.cloneMeta(meta);
     }
 
     registerCommand(code: number, command: IReplayCommand): void {
@@ -133,17 +170,29 @@ export class ReplaySystem
 
     saveState(): IReplaySystemSave {
         const base: IReplaySystemSave = this.array.slice();
+        const meta = this.cloneMeta(this.meta);
+        const hasMeta = Object.keys(meta).length > 0;
+        const metaFields: Partial<IReplaySystemSave> = hasMeta
+            ? {
+                  meta,
+                  ...(meta.hard ? { hard: meta.hard } : {})
+              }
+            : {};
         if (this.sandbox && !this.sandbox.ended) {
             const remaining = this.sandbox.getRemainingSlice();
             if (remaining && remaining.length > 0) {
                 return {
                     ...base,
+                    ...metaFields,
                     replayIndex: this.sandbox.getReplayed(),
                     remaining
                 };
             }
         }
-        return base;
+        return {
+            ...base,
+            ...metaFields
+        };
     }
 
     loadState(state: IReplaySystemSave): void {
@@ -154,5 +203,17 @@ export class ReplaySystem
             state.length
         );
         this.savedReplayIndex = state.replayIndex;
+        if (state.meta) {
+            this.meta = this.cloneMeta({
+                ...state.meta,
+                ...(state.meta.hard === undefined && state.hard
+                    ? { hard: state.hard }
+                    : {})
+            });
+        } else if (state.hard) {
+            this.meta = this.cloneMeta({ hard: state.hard });
+        } else {
+            this.meta = {};
+        }
     }
 }

@@ -432,6 +432,15 @@ export interface IPendingHitReplay {
     readonly code: ReplayCode;
 }
 
+export interface IPendingStepReplay {
+    /** 当前在途移动步（Step 或 Hit）在录像数组中的索引 */
+    readonly index: number;
+    /** 当前在途移动步对应的方向录像指令码 */
+    readonly code: ReplayCode;
+    /** 当前在途移动步的移动结果码（HeroMoveCode.Step 或 HeroMoveCode.Hit） */
+    readonly moveCode: HeroMoveCode;
+}
+
 export interface IHeroMover<T extends IHeroLocation>
     extends IObjectMover<T>, IDataCommonExtended {
     /**
@@ -450,6 +459,12 @@ export interface IHeroMover<T extends IHeroLocation>
      * 若不在撞击步中或该指令后已追加了其他录像指令，则返回 `null`。
      */
     getPendingHitReplay(): IPendingHitReplay | null;
+
+    /**
+     * 获取当前正在执行的移动步（`HeroMoveCode.Step` 或 `HeroMoveCode.Hit`）刚刚写入录像的指令信息；
+     * 在单步 `onStepEnd` 结束后自动清零。若不在在途步中或索引处指令已不匹配，则返回 `null`。
+     */
+    getPendingStepReplay(): IPendingStepReplay | null;
 
     /**
      * 设置勇士移动的顶层实现对象，主要用于进行各种判定与勇士行为
