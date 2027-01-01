@@ -5,12 +5,13 @@ import {
     markRaw,
     onUnmounted,
     ref,
+    shallowRef,
     watch
 } from 'vue';
 import { Font } from '@motajs/render';
+import { RowContainer } from '@motajs/layout';
 import { ITileLocator } from '@motajs/common';
 import {
-    adjustGrid2,
     Icon,
     ITextureManager,
     TextAlign,
@@ -25,7 +26,7 @@ import {
 import { IReadonlyEnemy } from '@user/data-base';
 import { IEnemyAttr, IHeroAttr } from '@user/data-common';
 import { isNil } from 'lodash-es';
-import { DefaultProps } from '@motajs/render-vue';
+import { DefaultProps, useBoxSize } from '@motajs/render-vue';
 import { IClientCore } from '@user/client-modules';
 import {
     DEFAULT_DAMAGE_COLOR_CONFIG,
@@ -33,6 +34,7 @@ import {
     getDamageColor,
     SETTING_DEF_DAMAGE_BY_RATIO
 } from '@/client/misc';
+import { viewport } from '@/client/viewport';
 
 /** 怪物主信息组件的 props */
 export interface IEnemyOneProps extends DefaultProps {
@@ -73,21 +75,11 @@ const enemyOneProps = {
 
 /** 怪物图标尺寸 */
 const ICON_SIZE = 44;
-/** 怪物图标中心点横坐标 */
-const ICON_CENTER_X = 34;
-/** 怪物名称与特殊属性区域的起始横坐标 */
-const INFO_LEFT = 66;
-/** 怪物名称相对行中线的纵向偏移 */
-const NAME_OFFSET_Y = -13;
-/** 怪物特殊属性相对行中线的纵向偏移 */
-const SPECIAL_OFFSET_Y = 13;
 /** 怪物特殊属性摘要的最大宽度 */
 const ENEMY_SPECIAL_MAX_WIDTH = 112;
 /** 怪物特殊属性摘要的高度 */
 const ENEMY_SPECIAL_HEIGHT = 22;
 
-/** 属性网格的横向偏移 */
-const GRID_LEFT = 188;
 /** 属性网格右侧预留边距（避开滚动条） */
 const GRID_PAD_RIGHT = 20;
 /** 属性网格上下内边距 */
@@ -156,26 +148,22 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         return step === 1 ? '1 防' : `${formatNumber(step, 3)}防`;
     });
 
-    const width = computed(() => props.loc?.[2] ?? props.width ?? 300);
-    const height = computed(() => props.loc?.[3] ?? props.height ?? 100);
-    const isCompact = computed(() => width.value < 500);
-    const gridLeft = computed(() => (isCompact.value ? 138 : GRID_LEFT));
+    const outer = shallowRef<RowContainer>();
+    const { width, explicitLoc } = useBoxSize(outer, props);
+    const hasExplicitWidth = computed(
+        () => props.loc?.[2] !== undefined || props.width !== undefined
+    );
+    // 在父级布局首次分配宽度前，避免用 RenderItem 默认的 200 误判为紧凑模式导致首帧跳变
+    const effectiveWidth = computed(() => {
+        if (hasExplicitWidth.value) return width.value;
+        return width.value !== 200 ? width.value : viewport.width.value;
+    });
+    const isCompact = computed(() => effectiveWidth.value < 500);
     const gridPadRight = computed(() =>
         isCompact.value ? 12 : GRID_PAD_RIGHT
     );
     const gridValueOffset = computed(() =>
         isCompact.value ? 28 : GRID_VALUE_OFFSET
-    );
-
-    /** 网格布局 */
-    const grid = computed(() =>
-        adjustGrid2(
-            width.value - gridLeft.value - gridPadRight.value,
-            height.value - GRID_PAD_Y * 2,
-            3,
-            3,
-            4
-        )
     );
 
     /** 将数值按大数规则格式化为展示字符串 */
@@ -475,108 +463,105 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
         ];
         const compact = isCompact.value;
         const iconSize = compact ? 36 : ICON_SIZE;
-        const iconCenterX = compact ? 24 : ICON_CENTER_X;
-        const infoLeft = compact ? 48 : INFO_LEFT;
         const specialMaxW = compact ? 86 : ENEMY_SPECIAL_MAX_WIDTH;
-        const curGridLeft = gridLeft.value;
         const curGridPadRight = gridPadRight.value;
         const curGridValueOffset = gridValueOffset.value;
         const curNameFont = compact ? compactNameFont : nameFont;
         const curStatFont = compact ? compactStatFont : statFont;
         const curTyper = compact ? compactTyper : typer;
         return (
-            <container
-                loc={props.loc}
-                width={props.width}
-                height={props.height}
-                nocache
+            <row
+                ref={outer}
+                loc={explicitLoc.value}
+                align="center"
+                gap={compact ? 8 : 12}
+                padding={[
+                    GRID_PAD_Y,
+                    curGridPadRight,
+                    GRID_PAD_Y,
+                    compact ? 8 : 12
+                ]}
             >
-                <g-rectr
-                    loc={[4, 2, width.value - 18, height.value - 4]}
-                    circle={[8]}
+                <row
                     hidden={!props.selected}
-                    stroke
-                    strokeStyle="gold"
-                    lineWidth={1.5}
+                    border="gold"
+                    borderWidth={1.5}
+                    radius={8}
+                    inset={[2, 14, 2, 4]}
                     noevent
                 />
-                <g-line
-                    line={[
-                        12,
-                        height.value - 1,
-                        width.value - curGridPadRight,
-                        height.value - 1
-                    ]}
-                    lineWidth={1}
-                    strokeStyle="rgba(255, 255, 255, 0.16)"
+                <g-rect
+                    fill
+                    fillStyle="rgba(255, 255, 255, 0.16)"
+                    height={1}
+                    inset={[undefined, curGridPadRight, 0, 12]}
                     noevent
                 />
-                <Icon
-                    icon={enemy.value?.code ?? 0}
-                    materials={props.materials}
-                    loc={[iconCenterX, height.value / 2, iconSize, iconSize]}
-                    anc={[0.5, 0.5]}
-                    noanti
+                <column center gap={2} width={iconSize} noevent>
+                    <Icon
+                        icon={enemy.value?.code ?? 0}
+                        materials={props.materials}
+                        width={iconSize}
+                        height={iconSize}
+                        noanti
+                        noevent
+                    />
+                    {props.badge && (
+                        <text
+                            text={props.badge}
+                            font={badgeFont}
+                            fillStyle="#ffd166"
+                            noevent
+                        />
+                    )}
+                </column>
+                <column justify="center" gap={4} width={specialMaxW} noevent>
+                    <text
+                        text={enemy.value?.getAttribute('name') ?? '新怪物'}
+                        font={curNameFont}
+                        fillStyle="#ffffff"
+                        noevent
+                    />
+                    {/* 因为不同属性名颜色不同，所以要用 TextContent 来支持解析 */}
+                    <TextContent
+                        text={specials.value}
+                        width={specialMaxW}
+                        height={ENEMY_SPECIAL_HEIGHT}
+                        typer={curTyper}
+                        noevent
+                    />
+                </column>
+                <grid
+                    cols={3}
+                    rows={3}
+                    gap={4}
+                    grow
+                    alignSelf="stretch"
                     noevent
-                />
-                <text
-                    text={props.badge ?? ''}
-                    hidden={!props.badge}
-                    loc={[iconCenterX, height.value - 9]}
-                    anc={[0.5, 0.5]}
-                    font={badgeFont}
-                    fillStyle="#ffd166"
-                    noevent
-                />
-                <text
-                    text={enemy.value?.getAttribute('name') ?? '新怪物'}
-                    loc={[infoLeft, height.value / 2 + NAME_OFFSET_Y]}
-                    anc={[0, 0.5]}
-                    font={curNameFont}
-                    fillStyle="#ffffff"
-                    noevent
-                />
-                {/* 因为不同属性名颜色不同，所以要用 TextContent 来支持解析 */}
-                <TextContent
-                    text={specials.value}
-                    width={specialMaxW}
-                    height={ENEMY_SPECIAL_HEIGHT}
-                    typer={curTyper}
-                    loc={[infoLeft, height.value / 2 + SPECIAL_OFFSET_Y]}
-                    anc={[0, 0.5]}
-                    noevent
-                />
-                <container
-                    loc={[
-                        curGridLeft,
-                        GRID_PAD_Y,
-                        width.value - curGridLeft - curGridPadRight,
-                        height.value - GRID_PAD_Y * 2
-                    ]}
                 >
-                    {grid.value.locs.map((loc, index) => {
-                        const item = items[index];
-                        const bottomY =
-                            loc[1]! + (loc[3]! + curStatFont.size) / 2;
-                        return [
+                    {items.map(item => (
+                        <grid
+                            key={item.label}
+                            cols={[curGridValueOffset, '1fr']}
+                            align="center"
+                            noevent
+                        >
                             <text
                                 text={item.label}
-                                loc={[loc[0], bottomY]}
-                                anc={[0, 1]}
                                 font={curStatFont}
                                 fillStyle={item.color}
-                            />,
+                                noevent
+                            />
                             <text
                                 text={item.value}
-                                loc={[loc[0]! + curGridValueOffset, bottomY]}
-                                anc={[0, 1]}
                                 font={curStatFont}
                                 fillStyle={item.color}
+                                noevent
                             />
-                        ];
-                    })}
-                </container>
-            </container>
+                        </grid>
+                    ))}
+                </grid>
+            </row>
         );
     };
 }, enemyOneProps);

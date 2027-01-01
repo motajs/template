@@ -37,13 +37,16 @@ import {
     useRendererRoot
 } from '@motajs/render-vue';
 import {
-    attachFlex,
+    attachCol,
     attachGrid,
-    FlexLayout,
+    attachRow,
+    ColumnLayout,
     GridLayout,
-    IFlexOptions,
     IGridOptions,
-    isApplyingLayout
+    isApplyingLayout,
+    IStackOptions,
+    recordExplicitSize,
+    RowLayout
 } from '@motajs/layout';
 
 export const enum ScrollDirection {
@@ -80,8 +83,10 @@ export interface ScrollProps extends DefaultProps {
      * 那么可以调整此参数来修复错误
      */
     padEnd?: number;
-    /** 直接为内部滚动内容区启用 Flex 排版，同时保持直接子元素的虚拟滚动裁剪 */
-    flex?: IFlexOptions;
+    /** 直接为内部滚动内容区启用横排/自动换行排版，同时保持直接子元素的虚拟滚动裁剪 */
+    row?: boolean | IStackOptions;
+    /** 直接为内部滚动内容区启用竖排排版，同时保持直接子元素的虚拟滚动裁剪 */
+    col?: boolean | IStackOptions;
     /** 直接为内部滚动内容区启用 Grid 排版，同时保持直接子元素的虚拟滚动裁剪 */
     grid?: IGridOptions;
 }
@@ -100,7 +105,8 @@ const scrollProps = {
         'width',
         'height',
         'padEnd',
-        'flex',
+        'row',
+        'col',
         'grid'
     ]
 } satisfies SetupComponentOptions<ScrollProps, {}, string, ScrollSlots>;
@@ -154,7 +160,8 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         const outer = shallowRef<Container>();
         const content = shallowRef<Container>();
         const scroll = shallowRef<CustomRenderItem>();
-        let layoutController: FlexLayout | GridLayout | null = null;
+        let layoutController: RowLayout | ColumnLayout | GridLayout | null =
+            null;
         let layoutContentLength = 0;
 
         const scrollAlpha = transitioned(0.5, 100, linear())!;
@@ -307,29 +314,62 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         /**
          * 更新滚动条位置
          */
-        const updatePosition = () => {
+        const updatePosition = (
+            viewW: number = width.value,
+            viewH: number = height.value
+        ) => {
             if (direction.value === ScrollDirection.Horizontal) {
                 scrollLength = clamp(
-                    (width.value / maxLength) * width.value,
+                    (viewW / maxLength) * viewW,
                     SCROLL_MIN_LENGTH,
-                    width.value
+                    viewW
                 );
-                const h = props.noscroll
-                    ? height.value
-                    : height.value - SCROLL_WIDTH;
-                sp.value = [0, h, width.value, SCROLL_WIDTH];
+                const h = props.noscroll ? viewH : viewH - SCROLL_WIDTH;
+                sp.value = [0, h, viewW, SCROLL_WIDTH];
+                scroll.value?.pos(0, h);
+                scroll.value?.size(viewW, SCROLL_WIDTH);
             } else {
                 scrollLength = clamp(
-                    (height.value / maxLength) * height.value,
+                    (viewH / maxLength) * viewH,
                     SCROLL_MIN_LENGTH,
-                    height.value
+                    viewH
                 );
-                const w = props.noscroll
-                    ? width.value
-                    : width.value - SCROLL_WIDTH;
-                sp.value = [w, 0, SCROLL_WIDTH, height.value];
+                const w = props.noscroll ? viewW : viewW - SCROLL_WIDTH;
+                sp.value = [w, 0, SCROLL_WIDTH, viewH];
+                scroll.value?.pos(w, 0);
+                scroll.value?.size(SCROLL_WIDTH, viewH);
             }
         };
+
+        /**
+         * 当父级布局同步改写 outer 尺寸时，不等 Vue 异步重渲染，立刻把新尺寸传递到 content 与布局控制器，消除首帧闪烁
+         */
+        const syncOuterSize = (w: number, h: number) => {
+            const target = content.value;
+            if (target) {
+                recordExplicitSize(target, w, h);
+                if (target.width !== w || target.height !== h) {
+                    target.size(w, h);
+                }
+                layoutController?.markDirty();
+            }
+            updatePosition(w, h);
+        };
+
+        const outerResizeHook: IRenderItemBaseHooks = {
+            onResize(_item, w, h) {
+                syncOuterSize(w, h);
+            }
+        };
+
+        watch(
+            outer,
+            (next, prev) => {
+                prev?.removeHook(outerResizeHook);
+                next?.addHook(outerResizeHook);
+            },
+            { immediate: true }
+        );
 
         let updating = false;
 
@@ -394,7 +434,10 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         const syncLayoutController = () => {
             const target = content.value;
-            if (!target || (!props.flex && !props.grid)) {
+            const hasRow = !!props.row;
+            const hasCol = !!props.col;
+            const hasGrid = !!props.grid;
+            if (!target || (!hasRow && !hasCol && !hasGrid)) {
                 layoutController?.destroy();
                 layoutController = null;
                 layoutContentLength = 0;
@@ -415,16 +458,22 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
                 updating = false;
                 updateScroll();
             };
-            if (props.flex) {
-                const defaultDir =
-                    direction.value === ScrollDirection.Horizontal
-                        ? 'row'
-                        : 'column';
-                layoutController = attachFlex(
+            if (hasCol) {
+                const opt = typeof props.col === 'object' ? props.col : {};
+                layoutController = attachCol(
                     target,
                     {
-                        direction: defaultDir,
-                        ...props.flex,
+                        ...opt,
+                        unboundedAxis
+                    },
+                    onLayout
+                );
+            } else if (hasRow) {
+                const opt = typeof props.row === 'object' ? props.row : {};
+                layoutController = attachRow(
+                    target,
+                    {
+                        ...opt,
                         unboundedAxis
                     },
                     onLayout
@@ -445,7 +494,8 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         watch(
             [
                 content,
-                () => props.flex,
+                () => props.row,
+                () => props.col,
                 () => props.grid,
                 direction,
                 width,
@@ -472,6 +522,7 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
             updateScroll();
         });
         onUnmounted(() => {
+            outer.value?.removeHook(outerResizeHook);
             layoutController?.destroy();
             layoutController = null;
             listenedChild.forEach(v => v.removeHook(transformHook));

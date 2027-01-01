@@ -3,15 +3,13 @@ import {
     IRenderItemBaseHooks,
     IRenderTreeRoot
 } from '@motajs/render';
-import { computeFlexLayout } from './engine/flex';
-import { computeGridLayout } from './engine/grid';
-import { shallowEqualObject } from './engine/utils';
+import { shallowEqualObject, solveGrid, solveStack } from './engine';
 import {
     findTopmostLayoutController,
     getExplicitSize,
     getIntrinsicSize,
-    getItemLayoutStyle,
     getItemMeasureFn,
+    getLayoutChildProps,
     getLayoutController,
     IManagedLayoutController,
     installLayoutPropHandlers,
@@ -25,11 +23,11 @@ import {
     unscheduleLayoutOnRoot
 } from './registry';
 import {
-    IFlexOptions,
     IGridOptions,
     ILayoutChildInput,
     ILayoutComputeResult,
     ILayoutMeasuredSize,
+    IStackOptions,
     UnboundedAxis
 } from './types';
 
@@ -38,11 +36,8 @@ export type LayoutCallback = (result: Readonly<ILayoutComputeResult>) => void;
 export interface ILayoutControllerBase<
     TOptions extends object
 > extends IManagedLayoutController {
-    /** 更新布局配置并按需标脏 */
     setOptions(options: Readonly<TOptions>): void;
-    /** 获取当前布局配置只读引用 */
     getOptions(): Readonly<TOptions>;
-    /** 设置每次布局写回完成后的回调（例如供 Scroll 同步内容总长） */
     setOnLayout(callback?: LayoutCallback): void;
 }
 
@@ -57,7 +52,7 @@ abstract class BaseLayoutController<
     private readonly containerHook: IRenderItemBaseHooks;
     private readonly childHooks: Map<IRenderItem, IRenderItemBaseHooks> =
         new Map();
-    /** 记录由 `display: 'none'` 触发隐藏的元素，避免与外部 `Scroll` 的 `hide()` 混淆 */
+    /** 记录由 collapse=true 隐藏的元素，避免与 Scroll 的视觉 hide() 混淆 */
     private readonly hiddenByLayout: WeakSet<IRenderItem> = new WeakSet();
     private destroyed: boolean = false;
     private lastResult: ILayoutComputeResult = {
@@ -65,10 +60,8 @@ abstract class BaseLayoutController<
         contentHeight: 0,
         rects: []
     };
-    /** 最近一次父布局强制传入并已写回的尺寸，用于在未标脏时 O(1) 跳过重复排版 */
     private lastAppliedW: number | undefined = undefined;
     private lastAppliedH: number | undefined = undefined;
-    /** 2 槽无分配测量缓存（同帧内父级多次探测同约束时直接命中，标脏即清空） */
     private m1Valid: boolean = false;
     private m1W: number | undefined = undefined;
     private m1H: number | undefined = undefined;
@@ -145,7 +138,6 @@ abstract class BaseLayoutController<
         this.lastAppliedH = undefined;
         this.m1Valid = false;
         this.m2Valid = false;
-        // 向上冒泡标脏，使嵌套布局子树由最顶层统一重排
         markParentLayoutDirty(this.container);
         const root = this.container.root;
         if (root) {
@@ -159,7 +151,6 @@ abstract class BaseLayoutController<
             if (child.isComment) continue;
             currentSet.add(child);
             if (!this.childHooks.has(child)) {
-                const target = child;
                 const hook: IRenderItemBaseHooks = {
                     onResize: () => {
                         if (isApplyingLayout()) return;
@@ -170,8 +161,8 @@ abstract class BaseLayoutController<
                         this.markDirty();
                     }
                 };
-                target.addHook(hook);
-                this.childHooks.set(target, hook);
+                child.addHook(hook);
+                this.childHooks.set(child, hook);
             }
         }
         for (const [oldChild, hook] of this.childHooks) {
@@ -193,12 +184,19 @@ abstract class BaseLayoutController<
             if (child.isComment) continue;
             items.push(child);
 
-            const style = getItemLayoutStyle(child);
+            const props = getLayoutChildProps(child);
             const explicit = getExplicitSize(child);
             const [intrinsicWidth, intrinsicHeight] = getIntrinsicSize(child);
             const resizable = isResizableItem(child);
             const nestedCtrl = getLayoutController(child);
             const customMeasure = getItemMeasureFn(child);
+
+            const grow =
+                props.grow === true
+                    ? 1
+                    : typeof props.grow === 'number'
+                      ? Math.max(0, props.grow)
+                      : 0;
 
             const measure = nestedCtrl
                 ? (aw: number | undefined, ah: number | undefined) =>
@@ -206,7 +204,15 @@ abstract class BaseLayoutController<
                 : customMeasure;
 
             inputs.push({
-                style,
+                grow,
+                alignSelf: props.alignSelf,
+                colSpan: props.colSpan ?? 1,
+                rowSpan: props.rowSpan ?? 1,
+                col: props.gridCol,
+                row: props.gridRow,
+                margin: props.margin,
+                inset: props.inset,
+                collapse: !!props.collapse,
                 explicitWidth: explicit?.width,
                 explicitHeight: explicit?.height,
                 intrinsicWidth,
@@ -278,15 +284,10 @@ abstract class BaseLayoutController<
         const explicit = getExplicitSize(this.container);
         const unbounded = this.getUnboundedAxis();
 
-        // 若未由父布局强制指定尺寸，则有显式宽高用显式宽高，否则若非 auto 轴则按当前尺寸/undefined 计算
         let targetW: number | undefined = forcedWidth ?? explicit?.width;
         let targetH: number | undefined = forcedHeight ?? explicit?.height;
-        if (unbounded === 'width' || unbounded === 'both') {
-            targetW = undefined;
-        }
-        if (unbounded === 'height' || unbounded === 'both') {
-            targetH = undefined;
-        }
+        if (unbounded === 'width' || unbounded === 'both') targetW = undefined;
+        if (unbounded === 'height' || unbounded === 'both') targetH = undefined;
 
         const result = this.compute(inputs, targetW, targetH);
         this.dirty = false;
@@ -295,7 +296,6 @@ abstract class BaseLayoutController<
         this.lastResult = result;
 
         runApplyingLayout(() => {
-            // 若容器自身未显式指定尺寸且未处于父布局强制/滚动无界轴，自动贴合内容宽高
             if (forcedWidth === undefined && forcedHeight === undefined) {
                 const nextW =
                     unbounded === 'width' || unbounded === 'both'
@@ -318,7 +318,7 @@ abstract class BaseLayoutController<
                 const input = inputs[i];
                 const rect = result.rects[i];
 
-                if (input.style.display === 'none') {
+                if (input.collapse) {
                     if (!child.hidden) {
                         child.hide();
                         this.hiddenByLayout.add(child);
@@ -382,10 +382,8 @@ abstract class BaseLayoutController<
     }
 }
 
-/**
- * 可挂载到任意 `Container` / `CustomContainer` 上的 Flex 布局控制器
- */
-export class FlexLayout extends BaseLayoutController<IFlexOptions> {
+/** 横排布局控制器 */
+export class RowLayout extends BaseLayoutController<IStackOptions> {
     protected getUnboundedAxis(): UnboundedAxis {
         return this.options.unboundedAxis ?? 'none';
     }
@@ -395,18 +393,38 @@ export class FlexLayout extends BaseLayoutController<IFlexOptions> {
         availWidth: number | undefined,
         availHeight: number | undefined
     ): ILayoutComputeResult {
-        return computeFlexLayout(
+        return solveStack(
             children,
             availWidth,
             availHeight,
+            'row',
             this.options
         );
     }
 }
 
-/**
- * 可挂载到任意 `Container` / `CustomContainer` 上的 Grid 布局控制器
- */
+/** 竖排布局控制器 */
+export class ColumnLayout extends BaseLayoutController<IStackOptions> {
+    protected getUnboundedAxis(): UnboundedAxis {
+        return this.options.unboundedAxis ?? 'none';
+    }
+
+    protected compute(
+        children: readonly ILayoutChildInput[],
+        availWidth: number | undefined,
+        availHeight: number | undefined
+    ): ILayoutComputeResult {
+        return solveStack(
+            children,
+            availWidth,
+            availHeight,
+            'col',
+            this.options
+        );
+    }
+}
+
+/** 网格布局控制器 */
 export class GridLayout extends BaseLayoutController<IGridOptions> {
     protected getUnboundedAxis(): UnboundedAxis {
         return this.options.unboundedAxis ?? 'none';
@@ -417,38 +435,43 @@ export class GridLayout extends BaseLayoutController<IGridOptions> {
         availWidth: number | undefined,
         availHeight: number | undefined
     ): ILayoutComputeResult {
-        return computeGridLayout(
-            children,
-            availWidth,
-            availHeight,
-            this.options
-        );
+        return solveGrid(children, availWidth, availHeight, this.options);
     }
 }
 
-/**
- * 为任意渲染容器外挂 Flex 布局控制器（常用于 `CustomContainer` / `Scroll` 或命令式代码）
- */
-export function attachFlex(
+/** 为任意渲染容器外挂横排布局控制器 */
+export function attachRow(
     container: IRenderItem,
-    options: Readonly<IFlexOptions> = {},
+    options: Readonly<IStackOptions> = {},
     onLayout?: LayoutCallback
-): FlexLayout {
+): RowLayout {
     const existing = getLayoutController(container);
-    if (existing instanceof FlexLayout) {
+    if (existing instanceof RowLayout) {
         existing.setOptions(options);
         if (onLayout !== undefined) existing.setOnLayout(onLayout);
         return existing;
     }
-    if (existing) {
-        existing.destroy();
-    }
-    return new FlexLayout(container, options, onLayout);
+    if (existing) existing.destroy();
+    return new RowLayout(container, options, onLayout);
 }
 
-/**
- * 为任意渲染容器外挂 Grid 布局控制器（常用于 `CustomContainer` / `Scroll` 或命令式代码）
- */
+/** 为任意渲染容器外挂竖排布局控制器 */
+export function attachCol(
+    container: IRenderItem,
+    options: Readonly<IStackOptions> = {},
+    onLayout?: LayoutCallback
+): ColumnLayout {
+    const existing = getLayoutController(container);
+    if (existing instanceof ColumnLayout) {
+        existing.setOptions(options);
+        if (onLayout !== undefined) existing.setOnLayout(onLayout);
+        return existing;
+    }
+    if (existing) existing.destroy();
+    return new ColumnLayout(container, options, onLayout);
+}
+
+/** 为任意渲染容器外挂网格布局控制器 */
 export function attachGrid(
     container: IRenderItem,
     options: Readonly<IGridOptions> = {},
@@ -460,8 +483,6 @@ export function attachGrid(
         if (onLayout !== undefined) existing.setOnLayout(onLayout);
         return existing;
     }
-    if (existing) {
-        existing.destroy();
-    }
+    if (existing) existing.destroy();
     return new GridLayout(container, options, onLayout);
 }

@@ -1,9 +1,10 @@
-import { DefaultProps, lwh } from '@motajs/render-vue';
+import { DefaultProps, useBoxSize } from '@motajs/render-vue';
 import { SetupComponentOptions } from '@motajs/system';
-import { computed, defineComponent, inject, markRaw } from 'vue';
+import { computed, defineComponent, inject, markRaw, shallowRef } from 'vue';
 import { IMaterialFramedData, ITextureManager } from '../material';
 import { isNil } from 'lodash-es';
 import {
+    Container,
     ElementLocator,
     ITexture,
     TextureColumnAnimater
@@ -42,7 +43,12 @@ export const Icon = defineComponent<IIconProps>(props => {
         '@default/materials',
         null
     );
-    const [loc, boxWidth, boxHeight] = lwh(props);
+    const outer = shallowRef<Container>();
+    const {
+        width: boxWidth,
+        height: boxHeight,
+        explicitLoc: loc
+    } = useBoxSize(outer, props);
 
     /** 贴图管理器 */
     const materials = computed(() => props.materials ?? defaultMaterials);
@@ -104,7 +110,7 @@ export const Icon = defineComponent<IIconProps>(props => {
     });
 
     return () => (
-        <container loc={loc.value} nocache>
+        <container ref={outer} loc={loc.value} nocache>
             {animate.value ? (
                 <animated
                     texture={texture.value}

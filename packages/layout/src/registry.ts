@@ -12,13 +12,16 @@ import {
     RenderItem,
     RenderText
 } from '@motajs/render';
+import { shallowEqualObject } from './engine';
 import {
+    Align,
+    Edges,
+    ILayoutChildProps,
     ILayoutComputeResult,
-    ILayoutItemStyle,
     ILayoutMeasuredSize,
+    InsetEdges,
     LayoutMeasureFn
 } from './types';
-import { normalizeItemStyle, shallowEqualObject } from './engine/utils';
 
 export interface IExplicitSizeRecord {
     width?: number;
@@ -41,31 +44,26 @@ export interface IManagedLayoutController {
     destroy(): void;
 }
 
-/** 子元素侧载的 `layout` 样式表 */
-const itemStyleMap = new WeakMap<IRenderItem, Readonly<ILayoutItemStyle>>();
-/** 元素通过 props 或外部 `size()` 显式指定的宽高记录（区分默认 200x200） */
+/** 子元素侧载的拍平布局属性 */
+const childPropsMap = new WeakMap<IRenderItem, ILayoutChildProps>();
+/** 元素通过 props 显式指定的宽高记录（区分默认 200x200） */
 const explicitSizeMap = new WeakMap<IRenderItem, IExplicitSizeRecord>();
-/** 自定义带约束测量回调（供宽定高富文本等特殊元素接入） */
+/** 自定义带约束测量回调 */
 const measureFnMap = new WeakMap<IRenderItem, LayoutMeasureFn>();
 /** 容器到其布局控制器的映射 */
 const controllerMap = new WeakMap<IRenderItem, IManagedLayoutController>();
 /** 根渲染器到布局调度器的映射 */
 const rootSchedulerMap = new WeakMap<IRenderTreeRoot, RootLayoutScheduler>();
 
-/** 写回阶段重入深度，> 0 时屏蔽由布局器自身 `size()`/`pos()` 引起的二次标脏 */
 let applyingDepth = 0;
 let propHandlersInstalled = false;
 
-/**
- * 判断当前是否正处于布局结果写回阶段
- */
+/** 判断当前是否处于布局结果写回阶段 */
 export function isApplyingLayout(): boolean {
     return applyingDepth > 0;
 }
 
-/**
- * 在写回守卫内执行回调，避免布局器写回 `size()` 时重入标脏
- */
+/** 在写回守卫内执行回调，避免布局器改写 size/pos 触发重入标脏 */
 export function runApplyingLayout<T>(fn: () => T): T {
     applyingDepth++;
     const result = fn();
@@ -73,9 +71,7 @@ export function runApplyingLayout<T>(fn: () => T): T {
     return result;
 }
 
-/**
- * 判断元素是否支持由布局系统改写 `size()`（固有尺寸叶节点返回 `false`）
- */
+/** 判断元素是否允许由布局系统改写 size（文字与固有几何图元返回 false） */
 export function isResizableItem(item: IRenderItem): boolean {
     if (
         item instanceof RenderText ||
@@ -91,16 +87,11 @@ export function isResizableItem(item: IRenderItem): boolean {
     return true;
 }
 
-/**
- * 读取元素的固有尺寸（用于 `auto` 尺寸计算）
- */
+/** 读取元素的固有尺寸 */
 export function getIntrinsicSize(
     item: IRenderItem
 ): readonly [width: number, height: number] {
-    if (item instanceof RenderText) {
-        return [item.width, item.height];
-    }
-    if (!isResizableItem(item)) {
+    if (item instanceof RenderText || !isResizableItem(item)) {
         return [item.width, item.height];
     }
     if (item instanceof RenderImage && item.image) {
@@ -109,45 +100,67 @@ export function getIntrinsicSize(
     return [0, 0];
 }
 
-/**
- * 获取元素侧载的 `layout` 样式
- */
-export function getItemLayoutStyle(
+/** 获取子元素侧载的布局属性 */
+export function getLayoutChildProps(
     item: IRenderItem
-): Readonly<ILayoutItemStyle> {
-    return itemStyleMap.get(item) ?? {};
+): Readonly<ILayoutChildProps> {
+    return childPropsMap.get(item) ?? {};
 }
 
-/**
- * 以编程方式为任意元素设置侧载 `layout` 样式，并通知所属父布局标脏
- */
-export function setItemLayoutStyle(
+/** 批量设置子元素侧载布局属性 */
+export function setLayoutChildProps(
     item: IRenderItem,
-    style: Readonly<ILayoutItemStyle> | undefined | null
+    props: Readonly<ILayoutChildProps> | undefined | null
 ): void {
-    const prev = itemStyleMap.get(item);
-    const next = style ? normalizeItemStyle(style) : undefined;
+    const prev = childPropsMap.get(item);
+    const next = props ? { ...props } : undefined;
     if (shallowEqualObject(prev, next)) return;
     if (next && Object.keys(next).length > 0) {
-        itemStyleMap.set(item, next);
+        childPropsMap.set(item, next);
     } else {
-        itemStyleMap.delete(item);
+        childPropsMap.delete(item);
     }
     markParentLayoutDirty(item);
 }
 
-/**
- * 获取元素显式指定的宽高记录
- */
+/** 更新单个子项布局属性并在变更时标脏父布局 */
+function updateChildProp<K extends keyof ILayoutChildProps>(
+    item: IRenderItem,
+    key: K,
+    value: ILayoutChildProps[K]
+): void {
+    let rec = childPropsMap.get(item);
+    const prev = rec?.[key];
+    if (prev === value) return;
+    if (
+        Array.isArray(prev) &&
+        Array.isArray(value) &&
+        prev.length === value.length &&
+        prev.every((v, i) => v === value[i])
+    ) {
+        return;
+    }
+    if (!rec) {
+        if (value === undefined) return;
+        rec = {};
+        childPropsMap.set(item, rec);
+    }
+    if (value === undefined) {
+        delete rec[key];
+    } else {
+        rec[key] = value;
+    }
+    markParentLayoutDirty(item);
+}
+
+/** 获取元素显式指定的宽高记录 */
 export function getExplicitSize(
     item: IRenderItem
 ): Readonly<IExplicitSizeRecord> | undefined {
     return explicitSizeMap.get(item);
 }
 
-/**
- * 记录元素被外部显式设定的宽高（内部使用）
- */
+/** 记录元素显式指定的宽高 */
 export function recordExplicitSize(
     item: IRenderItem,
     width?: number,
@@ -162,9 +175,7 @@ export function recordExplicitSize(
     if (height !== undefined) rec.height = height;
 }
 
-/**
- * 清除元素显式宽高记录中的指定维度
- */
+/** 清除元素显式宽高记录中的指定维度 */
 export function clearExplicitSize(
     item: IRenderItem,
     clearW: boolean,
@@ -176,9 +187,7 @@ export function clearExplicitSize(
     if (clearH) rec.height = undefined;
 }
 
-/**
- * 为自定义元素注册带约束测量函数（如多行换行富文本），返回取消注册函数
- */
+/** 为自定义元素注册带约束测量函数 */
 export function setItemMeasureFn(
     item: IRenderItem,
     fn: LayoutMeasureFn | null
@@ -191,18 +200,14 @@ export function setItemMeasureFn(
     markParentLayoutDirty(item);
 }
 
-/**
- * 读取元素注册的自定义测量函数
- */
+/** 读取元素注册的自定义测量函数 */
 export function getItemMeasureFn(
     item: IRenderItem
 ): LayoutMeasureFn | undefined {
     return measureFnMap.get(item);
 }
 
-/**
- * 绑定容器与其布局控制器
- */
+/** 绑定容器与其布局控制器 */
 export function registerLayoutController(
     container: IRenderItem,
     controller: IManagedLayoutController
@@ -210,9 +215,7 @@ export function registerLayoutController(
     controllerMap.set(container, controller);
 }
 
-/**
- * 解除容器与其布局控制器的绑定
- */
+/** 解除容器与其布局控制器的绑定 */
 export function unregisterLayoutController(
     container: IRenderItem,
     controller: IManagedLayoutController
@@ -222,30 +225,21 @@ export function unregisterLayoutController(
     }
 }
 
-/**
- * 获取指定容器上挂载的布局控制器
- */
+/** 获取容器上挂载的布局控制器 */
 export function getLayoutController(
     container: IRenderItem
 ): IManagedLayoutController | undefined {
     return controllerMap.get(container);
 }
 
-/**
- * 若某元素的父容器挂载了布局控制器，则将父布局标记为脏
- */
+/** 将所属父布局标记为脏 */
 export function markParentLayoutDirty(item: IRenderItem): void {
     const parent = item.parent;
     if (!parent) return;
-    const ctrl = controllerMap.get(parent);
-    if (ctrl) {
-        ctrl.markDirty();
-    }
+    controllerMap.get(parent)?.markDirty();
 }
 
-/**
- * 向上查找给定布局控制器所在连续布局子树的最顶层祖先控制器
- */
+/** 查找连续布局子树的最顶层祖先控制器 */
 export function findTopmostLayoutController(
     controller: IManagedLayoutController
 ): IManagedLayoutController {
@@ -260,9 +254,7 @@ export function findTopmostLayoutController(
     return top;
 }
 
-/**
- * 根渲染器级别的帧前/事件前统一布局调度器
- */
+/** 根渲染器级别的帧前 / 事件前统一布局调度器 */
 class RootLayoutScheduler {
     private readonly dirtyControllers: Set<IManagedLayoutController> =
         new Set();
@@ -293,26 +285,25 @@ class RootLayoutScheduler {
     }
 
     flushAll(): void {
-        if (this.dirtyControllers.size === 0) return;
+        let passes = 0;
+        while (this.dirtyControllers.size > 0 && passes < 8) {
+            passes++;
+            const roots = new Set<IManagedLayoutController>();
+            for (const ctrl of this.dirtyControllers) {
+                roots.add(findTopmostLayoutController(ctrl));
+            }
+            this.dirtyControllers.clear();
 
-        // 收集去重后的最顶层脏布局根，自顶向下一次完成整棵布局子树
-        const roots = new Set<IManagedLayoutController>();
-        for (const ctrl of this.dirtyControllers) {
-            roots.add(findTopmostLayoutController(ctrl));
-        }
-        this.dirtyControllers.clear();
-
-        for (const top of roots) {
-            if (top.dirty) {
-                top.applyLayout();
+            for (const top of roots) {
+                if (top.dirty) {
+                    top.applyLayout();
+                }
             }
         }
     }
 }
 
-/**
- * 将脏布局控制器登记到其根渲染器的统一调度器中
- */
+/** 将脏布局控制器登记到根渲染器调度器 */
 export function scheduleLayoutOnRoot(
     root: IRenderTreeRoot,
     controller: IManagedLayoutController
@@ -325,9 +316,7 @@ export function scheduleLayoutOnRoot(
     scheduler.schedule(controller);
 }
 
-/**
- * 从根渲染器调度器中注销指定布局控制器
- */
+/** 从根渲染器调度器中注销控制器 */
 export function unscheduleLayoutOnRoot(
     root: IRenderTreeRoot | null,
     controller: IManagedLayoutController
@@ -336,33 +325,74 @@ export function unscheduleLayoutOnRoot(
     rootSchedulerMap.get(root)?.unschedule(controller);
 }
 
-/**
- * 立刻同步结算指定根渲染器上全部待排版的脏布局
- */
+/** 同步结算指定根渲染器上所有待排版脏布局 */
 export function flushRootLayouts(root: IRenderTreeRoot): void {
     rootSchedulerMap.get(root)?.flushAll();
 }
 
-/**
- * 立刻同步结算指定元素所属的布局子树（方便单测或需立即读取坐标的场景）
- */
+/** 同步结算指定容器所属的布局子树 */
 export function flushLayout(item: IRenderItem): ILayoutComputeResult | null {
     const ctrl = controllerMap.get(item);
     if (!ctrl) return null;
     return findTopmostLayoutController(ctrl).flush();
 }
 
-/**
- * 向 `RenderItem` 侧载注册 `'layout'` / `'width'` / `'height'` / `'loc'` 属性处理器（幂等）
- */
+/** 向 RenderItem 侧载注册拍平布局属性与尺寸追踪处理器（幂等） */
 export function installLayoutPropHandlers(): void {
     if (propHandlersInstalled) return;
     propHandlersInstalled = true;
 
-    RenderItem.registerPropHandler('layout', (item, _prev, next) => {
-        setItemLayoutStyle(
+    RenderItem.registerPropHandler('grow', (item, _prev, next) => {
+        updateChildProp(
             item,
-            next as Readonly<ILayoutItemStyle> | undefined | null
+            'grow',
+            next === undefined || next === null
+                ? undefined
+                : (next as boolean | number)
+        );
+    });
+    RenderItem.registerPropHandler('alignSelf', (item, _prev, next) => {
+        updateChildProp(item, 'alignSelf', next as Align | undefined);
+    });
+    RenderItem.registerPropHandler('colSpan', (item, _prev, next) => {
+        updateChildProp(
+            item,
+            'colSpan',
+            typeof next === 'number' ? next : undefined
+        );
+    });
+    RenderItem.registerPropHandler('rowSpan', (item, _prev, next) => {
+        updateChildProp(
+            item,
+            'rowSpan',
+            typeof next === 'number' ? next : undefined
+        );
+    });
+    RenderItem.registerPropHandler('gridCol', (item, _prev, next) => {
+        updateChildProp(
+            item,
+            'gridCol',
+            typeof next === 'number' ? next : undefined
+        );
+    });
+    RenderItem.registerPropHandler('gridRow', (item, _prev, next) => {
+        updateChildProp(
+            item,
+            'gridRow',
+            typeof next === 'number' ? next : undefined
+        );
+    });
+    RenderItem.registerPropHandler('margin', (item, _prev, next) => {
+        updateChildProp(item, 'margin', next as Edges | undefined);
+    });
+    RenderItem.registerPropHandler('inset', (item, _prev, next) => {
+        updateChildProp(item, 'inset', next as InsetEdges | undefined);
+    });
+    RenderItem.registerPropHandler('collapse', (item, _prev, next) => {
+        updateChildProp(
+            item,
+            'collapse',
+            typeof next === 'boolean' ? next : undefined
         );
     });
 

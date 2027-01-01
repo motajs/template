@@ -1,9 +1,16 @@
-import { computed, defineComponent, ref, shallowRef } from 'vue';
+import { computed, defineComponent, ref } from 'vue';
 import { Font } from '@motajs/render';
-import { FlexContainer, ILayoutComputeResult, repeat } from '@motajs/layout';
+import {
+    ILayoutComputeResult,
+    layoutCol,
+    layoutGrid,
+    layoutRow,
+    layoutWrap,
+    measureTextBox
+} from '@motajs/layout';
 import { Scroll } from '@user/client-base';
 
-type DemoTab = 'status' | 'grid' | 'scroll' | 'dialog';
+type DemoTab = 'status' | 'grid' | 'scroll' | 'compare';
 
 const TITLE_FONT = Font.defaults({ size: 16, weight: 700 });
 const LABEL_FONT = Font.defaults({ size: 13 });
@@ -11,10 +18,10 @@ const SMALL_FONT = Font.defaults({ size: 12 });
 const BADGE_FONT = Font.defaults({ size: 11, weight: 700 });
 
 const TABS: readonly { readonly id: DemoTab; readonly label: string }[] = [
-    { id: 'status', label: '1. 状态栏原型' },
-    { id: 'grid', label: '2. 背包/跨格 Grid' },
-    { id: 'scroll', label: '3. 200项虚拟滚动' },
-    { id: 'dialog', label: '4. 折行卡片/弹窗' }
+    { id: 'status', label: '1. 状态栏 (标签)' },
+    { id: 'grid', label: '2. 背包 Grid' },
+    { id: 'scroll', label: '3. 200项滚动' },
+    { id: 'compare', label: '4. 纯函数 vs 标签' }
 ];
 
 const ALL_SCROLL_ITEMS = Array.from({ length: 200 }, (_, i) => ({
@@ -26,17 +33,16 @@ const ALL_SCROLL_ITEMS = Array.from({ length: 200 }, (_, i) => ({
     color: i % 3 === 0 ? '#ff9f89' : i % 3 === 1 ? '#9ad5ff' : '#b7f5a3'
 }));
 
-/** 可复用的圆角按钮，完全通过 <flex> 自动居中文本，无需手算文字坐标 */
+/** 极简按钮：容器自带 bg/border/radius + center，彻底省掉手写背景矩形 */
 const DemoButton = defineComponent<{
     label: string;
     active?: boolean;
-    accent?: string;
     onPress: () => void;
 }>(
     props => {
         const hovered = ref(false);
         const bg = computed(() => {
-            if (props.active) return props.accent ?? '#2f6feb';
+            if (props.active) return '#2f6feb';
             return hovered.value ? '#30394d' : '#222836';
         });
         const border = computed(() =>
@@ -44,43 +50,30 @@ const DemoButton = defineComponent<{
         );
 
         return () => (
-            <flex
-                direction="row"
-                justify="center"
-                align="center"
+            <row
+                center
                 padding={[6, 12]}
+                bg={bg.value}
+                border={border.value}
+                radius={6}
                 cursor="pointer"
-                onEnter={() => {
-                    hovered.value = true;
-                }}
-                onLeave={() => {
-                    hovered.value = false;
-                }}
+                onEnter={() => void (hovered.value = true)}
+                onLeave={() => void (hovered.value = false)}
                 onClick={props.onPress}
             >
-                <g-rectr
-                    fill
-                    stroke
-                    fillStyle={bg.value}
-                    strokeStyle={border.value}
-                    lineWidth={1}
-                    circle={[6]}
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
                 <text
                     text={props.label}
                     font={LABEL_FONT}
                     fillStyle={props.active ? '#ffffff' : '#d6deeb'}
                     noevent
                 />
-            </flex>
+            </row>
         );
     },
-    { props: ['label', 'active', 'accent', 'onPress'] }
+    { props: ['label', 'active', 'onPress'] }
 );
 
-/** Demo 1：状态栏原型（横竖屏自适应 + display:none 显隐 + 嵌套 Flex/Grid） */
+/** Demo 1：状态栏原型（<column> + <row> + <grid> + collapse 折叠） */
 const StatusBarDemo = defineComponent(() => {
     const compact = ref(false);
     const showMana = ref(true);
@@ -116,33 +109,21 @@ const StatusBarDemo = defineComponent(() => {
     ]);
 
     return () => (
-        <flex
-            direction="column"
-            gap={12}
-            padding={16}
-            align="center"
-            layout={{ grow: 1 }}
-        >
-            <flex direction="row" gap={8} justify="center" align="center">
+        <column gap={12} padding={16} align="center" grow>
+            <row gap={8} center>
                 <DemoButton
                     label={
                         compact.value ? '切回宽版 (460px)' : '切到窄栏 (220px)'
                     }
                     active={compact.value}
-                    onPress={() => {
-                        compact.value = !compact.value;
-                    }}
+                    onPress={() => void (compact.value = !compact.value)}
                 />
                 <DemoButton
                     label={
-                        showMana.value
-                            ? '隐藏魔力条 (display:none)'
-                            : '显示魔力条'
+                        showMana.value ? '折叠魔力条 (collapse)' : '展开魔力条'
                     }
                     active={!showMana.value}
-                    onPress={() => {
-                        showMana.value = !showMana.value;
-                    }}
+                    onPress={() => void (showMana.value = !showMana.value)}
                 />
                 <DemoButton
                     label="HP +250 / ATK +15"
@@ -152,56 +133,37 @@ const StatusBarDemo = defineComponent(() => {
                         def.value += 10;
                     }}
                 />
-            </flex>
+            </row>
 
-            {/* 状态栏主体：零手算坐标 */}
-            <flex
-                direction="column"
+            <column
                 gap={8}
                 padding={[12, 14]}
                 width={panelWidth.value}
-                layout={{ grow: 1 }}
+                bg="#181e2b"
+                border="#4b5a78"
+                borderWidth={2}
+                radius={8}
+                grow
             >
-                <g-rectr
-                    fill
-                    stroke
-                    fillStyle="#181e2b"
-                    strokeStyle="#4b5a78"
-                    lineWidth={2}
-                    circle={[8]}
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
-
-                {/* 顶栏：楼层名与难度左右两端对齐 */}
-                <flex direction="row" justify="between" align="center">
+                <row justify="between" align="center">
                     <text
                         text="主塔 18 层"
                         font={TITLE_FONT}
                         fillStyle="#ffffff"
                     />
                     <text text="困难" font={LABEL_FONT} fillStyle="#ff7b72" />
-                </flex>
+                </row>
 
-                <g-rect fill fillStyle="#303b52" layout={{ height: 1 }} />
+                <g-rect fill fillStyle="#303b52" height={1} />
 
-                {/* 可通过 display:'none' 折叠的魔力栏，隐藏时下方网格自动上移补位 */}
-                <flex
-                    direction="row"
+                <row
                     justify="between"
                     align="center"
                     padding={[6, 10]}
-                    layout={{
-                        display: showMana.value ? 'flex-item' : 'none'
-                    }}
+                    bg="#1f2a44"
+                    radius={4}
+                    collapse={!showMana.value}
                 >
-                    <g-rectr
-                        fill
-                        fillStyle="#1f2a44"
-                        circle={[4]}
-                        layout={{ absolute: true, inset: 0 }}
-                        noevent
-                    />
                     <text
                         text="魔力 MP"
                         font={SMALL_FONT}
@@ -212,29 +174,18 @@ const StatusBarDemo = defineComponent(() => {
                         font={SMALL_FONT}
                         fillStyle="#a5d6ff"
                     />
-                </flex>
+                </row>
 
-                {/* 属性网格：窄栏 1 列、宽栏 2 列，自动撑满剩余垂直空间 */}
-                <grid
-                    columns={repeat(gridCols.value, '1fr')}
-                    gap={[6, 10]}
-                    layout={{ grow: 1 }}
-                >
+                <grid cols={gridCols.value} gap={[6, 10]} grow>
                     {stats.value.map(stat => (
-                        <flex
+                        <row
                             key={stat.name}
-                            direction="row"
                             gap={8}
                             align="center"
                             padding={[4, 8]}
+                            bg="#202738"
+                            radius={4}
                         >
-                            <g-rectr
-                                fill
-                                fillStyle="#202738"
-                                circle={[4]}
-                                layout={{ absolute: true, inset: 0 }}
-                                noevent
-                            />
                             <g-circle
                                 radius={5}
                                 fill
@@ -246,41 +197,31 @@ const StatusBarDemo = defineComponent(() => {
                                 font={SMALL_FONT}
                                 fillStyle="#9fb0cc"
                             />
-                            <flex
-                                direction="row"
-                                justify="end"
-                                layout={{ grow: 1 }}
-                            >
+                            <row justify="end" grow>
                                 <text
                                     text={stat.value}
                                     font={LABEL_FONT}
                                     fillStyle={stat.color}
                                 />
-                            </flex>
-                        </flex>
+                            </row>
+                        </row>
                     ))}
                 </grid>
 
-                <g-rect fill fillStyle="#303b52" layout={{ height: 1 }} />
+                <g-rect fill fillStyle="#303b52" height={1} />
 
-                {/* 底部钥匙栏：均匀分布 */}
-                <flex
-                    direction="row"
-                    justify="around"
-                    align="center"
-                    padding={[4, 0]}
-                >
+                <row justify="around" align="center" padding={[4, 0]}>
                     <text text="黄 05" font={LABEL_FONT} fillStyle="#ffcc66" />
                     <text text="蓝 02" font={LABEL_FONT} fillStyle="#79c0ff" />
                     <text text="红 01" font={LABEL_FONT} fillStyle="#ff7b72" />
                     <text text="绿 00" font={LABEL_FONT} fillStyle="#7ee787" />
-                </flex>
-            </flex>
-        </flex>
+                </row>
+            </column>
+        </column>
     );
 });
 
-/** Demo 2：背包与跨格 Grid（repeat + colSpan + rowSpan + 动态增删自动放置） */
+/** Demo 2：背包与跨格 Grid（cols={4} + colSpan/rowSpan） */
 const InventoryGridDemo = defineComponent(() => {
     const itemCount = ref(8);
     const selected = ref(1);
@@ -291,9 +232,9 @@ const InventoryGridDemo = defineComponent(() => {
             id: i + 1,
             title:
                 i === 0
-                    ? '主武器（colSpan: 2）'
+                    ? '主武器 (colSpan=2)'
                     : i === 2
-                      ? '套装加成（rowSpan: 2）'
+                      ? '套装 (rowSpan=2)'
                       : `装备 #${i + 1}`,
             sub:
                 i === 0
@@ -307,9 +248,9 @@ const InventoryGridDemo = defineComponent(() => {
     );
 
     return () => (
-        <flex direction="column" gap={10} padding={16} layout={{ grow: 1 }}>
-            <flex direction="row" gap={8} justify="between" align="center">
-                <flex direction="row" gap={8}>
+        <column gap={10} padding={16} grow>
+            <row justify="between" align="center">
+                <row gap={8}>
                     <DemoButton
                         label="+ 添加格子"
                         onPress={() => {
@@ -324,65 +265,46 @@ const InventoryGridDemo = defineComponent(() => {
                     />
                     <DemoButton
                         label={`切换列数 (${cols.value}列)`}
-                        onPress={() => {
-                            cols.value = cols.value === 4 ? 3 : 4;
-                        }}
+                        onPress={() =>
+                            void (cols.value = cols.value === 4 ? 3 : 4)
+                        }
                     />
-                </flex>
+                </row>
                 <text
                     text={`已选: #${selected.value} / 总计 ${itemCount.value} 项`}
                     font={SMALL_FONT}
                     fillStyle="#9fb0cc"
                 />
-            </flex>
+            </row>
 
             <grid
-                columns={repeat(cols.value, '1fr')}
-                autoRows={68}
+                cols={cols.value}
+                rowHeight={68}
                 gap={8}
                 padding={10}
+                bg="#151b26"
+                border="#303b52"
+                radius={8}
                 clip
-                layout={{ grow: 1 }}
+                grow
             >
-                <g-rectr
-                    fill
-                    stroke
-                    fillStyle="#151b26"
-                    strokeStyle="#303b52"
-                    lineWidth={1}
-                    circle={[8]}
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
                 {items.value.map(item => {
                     const isSelected = selected.value === item.id;
                     return (
-                        <flex
+                        <column
                             key={item.id}
-                            direction="column"
-                            justify="center"
-                            align="center"
+                            center
                             gap={4}
                             padding={8}
+                            bg={isSelected ? '#243a5e' : '#202838'}
+                            border={isSelected ? '#58a6ff' : '#3a4660'}
+                            borderWidth={isSelected ? 2 : 1}
+                            radius={6}
+                            colSpan={item.colSpan}
+                            rowSpan={item.rowSpan}
                             cursor="pointer"
-                            layout={{
-                                colSpan: item.colSpan,
-                                rowSpan: item.rowSpan
-                            }}
-                            onClick={() => {
-                                selected.value = item.id;
-                            }}
+                            onClick={() => void (selected.value = item.id)}
                         >
-                            <g-rectr
-                                fill
-                                stroke
-                                fillStyle={isSelected ? '#243a5e' : '#202838'}
-                                strokeStyle={isSelected ? '#58a6ff' : '#3a4660'}
-                                lineWidth={isSelected ? 2 : 1}
-                                circle={[6]}
-                                layout={{ absolute: true, inset: 0 }}
-                                noevent
-                            />
                             <text
                                 text={item.title}
                                 font={LABEL_FONT}
@@ -395,32 +317,28 @@ const InventoryGridDemo = defineComponent(() => {
                                 fillStyle="#7ee787"
                                 noevent
                             />
-                        </flex>
+                        </column>
                     );
                 })}
             </grid>
-        </flex>
+        </column>
     );
 });
 
-/** Demo 3：200 项虚拟滚动（Scroll 直接挂载 flex / grid 控制器，保持子项平铺与虚拟裁剪） */
+/** Demo 3：200 项虚拟滚动（<Scroll col / grid>） */
 const VirtualScrollDemo = defineComponent(() => {
-    const mode = ref<'flex' | 'grid'>('flex');
+    const mode = ref<'col' | 'grid'>('col');
 
-    const flexOpt = computed(() =>
-        mode.value === 'flex'
-            ? {
-                  direction: 'column' as const,
-                  gap: 6,
-                  padding: [8, 18, 8, 12] as const
-              }
+    const colOpt = computed(() =>
+        mode.value === 'col'
+            ? { gap: 6, padding: [8, 18, 8, 12] as const }
             : undefined
     );
     const gridOpt = computed(() =>
         mode.value === 'grid'
             ? {
-                  columns: repeat(2, '1fr'),
-                  autoRows: 52,
+                  cols: 2,
+                  rowHeight: 52,
                   gap: 6,
                   padding: [8, 18, 8, 12] as const
               }
@@ -428,69 +346,41 @@ const VirtualScrollDemo = defineComponent(() => {
     );
 
     return () => (
-        <flex direction="column" gap={10} padding={16} layout={{ grow: 1 }}>
-            <flex direction="row" justify="between" align="center">
-                <flex direction="row" gap={8}>
+        <column gap={10} padding={16} grow>
+            <row justify="between" align="center">
+                <row gap={8}>
                     <DemoButton
-                        label="Flex 纵向列表 (200 项)"
-                        active={mode.value === 'flex'}
-                        onPress={() => {
-                            mode.value = 'flex';
-                        }}
+                        label="竖排列表 (200 项)"
+                        active={mode.value === 'col'}
+                        onPress={() => void (mode.value = 'col')}
                     />
                     <DemoButton
-                        label="Grid 双列卡片 (200 项)"
+                        label="双列网格 (200 项)"
                         active={mode.value === 'grid'}
-                        onPress={() => {
-                            mode.value = 'grid';
-                        }}
+                        onPress={() => void (mode.value = 'grid')}
                     />
-                </flex>
+                </row>
                 <text
-                    text="滚轮 / 拖拽均可滚动，离屏项自动 hide 裁剪"
+                    text="滚轮 / 拖拽均可滚动，零帧间重排"
                     font={SMALL_FONT}
                     fillStyle="#9fb0cc"
                 />
-            </flex>
+            </row>
 
-            <flex padding={2} layout={{ grow: 1 }}>
-                <g-rectr
-                    fill
-                    stroke
-                    fillStyle="#141923"
-                    strokeStyle="#334059"
-                    lineWidth={1}
-                    circle={[8]}
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
-                <Scroll
-                    flex={flexOpt.value}
-                    grid={gridOpt.value}
-                    layout={{ grow: 1 }}
-                >
+            <column padding={2} bg="#141923" border="#334059" radius={8} grow>
+                <Scroll col={colOpt.value} grid={gridOpt.value} grow>
                     {ALL_SCROLL_ITEMS.map(item => (
-                        <flex
+                        <row
                             key={item.id}
-                            direction="row"
                             justify="between"
                             align="center"
                             padding={[6, 12]}
-                            layout={{
-                                height: mode.value === 'flex' ? 42 : undefined
-                            }}
+                            height={mode.value === 'col' ? 42 : undefined}
+                            bg="#1d2433"
+                            border="#313c54"
+                            radius={6}
                         >
-                            <g-rectr
-                                fill
-                                stroke
-                                fillStyle="#1d2433"
-                                strokeStyle="#313c54"
-                                lineWidth={1}
-                                circle={[6]}
-                                layout={{ absolute: true, inset: 0 }}
-                                noevent
-                            />
-                            <flex direction="row" gap={8} align="center">
+                            <row gap={8} align="center">
                                 <g-circle
                                     radius={6}
                                     fill
@@ -503,23 +393,23 @@ const VirtualScrollDemo = defineComponent(() => {
                                     fillStyle="#e6edf3"
                                     noevent
                                 />
-                            </flex>
+                            </row>
                             <text
                                 text={`HP ${item.hp}  ATK ${item.atk}  DEF ${item.def}`}
                                 font={SMALL_FONT}
                                 fillStyle="#8b9bb4"
                                 noevent
                             />
-                        </flex>
+                        </row>
                     ))}
                 </Scroll>
-            </flex>
-        </flex>
+            </column>
+        </column>
     );
 });
 
-/** Demo 4：折行标签流 + 弹性 min/max 夹紧 + 弹窗按钮栏 */
-const DialogWrapDemo = defineComponent(() => {
+/** Demo 4：同屏对照——左侧用纯函数 (layoutCol/layoutWrap/layoutGrid)，右侧用标签 (<column>/<row wrap>/<grid>) */
+const DualModeCompareDemo = defineComponent(() => {
     const tags = ref([
         '先攻',
         '魔攻',
@@ -528,167 +418,264 @@ const DialogWrapDemo = defineComponent(() => {
         '破甲 30%',
         '吸血 20%',
         '领域光环',
-        '反击',
-        '净化',
-        '衰弱'
+        '反击'
     ]);
-    const dialogWidth = ref(480);
 
-    return () => (
-        <flex
-            direction="column"
-            gap={12}
-            padding={16}
-            align="center"
-            justify="center"
-            layout={{ grow: 1 }}
-        >
-            <flex direction="row" gap={8}>
-                <DemoButton
-                    label="宽弹窗 (480px)"
-                    active={dialogWidth.value === 480}
-                    onPress={() => {
-                        dialogWidth.value = 480;
-                    }}
-                />
-                <DemoButton
-                    label="窄弹窗 (300px)"
-                    active={dialogWidth.value === 300}
-                    onPress={() => {
-                        dialogWidth.value = 300;
-                    }}
-                />
-                <DemoButton
-                    label="+ 追加特技标签"
-                    onPress={() => {
-                        tags.value = [
-                            ...tags.value,
-                            `词条 ${tags.value.length + 1}`
-                        ];
-                    }}
-                />
-            </flex>
+    const panelW = 328;
+    const panelH = 380;
 
-            {/* 弹窗本体：高度 auto，自动随折行标签数撑开 */}
-            <flex
-                direction="column"
-                gap={12}
-                padding={16}
-                width={dialogWidth.value}
-            >
-                <g-rectr
-                    fill
-                    stroke
-                    fillStyle="#1a2130"
-                    strokeStyle="#58a6ff"
-                    lineWidth={2}
-                    circle={[10]}
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
-                <flex direction="row" justify="between" align="center">
+    // 左侧完全用纯函数计算全部 loc（零布局容器嵌套）
+    const pureLayout = computed(() => {
+        const tagSpecs = tags.value.map(tag => ({
+            width: measureTextBox(tag, SMALL_FONT).width + 20,
+            height: 24
+        }));
+        const wrapped = layoutWrap(panelW - 24, tagSpecs, {
+            rowHeight: 24,
+            gap: [6, 8]
+        });
+        const frame = layoutCol(
+            [0, 0, panelW, panelH],
+            {
+                title: 24,
+                divider: 1,
+                tags: wrapped.height,
+                stats: '1fr',
+                footer: 28
+            },
+            { gap: 10, padding: 12 }
+        );
+        const tagLocs = wrapped.locs.map(([x, y, w, h]) => [
+            (frame.slots.tags[0] ?? 0) + (x ?? 0),
+            (frame.slots.tags[1] ?? 0) + (y ?? 0),
+            w,
+            h
+        ]);
+        const statGrid = layoutGrid(frame.slots.stats, {
+            cols: 2,
+            rows: 2,
+            gap: 8
+        });
+        const footerRow = layoutRow(
+            frame.slots.footer,
+            { left: '1fr', right: 84 },
+            { gap: 8 }
+        );
+        return { frame, tagLocs, statGrid, footerRow };
+    });
+
+    const miniStats = [
+        { k: '攻击', v: '320', c: '#ffa657' },
+        { k: '防御', v: '180', c: '#79c0ff' },
+        { k: '金币', v: '65', c: '#ffd966' },
+        { k: '经验', v: '42', c: '#7ee787' }
+    ];
+
+    return () => {
+        const p = pureLayout.value;
+        return (
+            <column gap={10} padding={16} grow>
+                <row justify="between" align="center">
                     <text
-                        text="怪物特技详情（自动换行 & 自适应高）"
-                        font={TITLE_FONT}
-                        fillStyle="#ffffff"
+                        text="左：纯函数算 loc（平铺零嵌套）    右：声明式标签（零 loc）"
+                        font={SMALL_FONT}
+                        fillStyle="#9fb0cc"
                     />
-                    <g-circle radius={6} fill fillStyle="#ff7b72" />
-                </flex>
+                    <row gap={8}>
+                        <DemoButton
+                            label="+ 追加标签"
+                            onPress={() => {
+                                tags.value = [
+                                    ...tags.value,
+                                    `词条 ${tags.value.length + 1}`
+                                ];
+                            }}
+                        />
+                        <DemoButton
+                            label="重置"
+                            onPress={() => {
+                                tags.value = tags.value.slice(0, 6);
+                            }}
+                        />
+                    </row>
+                </row>
 
-                <g-rect fill fillStyle="#303b52" layout={{ height: 1 }} />
+                <row gap={16} justify="center" align="start" grow>
+                    {/* 左侧：纯函数布局（原生 container + loc） */}
+                    <container width={panelW} height={panelH} nocache>
+                        <g-rectr
+                            loc={[0, 0, panelW, panelH]}
+                            circle={[8]}
+                            fill
+                            stroke
+                            fillStyle="#181e2b"
+                            strokeStyle="#4b5a78"
+                            lineWidth={1.5}
+                            noevent
+                        />
+                        <text
+                            text="纯函数 layoutCol + layoutWrap + layoutGrid"
+                            loc={[
+                                p.frame.slots.title[0],
+                                (p.frame.slots.title[1] ?? 0) + 12
+                            ]}
+                            anc={[0, 0.5]}
+                            font={LABEL_FONT}
+                            fillStyle="#79c0ff"
+                        />
+                        <g-rect
+                            loc={p.frame.slots.divider}
+                            fill
+                            fillStyle="#303b52"
+                        />
+                        {tags.value.map((tag, idx) => {
+                            const loc = p.tagLocs[idx];
+                            const cx = (loc[0] ?? 0) + (loc[2] ?? 0) / 2;
+                            const cy = (loc[1] ?? 0) + (loc[3] ?? 0) / 2;
+                            return [
+                                <g-rectr
+                                    loc={
+                                        loc as [number, number, number, number]
+                                    }
+                                    circle={[10]}
+                                    fill
+                                    stroke
+                                    fillStyle="#243047"
+                                    strokeStyle="#48608c"
+                                    lineWidth={1}
+                                />,
+                                <text
+                                    text={tag}
+                                    loc={[cx, cy]}
+                                    anc={[0.5, 0.5]}
+                                    font={SMALL_FONT}
+                                    fillStyle="#c9d7ee"
+                                />
+                            ];
+                        })}
+                        {miniStats.map((st, idx) => {
+                            const loc = p.statGrid.locs[idx];
+                            const cx = (loc[0] ?? 0) + (loc[2] ?? 0) / 2;
+                            const cy = (loc[1] ?? 0) + (loc[3] ?? 0) / 2;
+                            return [
+                                <g-rectr
+                                    loc={loc}
+                                    circle={[6]}
+                                    fill
+                                    fillStyle="#202738"
+                                />,
+                                <text
+                                    text={`${st.k} ${st.v}`}
+                                    loc={[cx, cy]}
+                                    anc={[0.5, 0.5]}
+                                    font={LABEL_FONT}
+                                    fillStyle={st.c}
+                                />
+                            ];
+                        })}
+                        <text
+                            text="纯计算，无嵌套容器"
+                            loc={[
+                                p.footerRow.slots.left[0],
+                                (p.footerRow.slots.left[1] ?? 0) + 14
+                            ]}
+                            anc={[0, 0.5]}
+                            font={SMALL_FONT}
+                            fillStyle="#8b9bb4"
+                        />
+                        <g-rectr
+                            loc={p.footerRow.slots.right}
+                            circle={[6]}
+                            fill
+                            fillStyle="#2f6feb"
+                        />
+                        <text
+                            text="确认"
+                            loc={[
+                                (p.footerRow.slots.right[0] ?? 0) +
+                                    (p.footerRow.slots.right[2] ?? 0) / 2,
+                                (p.footerRow.slots.right[1] ?? 0) + 14
+                            ]}
+                            anc={[0.5, 0.5]}
+                            font={SMALL_FONT}
+                            fillStyle="#ffffff"
+                        />
+                    </container>
 
-                {/* Flex wrap 流式标签 */}
-                <flex direction="row" wrap="wrap" gap={[6, 8]} align="start">
-                    {tags.value.map((tag, idx) => (
-                        <flex
-                            key={`${tag}-${idx}`}
-                            direction="row"
-                            justify="center"
-                            align="center"
-                            padding={[4, 10]}
-                        >
-                            <g-rectr
-                                fill
-                                stroke
-                                fillStyle="#243047"
-                                strokeStyle="#48608c"
-                                lineWidth={1}
-                                circle={[10]}
-                                layout={{ absolute: true, inset: 0 }}
-                                noevent
-                            />
+                    {/* 右侧：极简声明式标签（<column> + <row wrap> + <grid>） */}
+                    <column
+                        width={panelW}
+                        height={panelH}
+                        gap={10}
+                        padding={12}
+                        bg="#181e2b"
+                        border="#58a6ff"
+                        borderWidth={1.5}
+                        radius={8}
+                    >
+                        <row align="center" height={24}>
                             <text
-                                text={tag}
-                                font={SMALL_FONT}
-                                fillStyle="#c9d7ee"
+                                text="声明式 <column> + <row wrap> + <grid>"
+                                font={LABEL_FONT}
+                                fillStyle="#7ee787"
                             />
-                        </flex>
-                    ))}
-                </flex>
-
-                {/* minWidth / maxWidth 约束的双栏信息条 */}
-                <flex direction="row" gap={8}>
-                    <flex
-                        direction="row"
-                        justify="center"
-                        align="center"
-                        padding={6}
-                        layout={{ grow: 1, maxWidth: 140 }}
-                    >
-                        <g-rectr
-                            fill
-                            fillStyle="#242b3c"
-                            circle={[4]}
-                            layout={{ absolute: true, inset: 0 }}
-                            noevent
-                        />
-                        <text
-                            text="maxWidth: 140"
-                            font={SMALL_FONT}
-                            fillStyle="#ffd966"
-                        />
-                    </flex>
-                    <flex
-                        direction="row"
-                        justify="center"
-                        align="center"
-                        padding={6}
-                        layout={{ grow: 2 }}
-                    >
-                        <g-rectr
-                            fill
-                            fillStyle="#242b3c"
-                            circle={[4]}
-                            layout={{ absolute: true, inset: 0 }}
-                            noevent
-                        />
-                        <text
-                            text="grow: 2 吃掉剩余宽度"
-                            font={SMALL_FONT}
-                            fillStyle="#7ee787"
-                        />
-                    </flex>
-                </flex>
-
-                <flex direction="row" justify="end" gap={8}>
-                    <DemoButton
-                        label="重置标签"
-                        onPress={() => {
-                            tags.value = tags.value.slice(0, 6);
-                        }}
-                    />
-                    <DemoButton
-                        label="确认"
-                        active
-                        onPress={() => {
-                            dialogWidth.value =
-                                dialogWidth.value === 480 ? 300 : 480;
-                        }}
-                    />
-                </flex>
-            </flex>
-        </flex>
-    );
+                        </row>
+                        <g-rect fill fillStyle="#303b52" height={1} />
+                        <row wrap gap={[6, 8]} align="center">
+                            {tags.value.map((tag, idx) => (
+                                <row
+                                    key={`${tag}-${idx}`}
+                                    center
+                                    height={24}
+                                    padding={[0, 10]}
+                                    bg="#243047"
+                                    border="#48608c"
+                                    radius={10}
+                                >
+                                    <text
+                                        text={tag}
+                                        font={SMALL_FONT}
+                                        fillStyle="#c9d7ee"
+                                    />
+                                </row>
+                            ))}
+                        </row>
+                        <grid cols={2} rows={2} gap={8} grow>
+                            {miniStats.map(st => (
+                                <row key={st.k} center bg="#202738" radius={6}>
+                                    <text
+                                        text={`${st.k} ${st.v}`}
+                                        font={LABEL_FONT}
+                                        fillStyle={st.c}
+                                    />
+                                </row>
+                            ))}
+                        </grid>
+                        <row justify="between" align="center" height={28}>
+                            <text
+                                text="零手算 loc，自带盒样式"
+                                font={SMALL_FONT}
+                                fillStyle="#8b9bb4"
+                            />
+                            <row
+                                center
+                                width={84}
+                                height={28}
+                                bg="#2f6feb"
+                                radius={6}
+                            >
+                                <text
+                                    text="确认"
+                                    font={SMALL_FONT}
+                                    fillStyle="#ffffff"
+                                />
+                            </row>
+                        </row>
+                    </column>
+                </row>
+            </column>
+        );
+    };
 });
 
 export const LayoutDemoApp = defineComponent<{
@@ -697,7 +684,6 @@ export const LayoutDemoApp = defineComponent<{
 }>(
     props => {
         const activeTab = ref<DemoTab>('status');
-        const rootFlex = shallowRef<FlexContainer>();
         const layoutCount = ref(0);
         const lastSizeText = ref('');
 
@@ -707,46 +693,28 @@ export const LayoutDemoApp = defineComponent<{
         };
 
         return () => (
-            <flex
-                ref={rootFlex}
+            <column
                 loc={[0, 0, props.width, props.height]}
-                direction="column"
-                gap={0}
+                bg="#111622"
                 onLayout={onRootLayout}
             >
-                <g-rect
-                    fill
-                    fillStyle="#111622"
-                    layout={{ absolute: true, inset: 0 }}
-                    noevent
-                />
-
-                {/* 顶栏导航 */}
-                <flex
-                    direction="row"
+                <row
                     justify="between"
                     align="center"
                     padding={[10, 14]}
                     gap={8}
+                    bg="#182030"
                 >
-                    <g-rect
-                        fill
-                        fillStyle="#182030"
-                        layout={{ absolute: true, inset: 0 }}
-                        noevent
-                    />
-                    <flex direction="row" gap={6}>
+                    <row gap={6}>
                         {TABS.map(tab => (
                             <DemoButton
                                 key={tab.id}
                                 label={tab.label}
                                 active={activeTab.value === tab.id}
-                                onPress={() => {
-                                    activeTab.value = tab.id;
-                                }}
+                                onPress={() => void (activeTab.value = tab.id)}
                             />
                         ))}
-                    </flex>
+                    </row>
                     <container width={132} height={18} nocache>
                         <text
                             loc={[132, 9]}
@@ -757,16 +725,15 @@ export const LayoutDemoApp = defineComponent<{
                             fillStyle="#7ee787"
                         />
                     </container>
-                </flex>
+                </row>
 
-                <g-rect fill fillStyle="#29354d" layout={{ height: 1 }} />
+                <g-rect fill fillStyle="#29354d" height={1} />
 
-                {/* 演示内容区 */}
                 {activeTab.value === 'status' && <StatusBarDemo />}
                 {activeTab.value === 'grid' && <InventoryGridDemo />}
                 {activeTab.value === 'scroll' && <VirtualScrollDemo />}
-                {activeTab.value === 'dialog' && <DialogWrapDemo />}
-            </flex>
+                {activeTab.value === 'compare' && <DualModeCompareDemo />}
+            </column>
         );
     },
     { props: ['width', 'height'] }
