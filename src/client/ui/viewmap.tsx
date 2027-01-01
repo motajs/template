@@ -1,11 +1,26 @@
 import {
+    Color,
     ElementLocator,
     IActionEvent,
     IActionEventBase,
     IWheelEvent,
-    MotaOffscreenCanvas2D,
+    LinearGradient,
     Font
 } from '@motajs/render';
+
+/** 浏览地图顶部渐隐遮罩 */
+const viewmapTopGradient = new LinearGradient(0, 0, 0, 1, [
+    [0, Color.black],
+    [0.75, Color.black.alpha(0.5)],
+    [1, Color.transparent]
+]);
+
+/** 浏览地图底部渐隐遮罩 */
+const viewmapBottomGradient = new LinearGradient(0, 1, 0, 0, [
+    [0, Color.black],
+    [0.75, Color.black.alpha(0.5)],
+    [1, Color.transparent]
+]);
 import { BaseProps } from '@motajs/render-vue';
 import { GameUI, IUIController, SetupComponentOptions } from '@motajs/system';
 import {
@@ -288,39 +303,6 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
 
     const topAlpha = ref(0.7);
     const bottomAlpha = ref(0.7);
-
-    let topGradient: CanvasGradient | null = null;
-    let bottomGradient: CanvasGradient | null = null;
-
-    const getTopGradient = (ctx: CanvasRenderingContext2D) => {
-        if (topGradient) return topGradient;
-        topGradient = ctx.createLinearGradient(0, 0, 0, 64);
-        topGradient.addColorStop(0, 'rgba(0,0,0,1)');
-        topGradient.addColorStop(0.75, 'rgba(0,0,0,0.5)');
-        topGradient.addColorStop(1, 'rgba(0,0,0,0)');
-        return topGradient;
-    };
-
-    const getBottomGradient = (ctx: CanvasRenderingContext2D) => {
-        if (bottomGradient) return bottomGradient;
-        bottomGradient = ctx.createLinearGradient(0, 64, 0, 0);
-        bottomGradient.addColorStop(0, 'rgba(0,0,0,1)');
-        bottomGradient.addColorStop(0.75, 'rgba(0,0,0,0.5)');
-        bottomGradient.addColorStop(1, 'rgba(0,0,0,0)');
-        return bottomGradient;
-    };
-
-    const renderTop = (canvas: MotaOffscreenCanvas2D) => {
-        const ctx = canvas.ctx;
-        ctx.fillStyle = getTopGradient(ctx);
-        ctx.fillRect(0, 0, MAP_WIDTH, 64);
-    };
-
-    const renderBottom = (canvas: MotaOffscreenCanvas2D) => {
-        const ctx = canvas.ctx;
-        ctx.fillStyle = getBottomGradient(ctx);
-        ctx.fillRect(0, 0, MAP_WIDTH, BAR_HEIGHT);
-    };
 
     const enterTop = () => (topAlpha.value = 0.9);
     const enterBottom = () => (bottomAlpha.value = 0.9);
@@ -1028,9 +1010,10 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     pad={[12, 6]}
                     corner={16}
                 />
-                <custom
+                <g-rect
                     loc={[STATUS_BAR_WIDTH, 0, MAP_WIDTH, 64]}
-                    render={renderTop}
+                    fill
+                    fillStyle={viewmapTopGradient}
                     alpha={topAlpha.value}
                     zIndex={10}
                     cursor="pointer"
@@ -1038,9 +1021,10 @@ export const ViewMap = defineComponent<ViewMapProps>(props => {
                     onLeave={leaveTop}
                     onClick={clickTop}
                 />
-                <custom
+                <g-rect
                     loc={[STATUS_BAR_WIDTH, MAP_HEIGHT - 64, MAP_WIDTH, 64]}
-                    render={renderBottom}
+                    fill
+                    fillStyle={viewmapBottomGradient}
                     alpha={bottomAlpha.value}
                     zIndex={10}
                     cursor="pointer"

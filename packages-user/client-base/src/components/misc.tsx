@@ -2,7 +2,8 @@ import {
     ElementLocator,
     MotaOffscreenCanvas2D,
     CanvasStyle,
-    RectRCircleParams
+    RectRCircleParams,
+    resolveCanvasStyle
 } from '@motajs/render';
 import {
     cycledTransition,
@@ -59,14 +60,24 @@ export const Progress = defineComponent<ProgressProps>(props => {
         const lw = lineWidth.value;
         ctx.lineCap = 'round';
         ctx.lineWidth = lw;
-        ctx.strokeStyle = background.value;
+        ctx.strokeStyle = resolveCanvasStyle(
+            ctx,
+            background.value,
+            width,
+            height
+        );
         ctx.beginPath();
         ctx.moveTo(lw, height / 2);
         ctx.lineTo(width - lw, height / 2);
         ctx.stroke();
         const p = clamp(progress.value, 0, 1);
         if (!isNaN(p)) {
-            ctx.strokeStyle = success.value;
+            ctx.strokeStyle = resolveCanvasStyle(
+                ctx,
+                success.value,
+                width,
+                height
+            );
             const px = lw + (width - lw * 2) * p;
             ctx.beginPath();
             ctx.moveTo(lw, height / 2);

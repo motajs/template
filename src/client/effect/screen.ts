@@ -1,4 +1,5 @@
 import { IExcitable, IExcitableController, IExcitation } from '@motajs/animate';
+import { Color } from '@motajs/render';
 import { clamp } from 'lodash-es';
 import { Ref, ref } from 'vue';
 import {
@@ -23,46 +24,15 @@ interface ICurtainTask {
 }
 
 /**
- * 解析常见 CSS 颜色字符串为 `[r, g, b, a]`（支持 `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa`/`rgb`/`rgba`/`transparent`/空串）
+ * 解析常见 CSS 颜色字符串为 `[r, g, b, a]`（支持 hex/rgb/rgba/hsl/常用命名色/空串）
  */
 function parseRgbaColor(raw: string): RgbaTuple | null {
-    const trimmed = raw.trim().toLowerCase();
-    if (!trimmed || trimmed === 'transparent') {
+    const trimmed = raw.trim();
+    if (!trimmed) {
         return [0, 0, 0, 0];
     }
-    if (trimmed.startsWith('#')) {
-        const hex = trimmed.slice(1);
-        if (hex.length === 3 || hex.length === 4) {
-            const r = parseInt(hex[0] + hex[0], 16);
-            const g = parseInt(hex[1] + hex[1], 16);
-            const b = parseInt(hex[2] + hex[2], 16);
-            const a =
-                hex.length === 4 ? parseInt(hex[3] + hex[3], 16) / 255 : 1;
-            return [r, g, b, a];
-        }
-        if (hex.length === 6 || hex.length === 8) {
-            const r = parseInt(hex.slice(0, 2), 16);
-            const g = parseInt(hex.slice(2, 4), 16);
-            const b = parseInt(hex.slice(4, 6), 16);
-            const a =
-                hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
-            return [r, g, b, a];
-        }
-        return null;
-    }
-    const rgbMatch =
-        /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(
-            trimmed
-        );
-    if (rgbMatch) {
-        const r = clamp(Number(rgbMatch[1]), 0, 255);
-        const g = clamp(Number(rgbMatch[2]), 0, 255);
-        const b = clamp(Number(rgbMatch[3]), 0, 255);
-        const a =
-            rgbMatch[4] !== undefined ? clamp(Number(rgbMatch[4]), 0, 1) : 1;
-        return [r, g, b, a];
-    }
-    return null;
+    const parsed = Color.parse(trimmed);
+    return parsed ? parsed.toRGBA() : null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import {
+    Color,
     ElementLocator,
     IRenderItem,
     IRenderItemBaseHooks,
@@ -672,76 +673,13 @@ class RenderColorTransition implements ITransitionedController<string> {
     }
 
     /**
-     * 解析十六进制、rgba、rgb 颜色字符串
+     * 解析十六进制、rgba、rgb、hsl、transparent 颜色字符串
      * @param color 颜色字符串
      */
     private decodeColor(color: string): ColorRGBA {
-        if (color.startsWith('#')) {
-            return this.decodeHash(color);
-        } else if (color.startsWith('rgba(')) {
-            return this.decodeRGBA(color);
-        } else if (color.startsWith('rgb(')) {
-            return this.decodeRGB(color);
-        }
-        return [0, 0, 0, 1];
-    }
-
-    /**
-     * 解析十六进制颜色字符串
-     * @param color 十六进制字符串
-     */
-    private decodeHash(color: string): ColorRGBA {
-        switch (color.length) {
-            case 4:
-                return [
-                    Number(`0x${color.slice(1, 2).repeat(2)}`),
-                    Number(`0x${color.slice(2, 3).repeat(2)}`),
-                    Number(`0x${color.slice(3, 4).repeat(2)}`),
-                    1
-                ];
-            case 5:
-                return [
-                    Number(`0x${color.slice(1, 2).repeat(2)}`),
-                    Number(`0x${color.slice(2, 3).repeat(2)}`),
-                    Number(`0x${color.slice(3, 4).repeat(2)}`),
-                    Number(`0x${color.slice(4, 5).repeat(2)}`) / 255
-                ];
-            case 7:
-                return [
-                    Number(`0x${color.slice(1, 3)}`),
-                    Number(`0x${color.slice(3, 5)}`),
-                    Number(`0x${color.slice(5, 7)}`),
-                    1
-                ];
-            case 9:
-                return [
-                    Number(`0x${color.slice(1, 3)}`),
-                    Number(`0x${color.slice(3, 5)}`),
-                    Number(`0x${color.slice(5, 7)}`),
-                    Number(`0x${color.slice(7, 9)}`) / 255
-                ];
-        }
-        return [0, 0, 0, 0];
-    }
-
-    /**
-     * 解析 RGBA 颜色字符串
-     * @param color 颜色字符串
-     */
-    private decodeRGBA(color: string): ColorRGBA {
-        const data = color.slice(color.indexOf('(') + 1, color.indexOf(')'));
-        const [r, g, b, a] = data.split(',');
-        return [Number(r), Number(g), Number(b), Number(a)];
-    }
-
-    /**
-     * 解析 RGB 颜色字符串
-     * @param color 颜色字符串
-     */
-    private decodeRGB(color: string): ColorRGBA {
-        const data = color.slice(color.indexOf('(') + 1, color.indexOf(')'));
-        const [r, g, b] = data.split(',');
-        return [Number(r), Number(g), Number(b), 1];
+        const parsed = Color.parse(color);
+        if (!parsed) return [0, 0, 0, 1];
+        return [parsed.r, parsed.g, parsed.b, parsed.a];
     }
 
     /**

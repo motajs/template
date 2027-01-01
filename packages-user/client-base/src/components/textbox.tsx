@@ -2,7 +2,8 @@ import {
     CanvasStyle,
     ElementLocator,
     Font,
-    MotaOffscreenCanvas2D
+    MotaOffscreenCanvas2D,
+    resolveCanvasStyle
 } from '@motajs/render';
 import {
     computed,
@@ -209,8 +210,18 @@ export const TextContent = defineComponent<
             switch (data.type) {
                 case TextContentType.Text: {
                     if (data.text.length === 0) continue;
-                    ctx.fillStyle = data.fillStyle;
-                    ctx.strokeStyle = data.strokeStyle;
+                    ctx.fillStyle = resolveCanvasStyle(
+                        ctx,
+                        data.fillStyle,
+                        width.value,
+                        contentHeight.value
+                    );
+                    ctx.strokeStyle = resolveCanvasStyle(
+                        ctx,
+                        data.strokeStyle,
+                        width.value,
+                        contentHeight.value
+                    );
                     ctx.font = data.font;
 
                     const text = data.text.slice(0, data.pointer);

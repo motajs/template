@@ -3,6 +3,7 @@ import {
     CustomRenderItem,
     ElementLocator,
     MotaOffscreenCanvas2D,
+    resolveCanvasStyle,
     Transform
 } from '@motajs/render';
 import { DefaultProps, xywh } from '@motajs/render-vue';
@@ -238,11 +239,23 @@ export const ThumbnailCell = defineComponent<
                         ctx.textAlign = renderable.textAlign ?? 'left';
                         ctx.textBaseline = renderable.textBaseline ?? 'top';
                         if (renderable.stroke) {
-                            ctx.strokeStyle = renderable.strokeStyle ?? 'black';
+                            ctx.strokeStyle = resolveCanvasStyle(
+                                ctx,
+                                renderable.strokeStyle,
+                                renderer.cellWidth,
+                                renderer.cellHeight,
+                                'black'
+                            );
                             ctx.strokeText(renderable.text, rx, ry);
                         }
                         if (renderable.fill) {
-                            ctx.fillStyle = renderable.fillStyle ?? 'white';
+                            ctx.fillStyle = resolveCanvasStyle(
+                                ctx,
+                                renderable.fillStyle,
+                                renderer.cellWidth,
+                                renderer.cellHeight,
+                                'white'
+                            );
                             ctx.fillText(renderable.text, rx, ry);
                         }
                     }

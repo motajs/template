@@ -3,7 +3,15 @@ import { SetupComponentOptions } from '@motajs/system';
 import { clamp, isNil } from 'lodash-es';
 import { computed, defineComponent, onMounted, ref, watch } from 'vue';
 import { Scroll, ScrollExpose } from './scroll';
-import { MotaOffscreenCanvas2D, Font } from '@motajs/render';
+import { Color, Font, LinearGradient } from '@motajs/render';
+
+/** 列表上下淡出遮罩渐变（按目标元素高度自动适配，无需手动维护 CanvasGradient 缓存） */
+const listMaskGradient = new LinearGradient(0, 0, 0, 1, [
+    [0, Color.transparent],
+    [0.2, Color.white],
+    [0.8, Color.white],
+    [1, Color.transparent]
+]);
 
 export interface IListSelectorProps extends DefaultProps {
     /** 内容列表，顺序排列，键表示选中项的 id，值表示这一项的显示名称 */
@@ -100,9 +108,6 @@ export const ListSelector = defineComponent<
         clamp(getIdIndex(props.now ?? ''), 0, list.value.length - 1)
     );
 
-    /** 蒙版渐变对象 */
-    let gradient: CanvasGradient | null = null;
-
     watch(
         () => props.now,
         value => {
@@ -111,30 +116,6 @@ export const ListSelector = defineComponent<
             changeTo(clamp(index, 0, list.value.length - 1));
         }
     );
-
-    watch(loc, () => {
-        // 更新定位后，需要重新更新渐变对象
-        gradient = null;
-    });
-
-    /** 获取蒙版渐变对象 */
-    const getGradient = (ctx: CanvasRenderingContext2D) => {
-        if (gradient) return gradient;
-        gradient = ctx.createLinearGradient(0, 0, 0, height.value);
-        gradient.addColorStop(0, 'rgba(255,255,255,0)');
-        gradient.addColorStop(0.2, 'rgba(255,255,255,1)');
-        gradient.addColorStop(0.8, 'rgba(255,255,255,1)');
-        gradient.addColorStop(1, 'rgba(255,255,255,0)');
-        return gradient;
-    };
-
-    /** 渲染蒙版渐变对象 */
-    const renderMask = (canvas: MotaOffscreenCanvas2D) => {
-        const { ctx } = canvas;
-        const gradient = getGradient(ctx);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width.value, height.value);
-    };
 
     /** 切换至指定选择项 */
     const changeTo = (index: number, time: number = 500) => {
@@ -208,14 +189,13 @@ export const ListSelector = defineComponent<
                 lineWidth={1}
                 strokeStyle="#aaa"
             />
-            <custom
+            <g-rect
                 zIndex={20}
                 loc={[0, 0, width.value, height.value]}
-                nocache
-                noevent
-                render={renderMask}
+                fill
+                fillStyle={listMaskGradient}
                 composite="destination-in"
-                bindings={[loc.value]}
+                noevent
             />
         </container>
     );

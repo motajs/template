@@ -444,6 +444,10 @@ export default defineConfig({
                             link: '/render-guide/basics/basic-shapes'
                         },
                         {
+                            text: '颜色、渐变与图案',
+                            link: '/render-guide/basics/color-and-style'
+                        },
+                        {
                             text: '文字',
                             link: '/render-guide/basics/text'
                         },
