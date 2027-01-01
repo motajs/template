@@ -12,6 +12,7 @@ import {
     watch
 } from 'vue';
 import {
+    Color,
     Container,
     ElementLocator,
     CustomRenderItem,
@@ -116,8 +117,6 @@ const scrollProps = {
 const SCROLL_MIN_LENGTH = 20;
 /** 滚动条图示的宽度 */
 const SCROLL_WIDTH = 10;
-/** 滚动条的颜色 */
-const SCROLL_COLOR = '255,255,255';
 /** 判定为拖动内容而非点击的最小位移阈值（像素） */
 const DRAG_CLICK_THRESHOLD = 4;
 
@@ -171,8 +170,8 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         const direction = computed(() =>
             props.hor ? ScrollDirection.Horizontal : ScrollDirection.Vertical
         );
-        const scrollColor = computed(
-            () => `rgba(${SCROLL_COLOR},${scrollAlpha.ref.value ?? 0.5})`
+        const scrollColor = computed(() =>
+            Color.white.alpha(scrollAlpha.ref.value ?? 0.5).string()
         );
         const padEnd = computed(() => props.padEnd ?? 0);
 

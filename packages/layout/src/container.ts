@@ -2,7 +2,8 @@ import {
     CanvasStyle,
     Container,
     IRenderTreeRoot,
-    MotaOffscreenCanvas2D
+    MotaOffscreenCanvas2D,
+    resolveCanvasStyle
 } from '@motajs/render';
 import {
     ColumnLayout,
@@ -74,7 +75,7 @@ abstract class LayoutContainerBase extends Container {
             ctx.save();
             if (hasBg) {
                 traceBoxPath(ctx, 0, 0, w, h, this.radius);
-                ctx.fillStyle = this.bg!;
+                ctx.fillStyle = resolveCanvasStyle(ctx, this.bg, w, h);
                 ctx.fill();
             }
             if (hasBorder) {
@@ -90,7 +91,7 @@ abstract class LayoutContainerBase extends Container {
                     bh,
                     Math.max(0, this.radius - pad)
                 );
-                ctx.strokeStyle = this.border!;
+                ctx.strokeStyle = resolveCanvasStyle(ctx, this.border, w, h);
                 ctx.lineWidth = lw;
                 ctx.stroke();
             }

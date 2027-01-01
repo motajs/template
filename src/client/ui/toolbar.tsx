@@ -1,4 +1,4 @@
-import { ElementLocator, Font } from '@motajs/render';
+import { Color, ElementLocator, Font } from '@motajs/render';
 import {
     computed,
     defineComponent,
@@ -887,27 +887,21 @@ export const NumpadToolbar = defineComponent<
     const shiftAlpha = transitioned(0, 100, linear())!;
     const altAlpha = transitioned(0, 100, linear())!;
 
-    const ctrlColor = computed(
-        () => `rgba(221,221,221,${ctrlAlpha.ref.value})`
+    const modBgBase = Color.rgb(221, 221, 221);
+    const ctrlColor = computed(() => modBgBase.alpha(ctrlAlpha.ref.value));
+    const ctrlTextColor = computed(() =>
+        Color.white.mix(Color.black, ctrlAlpha.ref.value)
     );
-    const ctrlTextColor = computed(() => {
-        const rgb = Math.floor(255 - ctrlAlpha.ref.value * 255);
-        return `rgba(${rgb},${rgb},${rgb},1)`;
-    });
 
-    const shiftColor = computed(
-        () => `rgba(221,221,221,${shiftAlpha.ref.value})`
+    const shiftColor = computed(() => modBgBase.alpha(shiftAlpha.ref.value));
+    const shiftTextColor = computed(() =>
+        Color.white.mix(Color.black, shiftAlpha.ref.value)
     );
-    const shiftTextColor = computed(() => {
-        const rgb = Math.floor(255 - shiftAlpha.ref.value * 255);
-        return `rgba(${rgb},${rgb},${rgb},1)`;
-    });
 
-    const altColor = computed(() => `rgba(221,221,221,${altAlpha.ref.value})`);
-    const altTextColor = computed(() => {
-        const rgb = Math.floor(255 - altAlpha.ref.value * 255);
-        return `rgba(${rgb},${rgb},${rgb},1)`;
-    });
+    const altColor = computed(() => modBgBase.alpha(altAlpha.ref.value));
+    const altTextColor = computed(() =>
+        Color.white.mix(Color.black, altAlpha.ref.value)
+    );
 
     const clickCtrl = () => {
         ctrlEnabled.value = !ctrlEnabled.value;

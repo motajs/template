@@ -21,6 +21,7 @@ import {
 } from './types';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { renderLogger } from '../logger';
+import { resolveCanvasStyle } from '../style';
 
 // 所有的图形元素都考虑了描边粗细的影响，为防止因为描边导致内容溢出，在有描边存在时，会将图形路径向内收缩以避免溢出，
 // 图形路径会向内收缩描边宽度的一半，不能保证在 `miter` 线接方式下，连接处不会溢出，不能保证线头不会溢出
@@ -31,10 +32,17 @@ const enum GraphicModeProp {
     StrokeAndFill
 }
 
-/** 用于点击检测的画布（保持 1:1 单位矩阵，避免非整数 devicePixelRatio 下 1x1 画布取整缩放导致命中区偏差） */
-const testCanvas = new MotaOffscreenCanvas2D(false);
-testCanvas.setHD(false);
-testCanvas.size(1, 1);
+/** 用于点击检测的画布（按需懒创建，保持 1:1 单位矩阵，避免非整数 devicePixelRatio 下 1x1 画布取整缩放导致命中区偏差） */
+let testCanvas: MotaOffscreenCanvas2D | null = null;
+
+function getTestCanvas(): MotaOffscreenCanvas2D {
+    if (!testCanvas) {
+        testCanvas = new MotaOffscreenCanvas2D(false);
+        testCanvas.setHD(false);
+        testCanvas.size(1, 1);
+    }
+    return testCanvas;
+}
 
 export abstract class GraphicItemBase
     extends RenderItem
@@ -113,7 +121,7 @@ export abstract class GraphicItemBase
     }
 
     protected isActionInElement(x: number, y: number): boolean {
-        const ctx = testCanvas.ctx;
+        const ctx = getTestCanvas().ctx;
         this.refreshCache();
         const path = this.cachePath;
         if (!path) return false;
@@ -263,8 +271,18 @@ export abstract class GraphicItemBase
      */
     protected setCanvasState(canvas: MotaOffscreenCanvas2D) {
         const ctx = canvas.ctx;
-        ctx.fillStyle = this.fill;
-        ctx.strokeStyle = this.stroke;
+        ctx.fillStyle = resolveCanvasStyle(
+            ctx,
+            this.fill,
+            this.width,
+            this.height
+        );
+        ctx.strokeStyle = resolveCanvasStyle(
+            ctx,
+            this.stroke,
+            this.width,
+            this.height
+        );
         ctx.lineWidth = this.lineWidth;
         ctx.setLineDash(this.lineDash);
         ctx.lineDashOffset = this.lineDashOffset;

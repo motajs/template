@@ -29,7 +29,7 @@ flowchart TD
 | L3   | `@user/data-state`     | `CoreState` 主装配、数据端插件拓扑调度、`MotaDataLoader`、`PrefixedJSONCProcessor`              |
 | L4   | `@user/client-base`    | WebGL2 地图渲染器、素材图集与自动元件、IndexedDB 存档、内置组件、按键与设置                     |
 | L5   | `@user/client-modules` | `ClientCore`（继承 `CoreState`）、渲染端插件调度、`WeatherController`、`RenderLoaderHooks`      |
-| 渲染 | `@motajs/render`       | `MotaRenderer` 画布渲染树、图形/文字/图片/Shader 元素、纹理切分与图集打包                       |
+| 渲染 | `@motajs/render`       | `MotaRenderer` 画布渲染树、图形/文字/图片/Shader、`Font`/`Color`/渐变/图案样式、纹理图集        |
 | 渲染 | `@motajs/render-vue`   | Vue 3 自定义画布渲染器（`createRendererFor`）、TSX 标签类型与动画 Composables、`useBoxSize`     |
 | 渲染 | `@motajs/layout`       | 游戏 UI 极简双层布局：纯函数（`layoutRow`/`Col`/`Wrap`/`Grid`）与 `<row>`/`<column>`/`<grid>` |
 | 渲染 | `@motajs/render-anim`  | `.animate` 特效动画解析与帧播放器                                                               |

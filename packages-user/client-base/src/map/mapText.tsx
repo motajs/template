@@ -1,5 +1,5 @@
 import { Hookable, HookController, IHookController } from '@motajs/common';
-import { MotaOffscreenCanvas2D } from '@motajs/render';
+import { MotaOffscreenCanvas2D, resolveCanvasStyle } from '@motajs/render';
 import { DefaultProps } from '@motajs/render-vue';
 import { defineComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { SetupComponentOptions } from '@motajs/system';
@@ -216,11 +216,23 @@ export const MapText = defineComponent<IMapTextProps>(props => {
                     ctx.textAlign = renderable.textAlign ?? 'left';
                     ctx.textBaseline = renderable.textBaseline ?? 'top';
                     if (renderable.stroke) {
-                        ctx.strokeStyle = renderable.strokeStyle ?? 'black';
+                        ctx.strokeStyle = resolveCanvasStyle(
+                            ctx,
+                            renderable.strokeStyle,
+                            renderer.cellWidth,
+                            renderer.cellHeight,
+                            'black'
+                        );
                         ctx.strokeText(renderable.text, x, y);
                     }
                     if (renderable.fill) {
-                        ctx.fillStyle = renderable.fillStyle ?? 'white';
+                        ctx.fillStyle = resolveCanvasStyle(
+                            ctx,
+                            renderable.fillStyle,
+                            renderer.cellWidth,
+                            renderer.cellHeight,
+                            'white'
+                        );
                         ctx.fillText(renderable.text, x, y);
                     }
                 }

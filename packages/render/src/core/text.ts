@@ -1,4 +1,4 @@
-import { Font } from '../style';
+import { Font, resolveCanvasStyle } from '../style';
 import { CanvasStyle } from '../types';
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { RenderItem, RenderItemDefaultHooks } from './item';
@@ -7,11 +7,18 @@ import { IRenderText, IRenderTextHooks } from './types';
 /** 文字的安全填充，会填充在文字的上侧和下侧，防止削顶和削底 */
 const SAFE_PAD = 1;
 
-/** 文本测量画布 */
-const MEASURE = new MotaOffscreenCanvas2D();
-MEASURE.setHD(false);
-MEASURE.setScale(1);
-MEASURE.size(1, 1);
+/** 文本测量画布（按需懒创建，允许无头 Node 环境下安全导入 @motajs/render 纯样式模块） */
+let measureCanvas: MotaOffscreenCanvas2D | null = null;
+
+function getMeasureCanvas(): MotaOffscreenCanvas2D {
+    if (!measureCanvas) {
+        measureCanvas = new MotaOffscreenCanvas2D();
+        measureCanvas.setHD(false);
+        measureCanvas.setScale(1);
+        measureCanvas.size(1, 1);
+    }
+    return measureCanvas;
+}
 
 export class RenderText
     extends RenderItem<IRenderTextHooks>
@@ -46,8 +53,18 @@ export class RenderText
         const ctx = canvas.ctx;
         const stroke = this.strokeWidth;
         ctx.textBaseline = 'bottom';
-        ctx.fillStyle = this.fillStyle ?? 'transparent';
-        ctx.strokeStyle = this.strokeStyle ?? 'transparent';
+        ctx.fillStyle = resolveCanvasStyle(
+            ctx,
+            this.fillStyle,
+            this.width,
+            this.height
+        );
+        ctx.strokeStyle = resolveCanvasStyle(
+            ctx,
+            this.strokeStyle,
+            this.width,
+            this.height
+        );
         ctx.font = this.font.string();
         ctx.lineWidth = this.strokeWidth;
         ctx.lineJoin = 'round';
@@ -64,7 +81,7 @@ export class RenderText
      * 获取文字的长度
      */
     measure() {
-        const ctx = MEASURE.ctx;
+        const ctx = getMeasureCanvas().ctx;
         ctx.textBaseline = 'bottom';
         ctx.font = this.font.string();
         const res = ctx.measureText(this.text);

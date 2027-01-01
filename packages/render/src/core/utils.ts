@@ -1,22 +1,30 @@
 import { MotaOffscreenCanvas2D } from './canvas2d';
 import { Transform } from './transform';
 
-const { gl, gl2 } = checkSupport();
+let glSupported: boolean | null = null;
+let gl2Supported: boolean | null = null;
 
-function checkSupport() {
+function ensureSupport() {
+    if (glSupported !== null && gl2Supported !== null) return;
+    if (typeof document === 'undefined') {
+        glSupported = false;
+        gl2Supported = false;
+        return;
+    }
     const canvas = document.createElement('canvas');
     const canvas2 = document.createElement('canvas');
-    const gl = canvas.getContext('webgl');
-    const gl2 = canvas2.getContext('webgl2');
-    return { gl: !!gl, gl2: !!gl2 };
+    glSupported = !!canvas.getContext('webgl');
+    gl2Supported = !!canvas2.getContext('webgl2');
 }
 
 export function isWebGLSupported() {
-    return gl;
+    ensureSupport();
+    return glSupported!;
 }
 
 export function isWebGL2Supported() {
-    return gl2;
+    ensureSupport();
+    return gl2Supported!;
 }
 
 export function transformCanvas(
