@@ -119,6 +119,19 @@ const SCROLL_MIN_LENGTH = 20;
 const SCROLL_WIDTH = 10;
 /** 判定为拖动内容而非点击的最小位移阈值（像素） */
 const DRAG_CLICK_THRESHOLD = 4;
+/** 触发滑动惯性的最小松手速度（px/ms） */
+const INERTIA_MIN_VELOCITY = 0.12;
+/** 滑动惯性计算的速度上限，防止单帧跳变导致过度滑行（px/ms） */
+const INERTIA_MAX_VELOCITY = 4;
+/** 拖动末帧停顿超过该时长后视为停止拖动，不触发惯性（ms） */
+const INERTIA_STALE_MS = 80;
+/** 惯性减速度系数，用于由松手速度换算滑行时长（px/ms^2） */
+const INERTIA_DECELERATION = 0.003;
+/** 惯性滑行基础时长范围（ms） */
+const INERTIA_MIN_DURATION = 240;
+const INERTIA_MAX_DURATION = 850;
+/** cosh(2, EaseOut) 在 t=0 处的初始斜率，用于衔接松手瞬时速度 */
+const INERTIA_CURVE_SLOPE = 2.626;
 
 /**
  * 滚动条组件，具有虚拟滚动功能，即在画面外的不渲染。参数参考 {@link ScrollProps}，暴露接口参考 {@link ScrollExpose}
@@ -572,14 +585,50 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         //#region 事件监听
 
-        // todo: 滑动操作时的滚动惯性
-
         let identifier = -2;
         let downPos = 0;
         /** 拖动内容时，内容原本所在的位置 */
         let contentBefore = 0;
         /** 本次按下后是否实际拖动了内容，用于松手时抑制误触子元素点击 */
         let dragged = false;
+        /** 上一次拖动采样点位置与时间戳，用于估算松手瞬时速度 */
+        let lastMovePos = 0;
+        let lastMoveTime = 0;
+        /** 经过指数平滑的拖动速度（px/ms） */
+        let dragVelocity = 0;
+
+        /** 松手后根据拖动速度施加平滑减速惯性，复用现有 cosh EaseOut 过渡曲线 */
+        const applyDragInertia = () => {
+            if (!dragged) return;
+            const elapsed = performance.now() - lastMoveTime;
+            if (elapsed > INERTIA_STALE_MS) {
+                dragVelocity = 0;
+                return;
+            }
+            const speed = Math.min(
+                Math.abs(dragVelocity),
+                INERTIA_MAX_VELOCITY
+            );
+            if (speed < INERTIA_MIN_VELOCITY) {
+                dragVelocity = 0;
+                return;
+            }
+            const signedVelocity = Math.sign(dragVelocity) * speed;
+            const baseDuration = clamp(
+                speed / INERTIA_DECELERATION,
+                INERTIA_MIN_DURATION,
+                INERTIA_MAX_DURATION
+            );
+            const delta = (signedVelocity * baseDuration) / INERTIA_CURVE_SLOPE;
+            const maxScroll = Math.max(0, maxLength - getViewLength());
+            const target = clamp(contentTarget - delta, 0, maxScroll);
+            const actualDist = Math.abs(target - contentTarget);
+            dragVelocity = 0;
+            if (actualDist < 1) return;
+            const ratio = actualDist / Math.abs(delta);
+            const duration = clamp(baseDuration * ratio, 60, baseDuration);
+            scrollTo(target, duration);
+        };
 
         const customPropagate = <T extends ActionType>(
             type: T,
@@ -641,19 +690,40 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
 
         const down = (ev: IActionEvent) => {
             if (!ev.touch && !(ev.buttons & MouseType.Left)) return;
+            // 若列表正处于惯性或滚轮动画中，按下时立即停在当前可见位置，避免跟手跳变
+            const currentPos = contentPos.value;
+            if (Math.abs(contentTarget - currentPos) > 0.5) {
+                scrollTo(currentPos, 0);
+            }
             identifier = ev.identifier;
             downPos = getPos(ev, true);
             contentBefore = contentTarget;
             dragged = false;
+            lastMovePos = downPos;
+            lastMoveTime = performance.now();
+            dragVelocity = 0;
         };
 
         const move = (ev: IActionEvent) => {
             if (ev.identifier !== identifier) return;
             if (!ev.touch && !(ev.buttons & MouseType.Left)) {
                 identifier = -2;
+                dragVelocity = 0;
                 return;
             }
             const pos = getPos(ev, true);
+            const now = performance.now();
+            const dt = now - lastMoveTime;
+            if (dt > 0) {
+                const instantVelocity = (pos - lastMovePos) / dt;
+                if (dt > INERTIA_STALE_MS) {
+                    dragVelocity = instantVelocity;
+                } else {
+                    dragVelocity = dragVelocity * 0.4 + instantVelocity * 0.6;
+                }
+                lastMovePos = pos;
+                lastMoveTime = now;
+            }
             const movement = pos - downPos;
             if (Math.abs(movement) > DRAG_CLICK_THRESHOLD) {
                 dragged = true;
@@ -664,6 +734,7 @@ export const Scroll = defineComponent<ScrollProps, {}, string, ScrollSlots>(
         const up = (ev: IActionEvent) => {
             if (ev.identifier === identifier) {
                 identifier = -2;
+                applyDragInertia();
             }
             if (ev.identifier === scrollIdentifier) {
                 scrollIdentifier = -2;

@@ -1,6 +1,8 @@
 import {
     CanvasStyle,
+    CustomRenderItem,
     ElementLocator,
+    ElementSize,
     Font,
     MotaOffscreenCanvas2D,
     resolveCanvasStyle
@@ -24,7 +26,12 @@ import {
     ITextContentTyperHooks
 } from './textboxTyper';
 import { GameUI, SetupComponentOptions } from '@motajs/system';
-import { DefaultProps, useRendererRoot, xywh } from '@motajs/render-vue';
+import {
+    DefaultProps,
+    useBoxSize,
+    useRendererRoot,
+    xywh
+} from '@motajs/render-vue';
 import { Icon } from './icon';
 import { ITextureManager } from '../material';
 import { Background } from './background';
@@ -89,6 +96,7 @@ const textContentOptions = {
         'fill',
         'stroke',
         'loc',
+        'size',
         'x',
         'y',
         'width',
@@ -116,19 +124,31 @@ export const TextContent = defineComponent<
     /** 使用的贴图管理器 */
     const materials = computed(() => props.materials ?? defaultMaterials);
 
-    const [x, y, width, height] = xywh(props);
+    const outer = shallowRef<CustomRenderItem>();
+    const { width, height, explicitLoc } = useBoxSize(outer, props);
     /** 计算出的文本内容高度 */
     const calculatedHeight = ref(height.value);
     /** 正文高度 */
     const contentHeight = computed(() =>
         props.autoHeight ? calculatedHeight.value : height.value
     );
-    const loc = computed<ElementLocator>(() => [
-        x.value,
-        y.value,
-        width.value,
-        contentHeight.value
-    ]);
+    const explicitPos = computed<ElementLocator | undefined>(() => {
+        const px = props.loc?.[0] ?? props.x;
+        const py = props.loc?.[1] ?? props.y;
+        if (px === undefined && py === undefined) return undefined;
+        return [px, py];
+    });
+    const autoSize = computed<ElementSize>(() => {
+        const ew =
+            props.loc?.[2] ??
+            (typeof props.size === 'number'
+                ? props.size
+                : Array.isArray(props.size)
+                  ? props.size[0]
+                  : undefined) ??
+            props.width;
+        return [ew, calculatedHeight.value];
+    });
 
     const root = useRendererRoot();
     const typer = computed(() =>
@@ -289,7 +309,9 @@ export const TextContent = defineComponent<
 
     return () => (
         <custom
-            loc={loc.value}
+            ref={outer}
+            loc={props.autoHeight ? explicitPos.value : explicitLoc.value}
+            size={props.autoHeight ? autoSize.value : undefined}
             render={renderContent}
             bindings={[renderable.value, binding.value]}
         ></custom>
