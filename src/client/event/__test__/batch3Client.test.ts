@@ -118,6 +118,9 @@ vi.mock('../../ui/book', () => ({
 vi.mock('../../ui/title', () => ({
     GameTitleUI: {}
 }));
+vi.mock('../../ui/waitBox', () => ({
+    waitbox: vi.fn()
+}));
 vi.mock('../../misc', () => ({
     getStateReseter: vi.fn()
 }));

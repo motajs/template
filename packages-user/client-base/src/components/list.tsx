@@ -1,8 +1,17 @@
-import { DefaultProps, lwh } from '@motajs/render-vue';
-import { computed, defineComponent, ref, SlotsType, VNode, watch } from 'vue';
+import { DefaultProps, useBoxSize } from '@motajs/render-vue';
+import {
+    computed,
+    defineComponent,
+    ref,
+    shallowRef,
+    SlotsType,
+    VNode,
+    watch
+} from 'vue';
 import { Selection } from './misc';
 import {
     CanvasStyle,
+    Container,
     ElementLocator,
     Font,
     RectRCircleParams
@@ -13,8 +22,8 @@ import { Scroll, ScrollExpose } from './scroll';
 export interface ListProps extends DefaultProps {
     /** 列表内容，第一项表示 id，第二项表示显示的内容 */
     list: [string, string][];
-    /** 定位 */
-    loc: ElementLocator;
+    /** 定位（置于布局容器内时可省略） */
+    loc?: ElementLocator;
     /** 当前选中的项 */
     selected?: string;
     /** 每行的高度，默认 24 */
@@ -50,6 +59,7 @@ const listProps = {
         'list',
         'selected',
         'loc',
+        'size',
         'x',
         'y',
         'width',
@@ -59,6 +69,7 @@ const listProps = {
         'winskin',
         'color',
         'border',
+        'borderSize',
         'circle',
         'alphaRange'
     ],
@@ -67,6 +78,7 @@ const listProps = {
 
 export const List = defineComponent<ListProps, ListEmits, keyof ListEmits>(
     (props, { emit }) => {
+        const outer = shallowRef<Container>();
         /** 当前选中项 */
         const selected = ref(props.selected ?? props.list[0][0]);
         /** 行高 */
@@ -76,7 +88,7 @@ export const List = defineComponent<ListProps, ListEmits, keyof ListEmits>(
             props.list.findIndex(([key]) => key === selected.value)
         );
 
-        const [loc, w] = lwh(props);
+        const { width, height, explicitLoc } = useBoxSize(outer, props);
 
         const select = (value: string) => {
             selected.value = value;
@@ -92,35 +104,42 @@ export const List = defineComponent<ListProps, ListEmits, keyof ListEmits>(
         );
 
         return () => (
-            <Scroll loc={loc.value}>
-                {props.list.map(([key, value], i) => {
-                    return (
-                        <container // 得加个 container 拓展点击区域
-                            loc={[0, lh.value * i, w.value, lh.value]}
-                            nocache
-                            onClick={() => select(key)}
-                            zIndex={10}
-                        >
-                            <text
-                                loc={[10, lh.value / 2]}
-                                anc={[0, 0.5]}
-                                text={value}
-                                font={props.font}
-                            />
-                        </container>
-                    );
-                })}
-                <Selection
-                    loc={[0, lh.value * index.value, w.value - 10, lh.value]}
-                    color={props.color}
-                    border={props.border}
-                    winskin={props.winskin}
-                    alphaRange={props.alphaRange}
-                    circle={props.circle}
-                    borderSize={props.borderSize}
-                    zIndex={0}
-                />
-            </Scroll>
+            <container ref={outer} loc={explicitLoc.value} nocache>
+                <Scroll loc={[0, 0, width.value, height.value]}>
+                    {props.list.map(([key, value], i) => {
+                        return (
+                            <container // 得加个 container 拓展点击区域
+                                loc={[0, lh.value * i, width.value, lh.value]}
+                                nocache
+                                onClick={() => select(key)}
+                                zIndex={10}
+                            >
+                                <text
+                                    loc={[10, lh.value / 2]}
+                                    anc={[0, 0.5]}
+                                    text={value}
+                                    font={props.font}
+                                />
+                            </container>
+                        );
+                    })}
+                    <Selection
+                        loc={[
+                            0,
+                            lh.value * index.value,
+                            width.value - 10,
+                            lh.value
+                        ]}
+                        color={props.color}
+                        border={props.border}
+                        winskin={props.winskin}
+                        alphaRange={props.alphaRange}
+                        circle={props.circle}
+                        borderSize={props.borderSize}
+                        zIndex={0}
+                    />
+                </Scroll>
+            </container>
         );
     },
     listProps
@@ -148,8 +167,8 @@ function estimateTabLabelWidth(label: string, fontSize: number): number {
 }
 
 export interface ListPageProps extends ListProps {
-    /** 组件定位 */
-    loc: ElementLocator;
+    /** 组件定位（置于布局容器内时可省略） */
+    loc?: ElementLocator;
     /** 列表所占比例 */
     basis?: number;
     /** 列表是否排列在右侧 */
@@ -183,11 +202,18 @@ const listPageProps = {
         'list',
         'selected',
         'loc',
+        'size',
+        'x',
+        'y',
+        'width',
+        'height',
         'lineHeight',
         'font',
         'winskin',
         'color',
         'border',
+        'borderSize',
+        'circle',
         'alphaRange',
         'close',
         'closeText'
@@ -206,11 +232,11 @@ export const ListPage = defineComponent<
     keyof ListPageEmits,
     ListPageSlots
 >((props, { emit, slots }) => {
+    const outer = shallowRef<Container>();
     const selected = ref(props.selected ?? props.list[0][0]);
 
     const basis = computed(() => props.basis ?? 0.3);
-    const width = computed(() => props.loc[2] ?? 200);
-    const height = computed(() => props.loc[3] ?? 200);
+    const { width, height, explicitLoc } = useBoxSize(outer, props);
     const listWidth = computed(() => width.value * basis.value);
     const listX = computed(() =>
         props.right ? width.value - listWidth.value : 0
@@ -309,7 +335,7 @@ export const ListPage = defineComponent<
         ];
 
         return (
-            <container loc={props.loc}>
+            <container ref={outer} loc={explicitLoc.value}>
                 <container loc={[0, 0, width.value, barH]} nocache>
                     <Scroll
                         ref={topScrollRef}
@@ -393,11 +419,18 @@ export const ListPage = defineComponent<
             return renderTopBarLayout();
         }
         return (
-            <container loc={props.loc}>
+            <container ref={outer} loc={explicitLoc.value}>
                 <List
-                    {...props}
                     loc={listLoc.value}
                     list={props.list}
+                    lineHeight={props.lineHeight}
+                    font={props.font}
+                    winskin={props.winskin}
+                    color={props.color}
+                    border={props.border}
+                    borderSize={props.borderSize}
+                    circle={props.circle}
+                    alphaRange={props.alphaRange}
                     v-model:selected={selected.value}
                     onUpdate={update}
                 ></List>

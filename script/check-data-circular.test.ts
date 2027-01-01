@@ -1,17 +1,18 @@
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { classifyCycle, isInScope, FixtureName } from './check-data-circular';
 
-const pnpmCommand = 'pnpm';
+const require = createRequire(import.meta.url);
+const tsxCli = require.resolve('tsx/cli');
 
 function runFixture(fixture: FixtureName) {
     return spawnSync(
-        pnpmCommand,
-        ['exec', 'tsx', 'script/check-data-circular.ts', '--fixture', fixture],
+        process.execPath,
+        [tsxCli, 'script/check-data-circular.ts', '--fixture', fixture],
         {
             cwd: process.cwd(),
-            encoding: 'utf8',
-            shell: process.platform === 'win32'
+            encoding: 'utf8'
         }
     );
 }

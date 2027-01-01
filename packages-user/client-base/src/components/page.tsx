@@ -5,14 +5,15 @@ import {
     onMounted,
     onUnmounted,
     ref,
+    shallowRef,
     SlotsType,
     VNode,
     watch
 } from 'vue';
 import { clamp, isNil } from 'lodash-es';
-import { ElementLocator, Font } from '@motajs/render';
+import { Container, ElementLocator, Font } from '@motajs/render';
 import { SetupComponentOptions } from '@motajs/system';
-import { DefaultProps, lwh } from '@motajs/render-vue';
+import { DefaultProps, useBoxSize } from '@motajs/render-vue';
 
 /** 按住翻页按钮后开始连发的初始延迟（毫秒） */
 const HOLD_INITIAL_DELAY = 350;
@@ -69,6 +70,7 @@ const pageProps = {
     props: [
         'pages',
         'loc',
+        'size',
         'x',
         'y',
         'width',
@@ -139,9 +141,10 @@ export const Page = defineComponent<
     const fastStep = computed(() =>
         Math.max(1, props.fastStep ?? DEFAULT_FAST_STEP)
     );
+    const outer = shallowRef<Container>();
     const isFirst = computed(() => nowPage.value === 0);
     const isLast = computed(() => nowPage.value === props.pages - 1);
-    const [loc, width, height] = lwh(props);
+    const { width, height, explicitLoc: loc } = useBoxSize(outer, props);
     const round = computed(() => font.value.size / 4);
     const nowPageFont = computed(() => Font.clone(font.value, { weight: 700 }));
     /** 当前可见的最大页码字符位数（至少按 2 位预留） */
@@ -243,7 +246,7 @@ export const Page = defineComponent<
         fastRightArrow.value = fRight;
     };
 
-    watch([font, numBoxWidth], () => {
+    watch([font, numBoxWidth, width, height], () => {
         updatePagePos();
         updateArrowPath();
     });
@@ -329,7 +332,7 @@ export const Page = defineComponent<
     expose<PageExpose>({ changePage, movePage, now });
 
     return () => (
-        <container loc={loc.value}>
+        <container ref={outer} loc={loc.value}>
             <container loc={contentLoc.value}>
                 {slots.default?.(nowPage.value)}
             </container>

@@ -1,6 +1,6 @@
 import { IHookController } from '@motajs/common';
 import { CanvasStyle, Font, IActionEvent, IRenderItem } from '@motajs/render';
-import { DefaultProps, lwh } from '@motajs/render-vue';
+import { DefaultProps, useBoxSize } from '@motajs/render-vue';
 import { SetupComponentOptions } from '@motajs/system';
 import { clamp, isNil } from 'lodash-es';
 import {
@@ -52,6 +52,7 @@ export type SliderEmits = {
 const sliderProps = {
     props: [
         'loc',
+        'size',
         'x',
         'y',
         'width',
@@ -90,7 +91,7 @@ export const Slider = defineComponent<
     const value = ref(props.value ?? min.value);
     const rect = ref<IRenderItem>();
 
-    const [loc, width, height] = lwh(props);
+    const { width, height, explicitLoc: loc } = useBoxSize(rect, props);
 
     const cy = computed(() => height.value / 2);
     const sx = computed(() => props.padding ?? 4);
