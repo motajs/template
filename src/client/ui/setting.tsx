@@ -35,12 +35,6 @@ const CONTROL_WIDTH = 172;
 const CONTROL_HEIGHT = 54;
 /** 设置行内文本的起始横坐标 */
 const ROW_TEXT_LEFT = 8;
-/** 设置行内标题的纵坐标 */
-const TITLE_TOP = 6;
-/** 设置行内描述文本的纵坐标 */
-const DESCRIPTION_TOP = 26;
-/** 设置行内控件区的纵坐标 */
-const CONTROL_TOP = 14;
 /** 控件自身使用的内部定位，确保子控件宽度与控件区完全对齐 */
 const CONTROL_INNER_LOC: ElementLocator = [0, 0, CONTROL_WIDTH, CONTROL_HEIGHT];
 /** 左侧分组列表与关闭按钮使用的字体 */
@@ -115,73 +109,68 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
         return {
             portrait,
             scrollLoc: [LEFT_PAD, TOP_PAD, scrollW, scrollH] as ElementLocator,
-            rowW,
             controlW,
             textW,
-            controlAreaLoc: [
-                rowW - controlW - 4,
-                CONTROL_TOP,
-                controlW,
-                CONTROL_HEIGHT
-            ] as ElementLocator,
             controlInnerLoc: [0, 0, controlW, CONTROL_HEIGHT] as ElementLocator
         };
     };
 
     // 渲染单个设置行，包含名称、描述、控件与底部分隔线
-    const renderRow = (item: ISettingItem, index: number) => {
+    const renderRow = (item: ISettingItem) => {
         const metrics = getLayoutMetrics();
-        const rowTop = index * (ROW_HEIGHT + ROW_GAP);
-        const rowLoc: ElementLocator = [0, rowTop, metrics.rowW, ROW_HEIGHT];
-        const nameLoc: ElementLocator = [ROW_TEXT_LEFT, TITLE_TOP];
-        const descriptionLoc: ElementLocator = [ROW_TEXT_LEFT, DESCRIPTION_TOP];
         const control = item.getSettingComponent({
             setting: item,
             controller: props.controller
         });
         const typer = getDescTyper(item);
         return (
-            <container key={item.id} loc={rowLoc} nocache>
-                <text
-                    text={item.name}
-                    loc={nameLoc}
-                    font={TITLE_FONT}
-                    fillStyle="#ffffff"
+            <column key={item.id} height={ROW_HEIGHT}>
+                <row
+                    align="center"
+                    gap={12}
+                    padding={[6, 4, 6, ROW_TEXT_LEFT]}
+                    grow
+                >
+                    <column gap={4} grow noevent>
+                        <text
+                            text={item.name}
+                            font={TITLE_FONT}
+                            fillStyle="#ffffff"
+                            noevent
+                        />
+                        <TextContent
+                            text={item.description}
+                            width={metrics.textW}
+                            typer={typer}
+                            autoHeight
+                            noevent
+                        />
+                    </column>
+                    {/* 行内右侧的固定控件区，显式传入内部尺寸以防子控件溢界 */}
+                    <container
+                        size={[metrics.controlW, CONTROL_HEIGHT]}
+                        nocache
+                    >
+                        <control.component
+                            {...control.props}
+                            loc={
+                                metrics.portrait
+                                    ? metrics.controlInnerLoc
+                                    : CONTROL_INNER_LOC
+                            }
+                            setting={item}
+                            controller={props.controller}
+                        />
+                    </container>
+                </row>
+                <g-rect
+                    fill
+                    fillStyle="rgba(255, 255, 255, 0.14)"
+                    height={1}
+                    margin={[0, 4, 0, ROW_TEXT_LEFT]}
                     noevent
                 />
-                <TextContent
-                    text={item.description}
-                    loc={descriptionLoc}
-                    width={metrics.textW}
-                    typer={typer}
-                    autoHeight
-                    noevent
-                />
-                {/* 行内右侧的固定控件区，显式传入内部尺寸以防子控件溢界 */}
-                <container loc={metrics.controlAreaLoc} nocache>
-                    <control.component
-                        {...control.props}
-                        loc={
-                            metrics.portrait
-                                ? metrics.controlInnerLoc
-                                : CONTROL_INNER_LOC
-                        }
-                        setting={item}
-                        controller={props.controller}
-                    />
-                </container>
-                <g-line
-                    line={[
-                        ROW_TEXT_LEFT,
-                        ROW_HEIGHT - 1,
-                        metrics.rowW - 4,
-                        ROW_HEIGHT - 1
-                    ]}
-                    strokeStyle="rgba(255, 255, 255, 0.14)"
-                    lineWidth={1}
-                    noevent
-                />
-            </container>
+            </column>
         );
     };
 
@@ -191,7 +180,11 @@ export const SettingPage = defineComponent<SettingPageProps>(props => {
         if (!group) return [];
         const metrics = getLayoutMetrics();
         return (
-            <Scroll key={key} loc={metrics.scrollLoc} padEnd={16}>
+            <Scroll
+                key={key}
+                loc={metrics.scrollLoc}
+                col={{ gap: ROW_GAP, padding: [0, 14, 16, 0] }}
+            >
                 {group.items.map(renderRow)}
             </Scroll>
         );

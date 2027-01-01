@@ -497,17 +497,28 @@ export function useBoxSize(
         });
     }
 
+    const sizeW = computed(() => {
+        const s = props.size;
+        if (typeof s === 'number') return s;
+        return Array.isArray(s) ? s[0] : undefined;
+    });
+    const sizeH = computed(() => {
+        const s = props.size;
+        if (typeof s === 'number') return s;
+        return Array.isArray(s) ? s[1] : undefined;
+    });
+
     const width = computed(
-        () => props.loc?.[2] ?? props.width ?? measuredW.value
+        () => props.loc?.[2] ?? sizeW.value ?? props.width ?? measuredW.value
     );
     const height = computed(
-        () => props.loc?.[3] ?? props.height ?? measuredH.value
+        () => props.loc?.[3] ?? sizeH.value ?? props.height ?? measuredH.value
     );
     const explicitLoc = computed<ElementLocator | undefined>(() => {
         const x = props.loc?.[0] ?? props.x;
         const y = props.loc?.[1] ?? props.y;
-        const w = props.loc?.[2] ?? props.width;
-        const h = props.loc?.[3] ?? props.height;
+        const w = props.loc?.[2] ?? sizeW.value ?? props.width;
+        const h = props.loc?.[3] ?? sizeH.value ?? props.height;
         if (
             x === undefined &&
             y === undefined &&

@@ -44,6 +44,7 @@ export type ElementLocator = [
     height?: number
 ];
 
+export type ElementSize = number | readonly [width?: number, height?: number];
 export type ElementAnchor = [x: number, y: number];
 export type ElementScale = [x: number, y: number];
 

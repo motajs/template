@@ -67,6 +67,7 @@ const enemyOneProps = {
         'selected',
         'badge',
         'loc',
+        'size',
         'width',
         'height',
         'materials'
@@ -151,7 +152,11 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
     const outer = shallowRef<RowContainer>();
     const { width, explicitLoc } = useBoxSize(outer, props);
     const hasExplicitWidth = computed(
-        () => props.loc?.[2] !== undefined || props.width !== undefined
+        () =>
+            props.loc?.[2] !== undefined ||
+            props.width !== undefined ||
+            typeof props.size === 'number' ||
+            (Array.isArray(props.size) && props.size[0] !== undefined)
     );
     // 在父级布局首次分配宽度前，避免用 RenderItem 默认的 200 误判为紧凑模式导致首帧跳变
     const effectiveWidth = computed(() => {
@@ -501,8 +506,7 @@ export const EnemyOne = defineComponent<IEnemyOneProps>(props => {
                     <Icon
                         icon={enemy.value?.code ?? 0}
                         materials={props.materials}
-                        width={iconSize}
-                        height={iconSize}
+                        size={iconSize}
                         noanti
                         noevent
                     />

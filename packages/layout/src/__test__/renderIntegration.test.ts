@@ -236,13 +236,16 @@ describe('@motajs/layout render tree integration (v2)', () => {
         });
         const btn = new RowContainer({ center: true, padding: [6, 12] });
         const label = new Rect();
-        label.patchProp('width', undefined, 80);
-        label.patchProp('height', undefined, 18);
+        label.patchProp('size', undefined, [80, 18]);
         btn.appendChild(label);
         topBar.appendChild(btn);
 
+        const icon = new Rect();
+        icon.patchProp('size', undefined, 24);
+        topBar.appendChild(icon);
+
         const panel = new ColumnContainer({ padding: 12 });
-        panel.patchProp('width', undefined, 460);
+        panel.patchProp('size', undefined, [460]);
         const content = new Rect();
         content.patchProp('height', undefined, 30);
         panel.appendChild(content);
@@ -256,6 +259,8 @@ describe('@motajs/layout render tree integration (v2)', () => {
         expect(topBar.height).toBe(50);
         expect(btn.width).toBe(104);
         expect(btn.height).toBe(30);
+        expect(icon.width).toBe(24);
+        expect(icon.height).toBe(24);
         expect(panel.width).toBe(460);
         expect(panel.height).toBe(54);
     });

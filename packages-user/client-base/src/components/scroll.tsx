@@ -100,6 +100,7 @@ const scrollProps = {
         'hor',
         'noscroll',
         'loc',
+        'size',
         'x',
         'y',
         'width',

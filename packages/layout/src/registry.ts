@@ -432,4 +432,23 @@ export function installLayoutPropHandlers(): void {
         controllerMap.get(item)?.markDirty();
         markParentLayoutDirty(item);
     });
+
+    RenderItem.registerPropHandler('size', (item, _prev, next) => {
+        if (typeof next === 'number' && Number.isFinite(next)) {
+            recordExplicitSize(item, next, next);
+        } else if (Array.isArray(next)) {
+            const w = typeof next[0] === 'number' ? next[0] : undefined;
+            const h = typeof next[1] === 'number' ? next[1] : undefined;
+            if (w !== undefined || h !== undefined) {
+                recordExplicitSize(item, w, h);
+            }
+            if (w === undefined || h === undefined) {
+                clearExplicitSize(item, w === undefined, h === undefined);
+            }
+        } else {
+            clearExplicitSize(item, true, true);
+        }
+        controllerMap.get(item)?.markDirty();
+        markParentLayoutDirty(item);
+    });
 }

@@ -1152,6 +1152,22 @@ export abstract class RenderItem<
                 }
                 break;
             }
+            case 'size': {
+                if (isEqual(nextValue, prevValue)) return;
+                if (typeof nextValue === 'number') {
+                    this.size(nextValue, nextValue);
+                    break;
+                }
+                if (!this.assertType(nextValue, Array, key)) return;
+                const w = !isNil(nextValue[0])
+                    ? (nextValue[0] as number)
+                    : this.width;
+                const h = !isNil(nextValue[1])
+                    ? (nextValue[1] as number)
+                    : this.height;
+                this.size(w, h);
+                break;
+            }
             case 'anc': {
                 if (isEqual(nextValue, prevValue)) return;
                 if (!this.assertType(nextValue, Array, key)) return;

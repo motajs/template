@@ -28,6 +28,7 @@ const iconProps = {
         'animate',
         'frame',
         'loc',
+        'size',
         'x',
         'y',
         'width',
