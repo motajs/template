@@ -1,15 +1,17 @@
 import { ILoadTaskStarter } from '@motajs/loader';
 import {
     IReplayArraySnapshot,
+    IReplayMetadata,
     IReplayStepHandler,
     IReplaySystemSave,
     ReplayArray,
     ReplayCommandWidth
 } from '@user/data-common';
-import { ICoreState } from '@user/data-state';
+import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import { MAIN_DATA_PLUGIN_ID } from '../constant';
 import { createCoreState } from '../entry';
 import { runStartGameEvents } from '../hero';
+import { getInitialRandomSeed, resetRandom } from '../misc';
 import { IDataMainPlugin } from '../types';
 
 export interface IVerifyReplayTipEntry {
@@ -53,6 +55,8 @@ export interface IVerifyReplaySummary {
     readonly exp: number;
     /** 录像对应的难度标识 */
     readonly hard: string;
+    /** 录像使用的开局初始随机种子 */
+    readonly seed: number;
     /** 是否触发通关标志 */
     readonly win: boolean;
     /** 通关结局或原因说明 */
@@ -99,6 +103,8 @@ export interface IVerifyReplayOptions {
     readonly loadStarter?: ILoadTaskStarter;
     /** 可选难度标识（对应 `core.levelChoose` 中的 `name`），传入时在验证前写入 `hard` 标志并执行开局与首层事件 */
     readonly hard?: string;
+    /** 可选开局随机种子，传入时覆盖录像快照中的 `meta.seed` */
+    readonly seed?: number;
     /** 是否在执行录像前自动运行 `init.startEvent`、难度事件与初始楼层 `firstArrive`，默认 `true` */
     readonly runStartEvents?: boolean;
 }
@@ -139,6 +145,7 @@ function collectSummary(state: ICoreState): IVerifyReplaySummary {
         money: attr.getFinalAttribute('money'),
         exp: attr.getFinalAttribute('exp'),
         hard: state.flags.getFieldValueDefaults('hard', ''),
+        seed: getInitialRandomSeed(state),
         win: state.flags.getFieldValueDefaults('win', false),
         winReason: state.flags.getFieldValueDefaults('winReason', ''),
         norank: state.flags.getFieldValueDefaults('norank', false),
@@ -154,21 +161,31 @@ function collectSummary(state: ICoreState): IVerifyReplaySummary {
  * @param options 验证配置与回调
  */
 export async function verifyReplay(
-    snapshot: IReplayArraySnapshot,
+    snapshot: IReplayArraySnapshot | IReplaySystemSave,
     options: IVerifyReplayOptions = {}
 ): Promise<IVerifyReplayResult> {
     const startTime = Date.now();
     const total = snapshot.length;
     const logs: IVerifyReplayTipEntry[] = [];
-    const snapshotHard = (snapshot as Partial<IReplaySystemSave>).hard;
-    const effectiveHard = options.hard ?? snapshotHard ?? '';
+    const fullSnapshot = snapshot as Partial<IReplaySystemSave>;
+    const snapshotMeta = fullSnapshot.meta;
+    const effectiveHard =
+        options.hard ?? snapshotMeta?.hard ?? fullSnapshot.hard ?? '';
+    const effectiveSeed =
+        options.seed ??
+        (typeof snapshotMeta?.seed === 'number' &&
+        Number.isFinite(snapshotMeta.seed)
+            ? snapshotMeta.seed >>> 0
+            : undefined);
 
     let state: ICoreState;
     if (options.coreState) {
         state = options.coreState;
         const mainPlugin =
             state.getDataPlugin<IDataMainPlugin>(MAIN_DATA_PLUGIN_ID);
-        mainPlugin?.plugin.reseter.reset();
+        mainPlugin?.plugin.reseter.reset(undefined, undefined, {
+            seed: effectiveSeed
+        });
     } else if (options.loadStarter) {
         state = createCoreState(options.loadStarter, { verifyMode: true });
         for await (const _progress of state.load()) {
@@ -193,6 +210,7 @@ export async function verifyReplay(
                         money: 0,
                         exp: 0,
                         hard: effectiveHard,
+                        seed: effectiveSeed ?? 0,
                         win: false,
                         winReason: '',
                         norank: false,
@@ -202,11 +220,39 @@ export async function verifyReplay(
                 };
             }
         }
+        if (effectiveSeed !== undefined) {
+            resetRandom(state, effectiveSeed);
+        }
     } else {
         throw new Error(
             'verifyReplay requires either coreState or loadStarter'
         );
     }
+
+    const loadedCore = state.loader?.getConfig<ICoreStateCoreConfig>('core');
+    if (
+        loadedCore?.name &&
+        snapshotMeta?.name &&
+        snapshotMeta.name !== loadedCore.name
+    ) {
+        return {
+            ok: false,
+            replayed: 0,
+            total,
+            canceled: false,
+            failedStep: null,
+            reason: `录像所属游戏「${snapshotMeta.name}」与当前游戏「${loadedCore.name}」不一致`,
+            logs,
+            summary: collectSummary(state),
+            elapsedMs: Date.now() - startTime
+        };
+    }
+
+    const effectiveInitMeta: IReplayMetadata = {
+        ...(snapshotMeta ?? {}),
+        ...(effectiveHard ? { hard: effectiveHard } : {}),
+        ...(effectiveSeed !== undefined ? { seed: effectiveSeed } : {})
+    };
 
     let currentStep = 0;
     let died = false;
@@ -286,8 +332,10 @@ export async function verifyReplay(
     let initOk = true;
     if (shouldRunStart && !canceled) {
         initOk = await sandbox.runInit(() =>
-            runStartGameEvents(state, effectiveHard)
+            runStartGameEvents(state, effectiveHard, effectiveInitMeta)
         );
+    } else if (effectiveSeed !== undefined) {
+        resetRandom(state, effectiveSeed);
     }
 
     if (!canceled && options.isCanceled?.()) {

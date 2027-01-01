@@ -1,4 +1,5 @@
 import {
+    getInitialRandomSeed,
     ICoreStateReseter,
     IDataMainPlugin,
     MAIN_DATA_PLUGIN_ID,
@@ -10,6 +11,7 @@ import {
     IHeroAttr,
     IReplayArray,
     IReplayArraySnapshot,
+    IReplayMetadata,
     IReplaySystemSave,
     ISaveableContent,
     ISaveRead,
@@ -18,7 +20,7 @@ import {
     ReplayCommandWidth,
     SaveCompression
 } from '@user/data-common';
-import { ICoreStateCoreConfig } from '@user/data-state';
+import { ICoreStateCoreConfig, ICoreStateSaveMetadata } from '@user/data-state';
 import { isNil } from 'lodash-es';
 import { getReplayRewindStack } from './replayRewind';
 import {
@@ -243,7 +245,80 @@ export const enum ImportLocalSaveResult {
     /** 已导入单个存档并加载到当前状态 */
     Single,
     /** 已导入全部存档并批量写入本地存档库 */
-    All
+    All,
+    /** 存档格式损坏或不属于当前游戏，已拒绝导入 */
+    Invalid
+}
+
+/**
+ * 校验单条存档数据是否合法且属于当前游戏（兼容不含 `name` 的旧存档）
+ */
+export function validateSaveDataForGame(
+    state: IClientBase,
+    data: unknown
+): { readonly ok: boolean; readonly reason: string } {
+    if (!(data instanceof Map)) {
+        return { ok: false, reason: '存档文件格式无效，无法导入！' };
+    }
+    const core = state.loader?.getConfig<ICoreStateCoreConfig>('core');
+    const currentName = core?.name;
+    const meta = data.get('@system/metadata') as
+        | ICoreStateSaveMetadata
+        | undefined;
+    if (currentName && meta?.name && meta.name !== currentName) {
+        return {
+            ok: false,
+            reason: `存档所属游戏「${meta.name}」与当前游戏「${currentName}」不一致，无法导入！`
+        };
+    }
+    return { ok: true, reason: '' };
+}
+
+/**
+ * 从录像快照中合并提取规范化的确定性开局元信息（兼容仅含顶层 `hard` 的旧录像）
+ */
+export function extractReplayMeta(
+    snapshot: Partial<IReplaySystemSave>
+): IReplayMetadata {
+    const raw = snapshot.meta;
+    const hard = raw?.hard ?? snapshot.hard;
+    return {
+        ...(raw?.name ? { name: raw.name } : {}),
+        ...(raw?.version ? { version: raw.version } : {}),
+        ...(hard ? { hard } : {}),
+        ...(typeof raw?.seed === 'number' && Number.isFinite(raw.seed)
+            ? { seed: raw.seed >>> 0 }
+            : {}),
+        ...(raw?.extra ? { extra: { ...raw.extra } } : {})
+    };
+}
+
+/**
+ * 校验录像快照是否属于当前游戏（兼容不含 `meta.name` 的旧录像）
+ */
+export function validateReplaySnapshotForGame(
+    state: IClientBase,
+    snapshot: Partial<IReplaySystemSave>
+): { readonly ok: boolean; readonly reason: string } {
+    if (
+        !snapshot ||
+        typeof snapshot.length !== 'number' ||
+        typeof snapshot.commandWidth !== 'number' ||
+        !snapshot.commandArray ||
+        !snapshot.paramArray
+    ) {
+        return { ok: false, reason: '录像文件格式无效，无法导入！' };
+    }
+    const core = state.loader?.getConfig<ICoreStateCoreConfig>('core');
+    const currentName = core?.name;
+    const replayName = snapshot.meta?.name;
+    if (currentName && replayName && replayName !== currentName) {
+        return {
+            ok: false,
+            reason: `录像所属游戏「${replayName}」与当前游戏「${currentName}」不一致，无法导入！`
+        };
+    }
+    return { ok: true, reason: '' };
 }
 
 /**
@@ -265,6 +340,17 @@ export async function importLocalSave(
     const decoded = state.cbor.fromCBOR<unknown>(bytes);
     if (Array.isArray(decoded.data)) {
         const entries = decoded.data as ExportedSaveEntry[];
+        for (const entry of entries) {
+            if (!Array.isArray(entry) || !entry[1]) {
+                state.emitTip('存档文件格式无效，无法导入！');
+                return ImportLocalSaveResult.Invalid;
+            }
+            const check = validateSaveDataForGame(state, entry[1].data);
+            if (!check.ok) {
+                state.emitTip(check.reason);
+                return ImportLocalSaveResult.Invalid;
+            }
+        }
         const records = entries.map(([id, save]) => ({
             id,
             compression: save.compression,
@@ -273,6 +359,11 @@ export async function importLocalSave(
         await state.save.db.table('saves').bulkPut(records);
         return ImportLocalSaveResult.All;
     } else {
+        const check = validateSaveDataForGame(state, decoded.data);
+        if (!check.ok) {
+            state.emitTip(check.reason);
+            return ImportLocalSaveResult.Invalid;
+        }
         state.loadState(
             decoded.data as ReadonlyMap<string, unknown>,
             decoded.compression
@@ -379,12 +470,15 @@ export function isSaveHeroLocationMatch(
  */
 export async function runReplayStartEvents(
     state: IClientBase,
-    hardName: string = ''
+    hardName: string = '',
+    initMeta?: Readonly<IReplayMetadata>
 ): Promise<void> {
     state.flags.setFieldValue('__replayInit__', true);
     const sandbox = state.replaySystem.sandbox;
     if (sandbox) {
-        await sandbox.runInit(() => runStartGameEvents(state, hardName));
+        await sandbox.runInit(() =>
+            runStartGameEvents(state, hardName, initMeta)
+        );
         const stack = getReplayRewindStack(state);
         if (stack) {
             const baseline = state.saveState(SaveCompression.NoCompression);
@@ -392,10 +486,30 @@ export async function runReplayStartEvents(
         }
     } else {
         state.replaySystem.disable();
-        await runStartGameEvents(state, hardName);
+        await runStartGameEvents(state, hardName, initMeta);
         state.replaySystem.revert();
     }
     state.flags.setFieldValue('__replayInit__', false);
+}
+
+/**
+ * 采集当前局完整的确定性开局元信息（合并 `replaySystem.getMeta()`、`flags.hard`、初始种子与 `core.jsonc`）
+ */
+export function collectCurrentReplayMeta(state: IClientBase): IReplayMetadata {
+    const core = state.loader?.getConfig<ICoreStateCoreConfig>('core');
+    const stored = state.replaySystem?.getMeta?.() ?? {};
+    const flagHard = state.flags?.getFieldValue?.<string>('hard');
+    const hard = flagHard || stored.hard;
+    const seed = stored.seed ?? getInitialRandomSeed(state);
+    const name = stored.name ?? core?.name;
+    const version = stored.version ?? core?.version;
+    return {
+        ...(name ? { name } : {}),
+        ...(version ? { version } : {}),
+        ...(hard ? { hard } : {}),
+        seed,
+        ...(stored.extra ? { extra: { ...stored.extra } } : {})
+    };
 }
 
 /**
@@ -407,17 +521,22 @@ export async function startReplayFromBeginning(
 ): Promise<boolean> {
     const reseter = getStateReseter(state);
     if (!reseter) return false;
-    const hardName = state.flags.getFieldValue<string>('hard') ?? '';
+    const initMeta = collectCurrentReplayMeta(state);
+    const hardName = initMeta.hard ?? '';
     const route = cloneReplayArray(
         state.replaySystem.saveState(SaveCompression.NoCompression)
     );
+    const seededReseter: IStateReseter = {
+        reset: () =>
+            reseter.reset(undefined, undefined, { seed: initMeta.seed })
+    };
     state.replaySystem.createReplaySandbox({
         route,
-        reseter,
+        reseter: seededReseter,
         startIndex: 0,
         autoStopOnComplete: false
     });
-    await runReplayStartEvents(state, hardName);
+    await runReplayStartEvents(state, hardName, initMeta);
     state.emitTip('已进入录像回放（暂停中），按空格或点击播放开始');
     return true;
 }
@@ -575,11 +694,15 @@ export function encodeCurrentReplay(
     state: IClientBase,
     compression: SaveCompression = SaveCompression.HighCompression
 ): Uint8Array {
-    const hard = state.flags?.getFieldValue?.<string>('hard');
+    const meta = collectCurrentReplayMeta(state);
     const saveable: ISaveableContent<IReplaySystemSave> = {
         saveState: comp => {
             const base = state.replaySystem.saveState(comp);
-            return hard ? { ...base, hard } : base;
+            return {
+                ...base,
+                meta,
+                ...(meta.hard ? { hard: meta.hard } : {})
+            };
         },
         loadState: () => {}
     };
@@ -617,14 +740,24 @@ export async function importLocalReplay(
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
     const decoded = state.cbor.fromCBOR<IReplaySystemSave>(bytes);
+    const check = validateReplaySnapshotForGame(state, decoded?.data);
+    if (!check.ok) {
+        state.emitTip(check.reason);
+        return false;
+    }
+    const initMeta = extractReplayMeta(decoded.data);
     const route = cloneReplayArray(decoded.data);
+    const seededReseter: IStateReseter = {
+        reset: () =>
+            reseter.reset(undefined, undefined, { seed: initMeta.seed })
+    };
     state.replaySystem.createReplaySandbox({
         route,
-        reseter,
+        reseter: seededReseter,
         startIndex: 0,
         autoStopOnComplete: false
     });
-    await runReplayStartEvents(state, decoded.data.hard ?? '');
+    await runReplayStartEvents(state, initMeta.hard ?? '', initMeta);
     state.emitTip('已导入录像（暂停中）');
     return true;
 }

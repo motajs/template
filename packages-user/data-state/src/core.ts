@@ -59,6 +59,7 @@ import {
 } from './types';
 import { IPluginOrderResult, orderPlugins } from './plugin';
 import { IMotaDataLoader, MotaDataLoader } from './loader';
+import { ICoreStateCoreConfig } from './common';
 import { BuiltInFallback } from '@motajs/anon-tokyo';
 import { CoreStateMetadata } from './meta';
 import { dataStateLogger } from './logger';
@@ -149,7 +150,16 @@ export class CoreState
         // L3 定义
         this.loadManager = new LoadManager();
         this.loader = new MotaDataLoader(this.loadManager, config.loadStarter);
-        this.meta = new CoreStateMetadata();
+        this.meta = new CoreStateMetadata(() => {
+            const coreConfig =
+                this.loader.getConfig<ICoreStateCoreConfig>('core');
+            const hard = this.flags.getFieldValue<string>('hard');
+            return {
+                ...(coreConfig?.name ? { name: coreConfig.name } : {}),
+                ...(coreConfig?.version ? { version: coreConfig.version } : {}),
+                ...(hard ? { hard } : {})
+            };
+        });
 
         this.loader.addCoreConfig('core', config.coreURL);
 

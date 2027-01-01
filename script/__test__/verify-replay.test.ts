@@ -137,4 +137,45 @@ describe('CLI verify-replay script', () => {
             await rm(tempDir, { recursive: true, force: true });
         }
     });
+
+    // 验证 --seed 解析、verifyReplay 按快照 meta.seed 还原开局种子以及拒绝跨塔名称不匹配的录像
+    it('parses --seed, restores snapshot meta.seed, and rejects cross-tower replays', async () => {
+        const cli = parseVerifyCliArgs(['--seed', '246810', 'demo.h5route']);
+        expect(cli.seed).toBe(246810);
+
+        const emptyRoute: IReplaySystemSave = {
+            length: 0,
+            commandWidth: ReplayCommandWidth.Uint8,
+            commandArray: new ArrayBuffer(0),
+            paramArray: new ArrayBuffer(0),
+            meta: {
+                seed: 246810
+            }
+        };
+
+        const okReport = await verifyReplaySnapshotInNode(
+            'seeded',
+            emptyRoute,
+            {
+                rootDir: PUBLIC_DIR,
+                runStartEvents: false
+            }
+        );
+        expect(okReport.ok).toBe(true);
+        expect(okReport.summary.seed).toBe(246810);
+
+        const mismatchReport = await verifyReplaySnapshotInNode(
+            'mismatch',
+            {
+                ...emptyRoute,
+                meta: { name: 'definitely-another-tower', seed: 246810 }
+            },
+            {
+                rootDir: PUBLIC_DIR,
+                runStartEvents: false
+            }
+        );
+        expect(mismatchReport.ok).toBe(false);
+        expect(mismatchReport.reason).toContain('definitely-another-tower');
+    });
 });

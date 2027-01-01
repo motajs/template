@@ -149,6 +149,8 @@ export interface IVerifyCliOptions {
     readonly rootDir: string;
     /** 显式覆盖开局难度标识，省略时沿用录像快照中的 `hard` */
     readonly hard?: string;
+    /** 显式覆盖开局随机种子，省略时沿用录像快照中的 `meta.seed` */
+    readonly seed?: number;
     /** 是否执行开局事件与首层 `firstArrive`，默认 `true` */
     readonly runStartEvents?: boolean;
     /** 是否输出 JSON 格式 */
@@ -192,6 +194,7 @@ const USAGE = `Usage:
 
 Options:
   --hard <name>       Override starting difficulty (defaults to replay snapshot hard)
+  --seed <int>        Override starting random seed (defaults to replay snapshot seed)
   --root <dir>        Asset root directory containing content/ (default: public)
   --base64 <str>      Verify an inline Base64-encoded CBOR replay string
   --json              Output machine-readable JSON
@@ -206,6 +209,7 @@ Options:
 export function parseVerifyCliArgs(argv: readonly string[]): IVerifyCliOptions {
     let rootDir = resolve(process.cwd(), 'public');
     let hard: string | undefined;
+    let seed: number | undefined;
     let runStartEvents = true;
     let json = false;
     let logs = false;
@@ -229,6 +233,16 @@ export function parseVerifyCliArgs(argv: readonly string[]): IVerifyCliOptions {
                 throw new Error('Missing value for --hard');
             }
             hard = val;
+        } else if (arg === '--seed') {
+            const val = argv[++i];
+            if (val === undefined) {
+                throw new Error('Missing value for --seed');
+            }
+            const parsed = Number(val);
+            if (!Number.isFinite(parsed)) {
+                throw new Error(`Invalid number for --seed: ${val}`);
+            }
+            seed = parsed >>> 0;
         } else if (arg === '--root') {
             const val = argv[++i];
             if (val === undefined) {
@@ -251,6 +265,7 @@ export function parseVerifyCliArgs(argv: readonly string[]): IVerifyCliOptions {
     return {
         rootDir,
         hard,
+        seed,
         runStartEvents,
         json,
         logs,
@@ -317,6 +332,7 @@ export async function verifyReplaySnapshotInNode(
     options: {
         readonly rootDir: string;
         readonly hard?: string;
+        readonly seed?: number;
         readonly runStartEvents?: boolean;
         readonly includeLogs?: boolean;
     }
@@ -326,6 +342,7 @@ export async function verifyReplaySnapshotInNode(
     const result = await verifyReplay(snapshot, {
         loadStarter,
         hard: options.hard,
+        seed: options.seed,
         runStartEvents: options.runStartEvents ?? true,
         yieldIntervalMs: 0
     });
@@ -352,6 +369,7 @@ export async function verifyReplayFileInNode(
     options: {
         readonly rootDir: string;
         readonly hard?: string;
+        readonly seed?: number;
         readonly runStartEvents?: boolean;
         readonly includeLogs?: boolean;
     }
@@ -404,6 +422,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const verifyOpts = {
         rootDir: opts.rootDir,
         hard: opts.hard,
+        seed: opts.seed,
         runStartEvents: opts.runStartEvents,
         includeLogs: opts.logs
     };

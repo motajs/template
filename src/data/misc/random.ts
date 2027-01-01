@@ -7,6 +7,8 @@ export const DEFAULT_RANDOM_SEED = 123456789;
 export interface ISeededRandomSave {
     /** 当前 32 位内部随机状态种子 */
     readonly seed: number;
+    /** 开局确定的 32 位初始随机种子（用于读档后再导出录像或从头回放时还原确定性初始状态） */
+    readonly initialSeed?: number;
 }
 
 /**
@@ -15,9 +17,12 @@ export interface ISeededRandomSave {
  */
 export class SeededRandom implements ISaveableContent<ISeededRandomSave> {
     private seed: number;
+    private initialSeed: number;
 
     constructor(seed: number = DEFAULT_RANDOM_SEED) {
-        this.seed = seed >>> 0;
+        const normalized = seed >>> 0;
+        this.seed = normalized;
+        this.initialSeed = normalized;
     }
 
     /** 获取当前内部种子 */
@@ -25,14 +30,21 @@ export class SeededRandom implements ISaveableContent<ISeededRandomSave> {
         return this.seed;
     }
 
-    /** 设置内部种子（归一化为无符号 32 位整数） */
+    /** 获取开局初始种子 */
+    getInitialSeed(): number {
+        return this.initialSeed;
+    }
+
+    /** 设置内部种子（归一化为无符号 32 位整数），并同步记录为开局初始种子 */
     setSeed(seed: number): void {
-        this.seed = seed >>> 0;
+        const normalized = seed >>> 0;
+        this.seed = normalized;
+        this.initialSeed = normalized;
     }
 
     /** 生成 `[0, 1)` 区间内的确定性均匀分布浮点数 */
     nextFloat(): number {
-        this.seed = (this.seed + 0x6d2b79f5) | 0;
+        this.seed = (this.seed + 0x6d2b79f5) >>> 0;
         let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed);
         t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -52,7 +64,7 @@ export class SeededRandom implements ISaveableContent<ISeededRandomSave> {
     }
 
     saveState(_compression?: SaveCompression): ISeededRandomSave {
-        return { seed: this.seed };
+        return { seed: this.seed, initialSeed: this.initialSeed };
     }
 
     loadState(state: ISeededRandomSave): void {
@@ -60,6 +72,14 @@ export class SeededRandom implements ISaveableContent<ISeededRandomSave> {
             this.seed = state.seed >>> 0;
         } else {
             this.seed = DEFAULT_RANDOM_SEED;
+        }
+        if (
+            typeof state?.initialSeed === 'number' &&
+            Number.isFinite(state.initialSeed)
+        ) {
+            this.initialSeed = state.initialSeed >>> 0;
+        } else {
+            this.initialSeed = this.seed;
         }
     }
 }
@@ -99,4 +119,12 @@ export function resetRandom(
     seed: number = DEFAULT_RANDOM_SEED
 ): void {
     getSeededRandom(state).setSeed(seed);
+}
+
+/**
+ * 获取当前局的开局初始随机种子
+ * @param state 数据端状态对象
+ */
+export function getInitialRandomSeed(state: IStateBase): number {
+    return getSeededRandom(state).getInitialSeed();
 }

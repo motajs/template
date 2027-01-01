@@ -138,4 +138,42 @@ describe('ReplaySystem save and load round trips', () => {
             index: 1
         });
     });
+
+    // 验证 ReplaySystem.meta 确定性开局元信息随 saveState/loadState 往返保留，并兼容仅含顶层 hard 的旧快照
+    it('round-trips deterministic replay meta through saveState/loadState and accepts legacy hard-only snapshots', () => {
+        const system = createSystem();
+        system.setMeta({
+            name: 'demo-tower',
+            version: '3.0.0',
+            hard: 'hard',
+            seed: 13579,
+            extra: { challenge: true }
+        });
+        system.record(1);
+
+        const saved = system.saveState();
+        expect(saved.hard).toBe('hard');
+        expect(saved.meta).toEqual({
+            name: 'demo-tower',
+            version: '3.0.0',
+            hard: 'hard',
+            seed: 13579,
+            extra: { challenge: true }
+        });
+
+        const restored = createSystem();
+        restored.loadState(saved);
+        expect(restored.getMeta()).toEqual(saved.meta);
+
+        // 兼容仅含顶层 hard 的旧录像快照
+        const legacy = createSystem();
+        legacy.loadState({
+            length: saved.length,
+            commandWidth: saved.commandWidth,
+            commandArray: saved.commandArray,
+            paramArray: saved.paramArray,
+            hard: 'normal'
+        });
+        expect(legacy.getMeta()).toEqual({ hard: 'normal' });
+    });
 });

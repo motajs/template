@@ -4,7 +4,7 @@ import {
     IMapLayer,
     IStateBase
 } from '@user/data-base';
-import { EventTrigger, ReplayCode } from '@user/data-common';
+import { EventTrigger, IReplayMetadata, ReplayCode } from '@user/data-common';
 import { ICoreState, ICoreStateCoreConfig } from '@user/data-state';
 import {
     BlockEventType,
@@ -12,7 +12,9 @@ import {
     IGameEventSystem,
     IStateSystem
 } from '@user/data-system';
+import { runCommonEvent } from '../event/runner';
 import { getMapAttachedData } from '../map';
+import { getInitialRandomSeed, resetRandom } from '../misc/random';
 import { consumeOptionalPassiveReplay } from '../replay/passive';
 
 /** 单次切层过渡时长覆盖表（不进入存档，由渲染端切层钩子消费即清） */
@@ -421,25 +423,46 @@ export async function shouldIgnoreChangeFloor(
  */
 export async function runStartGameEvents(
     state: ICoreState,
-    hardName: string = ''
+    hardName: string = '',
+    initMeta?: Readonly<IReplayMetadata>
 ): Promise<void> {
     const coreConfig = state.loader.getConfig<ICoreStateCoreConfig>('core');
-    if (hardName) {
-        state.flags.setFieldValue('hard', hardName);
-        const level = coreConfig?.levelChoose.find(v => v.name === hardName);
+    const effectiveHard = hardName || initMeta?.hard || '';
+    if (typeof initMeta?.seed === 'number' && Number.isFinite(initMeta.seed)) {
+        resetRandom(state, initMeta.seed);
+    }
+    if (effectiveHard) {
+        state.flags.setFieldValue('hard', effectiveHard);
+        const level = coreConfig?.levelChoose.find(
+            v => v.name === effectiveHard
+        );
         if (level) {
             state.flags.setFieldValue('hardTitle', level.title);
             state.flags.setFieldValue('hardColor', level.color);
         }
     }
+    const prevMeta = state.replaySystem.getMeta();
+    state.replaySystem.setMeta({
+        ...prevMeta,
+        ...(initMeta ?? {}),
+        ...(coreConfig?.name ? { name: coreConfig.name } : {}),
+        ...(coreConfig?.version ? { version: coreConfig.version } : {}),
+        ...(effectiveHard ? { hard: effectiveHard } : {}),
+        seed: getInitialRandomSeed(state)
+    });
+    const eventCustom: Record<string, unknown> = initMeta?.extra
+        ? { hard: effectiveHard, extra: initMeta.extra }
+        : { hard: effectiveHard };
     const startEventId = coreConfig?.init.startEvent ?? '';
     if (startEventId) {
-        await executeEventById(state, startEventId, { hard: hardName });
+        await runCommonEvent(state, startEventId, eventCustom);
     }
-    if (hardName && coreConfig) {
-        const level = coreConfig.levelChoose.find(v => v.name === hardName);
+    if (effectiveHard && coreConfig) {
+        const level = coreConfig.levelChoose.find(
+            v => v.name === effectiveHard
+        );
         if (level?.event) {
-            await executeEventById(state, level.event, { hard: hardName });
+            await runCommonEvent(state, level.event, eventCustom);
         }
     }
     await tryRunFirstArrive(

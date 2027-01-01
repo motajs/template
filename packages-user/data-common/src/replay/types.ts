@@ -499,6 +499,19 @@ export interface IReplaySandboxConfig {
     ignoreOrphanPassive?: boolean;
 }
 
+export interface IReplayMetadata {
+    /** 所属游戏/魔塔唯一标识（来自 `core.name`） */
+    readonly name?: string;
+    /** 所属游戏/魔塔版本（来自 `core.version`） */
+    readonly version?: string;
+    /** 录像开局时选择的难度标识（对应 `core.levelChoose` 中的 `name`） */
+    readonly hard?: string;
+    /** 开局确定的 32 位初始随机种子 */
+    readonly seed?: number;
+    /** 可扩展的自定义确定性开局参数 */
+    readonly extra?: Readonly<Record<string, unknown>>;
+}
+
 export interface IReplaySystemSave {
     /** 录像长度 */
     readonly length: number;
@@ -537,6 +550,8 @@ export interface IReplaySystemSave {
     readonly remaining?: IReplayArraySnapshot;
     /** 录像开局时选择的难度标识（对应 `core.levelChoose` 中的 `name`） */
     readonly hard?: string;
+    /** 录像开局的确定性初始元信息（包含游戏名、版本、难度、初始种子与扩展参数） */
+    readonly meta?: IReplayMetadata;
 }
 
 export interface IReplaySystem
@@ -549,6 +564,17 @@ export interface IReplaySystem
     readonly array: IReplayArray;
     /** 当前录像回放到的步索引，仅在录像回放中或刚读入回放中存档时有值 */
     readonly replayIndex: number | undefined;
+
+    /**
+     * 获取当前录像关联的确定性开局元信息快照
+     */
+    getMeta(): Readonly<IReplayMetadata>;
+
+    /**
+     * 设置当前录像关联的确定性开局元信息（随存档与独立录像文件一并持久化）
+     * @param meta 开局元信息
+     */
+    setMeta(meta: Readonly<IReplayMetadata>): void;
 
     /**
      * 注册一个录像命令

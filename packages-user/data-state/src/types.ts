@@ -146,6 +146,12 @@ export interface ICoreStateExtended {
 export interface ICoreStateSaveMetadata {
     /** 当前的存档日期 */
     readonly date: Date;
+    /** 所属游戏/魔塔唯一标识（来自 `core.name`） */
+    readonly name?: string;
+    /** 所属游戏/魔塔版本（来自 `core.version`） */
+    readonly version?: string;
+    /** 当前局选择的难度标识（来自 `flags.hard`） */
+    readonly hard?: string;
 }
 
 //#endregion
