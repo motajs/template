@@ -1949,13 +1949,13 @@ packages:
     resolution: {integrity: sha512-xgAyonlVVS+q7Vc7qLW0UrJU7rSFcETRWsqdXZtjzRU8dF+6CkozTK4V4y1LwOX7j8r/vHphjDeMeGI4tNGeGA==}
 
   '@motajs/editor-core@file:../motajs-monorepo/.local-packs/motajs-editor-core.tgz':
-    resolution: {integrity: sha512-/uclJvBiQD3niJMVX4UKApkbSmFl2Tbtlt0Pk4m5g8AQ//6brmE74JRBnTm+WPrKvkt7YvF/dtdT8vKAbz5Zuw==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-core.tgz}
+    resolution: {integrity: sha512-svNPcWF/WWOiaEoXTU7EfhjrudpvMfmdf60NUOpi1L/fzr2Kbw0nbFlZeWtkVbyzjURTsKhauzok9PK2vUAoHg==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-core.tgz}
     version: 0.1.0
     peerDependencies:
       react: '>=19.0.0'
 
   '@motajs/editor-impl@file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz':
-    resolution: {integrity: sha512-0FbKVeG7Y+DnJ2kzNEhPK1bRjg2ADBwxeziHIe2LG4A4CxcfweX44zPwxh8yGt/9MtmGF0ojQn7g3ZkPrrpNxw==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz}
+    resolution: {integrity: sha512-xVTH9PNzDppVqGHcRM44bi0vqBzQHq55w/kEUHygQokqq1/BfdxQakDAfRbdiU6uVpxBEH38z8LO3XMHLd8Hwg==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz}
     version: 0.1.0
     peerDependencies:
       antd: ^6.0.0
@@ -1965,19 +1965,19 @@ packages:
       react-dom: '>=19.0.0'
 
   '@motajs/react-hooks@file:../motajs-monorepo/.local-packs/motajs-react-hooks.tgz':
-    resolution: {integrity: sha512-Bp4Q8CJk2950u5GhHduz2T6UrHBU4hicj0Vs1s+FneEXvDXgwvbrHWdlhqNo+q8DD4nTs/SAHUinXMTo/y7pRw==, tarball: file:../motajs-monorepo/.local-packs/motajs-react-hooks.tgz}
+    resolution: {integrity: sha512-rtFAXfqz4qCO0J7pvm2uYvgFjmfqwv5s+c+GCaEGTebZK/RU6ly5t+DgZUgp0ACJdt77WBYeeYZ5iLh1cmEHgg==, tarball: file:../motajs-monorepo/.local-packs/motajs-react-hooks.tgz}
     version: 1.0.0
     peerDependencies:
       react: '>=19.0.0'
 
   '@motajs/react-monaco-editor@file:../motajs-monorepo/.local-packs/motajs-react-monaco-editor.tgz':
-    resolution: {integrity: sha512-SF98uCi0z6AuzpE9NgD0LFqYKeSQZXaPU7nWYYya1aZM3swVbC9J37EXwgb7JGMkNNvHNVh7H12NlxN6w5LHww==, tarball: file:../motajs-monorepo/.local-packs/motajs-react-monaco-editor.tgz}
+    resolution: {integrity: sha512-bRcNICLGdVJQIjjUgbrPH4/stmIm8rlKCWk+e21ct/7KySjsiLw89OIlU+Jt6Yc5bGBCJq1RBtNvEpXUhw2J3g==, tarball: file:../motajs-monorepo/.local-packs/motajs-react-monaco-editor.tgz}
     version: 1.0.0
     peerDependencies:
       react: '>=19.0.0'
 
   '@motajs/utils@file:../motajs-monorepo/.local-packs/motajs-utils.tgz':
-    resolution: {integrity: sha512-6TFGq7BD5mTxpqapnatzCuam+J+hDlc59BwgB7t1knOKctO6xOt2Q/0oEYuZlyl0o+JtV4TU5o+m4RCIvV7OzQ==, tarball: file:../motajs-monorepo/.local-packs/motajs-utils.tgz}
+    resolution: {integrity: sha512-Ya5Ra5MqqNgl25cYWK2AXWVefqrz96WOH0CDtZ3kVDSQfi4sFLAMmKxX5ppuqyLbt84cqaqOGxp7WKogAhgFMA==, tarball: file:../motajs-monorepo/.local-packs/motajs-utils.tgz}
     version: 1.0.0
 
   '@npmcli/agent@2.2.2':
