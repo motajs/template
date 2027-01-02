@@ -154,7 +154,7 @@ export class MotaRenderer
     }
 
     protected getDefaultCache(): boolean {
-        return true;
+        return false;
     }
 
     //#region 渲染相关

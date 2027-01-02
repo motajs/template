@@ -61,6 +61,11 @@ interface IConnectedAutotile {
     readonly lb: Readonly<IRect>;
 }
 
+/** 自动元件展平图集的二维网格列数（4 列 x 12 行 = 48 种连接状态） */
+const AUTOTILE_GRID_COLS = 4;
+/** 自动元件展平图集的二维网格行数 */
+const AUTOTILE_GRID_ROWS = 12;
+
 export class AutotileProcessor implements IAutotileProcessor {
     /** 自动元件特殊连接方式映射 */
     private readonly spec: Map<number, Set<number>> = new Map();
@@ -287,10 +292,11 @@ export class AutotileProcessor implements IAutotileProcessor {
             clientBaseLogger.warn(23, fw.toString(), height.toString());
             return null;
         }
-        // 画到画布上
+        // 画到画布上：4 列 x 12 行二维网格排布，避免 128px 高分自动元件单列超 4096 上限
+        // 同一连接状态的多帧横向相邻排布（步长 cw），保持与 WebGL u_offsetPool 帧动画一致
         const canvas = document.createElement('canvas');
-        canvas.width = cw * frames;
-        canvas.height = ch * 48;
+        canvas.width = cw * frames * AUTOTILE_GRID_COLS;
+        canvas.height = ch * AUTOTILE_GRID_ROWS;
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
         // half width, half height
@@ -300,9 +306,12 @@ export class AutotileProcessor implements IAutotileProcessor {
         this.distinct.forEach((index, conn) => {
             const rect = this.getSliceRect(conn, type, hw, hh)!;
             const { lt, rt, rb, lb } = rect;
-            const y = index * ch;
+            const col = index % AUTOTILE_GRID_COLS;
+            const row = Math.floor(index / AUTOTILE_GRID_COLS);
+            const baseX = col * frames * cw;
+            const y = row * ch;
             for (let i = 0; i < frames; i++) {
-                const x = i * cw;
+                const x = baseX + i * cw;
                 const ox = i * fw;
                 // prettier-ignore
                 ctx.drawImage(source, lt.x + ox, lt.y, lt.w, lt.h, x, y, hw, hh);
@@ -319,7 +328,11 @@ export class AutotileProcessor implements IAutotileProcessor {
     }
 
     setConnection(autotile: number, target: number): void {
-        const set = this.spec.getOrInsertComputed(autotile, () => new Set());
+        let set = this.spec.get(autotile);
+        if (!set) {
+            set = new Set();
+            this.spec.set(autotile, set);
+        }
         set.add(target);
     }
 
@@ -429,15 +442,16 @@ export class AutotileProcessor implements IAutotileProcessor {
                 (+(a6 === block) << 6) |
                 (+(a7 === block) << 7);
         } else {
+            // 自定义连接隐式包含自动元件自身，避免漏填自身导致同类相邻断开
             res |=
-                +spec.has(a0) |
-                (+spec.has(a1) << 1) |
-                (+spec.has(a2) << 2) |
-                (+spec.has(a3) << 3) |
-                (+spec.has(a4) << 4) |
-                (+spec.has(a5) << 5) |
-                (+spec.has(a6) << 6) |
-                (+spec.has(a7) << 7);
+                +(a0 === block || spec.has(a0)) |
+                (+(a1 === block || spec.has(a1)) << 1) |
+                (+(a2 === block || spec.has(a2)) << 2) |
+                (+(a3 === block || spec.has(a3)) << 3) |
+                (+(a4 === block || spec.has(a4)) << 4) |
+                (+(a5 === block || spec.has(a5)) << 5) |
+                (+(a6 === block || spec.has(a6)) << 6) |
+                (+(a7 === block || spec.has(a7)) << 7);
         }
 
         return {
@@ -453,25 +467,32 @@ export class AutotileProcessor implements IAutotileProcessor {
         direction: AutotileConnection
     ): number {
         const childList = this.spec.get(center);
-        if (!childList || !childList.has(target)) {
-            return connection & ~direction;
-        } else {
-            return connection | direction;
-        }
+        const connected =
+            target === center ||
+            (childList !== undefined && childList.has(target));
+        return connected ? connection | direction : connection & ~direction;
     }
 
     render(
         tile: IMaterialFramedData,
         connection: number
     ): ITextureRenderable | null {
-        const { texture } = tile;
-        const size = texture.height / 48;
+        const { texture, frames } = tile;
+        const cw = texture.width / (frames * AUTOTILE_GRID_COLS);
+        const ch = texture.height / AUTOTILE_GRID_ROWS;
         const index = this.distinct.get(connection);
         if (isNil(index)) return null;
+        const col = index % AUTOTILE_GRID_COLS;
+        const row = Math.floor(index / AUTOTILE_GRID_COLS);
         const { rect } = texture.render();
         return {
             source: texture.source,
-            rect: { x: rect.x, y: rect.y + size * index, w: size, h: size }
+            rect: {
+                x: rect.x + col * frames * cw,
+                y: rect.y + row * ch,
+                w: cw,
+                h: ch
+            }
         };
     }
 
@@ -480,18 +501,23 @@ export class AutotileProcessor implements IAutotileProcessor {
         connection: number
     ): Generator<ITextureRenderable, void> {
         const { texture, frames } = tile;
-        const size = texture.height / 48;
+        const cw = texture.width / (frames * AUTOTILE_GRID_COLS);
+        const ch = texture.height / AUTOTILE_GRID_ROWS;
         const index = this.distinct.get(connection);
         if (isNil(index)) return;
+        const col = index % AUTOTILE_GRID_COLS;
+        const row = Math.floor(index / AUTOTILE_GRID_COLS);
         const { rect } = texture.render();
+        const baseX = rect.x + col * frames * cw;
+        const y = rect.y + row * ch;
         for (let i = 0; i < frames; i++) {
             yield {
                 source: texture.source,
                 rect: {
-                    x: rect.x + i * size,
-                    y: rect.y + size * index,
-                    w: size,
-                    h: size
+                    x: baseX + i * cw,
+                    y,
+                    w: cw,
+                    h: ch
                 }
             };
         }

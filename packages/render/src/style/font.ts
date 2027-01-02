@@ -32,25 +32,80 @@ type _FontStretch =
 
 type _FontVariant = 'normal' | 'small-caps';
 
+/** 标识 Font 实例中哪些属性动态继承自全局默认字体 */
+const enum FontInheritBit {
+    None = 0,
+    Family = 1 << 0,
+    Size = 1 << 1,
+    SizeUnit = 1 << 2,
+    Weight = 1 << 3,
+    Italic = 1 << 4,
+    All = (1 << 5) - 1
+}
+
 export class Font implements IFontConfig {
     static defaultFamily: string = 'Verdana';
     static defaultSize: number = 16;
     static defaultSizeUnit: string = 'px';
     static defaultWeight: number = 400;
     static defaultItalic: boolean = false;
+    private static defaultVersion: number = 0;
 
     private readonly fallbacks: Font[] = [];
 
     private fontString: string = '';
+    private cachedVersion: number = Font.defaultVersion;
+    private inheritMask: number = FontInheritBit.None;
+
+    private readonly ownFamily: string;
+    private readonly ownSize: number;
+    private readonly ownSizeUnit: string;
+    private readonly ownWeight: number;
+    private readonly ownItalic: boolean;
 
     constructor(
-        public readonly family: string = Font.defaultFamily,
-        public readonly size: number = Font.defaultSize,
-        public readonly sizeUnit: string = Font.defaultSizeUnit,
-        public readonly weight: number = Font.defaultWeight,
-        public readonly italic: boolean = Font.defaultItalic
+        family: string = Font.defaultFamily,
+        size: number = Font.defaultSize,
+        sizeUnit: string = Font.defaultSizeUnit,
+        weight: number = Font.defaultWeight,
+        italic: boolean = Font.defaultItalic
     ) {
+        this.ownFamily = family;
+        this.ownSize = size;
+        this.ownSizeUnit = sizeUnit;
+        this.ownWeight = weight;
+        this.ownItalic = italic;
         this.fontString = this.getFont();
+    }
+
+    get family(): string {
+        return this.inheritMask & FontInheritBit.Family
+            ? Font.defaultFamily
+            : this.ownFamily;
+    }
+
+    get size(): number {
+        return this.inheritMask & FontInheritBit.Size
+            ? Font.defaultSize
+            : this.ownSize;
+    }
+
+    get sizeUnit(): string {
+        return this.inheritMask & FontInheritBit.SizeUnit
+            ? Font.defaultSizeUnit
+            : this.ownSizeUnit;
+    }
+
+    get weight(): number {
+        return this.inheritMask & FontInheritBit.Weight
+            ? Font.defaultWeight
+            : this.ownWeight;
+    }
+
+    get italic(): boolean {
+        return this.inheritMask & FontInheritBit.Italic
+            ? Font.defaultItalic
+            : this.ownItalic;
     }
 
     /**
@@ -94,6 +149,10 @@ export class Font implements IFontConfig {
      * 获取字体的 CSS 字符串
      */
     string() {
+        if (this.cachedVersion !== Font.defaultVersion) {
+            this.fontString = this.getFont();
+            this.cachedVersion = Font.defaultVersion;
+        }
         return this.fontString;
     }
 
@@ -150,11 +209,18 @@ export class Font implements IFontConfig {
      * 设置默认字体
      */
     static setDefaults(font: Font) {
-        this.defaultFamily = font.family;
-        this.defaultItalic = font.italic;
-        this.defaultSize = font.size;
-        this.defaultSizeUnit = font.sizeUnit;
-        this.defaultWeight = font.weight;
+        // 先求值快照，避免传入继承默认值的 Font 实例时产生自引用
+        const family = font.family;
+        const italic = font.italic;
+        const size = font.size;
+        const sizeUnit = font.sizeUnit;
+        const weight = font.weight;
+        this.defaultFamily = family;
+        this.defaultItalic = italic;
+        this.defaultSize = size;
+        this.defaultSizeUnit = sizeUnit;
+        this.defaultWeight = weight;
+        this.defaultVersion++;
     }
 
     /**
@@ -162,32 +228,46 @@ export class Font implements IFontConfig {
      */
     static defaults(config?: Partial<IFontConfig>) {
         if (!config) {
-            return new Font();
-        } else {
-            return new Font(
-                config.family,
-                config.size,
-                config.sizeUnit,
-                config.weight,
-                config.italic
-            );
+            const font = new Font();
+            font.inheritMask = FontInheritBit.All;
+            return font;
         }
+        const font = new Font(
+            config.family,
+            config.size,
+            config.sizeUnit,
+            config.weight,
+            config.italic
+        );
+        let mask = FontInheritBit.None;
+        if (config.family === undefined) mask |= FontInheritBit.Family;
+        if (config.size === undefined) mask |= FontInheritBit.Size;
+        if (config.sizeUnit === undefined) mask |= FontInheritBit.SizeUnit;
+        if (config.weight === undefined) mask |= FontInheritBit.Weight;
+        if (config.italic === undefined) mask |= FontInheritBit.Italic;
+        font.inheritMask = mask;
+        return font;
     }
 
     /**
      * 复制一个字体，同时修改字体的一部分属性
      * @param font 要复制的字体
      */
-    static clone(
-        font: Font,
-        {
-            family = font.family,
-            size = font.size,
-            sizeUnit = font.sizeUnit,
-            weight = font.weight,
-            italic = font.italic
-        }: Partial<IFontConfig>
-    ) {
-        return new Font(family, size, sizeUnit, weight, italic);
+    static clone(font: Font, overrides: Partial<IFontConfig>) {
+        const cloned = new Font(
+            overrides.family ?? font.family,
+            overrides.size ?? font.size,
+            overrides.sizeUnit ?? font.sizeUnit,
+            overrides.weight ?? font.weight,
+            overrides.italic ?? font.italic
+        );
+        let mask = font.inheritMask;
+        if (overrides.family !== undefined) mask &= ~FontInheritBit.Family;
+        if (overrides.size !== undefined) mask &= ~FontInheritBit.Size;
+        if (overrides.sizeUnit !== undefined) mask &= ~FontInheritBit.SizeUnit;
+        if (overrides.weight !== undefined) mask &= ~FontInheritBit.Weight;
+        if (overrides.italic !== undefined) mask &= ~FontInheritBit.Italic;
+        cloned.inheritMask = mask;
+        return cloned;
     }
 }

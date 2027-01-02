@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Color, normalizeColorString } from '../color';
+import { Font } from '../font';
 import { LinearGradient, RadialGradient } from '../gradient';
 import { Pattern } from '../pattern';
 import { resolveCanvasStyle } from '../resolve';
@@ -167,5 +168,44 @@ describe('@motajs/render style system', () => {
         expect(pb).not.toBe(pa1);
         expect(a.patternCalls).toHaveLength(1);
         expect(b.patternCalls).toHaveLength(1);
+    });
+});
+
+describe('Font dynamic defaults', () => {
+    // 验证模块顶层创建的 Font.defaults 与 Font.clone 会响应后续 Font.setDefaults 更新未显式覆盖的字段
+    it('inherits updated default font fields lazily after Font.setDefaults', () => {
+        const snapshot = new Font(
+            Font.defaultFamily,
+            Font.defaultSize,
+            Font.defaultSizeUnit,
+            Font.defaultWeight,
+            Font.defaultItalic
+        );
+        try {
+            const titleFont = Font.defaults({ size: 20 });
+            const boldTitle = Font.clone(titleFont, { weight: 700 });
+            const fixedFont = new Font('Courier', 14);
+
+            expect(titleFont.family).toBe('Verdana');
+            expect(titleFont.string()).toContain('20px Verdana');
+
+            Font.setDefaults(new Font('KaiTi', 18, 'px', 500, false));
+
+            expect(titleFont.family).toBe('KaiTi');
+            expect(titleFont.size).toBe(20);
+            expect(titleFont.weight).toBe(500);
+            expect(titleFont.string()).toContain('500 20px KaiTi');
+
+            expect(boldTitle.family).toBe('KaiTi');
+            expect(boldTitle.size).toBe(20);
+            expect(boldTitle.weight).toBe(700);
+            expect(boldTitle.string()).toContain('700 20px KaiTi');
+
+            // 显式通过 new Font 构造的字体不受后续全局默认变更影响
+            expect(fixedFont.family).toBe('Courier');
+            expect(fixedFont.string()).toContain('14px Courier');
+        } finally {
+            Font.setDefaults(snapshot);
+        }
     });
 });

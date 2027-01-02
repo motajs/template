@@ -187,4 +187,55 @@ describe('MapVertexGenerator MapTileBehavior', () => {
         expect(small.h).toBeCloseTo(ch, 6);
         expect(small.w).toBeCloseTo(((16 * 32) / 24 / 416) * 2, 6);
     });
+
+    // 验证 checkRebuild 与 setChunkSize 重建顶点时会同步销毁已提升的覆盖层块，避免残影残留
+    it('destroys promoted overlay blocks from renderer during checkRebuild and setChunkSize', () => {
+        const deleted: unknown[] = [];
+        const renderer = {
+            mapWidth: 4,
+            mapHeight: 4,
+            renderWidth: 128,
+            renderHeight: 128,
+            cellWidth: 32,
+            cellHeight: 32,
+            canvasSizeFreezed: false,
+            tileMinifyBehavior: MapTileBehavior.KeepSize,
+            tileMagnifyBehavior: MapTileBehavior.FitWidth,
+            tileAlignX: MapTileAlign.Center,
+            tileAlignY: MapTileAlign.End,
+            tileTestMode: MapTileSizeTestMode.WidthOrHeight,
+            getSortedLayer: () => [],
+            getOverlayBlocks: () => new Set(),
+            deleteOverlayBlock: (block: unknown) => {
+                deleted.push(block);
+            },
+            requestUpdate: () => {}
+        } as unknown as IMapRenderer & IMapDataGetter;
+        const data = {} as unknown as IContextData;
+        const gen = new MapVertexGenerator(renderer, data, {
+            initBlockWidth: 16,
+            initBlockHeight: 16
+        });
+
+        const fakeLayer = { width: 4, height: 4 } as unknown;
+        const promotedA = { index: 0 } as unknown;
+        const promotedB = { index: 1 } as unknown;
+
+        const internal = gen as unknown as {
+            promotedBlocks: Map<unknown, Map<number, unknown>>;
+            needRebuild: boolean;
+        };
+        internal.promotedBlocks.set(fakeLayer, new Map([[0, promotedA]]));
+        internal.needRebuild = true;
+        gen.checkRebuild();
+
+        expect(deleted).toEqual([promotedA]);
+        expect(internal.promotedBlocks.size).toBe(0);
+
+        internal.promotedBlocks.set(fakeLayer, new Map([[1, promotedB]]));
+        gen.setChunkSize(8, 8);
+
+        expect(deleted).toEqual([promotedA, promotedB]);
+        expect(internal.promotedBlocks.size).toBe(0);
+    });
 });

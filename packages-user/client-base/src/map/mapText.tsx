@@ -258,9 +258,19 @@ export const MapText = defineComponent<IMapTextProps>(props => {
     );
 
     return () => {
+        const renderer = props.renderer;
+        const locW = props.loc?.[2] ?? 0;
+        const locH = props.loc?.[3] ?? 0;
+        // 仅当地图像素尺寸超过视口（大地图卷动）时关闭缓存，单屏地图启用缓存避免 60FPS 重绘显伤文字
+        const needNoCache =
+            !renderer ||
+            locW <= 0 ||
+            locH <= 0 ||
+            renderer.mapWidth * renderer.cellWidth > locW ||
+            renderer.mapHeight * renderer.cellHeight > locH;
         return (
             <custom
-                nocache
+                cache={!needNoCache}
                 noevent
                 loc={props.loc}
                 render={render}

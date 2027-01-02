@@ -79,6 +79,8 @@ export interface IMapBackgroundConfig {
     readonly renderWidth: number;
     /** 背景图渲染高度，即要画多高，单位像素 */
     readonly renderHeight: number;
+    /** 背景图等比缩放倍率，默认为 1 */
+    readonly scale: number;
     /** 背景图在水平方向上的重复方式 */
     readonly repeatX: MapBackgroundRepeat;
     /** 背景图在竖直方向上的重复方式 */

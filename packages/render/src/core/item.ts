@@ -212,6 +212,7 @@ export abstract class RenderItem<
 
         // 设置默认缓存
         const cache = this.getDefaultCache();
+        this.cacheProp = cache;
         this.setCacheEnabled(cache);
     }
 
@@ -257,9 +258,11 @@ export abstract class RenderItem<
 
         const ctx = canvas.ctx;
         ctx.save();
-        ctx.filter = this.filter;
-        ctx.globalAlpha *= this.alpha;
-        ctx.globalCompositeOperation = this.composite;
+        if (this.filter !== 'none') ctx.filter = this.filter;
+        if (this.alpha !== 1) ctx.globalAlpha *= this.alpha;
+        if (this.composite !== 'source-over') {
+            ctx.globalCompositeOperation = this.composite;
+        }
         if (this.enableCache && this.cache) {
             if (this.selfTransform) {
                 transformCanvas(this.cache, tran);
