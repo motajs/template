@@ -1955,7 +1955,7 @@ packages:
       react: '>=19.0.0'
 
   '@motajs/editor-impl@file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz':
-    resolution: {integrity: sha512-xVTH9PNzDppVqGHcRM44bi0vqBzQHq55w/kEUHygQokqq1/BfdxQakDAfRbdiU6uVpxBEH38z8LO3XMHLd8Hwg==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz}
+    resolution: {integrity: sha512-/9qi/0ToMAGcgb53RyD4nLsh7bK2yOxNpwp1JiG+cmOwTYos4ZCWFcHW5ZWdDjoEkTlDdR3KiWxCD1Rw6QtxtA==, tarball: file:../motajs-monorepo/.local-packs/motajs-editor-impl.tgz}
     version: 0.1.0
     peerDependencies:
       antd: ^6.0.0
