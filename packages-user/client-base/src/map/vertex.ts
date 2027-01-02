@@ -311,7 +311,7 @@ export class MapVertexGenerator
         this.blockHeight = height;
         this.mallocVertexArray();
         this.splitBlock();
-        this.promotedBlocks.clear();
+        this.clearPromotedBlocks();
         this.overlayOrdered.length = 0;
         this.overlayCount = 0;
         this.overlayOrderDirty = true;
@@ -367,8 +367,8 @@ export class MapVertexGenerator
         this.needRebuild = false;
         this.mallocVertexArray();
         this.splitBlock();
-        // 重建会重新分配实例数组并把不透明度复位为 1，旧的覆盖层成员全部失效
-        this.promotedBlocks.clear();
+        // 重建会重新分配实例数组并把不透明度复位为 1，旧的提升覆盖层成员需要同步从渲染器销毁
+        this.clearPromotedBlocks();
         this.overlayOrdered.length = 0;
         this.overlayCount = 0;
         this.overlayOrderDirty = true;
@@ -458,6 +458,23 @@ export class MapVertexGenerator
                     return;
                 }
             }
+        }
+    }
+
+    /**
+     * 销毁全部已提升的覆盖层块并清空提升登记表，避免重建后残留在 renderer.overlayBlocks 中
+     */
+    private clearPromotedBlocks(): void {
+        if (this.promotedBlocks.size === 0) return;
+        const toDelete: IOverlayBlock[] = [];
+        for (const blocks of this.promotedBlocks.values()) {
+            for (const block of blocks.values()) {
+                toDelete.push(block);
+            }
+        }
+        this.promotedBlocks.clear();
+        for (const block of toDelete) {
+            this.renderer.deleteOverlayBlock(block);
         }
     }
 

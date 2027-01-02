@@ -667,14 +667,26 @@ export function buildTemplateTileCatalog(
             input.dimensions[imagePath] ?? input.dimensions[rawSource];
         if (image === undefined) continue;
 
+        let defaultCellWidth = MAP_CELL_SIZE;
+        let defaultCellHeight = MAP_CELL_SIZE;
+        if (kind === 'autotile') {
+            const autotileType = resolveAutotileType(entry.autotileType);
+            const blockRows = autotileType === MapAutotileType.Big3x4 ? 4 : 3;
+            if (image.height >= blockRows && image.height % blockRows === 0) {
+                const inferredSize = image.height / blockRows;
+                defaultCellWidth = inferredSize;
+                defaultCellHeight = inferredSize;
+            }
+        }
+
         const cellWidth =
             readPositiveInt(entry.cellWidth) ??
             readPositiveInt(entry.width) ??
-            MAP_CELL_SIZE;
+            defaultCellWidth;
         const cellHeight =
             readPositiveInt(entry.cellHeight) ??
             readPositiveInt(entry.height) ??
-            MAP_CELL_SIZE;
+            defaultCellHeight;
         const columns = Math.floor(image.width / cellWidth);
         const imageRows = Math.max(1, Math.floor(image.height / cellHeight));
         if (columns <= 0) continue;

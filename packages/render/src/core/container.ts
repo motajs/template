@@ -17,6 +17,25 @@ export class Container extends RenderItem {
         return new RenderItemDefaultHooks(this.events);
     }
 
+    renderContent(canvas: MotaOffscreenCanvas2D): void {
+        if (this.hidden) return;
+        // 仅在未覆写 render() 的普通容器上跳过空子树，避免误跳过带自绘背景的布局容器等子类
+        if (this.render === Container.prototype.render) {
+            let hasVisible = false;
+            for (const child of this.children) {
+                if (!child.hidden && !child.isComment) {
+                    hasVisible = true;
+                    break;
+                }
+            }
+            if (!hasVisible) {
+                this.cacheDirty = false;
+                return;
+            }
+        }
+        super.renderContent(canvas);
+    }
+
     protected render(canvas: MotaOffscreenCanvas2D): void {
         const sorted = this.getSortedChildren() as RenderItem[];
         sorted.forEach(v => {

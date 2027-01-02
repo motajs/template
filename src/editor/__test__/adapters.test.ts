@@ -1222,4 +1222,74 @@ describe('eventAdapter', () => {
         expect(savedObj.name).toBe('demo');
         expect(savedObj.flag).toEqual({ enablePick: true });
     });
+
+    // 校验 buildTemplateTileCatalog 对未显式填宽高的高分 Big3x4 与 Small2x3 自动元件按高度比例推导单格尺寸与真实帧数
+    it('infers cell size and frame count for high-res autotiles without explicit width/height', () => {
+        const textureText = JSON.stringify([
+            {
+                source: 'hi-grass.png',
+                type: 'autotile',
+                identifier: 21,
+                autotileType: 1
+            },
+            {
+                source: 'hi-water.png',
+                type: 'autotile',
+                identifier: 22,
+                autotileType: 1
+            },
+            {
+                source: 'hi-small.png',
+                type: 'autotile',
+                identifier: 23,
+                autotileType: 0
+            }
+        ]);
+        const tileText = JSON.stringify([
+            { num: 21, id: 'hiGrass', type: 6 },
+            { num: 22, id: 'hiWater', type: 6 },
+            { num: 23, id: 'hiSmall', type: 6 }
+        ]);
+        const groups = buildTemplateTileCatalog({
+            textureText,
+            tileText,
+            dimensions: {
+                'public/content/texture/hi-grass.png': {
+                    width: 384,
+                    height: 512
+                },
+                'public/content/texture/hi-water.png': {
+                    width: 1536,
+                    height: 512
+                },
+                'public/content/texture/hi-small.png': {
+                    width: 256,
+                    height: 384
+                }
+            }
+        });
+
+        expect(groups).toHaveLength(3);
+        expect(groups[0]).toMatchObject({
+            cellWidth: 128,
+            cellHeight: 128,
+            columns: 3,
+            rows: 4,
+            frames: 1
+        });
+        expect(groups[1]).toMatchObject({
+            cellWidth: 128,
+            cellHeight: 128,
+            columns: 12,
+            rows: 4,
+            frames: 4
+        });
+        expect(groups[2]).toMatchObject({
+            cellWidth: 128,
+            cellHeight: 128,
+            columns: 2,
+            rows: 3,
+            frames: 1
+        });
+    });
 });

@@ -148,6 +148,8 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     private backRenderWidth: number = 0;
     /** 背景图的渲染高度 */
     private backRenderHeight: number = 0;
+    /** 背景图等比缩放倍率 */
+    private backScale: number = 1;
     /** 背景图是否需要更新 */
     private backgroundDirty: boolean = false;
     /** 背景图是否正在更新 */
@@ -181,6 +183,8 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
 
     /** 偏移池 */
     private offsetPool: number[];
+    /** 顶点着色器 u_offsetPool 预留容量 */
+    private offsetPoolCapacity: number;
     /** 归一化过后的偏移池 */
     private normalizedOffsetPool: number[];
     /** 是否应该更新偏移池 uniform */
@@ -262,6 +266,13 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         // 上下文初始化要依赖于 offsetPool，因此提前调用
         const offsetPool = this.getOffsetPool();
         this.offsetPool = offsetPool;
+        const maxUniforms =
+            Number(this.gl.getParameter(this.gl.MAX_VERTEX_UNIFORM_VECTORS)) ||
+            256;
+        this.offsetPoolCapacity = Math.min(
+            maxUniforms,
+            Math.max(64, offsetPool.length)
+        );
         const data = this.initContext()!;
         this.normalizedOffsetPool = offsetPool.map(
             v => v / data.tileTextureWidth
@@ -851,6 +862,10 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             this.updateRequired = true;
             this.backUseImageSize = config.useImageSize;
         }
+        if (!isNil(config.scale) && config.scale > 0) {
+            this.updateRequired = true;
+            this.backScale = config.scale;
+        }
         if (!isNil(config.frameSpeed)) {
             this.backFrameSpeed = config.frameSpeed;
         }
@@ -875,6 +890,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         return {
             renderWidth: this.backRenderWidth,
             renderHeight: this.backRenderHeight,
+            scale: this.backScale,
             repeatX: this.backRepeatModeX,
             repeatY: this.backRepeatModeY,
             useImageSize: this.backUseImageSize,
@@ -921,6 +937,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         this.sortedLayers.forEach(v => {
             this.vertex.updateArea(v, 0, 0, this.mapWidth, this.mapHeight);
         });
+        if (this.backgroundType === BackgroundType.Tile) {
+            this.updateBackgroundVertex(
+                this.gl,
+                this.contextData,
+                this.contextData.backgroundWidth,
+                this.contextData.backgroundHeight
+            );
+        }
     }
 
     configRendering(config: Partial<IMapRenderConfig>): void {
@@ -952,6 +976,14 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
             this.sortedLayers.forEach(v => {
                 this.vertex.updateArea(v, 0, 0, this.mapWidth, this.mapHeight);
             });
+            if (this.backgroundType === BackgroundType.Tile) {
+                this.updateBackgroundVertex(
+                    this.gl,
+                    this.contextData,
+                    this.contextData.backgroundWidth,
+                    this.contextData.backgroundHeight
+                );
+            }
             this.updateRequired = true;
         }
     }
@@ -1000,7 +1032,22 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     getOffsetIndex(offset: number): number {
-        return this.offsetPool.indexOf(offset);
+        const existing = this.offsetPool.indexOf(offset);
+        if (existing !== -1) return existing;
+        // 贴图在 MapRenderer 构造后才加载时，按需将新的帧偏移量动态追加到预留容量中
+        if (
+            !Number.isFinite(offset) ||
+            offset < 0 ||
+            this.offsetPool.length >= this.offsetPoolCapacity
+        ) {
+            return -1;
+        }
+        const index = this.offsetPool.length;
+        this.offsetPool.push(offset);
+        const texWidth = this.contextData.tileTextureWidth;
+        this.normalizedOffsetPool.push(texWidth > 0 ? offset / texWidth : 0);
+        this.needUpdateOffsetPool = true;
+        return index;
     }
 
     //#endregion
@@ -1009,7 +1056,7 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
 
     private initContext(): IContextData | null {
         const gl = this.gl;
-        const vs = mapVert.replace('$1', this.offsetPool.length.toString());
+        const vs = mapVert.replace('$1', this.offsetPoolCapacity.toString());
         const tileProgram = compileProgramWith(gl, vs, mapFrag);
         const backProgram = compileProgramWith(gl, backVert, backFrag);
         if (!tileProgram || !backProgram) {
@@ -1528,6 +1575,32 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
     }
 
     /**
+     * 按当前图块缩放策略将图块背景的贴图像素尺寸换算为逻辑渲染尺寸，使高清地砖与图层图块保持一致比例
+     */
+    private resolveTileBackgroundSize(
+        width: number,
+        height: number
+    ): [number, number] {
+        const larger =
+            this.tileTestMode === MapTileSizeTestMode.WidthOrHeight
+                ? width > this.cellWidth || height > this.cellHeight
+                : width > this.cellWidth && height > this.cellHeight;
+        const mode = larger
+            ? this.tileMinifyBehavior
+            : this.tileMagnifyBehavior;
+        switch (mode) {
+            case MapTileBehavior.FitToSize:
+                return [this.cellWidth, this.cellHeight];
+            case MapTileBehavior.FitWidth:
+                return [this.cellWidth, (height * this.cellWidth) / width];
+            case MapTileBehavior.FitHeight:
+                return [(width * this.cellHeight) / height, this.cellHeight];
+            case MapTileBehavior.KeepSize:
+                return [width, height];
+        }
+    }
+
+    /**
      * 更新背景图的顶点数组。如果使用了图片尺寸作为渲染尺寸，则使用 `width` `height` 参数，
      * 否则使用 `this.backRenderWidth` 和 `this.backRenderHeight`
      * @param gl WebGL2 上下文
@@ -1541,8 +1614,23 @@ export class MapRenderer implements IMapRenderer, IMapDataGetter {
         width: number,
         height: number
     ) {
-        const w = this.backUseImageSize ? width : this.backRenderWidth;
-        const h = this.backUseImageSize ? height : this.backRenderHeight;
+        let baseW: number;
+        let baseH: number;
+        if (!this.backUseImageSize) {
+            baseW = this.backRenderWidth;
+            baseH = this.backRenderHeight;
+        } else if (
+            this.backgroundType === BackgroundType.Tile &&
+            width > 0 &&
+            height > 0
+        ) {
+            [baseW, baseH] = this.resolveTileBackgroundSize(width, height);
+        } else {
+            baseW = width;
+            baseH = height;
+        }
+        const w = baseW * this.backScale;
+        const h = baseH * this.backScale;
         if (
             w === 0 ||
             h === 0 ||

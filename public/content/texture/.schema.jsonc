@@ -58,7 +58,7 @@
         },
         "connections": {
             "type": "array",
-            "description": "自动元件跨图块连接目标（图块数字或字符串 id）",
+            "description": "自动元件跨图块连接目标（图块数字或字符串 id，引擎默认自动包含自身，无需重复填写自身）",
             "items": {
                 "type": ["integer", "string"]
             }
